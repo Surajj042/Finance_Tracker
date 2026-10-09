@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus
 } from "lucide-react";
@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 
 export function MobileNav() {
   const pathname = usePathname();
-  // We can eventually replace this state with a context or a dialog trigger
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const router = useRouter();
 
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-50">
@@ -23,14 +22,14 @@ export function MobileNav() {
           <Button 
             size="icon" 
             className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background"
-            onClick={() => setIsAddOpen(true)}
+            onClick={() => router.push('/dashboard/transactions?add=true')}
           >
             <Plus size={28} />
           </Button>
         </div>
         
         <MobileNavButton href="/dashboard/budgets" icon={<PieChart size={24} />} label="Budgets" isActive={pathname === "/dashboard/budgets"} />
-        <MobileNavButton href="/dashboard/settings" icon={<MoreHorizontal size={24} />} label="More" isActive={pathname === "/dashboard/settings"} />
+        <MobileNavButton href="/profile" icon={<MoreHorizontal size={24} />} label="More" isActive={pathname.startsWith("/profile")} />
       </nav>
     </div>
   );

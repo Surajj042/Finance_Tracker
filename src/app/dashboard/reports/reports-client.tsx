@@ -2,24 +2,46 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
+import Image from "next/image";
 import { 
   Wallet, Bell, Download, TrendingUp, TrendingDown, Zap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { 
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip, 
   BarChart, Bar, CartesianGrid, LineChart, Line
 } from "recharts";
 
-export default function ReportsClient({ yearlyData, categoryRankings, insights, keyMetrics }: { 
+export default function ReportsClient({ yearlyData, categoryRankings, insights, keyMetrics, user }: { 
   yearlyData: any[], 
   categoryRankings: any[], 
   insights: any[], 
-  keyMetrics: any 
+  keyMetrics: any,
+  user?: any
 }) {
   const [range, setRange] = useState("yearly");
-  const [isExportOpen, setIsExportOpen] = useState(false);
+  const handleExport = () => {
+    const csvHeader = "Month,Income,Expense,Savings Rate,Net Worth\n";
+    const csvRows = yearlyData.map(row => {
+      return [
+        row.month,
+        row.income,
+        row.expense,
+        row.savingsRate,
+        row.netWorth
+      ].join(",");
+    });
+    const csvContent = csvHeader + csvRows.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `financial_report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
   
   const formatMoney = (val: number) => `$${val.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
   const formatTrend = (val: number) => `${val > 0 ? '+' : ''}${val.toFixed(1)}%`;
@@ -28,8 +50,8 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
     <>
       <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
         <div className="flex items-center gap-4">
-          <div className="md:hidden w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
-            <Wallet className="w-4 h-4 text-white" />
+          <div className="md:hidden">
+            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
           </div>
           <h1 className="text-lg font-medium hidden sm:block">Financial Reports</h1>
         </div>
@@ -38,9 +60,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
           <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
             <Bell size={18} />
           </Button>
-          <Avatar className="h-8 w-8 border border-border">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">JD</AvatarFallback>
-          </Avatar>
+          <ProfileDropdown user={user} />
         </div>
       </header>
 
@@ -66,7 +86,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 </button>
               ))}
             </div>
-            <Button onClick={() => setIsExportOpen(true)} variant="outline" className="border-border hover:bg-accent hover:text-foreground shadow-sm w-full md:w-auto">
+            <Button onClick={handleExport} variant="outline" className="border-border hover:bg-accent hover:text-foreground shadow-sm w-full md:w-auto">
               <Download size={16} className="mr-2" /> Export Report
             </Button>
           </div>
@@ -205,7 +225,10 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                   </div>
                 ))}
                 {categoryRankings.length === 0 && (
-                  <div className="text-center text-muted-foreground mt-20">No spending data available.</div>
+                  <div className="flex flex-col items-center justify-center text-center text-muted-foreground mt-12">
+                    <Image src="/illustrations/empty-reports.svg" alt="No data" width={160} height={160} className="mb-4 opacity-80" />
+                    <p>No spending data available.</p>
+                  </div>
                 )}
               </div>
             </div>

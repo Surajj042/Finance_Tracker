@@ -1,0 +1,5 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="100" cy="100" r="80" stroke="currentColor" stroke-opacity="0.05" stroke-width="2"/>
+  <path d="M100 50L114.686 80.5976L148.513 85.2016L123.86 108.647L129.897 141.658L100 125.59L70.103 141.658L76.1396 108.647L51.4868 85.2016L85.3138 80.5976L100 50Z" fill="currentColor" fill-opacity="0.03" stroke="currentColor" stroke-opacity="0.1" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M100 50L114.686 80.5976L148.513 85.2016L123.86 108.647L129.897 141.658L100 125.59V50Z" fill="#2563FF" fill-opacity="0.1" stroke="#2563FF" stroke-width="2" stroke-linejoin="round"/>
+</svg>

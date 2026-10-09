@@ -2,13 +2,14 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 import { 
   Wallet, Calendar, ChevronDown, Bell, Plus, Coffee, ShoppingBag, 
   Zap, Car, Film, Smartphone, Shield, Plane, Tag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,8 +20,8 @@ const iconMap: Record<string, any> = {
   Coffee, ShoppingBag, Zap, Car, Film, Smartphone, Shield, Plane, Tag
 };
 
-export default function PlanningClient({ budgets, goals, categories }: { budgets: any[], goals: any[], categories: any[] }) {
-  const [activeTab, setActiveTab] = useState("budgets");
+export default function PlanningClient({ budgets, goals, categories, initialTab = "budgets", user }: { budgets: any[], goals: any[], categories: any[], initialTab?: string, user?: any }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [selectedBudget, setSelectedBudget] = useState<any>(null);
@@ -39,8 +40,8 @@ export default function PlanningClient({ budgets, goals, categories }: { budgets
     <>
       <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
         <div className="flex items-center gap-4">
-          <div className="md:hidden w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
-            <Wallet className="w-4 h-4 text-white" />
+          <div className="md:hidden">
+            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
           </div>
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-accent/30 text-sm cursor-pointer hover:bg-accent transition-colors">
             <Calendar size={14} className="text-muted-foreground" />
@@ -54,9 +55,7 @@ export default function PlanningClient({ budgets, goals, categories }: { budgets
             <Bell size={18} />
             <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary"></span>
           </Button>
-          <Avatar className="h-8 w-8 border border-border">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">JD</AvatarFallback>
-          </Avatar>
+          <ProfileDropdown user={user} />
         </div>
       </header>
 
@@ -160,6 +159,12 @@ export default function PlanningClient({ budgets, goals, categories }: { budgets
                       </motion.div>
                     );
                   })}
+                  {budgets.length === 0 && (
+                    <div className="flex flex-col items-center justify-center text-center text-muted-foreground p-8 mt-12 bg-card/30 rounded-xl border border-border">
+                      <Image src="/illustrations/empty-budgets.svg" alt="No budgets" width={160} height={160} className="mb-4 opacity-80" />
+                      <p>No budgets found for this month.</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -223,6 +228,12 @@ export default function PlanningClient({ budgets, goals, categories }: { budgets
                     </motion.div>
                   );
                 })}
+                {goals.length === 0 && (
+                  <div className="col-span-full flex flex-col items-center justify-center text-center text-muted-foreground p-8 mt-4">
+                    <Image src="/illustrations/empty-goals.svg" alt="No goals" width={160} height={160} className="mb-4 opacity-80" />
+                    <p>No active savings goals.</p>
+                  </div>
+                )}
               </div>
             </motion.div>
           </TabsContent>
@@ -237,7 +248,7 @@ export default function PlanningClient({ budgets, goals, categories }: { budgets
               <SheetTitle className="text-xl">{selectedBudget ? 'Edit Budget' : 'Create Budget'}</SheetTitle>
             </SheetHeader>
           </div>
-          <form className="p-6 flex-1 overflow-y-auto" action={async (formData) => {
+          <form key={selectedBudget?.id || "new"} className="p-6 flex-1 overflow-y-auto" action={async (formData) => {
             if (selectedBudget) formData.append('id', selectedBudget.id);
             await saveBudget(formData);
             setIsBudgetOpen(false);
@@ -293,7 +304,7 @@ export default function PlanningClient({ budgets, goals, categories }: { budgets
               <SheetTitle className="text-xl">{selectedGoal ? 'Edit Goal' : 'Create Goal'}</SheetTitle>
             </SheetHeader>
           </div>
-          <form className="p-6 flex-1 overflow-y-auto" action={async (formData) => {
+          <form key={selectedGoal?.id || "new"} className="p-6 flex-1 overflow-y-auto" action={async (formData) => {
             if (selectedGoal) formData.append('id', selectedGoal.id);
             await saveGoal(formData);
             setIsGoalOpen(false);

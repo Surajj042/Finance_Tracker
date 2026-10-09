@@ -43,6 +43,13 @@
       "when": 1791519455410,
       "tag": "0005_add_recurring_executions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791542141487,
+      "tag": "0006_add_savings_goals_fields",
+      "breakpoints": true
     }
   ]
 }

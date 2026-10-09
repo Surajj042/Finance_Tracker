@@ -1,310 +1,280 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { 
-  Wallet, Calendar, ChevronDown, Bell, Plus, Search, 
-  TrendingUp, Coffee, ShoppingBag, Zap, Car, Film, Tag
+  Calendar, ChevronDown, Bell, Search, Edit2, Check, LayoutGrid, Plus, X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { 
-  AreaChart, Area, XAxis, YAxis, ResponsiveContainer, 
-  Tooltip as RechartsTooltip, PieChart as RechartsPie, Cell 
-} from "recharts";
-import { NumberTicker } from "@/components/ui/number-ticker";
+  DndContext, 
+  closestCenter, 
+  KeyboardSensor, 
+  PointerSensor, 
+  useSensor, 
+  useSensors,
+  DragEndEvent
+} from "@dnd-kit/core";
+import { 
+  arrayMove, 
+  SortableContext, 
+  sortableKeyboardCoordinates,
+  rectSortingStrategy
+} from "@dnd-kit/sortable";
+import { WidgetConfig, DEFAULT_LAYOUT, DashboardLayout } from "@/components/dashboard/types";
+import { WidgetWrapper } from "@/components/dashboard/WidgetWrapper";
+import { CashFlowWidget, CategorySpendingWidget, GoalsWidget, RecentTransactionsWidget, SummaryWidget, BarChartWidget, PieChartWidget, DonutChartWidget } from "@/components/dashboard/widgets";
+import { saveDashboardLayout } from "./layout-actions";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const iconMap: Record<string, any> = {
-  Coffee, ShoppingBag, Zap, Car, Film, Wallet, Tag
-};
+export default function DashboardClient({ accounts, categories, transactions, goals = [], user, initialLayout }: any) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isWidgetLibraryOpen, setIsWidgetLibraryOpen] = useState(false);
+  const [configWidget, setConfigWidget] = useState<WidgetConfig | null>(null);
 
-export default function DashboardClient({ accounts, categories, transactions }: { accounts: any[], categories: any[], transactions: any[] }) {
-  const [activeTab, setActiveTab] = useState("1M");
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
-  // Current Date Math
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setLayout((prev) => {
+        const oldIndex = prev.widgets.findIndex(w => w.id === active.id);
+        const newIndex = prev.widgets.findIndex(w => w.id === over.id);
+        return { widgets: arrayMove(prev.widgets, oldIndex, newIndex) };
+      });
+    }
+  };
+
+  const saveLayout = async () => {
+    setIsSaving(true);
+    try {
+      await saveDashboardLayout(layout);
+      toast.success("Dashboard layout saved");
+      setIsEditing(false);
+    } catch (e) {
+      toast.error("Failed to save layout");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const removeWidget = (id: string) => {
+    setLayout(prev => ({ widgets: prev.widgets.filter(w => w.id !== id) }));
+  };
+
+  const duplicateWidget = (widget: WidgetConfig) => {
+    setLayout(prev => ({ 
+      widgets: [...prev.widgets, { ...widget, id: `${widget.type}-${Date.now()}` }] 
+    }));
+  };
+
+  const addWidget = (type: WidgetConfig['type'], size: WidgetConfig['size'], title: string) => {
+    setLayout(prev => ({ 
+      widgets: [...prev.widgets, { id: `${type}-${Date.now()}`, type, size, title, settings: {} }] 
+    }));
+    setIsWidgetLibraryOpen(false);
+  };
+
+  const updateWidgetConfig = (id: string, updates: Partial<WidgetConfig>) => {
+    setLayout(prev => ({
+      widgets: prev.widgets.map(w => w.id === id ? { ...w, ...updates } : w)
+    }));
+    setConfigWidget(null);
+  };
+
+  const handleResize = (id: string, size: WidgetConfig['size']) => {
+    setLayout(prev => ({
+      widgets: prev.widgets.map(w => w.id === id ? { ...w, size } : w)
+    }));
+  };
+
+  const renderWidget = (widget: WidgetConfig) => {
+    switch (widget.type) {
+      case 'summary': return <SummaryWidget widget={widget} accounts={accounts} transactions={transactions} />;
+      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={transactions} />;
+      case 'category-spending': return <CategorySpendingWidget widget={widget} transactions={transactions} categories={categories} />;
+      case 'recent-transactions': return <RecentTransactionsWidget widget={widget} transactions={transactions} categories={categories} />;
+      case 'active-goals': return <GoalsWidget widget={widget} goals={goals} />;
+      // Dynamic imports for new widgets (bar, pie, donut) if implemented, else fallback to placeholders
+      case 'bar-chart': return <BarChartWidget widget={widget} transactions={transactions} />;
+      case 'pie-chart': return <PieChartWidget widget={widget} transactions={transactions} categories={categories} />;
+      case 'donut-chart': return <DonutChartWidget widget={widget} transactions={transactions} categories={categories} />;
+      default: return null;
+    }
+  };
+
   const now = new Date();
-  
-  // Calculate date limit
-  const dateLimit = useMemo(() => {
-    const limit = new Date();
-    if (activeTab === "7D") limit.setDate(now.getDate() - 7);
-    else if (activeTab === "1M") limit.setMonth(now.getMonth() - 1);
-    else if (activeTab === "3M") limit.setMonth(now.getMonth() - 3);
-    else if (activeTab === "6M") limit.setMonth(now.getMonth() - 6);
-    else if (activeTab === "1Y") limit.setFullYear(now.getFullYear() - 1);
-    else return new Date(0); // ALL
-    return limit;
-  }, [activeTab]);
-
-  // Filter Transactions
-  const filteredTransactions = useMemo(() => {
-    return transactions.filter(t => new Date(t.date) >= dateLimit);
-  }, [transactions, dateLimit]);
-
-  // Totals
-  const { totalIncome, totalExpense } = useMemo(() => {
-    let income = 0;
-    let expense = 0;
-    for (const t of filteredTransactions) {
-      if (t.type === 'income') income += t.amount / 100;
-      else if (t.type === 'expense') expense += Math.abs(t.amount) / 100;
-      // Exclude transfers
-    }
-    return { totalIncome: income, totalExpense: expense };
-  }, [filteredTransactions]);
-
-  const totalBalance = useMemo(() => {
-    return accounts.filter(a => !a.isArchived).reduce((acc, a) => acc + (a.balance / 100), 0);
-  }, [accounts]);
-
-  const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpense) / totalIncome) * 100 : 0;
-
-  // Chart Data
-  const cashFlowData = useMemo(() => {
-    const dataMap = new Map<string, { income: number; expense: number }>();
-    
-    // Reverse so oldest is first for chart
-    const sorted = [...filteredTransactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    
-    for (const t of sorted) {
-      if (t.type === 'transfer') continue;
-      
-      const d = new Date(t.date);
-      const key = `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`;
-      
-      if (!dataMap.has(key)) dataMap.set(key, { income: 0, expense: 0 });
-      const entry = dataMap.get(key)!;
-      
-      if (t.type === 'income') entry.income += t.amount / 100;
-      else if (t.type === 'expense') entry.expense += Math.abs(t.amount) / 100;
-    }
-    
-    return Array.from(dataMap.entries()).map(([date, data]) => ({ date, ...data }));
-  }, [filteredTransactions]);
-
-  // Spending Categories
-  const spendingCategories = useMemo(() => {
-    const catMap = new Map<string, { value: number; color: string; icon: any; name: string }>();
-    
-    for (const t of filteredTransactions) {
-      if (t.type !== 'expense' || !t.categoryId) continue;
-      
-      const category = categories.find(c => c.id === t.categoryId);
-      if (!category) continue;
-      
-      if (!catMap.has(category.id)) {
-        catMap.set(category.id, {
-          name: category.name,
-          value: 0,
-          color: category.color || "#A0AEC0",
-          icon: iconMap[category.icon] || Tag
-        });
-      }
-      catMap.get(category.id)!.value += Math.abs(t.amount) / 100;
-    }
-    
-    return Array.from(catMap.values()).sort((a, b) => b.value - a.value).slice(0, 6); // Top 6
-  }, [filteredTransactions, categories]);
-
-  const recentTransactions = [...filteredTransactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
   return (
     <>
-      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 sticky top-0">
+      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-20 sticky top-0">
         <div className="flex items-center gap-4">
-          <div className="md:hidden w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
-            <Wallet className="w-4 h-4 text-white" />
+          <div className="md:hidden">
+            <Image src="/brand/icon.svg" alt="FinSpace" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
           </div>
-          <h1 className="text-lg font-medium hidden sm:block">Overview</h1>
+          <h1 className="text-lg font-medium hidden sm:block">Dashboard</h1>
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-accent/30 text-sm cursor-pointer hover:bg-accent transition-colors ml-4">
             <Calendar size={14} className="text-muted-foreground" />
             <span>{now.toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
-            <ChevronDown size={14} className="text-muted-foreground" />
           </div>
         </div>
         
         <div className="flex items-center gap-3">
-          <div className="relative hidden md:block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="Search..." className="w-64 pl-9 rounded-full bg-accent/30 border-transparent focus-visible:ring-1 focus-visible:ring-primary/50" />
-          </div>
-          <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
-            <Bell size={18} />
-            <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary"></span>
-          </Button>
-          <Avatar className="h-8 w-8 md:hidden border border-border">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs">JD</AvatarFallback>
-          </Avatar>
+          {isEditing ? (
+            <>
+              <Button variant="ghost" onClick={() => setLayout(initialLayout || DEFAULT_LAYOUT)}>Reset</Button>
+              <Button onClick={saveLayout} disabled={isSaving} className="gap-2">
+                <Check size={16} /> {isSaving ? "Saving..." : "Save Layout"}
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" onClick={() => setIsEditing(true)} className="gap-2 bg-transparent">
+              <Edit2 size={16} /> Customize
+            </Button>
+          )}
+          <ProfileDropdown user={user} />
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-8">
-        
-        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end border-b border-border pb-8 mb-8 gap-8">
-          <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-            <h2 className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Total Balance</h2>
-            <div className="flex flex-wrap items-center gap-4 mb-2">
-              <h1 className="text-5xl md:text-6xl lg:text-7xl font-medium tracking-tighter font-numbers">
-                ${totalBalance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-              </h1>
+      <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-8 relative z-0">
+        {/* Background accent */}
+        <div className="absolute top-0 right-0 w-full max-w-2xl h-[600px] opacity-[0.03] dark:opacity-10 pointer-events-none -z-10 [mask-image:radial-gradient(ellipse_at_top_right,black_0%,transparent_70%)]">
+          <Image src="/images/dashboard/dashboard-accent.jpg" alt="" fill className="object-cover object-right-top" priority />
+        </div>
+
+        {isEditing && (
+          <div className="mb-6 flex justify-between items-center bg-accent/50 p-4 rounded-xl border border-border border-dashed">
+            <div>
+              <h2 className="font-medium text-sm">Edit Mode Active</h2>
+              <p className="text-xs text-muted-foreground">Drag to reorder, configure settings, or add new widgets.</p>
             </div>
-          </motion.div>
-          
-          <motion.div 
-            initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
-            className="flex w-full xl:w-auto gap-6 md:gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar"
-          >
-             <div className="min-w-[100px]">
-               <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Income</p>
-               <p className="text-2xl md:text-3xl font-medium font-numbers">${totalIncome.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
-             </div>
-             <div className="w-px bg-border shrink-0"></div>
-             <div className="min-w-[100px]">
-               <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Expenses</p>
-               <p className="text-2xl md:text-3xl font-medium font-numbers">${totalExpense.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
-             </div>
-             <div className="w-px bg-border shrink-0"></div>
-             <div className="min-w-[100px]">
-               <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Savings Rate</p>
-               <p className="text-2xl md:text-3xl font-medium font-numbers text-primary">{savingsRate.toFixed(1)}%</p>
-             </div>
-          </motion.div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
-          
-          <div className="lg:col-span-8 flex flex-col gap-10">
-            <motion.section initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.2 }} className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Cash Flow</h3>
-                <div className="flex bg-accent/50 p-1 rounded-lg border border-border">
-                  {["7D", "1M", "3M", "6M", "1Y", "ALL"].map((tab) => (
-                    <button
-                      key={tab}
-                      onClick={() => setActiveTab(tab)}
-                      className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
-                        activeTab === tab ? "bg-background text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              
-              <div className="h-[320px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={cashFlowData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#2563FF" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#2563FF" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `$${val}`} />
-                    <RechartsTooltip 
-                      contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
-                      itemStyle={{ color: 'var(--foreground)' }}
-                      cursor={{ stroke: '#2563FF', strokeWidth: 1, strokeDasharray: '4 4' }}
-                    />
-                    <Area type="monotone" dataKey="income" stroke="var(--primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorIncome)" />
-                    <Area type="monotone" dataKey="expense" stroke="var(--muted-foreground)" strokeWidth={2} fillOpacity={0} strokeDasharray="4 4" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </motion.section>
-
-            <motion.section initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.3 }} className="space-y-6">
-              <div className="flex items-center justify-between border-b border-border pb-4">
-                <h3 className="text-lg font-medium">Recent Transactions</h3>
-              </div>
-              
-              <div className="w-full overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-transparent">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Merchant</th>
-                      <th className="px-4 py-3 font-medium hidden sm:table-cell">Category</th>
-                      <th className="px-4 py-3 font-medium hidden md:table-cell">Date</th>
-                      <th className="px-4 py-3 font-medium text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <AnimatePresence>
-                      {recentTransactions.map((tx, i) => {
-                        const category = categories.find(c => c.id === tx.categoryId);
-                        const isIncome = tx.type === 'income';
-                        return (
-                          <motion.tr 
-                            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 + (i * 0.05) }}
-                            key={tx.id} 
-                            className="border-b border-border/50 hover:bg-accent/30 transition-colors group cursor-pointer"
-                          >
-                            <td className="px-4 py-4 font-medium flex items-center gap-3">
-                              <div className="w-8 h-8 rounded bg-accent flex items-center justify-center text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary group-hover:scale-110 transition-all duration-300">
-                                {isIncome ? <TrendingUp size={14} /> : <Coffee size={14} />}
-                              </div>
-                              {tx.merchant}
-                            </td>
-                            <td className="px-4 py-4 text-muted-foreground hidden sm:table-cell">{category?.name || 'Uncategorized'}</td>
-                            <td className="px-4 py-4 text-muted-foreground hidden md:table-cell">{new Date(tx.date).toLocaleDateString()}</td>
-                            <td className={`px-4 py-4 text-right font-medium font-numbers ${isIncome ? 'text-emerald-500' : ''}`}>
-                              {isIncome ? '+' : '-'}${Math.abs(tx.amount / 100).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                            </td>
-                          </motion.tr>
-                        );
-                      })}
-                    </AnimatePresence>
-                  </tbody>
-                </table>
-              </div>
-            </motion.section>
+            <Button size="sm" onClick={() => setIsWidgetLibraryOpen(true)} className="gap-2">
+              <Plus size={16} /> Add Widget
+            </Button>
           </div>
+        )}
 
-          <div className="lg:col-span-4 flex flex-col gap-10">
-            <motion.section initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6, delay: 0.3 }} className="bg-card border border-border rounded-2xl p-6">
-              <h3 className="text-lg font-medium mb-6">Spending by Category</h3>
-              
-              {spendingCategories.length > 0 ? (
-                <>
-                  <div className="relative mb-6">
-                    <div className="h-[200px] w-[200px] mx-auto">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RechartsPie data={spendingCategories} cx="50%" cy="50%" innerRadius={70} outerRadius={90} dataKey="value">
-                          {spendingCategories.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </RechartsPie>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                      <p className="text-xs text-muted-foreground uppercase tracking-widest">Total Spent</p>
-                      <p className="text-2xl font-medium font-numbers">${totalExpense.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {spendingCategories.map((cat, i) => (
-                      <div key={i} className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color }}></div>
-                          <span className="text-sm font-medium">{cat.name}</span>
-                        </div>
-                        <span className="text-sm font-numbers">${cat.value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="text-center text-muted-foreground py-10">No expenses in this period.</div>
-              )}
-            </motion.section>
-          </div>
-        </div>
+        <DndContext id="dashboard-dnd" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={layout.widgets.map(w => w.id)} strategy={rectSortingStrategy}>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 auto-rows-auto">
+              {layout.widgets.map((widget) => (
+                <WidgetWrapper 
+                  key={widget.id} 
+                  widget={widget} 
+                  isEditing={isEditing}
+                  onRemove={removeWidget}
+                  onDuplicate={duplicateWidget}
+                  onConfigure={setConfigWidget}
+                  onResize={handleResize}
+                >
+                  {renderWidget(widget)}
+                </WidgetWrapper>
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
       </div>
+
+      {/* Widget Library Dialog */}
+      <Dialog open={isWidgetLibraryOpen} onOpenChange={setIsWidgetLibraryOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Widget</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-3 mt-4 max-h-[60vh] overflow-y-auto">
+            {!layout.widgets.some(w => w.type === 'summary') && <WidgetOption title="Financial Summary" desc="Total balance, income, expenses" onClick={() => addWidget('summary', 'full', 'Financial Summary')} />}
+            {!layout.widgets.some(w => w.type === 'cash-flow') && <WidgetOption title="Cash Flow Area Chart" desc="Income vs Expenses over time" onClick={() => addWidget('cash-flow', 'large', 'Cash Flow')} />}
+            {!layout.widgets.some(w => w.type === 'bar-chart') && <WidgetOption title="Cash Flow Bar Chart" desc="Income vs Expenses by period" onClick={() => addWidget('bar-chart', 'large', 'Income vs Expenses')} />}
+            {!layout.widgets.some(w => w.type === 'recent-transactions') && <WidgetOption title="Recent Transactions" desc="List of latest transactions" onClick={() => addWidget('recent-transactions', 'medium', 'Recent Transactions')} />}
+            {!layout.widgets.some(w => w.type === 'category-spending') && <WidgetOption title="Category Spending" desc="Donut chart of spending" onClick={() => addWidget('category-spending', 'medium', 'Category Spending')} />}
+            {!layout.widgets.some(w => w.type === 'pie-chart') && <WidgetOption title="Expense Distribution (Pie)" desc="Pie chart of spending by category" onClick={() => addWidget('pie-chart', 'medium', 'Expense Distribution')} />}
+            {!layout.widgets.some(w => w.type === 'donut-chart') && <WidgetOption title="Expense Distribution (Donut)" desc="Donut chart of spending by category" onClick={() => addWidget('donut-chart', 'medium', 'Expense Distribution')} />}
+            {!layout.widgets.some(w => w.type === 'active-goals') && <WidgetOption title="Active Goals" desc="Progress of current savings goals" onClick={() => addWidget('active-goals', 'medium', 'Active Goals')} />}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Widget Config Dialog */}
+      <Dialog open={!!configWidget} onOpenChange={() => setConfigWidget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Configure Widget</DialogTitle>
+          </DialogHeader>
+          {configWidget && (
+            <div className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-muted-foreground">Widget Title</label>
+                <Input 
+                  value={configWidget.title} 
+                  onChange={(e) => setConfigWidget({...configWidget, title: e.target.value})} 
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-muted-foreground">Widget Size</label>
+                <Select value={configWidget.size} onValueChange={(val: any) => setConfigWidget({...configWidget, size: val})}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="small">Small</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="large">Large</SelectItem>
+                    <SelectItem value="full">Full Width</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {(configWidget.type === 'cash-flow' || configWidget.type === 'category-spending') && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-muted-foreground">Date Range (Cosmetic for demo)</label>
+                  <Select 
+                    value={configWidget.settings?.dateRange || '1M'} 
+                    onValueChange={(val: any) => setConfigWidget({
+                      ...configWidget, 
+                      settings: { ...configWidget.settings, dateRange: val }
+                    })}
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="7D">Last 7 Days</SelectItem>
+                      <SelectItem value="1M">Last Month</SelectItem>
+                      <SelectItem value="3M">Last 3 Months</SelectItem>
+                      <SelectItem value="ALL">All Time</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <Button className="w-full mt-4" onClick={() => updateWidgetConfig(configWidget.id, configWidget)}>
+                Save Settings
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
+  );
+}
+
+function WidgetOption({ title, desc, onClick }: { title: string, desc: string, onClick: () => void }) {
+  return (
+    <div 
+      className="flex items-center justify-between p-3 border border-border rounded-lg hover:border-primary/50 hover:bg-accent/30 cursor-pointer transition-colors"
+      onClick={onClick}
+    >
+      <div>
+        <h4 className="text-sm font-medium">{title}</h4>
+        <p className="text-xs text-muted-foreground">{desc}</p>
+      </div>
+      <Plus size={16} className="text-muted-foreground" />
+    </div>
   );
 }

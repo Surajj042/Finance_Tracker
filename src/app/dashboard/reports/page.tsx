@@ -4,9 +4,12 @@ import { db } from '@/db'
 import { accounts, categories, transactions } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
 
+import { connection } from 'next/server'
+
 export const instant = false;
 
 export default async function ReportsPage() {
+  await connection()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null;
@@ -142,5 +145,6 @@ export default async function ReportsPage() {
     categoryRankings={categoryRankings}
     insights={insights.slice(0, 3)}
     keyMetrics={keyMetrics}
+    user={user}
   />
 }

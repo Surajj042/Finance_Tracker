@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
+import { useSearchParams, useRouter } from "next/navigation";
 import { saveTransaction, deleteTransaction, createTransfer } from "../actions";
 import { saveRecurringTransaction, deleteRecurringTransaction } from "../import-actions";
 import { 
@@ -12,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,18 +28,32 @@ export default function TransactionsClient({
   initialTransactions,
   accounts,
   categories,
-  recurringTransactions = []
+  recurringTransactions = [],
+  user
 }: { 
-  initialTransactions: any[],
-  accounts: any[],
-  categories: any[],
-  recurringTransactions?: any[]
+  initialTransactions: any[];
+  accounts: any[];
+  categories: any[];
+  recurringTransactions?: any[];
+  user?: any
 }) {
   const [activeTab, setActiveTab] = useState("history");
   
   // Transaction State
   const [selectedTx, setSelectedTx] = useState<any | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const defaultDateTime = useMemo(() => new Date().toISOString().slice(0, 16), []);
+  const defaultDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  useEffect(() => {
+    if (searchParams.get("add") === "true") {
+      setIsAddOpen(true);
+      router.replace("/dashboard/transactions", { scroll: false });
+    }
+  }, [searchParams, router]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [txType, setTxType] = useState<string>("expense");
 
@@ -122,8 +138,8 @@ export default function TransactionsClient({
     <>
         <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
-            <div className="md:hidden w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
-              <Wallet className="w-4 h-4 text-white" />
+            <div className="md:hidden">
+              <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
             </div>
             <h1 className="text-lg font-medium hidden sm:block">Transactions</h1>
           </div>
@@ -133,9 +149,7 @@ export default function TransactionsClient({
               <Bell size={18} />
               <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary"></span>
             </Button>
-            <Avatar className="h-8 w-8 border border-border">
-              <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">JD</AvatarFallback>
-            </Avatar>
+            <ProfileDropdown user={user} />
           </div>
         </header>
 
@@ -238,11 +252,13 @@ export default function TransactionsClient({
                           <label className="text-xs text-muted-foreground uppercase tracking-wider">Account</label>
                           <Select value={accountFilter} onValueChange={(val) => setAccountFilter(val || "all")}>
                             <SelectTrigger className="bg-background border-border text-sm h-9">
-                              <SelectValue placeholder="All Accounts" />
+                              <SelectValue placeholder="All Accounts">
+                                {(val: any) => val === 'all' || !val ? 'All Accounts' : accounts.find(a => a.id === val)?.name || val}
+                              </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">All Accounts</SelectItem>
-                              {accounts.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                              <SelectItem value="all" label="All Accounts">All Accounts</SelectItem>
+                              {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
                             </SelectContent>
                           </Select>
                         </div>
@@ -250,11 +266,13 @@ export default function TransactionsClient({
                           <label className="text-xs text-muted-foreground uppercase tracking-wider">Category</label>
                           <Select value={categoryFilter} onValueChange={(val) => setCategoryFilter(val || "all")}>
                             <SelectTrigger className="bg-background border-border text-sm h-9">
-                              <SelectValue placeholder="All Categories" />
+                              <SelectValue placeholder="All Categories">
+                                {(val: any) => val === 'all' || !val ? 'All Categories' : categories.find(c => c.id === val)?.name || val}
+                              </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">All Categories</SelectItem>
-                              {categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                              <SelectItem value="all" label="All Categories">All Categories</SelectItem>
+                              {categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}
                             </SelectContent>
                           </Select>
                         </div>
@@ -262,13 +280,15 @@ export default function TransactionsClient({
                           <label className="text-xs text-muted-foreground uppercase tracking-wider">Type</label>
                           <Select value={typeFilter} onValueChange={(val) => setTypeFilter(val || "all")}>
                             <SelectTrigger className="bg-background border-border text-sm h-9">
-                              <SelectValue placeholder="All Types" />
+                              <SelectValue placeholder="All Types">
+                                {(val: any) => val === 'all' || !val ? 'All Types' : val === 'expense' ? 'Expenses' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfers' : val}
+                              </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="all">All Types</SelectItem>
-                              <SelectItem value="expense">Expenses</SelectItem>
-                              <SelectItem value="income">Income</SelectItem>
-                              <SelectItem value="transfer">Transfers</SelectItem>
+                              <SelectItem value="all" label="All Types">All Types</SelectItem>
+                              <SelectItem value="expense" label="Expenses">Expenses</SelectItem>
+                              <SelectItem value="income" label="Income">Income</SelectItem>
+                              <SelectItem value="transfer" label="Transfers">Transfers</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -331,7 +351,7 @@ export default function TransactionsClient({
                               <p>{tx.date}</p>
                               <p className="text-xs opacity-70 mt-0.5">{tx.time}</p>
                             </td>
-                            <td className={`px-6 py-4 text-right font-medium font-numbers text-base ${tx.isIncome ? 'text-emerald-500' : 'text-foreground'}`}>
+                            <td className={`px-6 py-4 text-right font-medium font-numbers text-base ${tx.isIncome ? 'text-emerald-500' : 'text-rose-500'}`}>
                               {tx.isIncome ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
                             </td>
                           </motion.tr>
@@ -340,7 +360,10 @@ export default function TransactionsClient({
                     </tbody>
                   </table>
                   {filteredTransactions.length === 0 && (
-                    <div className="p-8 text-center text-muted-foreground">No transactions found.</div>
+                    <div className="p-12 flex flex-col items-center justify-center text-center text-muted-foreground">
+                      <Image src={searchQuery ? "/illustrations/empty-search.svg" : "/illustrations/empty-transactions.svg"} alt="No transactions" width={160} height={160} className="mb-4 opacity-80" />
+                      <p>{searchQuery ? "No results found for your search." : "No transactions found."}</p>
+                    </div>
                   )}
                 </div>
               </div>
@@ -370,7 +393,7 @@ export default function TransactionsClient({
                           <p className="text-sm text-muted-foreground truncate">{tx.category} • {tx.date}</p>
                         </div>
                       </div>
-                      <div className={`text-right font-medium font-numbers pl-4 shrink-0 ${tx.isIncome ? 'text-emerald-500' : 'text-foreground'}`}>
+                      <div className={`text-right font-medium font-numbers pl-4 shrink-0 ${tx.isIncome ? 'text-emerald-500' : 'text-rose-500'}`}>
                         {tx.isIncome ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
                       </div>
                     </motion.div>
@@ -431,7 +454,7 @@ export default function TransactionsClient({
               </SheetHeader>
             </div>
             
-            <form action={async (formData) => {
+            <form key={selectedTx?.id || "new"} action={async (formData) => {
               if (txType === 'transfer') {
                 await createTransfer(formData);
               } else {
@@ -446,12 +469,14 @@ export default function TransactionsClient({
                   <label className="text-sm font-medium">Type</label>
                   <Select name="type" value={txType} onValueChange={(val) => setTxType(val as string)}>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select type" />
+                      <SelectValue placeholder="Select type">
+                        {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfer' : 'Select type'}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="expense">Expense</SelectItem>
-                      <SelectItem value="income">Income</SelectItem>
-                      <SelectItem value="transfer">Transfer</SelectItem>
+                      <SelectItem value="expense" label="Expense">Expense</SelectItem>
+                      <SelectItem value="income" label="Income">Income</SelectItem>
+                      <SelectItem value="transfer" label="Transfer">Transfer</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -466,23 +491,23 @@ export default function TransactionsClient({
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Date</label>
-                  <Input name="date" type="datetime-local" defaultValue={selectedTx?.dateStr?.slice(0,16) || new Date().toISOString().slice(0, 16)} required />
+                  <Input name="date" type="datetime-local" defaultValue={selectedTx?.dateStr?.slice(0,16) || defaultDateTime} required className="pl-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-3" onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} />
                 </div>
                 
                 {txType === 'transfer' ? (
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <label className="text-sm font-medium">From</label>
-                      <Select name="fromAccountId" required>
-                        <SelectTrigger><SelectValue placeholder="Account" /></SelectTrigger>
-                        <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                      <Select name="sourceAccountId" required>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                        <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-medium">To</label>
-                      <Select name="toAccountId" required>
-                        <SelectTrigger><SelectValue placeholder="Account" /></SelectTrigger>
-                        <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                      <Select name="destinationAccountId" required>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                        <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                   </div>
@@ -497,16 +522,16 @@ export default function TransactionsClient({
                       <div className="space-y-2">
                         <label className="text-sm font-medium">Account</label>
                         <Select name="accountId" defaultValue={selectedTx?.accountId || accounts[0]?.id} required>
-                          <SelectTrigger><SelectValue placeholder="Account" /></SelectTrigger>
-                          <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                          <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                          <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                         </Select>
                       </div>
                       
                       <div className="space-y-2">
                         <label className="text-sm font-medium">Category</label>
                         <Select name="categoryId" defaultValue={selectedTx?.categoryId || categories[0]?.id} required>
-                          <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
-                          <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                          <SelectTrigger className="w-full"><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
+                          <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
                         </Select>
                       </div>
                     </div>
@@ -557,7 +582,7 @@ export default function TransactionsClient({
               </SheetHeader>
             </div>
             
-            <form action={async (formData) => {
+            <form key={selectedRecur?.id || "new"} action={async (formData) => {
               const data = {
                 id: selectedRecur?.id,
                 type: recurType,
@@ -581,11 +606,13 @@ export default function TransactionsClient({
                   <label className="text-sm font-medium">Type</label>
                   <Select name="type" value={recurType} onValueChange={(val) => setRecurType(val as string)}>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select type" />
+                      <SelectValue placeholder="Select type">
+                        {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : 'Select type'}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="expense">Expense</SelectItem>
-                      <SelectItem value="income">Income</SelectItem>
+                      <SelectItem value="expense" label="Expense">Expense</SelectItem>
+                      <SelectItem value="income" label="Income">Income</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -607,16 +634,16 @@ export default function TransactionsClient({
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Account</label>
                     <Select name="accountId" defaultValue={selectedRecur?.accountId || accounts[0]?.id} required>
-                      <SelectTrigger><SelectValue placeholder="Account" /></SelectTrigger>
-                      <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+                      <SelectTrigger><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                      <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Category</label>
                     <Select name="categoryId" defaultValue={selectedRecur?.categoryId || categories[0]?.id} required>
-                      <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
-                      <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                      <SelectTrigger><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
+                      <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                 </div>
@@ -625,22 +652,22 @@ export default function TransactionsClient({
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Frequency</label>
                     <Select name="frequency" defaultValue={selectedRecur?.frequency || 'monthly'} required>
-                      <SelectTrigger><SelectValue placeholder="Freq" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="Freq">{(val: any) => val === 'daily' ? 'Daily' : val === 'weekly' ? 'Weekly' : val === 'monthly' ? 'Monthly' : val === 'yearly' ? 'Yearly' : 'Freq'}</SelectValue></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="daily">Daily</SelectItem>
-                        <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="monthly">Monthly</SelectItem>
-                        <SelectItem value="yearly">Yearly</SelectItem>
+                        <SelectItem value="daily" label="Daily">Daily</SelectItem>
+                        <SelectItem value="weekly" label="Weekly">Weekly</SelectItem>
+                        <SelectItem value="monthly" label="Monthly">Monthly</SelectItem>
+                        <SelectItem value="yearly" label="Yearly">Yearly</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Status</label>
                     <Select name="status" defaultValue={selectedRecur?.status || 'active'} required>
-                      <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="Status">{(val: any) => val === 'active' ? 'Active' : val === 'paused' ? 'Paused' : 'Status'}</SelectValue></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="paused">Paused</SelectItem>
+                        <SelectItem value="active" label="Active">Active</SelectItem>
+                        <SelectItem value="paused" label="Paused">Paused</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -648,17 +675,17 @@ export default function TransactionsClient({
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">First / Next Scheduled Date</label>
-                  <Input name="nextDate" type="date" defaultValue={selectedRecur?.nextDate?.slice(0,10) || new Date().toISOString().slice(0, 10)} required />
+                  <Input name="nextDate" type="date" defaultValue={selectedRecur?.nextDate?.slice(0,10) || defaultDate} required className="pl-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-3" onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Start Date</label>
-                    <Input name="startDate" type="date" defaultValue={selectedRecur?.startDate?.slice(0,10) || new Date().toISOString().slice(0, 10)} required />
+                    <Input name="startDate" type="date" defaultValue={selectedRecur?.startDate?.slice(0,10) || defaultDate} required className="pl-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-3" onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} />
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-medium">End Date (Opt)</label>
-                    <Input name="endDate" type="date" defaultValue={selectedRecur?.endDate?.slice(0,10) || ""} />
+                    <Input name="endDate" type="date" defaultValue={selectedRecur?.endDate?.slice(0,10) || ""} className="pl-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-3" onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} />
                   </div>
                 </div>
                 

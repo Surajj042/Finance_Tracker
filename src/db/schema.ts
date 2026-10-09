@@ -63,7 +63,9 @@ export const budgets = pgTable("budgets", {
 export const savingsGoals = pgTable("savings_goals", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  categoryId: uuid("category_id").references(() => categories.id, { onDelete: 'set null' }),
   name: text("name").notNull(),
+  description: text("description"),
   targetAmount: integer("target_amount").notNull(), // minor units
   currentAmount: integer("current_amount").default(0).notNull(), // minor units
   deadline: timestamp("deadline"),
@@ -99,6 +101,14 @@ export const recurringExecutions = pgTable("recurring_executions", {
   scheduledFor: timestamp("scheduled_for").notNull(),
 });
 
+export const dashboardLayouts = pgTable("dashboard_layouts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }).unique(),
+  layout: text("layout").notNull(), // JSON stringified array of widgets
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 import { relations } from 'drizzle-orm'
 
 export const transactionsRelations = relations(transactions, ({ one }) => ({
@@ -131,7 +141,8 @@ export const categoriesRelations = relations(categories, ({ one, many }) => ({
     references: [profiles.id]
   }),
   transactions: many(transactions),
-  recurringTransactions: many(recurringTransactions)
+  recurringTransactions: many(recurringTransactions),
+  savingsGoals: many(savingsGoals)
 }))
 
 export const recurringTransactionsRelations = relations(recurringTransactions, ({ one }) => ({
@@ -146,6 +157,17 @@ export const recurringTransactionsRelations = relations(recurringTransactions, (
   user: one(profiles, {
     fields: [recurringTransactions.userId],
     references: [profiles.id]
+  })
+}))
+
+export const savingsGoalsRelations = relations(savingsGoals, ({ one }) => ({
+  user: one(profiles, {
+    fields: [savingsGoals.userId],
+    references: [profiles.id]
+  }),
+  category: one(categories, {
+    fields: [savingsGoals.categoryId],
+    references: [categories.id]
   })
 }))
 

@@ -9,8 +9,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Finance Tracker - Premium Dashboard",
+  title: "FinSpace - Premium Dashboard",
   description: "A premium, sophisticated personal finance tracker",
+  icons: {
+    icon: '/brand/favicon.svg',
+  }
 };
 
 import { ThemeProvider } from "@/components/theme-provider";

@@ -4,9 +4,12 @@ import { db } from '@/db'
 import { budgets, savingsGoals, categories, transactions } from '@/db/schema'
 import { eq, and, gte, lte } from 'drizzle-orm'
 
+import { connection } from 'next/server'
+
 export const instant = false;
 
 export default async function PlanningPage() {
+  await connection()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null;
@@ -41,5 +44,5 @@ export default async function PlanningPage() {
     spent: spentByCategory[b.categoryId] || 0
   }));
 
-  return <PlanningClient budgets={budgetsWithSpent} goals={userGoals} categories={userCategories} />
+  return <PlanningClient budgets={budgetsWithSpent} goals={userGoals} categories={userCategories} user={user} />
 }

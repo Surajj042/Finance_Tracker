@@ -1,46 +1,95 @@
-import { login, signup } from './actions'
+import { login } from './actions'
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Wallet } from "lucide-react"
+import { Wallet, CheckCircle2 } from "lucide-react"
+import Link from 'next/link'
+import Image from 'next/image'
+import { SocialAuth } from '@/components/auth/social-auth'
+import { connection } from 'next/server'
+import { AuthForm } from '@/components/auth/auth-form'
 
 export const instant = false;
 
 export default async function LoginPage(props: {
   searchParams: Promise<{ error?: string }>
 }) {
+  await connection()
   const searchParams = await props.searchParams;
+  
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-8 bg-card p-8 border border-border rounded-2xl shadow-sm">
-        <div className="flex flex-col items-center space-y-2">
-          <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)] mb-4">
-            <Wallet className="w-6 h-6 text-white" />
+    <div className="flex min-h-screen bg-background">
+      {/* Left side - Form */}
+      <div className="flex w-full flex-col justify-center px-4 py-12 sm:px-6 lg:flex-none lg:w-1/2 lg:px-20 xl:px-24">
+        <div className="mx-auto w-full max-w-sm lg:w-[400px]">
+          <div className="flex flex-col mb-8">
+            <Link href="/" className="flex items-center gap-2 mb-10 w-fit">
+              <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+              <span className="text-xl font-bold tracking-tight">FinSpace</span>
+            </Link>
+            
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+              Welcome back
+            </h1>
+            <p className="text-sm text-muted-foreground mt-2">
+              Sign in to continue managing your finances.
+            </p>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Welcome to FinSpace</h1>
-          <p className="text-sm text-muted-foreground">Enter your email to sign in or create an account</p>
+
+          <div className="mt-8">
+            <SocialAuth />
+
+            <div className="relative mt-8">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <div className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-background px-4 text-sm text-muted-foreground">
+                  Or continue with email
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-8">
+              <AuthForm action={login} mode="login" error={searchParams?.error} />
+            </div>
+
+            <p className="mt-10 text-center text-sm text-muted-foreground">
+              Don't have an account?{' '}
+              <Link href="/signup" className="font-semibold text-primary hover:text-primary/80 transition-colors">
+                Create account
+              </Link>
+            </p>
+          </div>
         </div>
+      </div>
 
-        <form action={login} className="space-y-4 flex flex-col">
-          <div className="space-y-2">
-            <Input id="email" name="email" type="email" placeholder="Email" required />
+      {/* Right side - Visual */}
+      <div className="hidden lg:block relative w-1/2 bg-zinc-950 overflow-hidden">
+        <Image src="/images/auth/auth-hero.jpg" alt="Finance Control" fill className="object-cover opacity-60" priority />
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-transparent opacity-50" />
+        <div className="absolute inset-0 flex items-center justify-center p-12">
+          <div className="max-w-md space-y-6 text-white relative z-10 mt-auto pb-12">
+            <h2 className="text-4xl font-medium leading-tight">Master your money with clarity.</h2>
+            <p className="text-zinc-400 text-lg leading-relaxed">
+              Experience the next generation of financial tracking. See the big picture and the smallest details in one unified workspace.
+            </p>
+            <ul className="space-y-4 pt-4">
+              {[
+                "Sync all your accounts seamlessly",
+                "Advanced budgeting tools",
+                "Real-time expense categorization"
+              ].map((feature, i) => (
+                <li key={i} className="flex items-center gap-3 text-zinc-300">
+                  <CheckCircle2 className="w-5 h-5 text-primary" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="space-y-2">
-            <Input id="password" name="password" type="password" placeholder="Password" required />
-          </div>
-          
-          {searchParams?.error && (
-            <div className="text-sm text-rose-500 font-medium">{searchParams.error}</div>
-          )}
-
-          <div className="flex flex-col gap-3 pt-4">
-            <button type="submit" formAction={login} className={buttonVariants({ variant: "default", className: "w-full shadow-md bg-primary text-primary-foreground" })}>
-              Sign In
-            </button>
-            <button type="submit" formAction={signup} className={buttonVariants({ variant: "outline", className: "w-full border-border" })}>
-              Sign Up
-            </button>
-          </div>
-        </form>
+          {/* Abstract background shapes */}
+          <div className="absolute right-0 top-0 w-[800px] h-[800px] bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
+          <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4" />
+        </div>
       </div>
     </div>
   )

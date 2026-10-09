@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { motion, useScroll, useTransform, useSpring, useInView } from "framer-motion";
 import { 
   ArrowRight, Shield, PieChart, Activity, Lock, Wallet, 
@@ -68,9 +69,7 @@ export default function LandingPage() {
       <nav className="fixed top-0 left-0 right-0 z-40 border-b border-white/5 bg-background/50 backdrop-blur-md">
         <div className="container mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
-              <Wallet className="w-4 h-4 text-white" />
-            </div>
+            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
             <span className="font-semibold text-lg tracking-tight">FinSpace</span>
           </div>
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
@@ -430,9 +429,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 mb-16">
             <div className="col-span-2 lg:col-span-2">
               <div className="flex items-center gap-2 mb-6">
-                <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
-                  <Wallet className="w-3 h-3 text-white" />
-                </div>
+                <Image src="/brand/icon.svg" alt="FinSpace Logo" width={24} height={24} className="rounded-full" />
                 <span className="font-semibold tracking-tight">FinSpace</span>
               </div>
               <p className="text-muted-foreground text-sm max-w-xs leading-relaxed">

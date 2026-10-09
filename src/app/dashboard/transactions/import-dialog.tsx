@@ -7,7 +7,7 @@ import { Upload, AlertCircle, CheckCircle2, FileText, ChevronRight } from "lucid
 import { importTransactions } from "../import-actions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export function ImportDialog({ open, onOpenChange, accounts, categories }: { open: boolean, onOpenChange: (open: boolean) => void, accounts: any[], categories: any[] }) {
+export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, onOpenChange: (open: boolean) => void, accounts: any[], categories?: any[] }) {
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const [csvData, setCsvData] = useState<string[][]>([]);
@@ -75,8 +75,8 @@ export function ImportDialog({ open, onOpenChange, accounts, categories }: { ope
       const res = await importTransactions(records);
       setImportResult(res);
       setStep(3);
-    } catch (err: any) {
-      setImportResult({ success: false, error: err.message });
+    } catch (err: unknown) {
+      setImportResult({ success: false, error: err instanceof Error ? err.message : "Unknown error" });
       setStep(3);
     } finally {
       setIsUploading(false);

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 import { saveAccount, archiveAccount } from "../actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
@@ -11,7 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -22,11 +23,13 @@ const iconMap: Record<string, React.ElementType> = {
 export default function AccountsClient({ 
   initialAccounts,
   totalAssets,
-  totalLiabilities
+  totalLiabilities,
+  user
 }: { 
   initialAccounts: Record<string, any>[],
   totalAssets: number,
-  totalLiabilities: number
+  totalLiabilities: number,
+  user?: any
 }) {
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -48,8 +51,8 @@ export default function AccountsClient({
     <>
         <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
-            <div className="md:hidden w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
-              <Wallet className="w-4 h-4 text-white" />
+            <div className="md:hidden">
+              <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
             </div>
             <h1 className="text-lg font-medium hidden sm:block">Accounts</h1>
           </div>
@@ -58,9 +61,7 @@ export default function AccountsClient({
             <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
               <Bell size={18} />
             </Button>
-            <Avatar className="h-8 w-8 border border-border">
-              <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">JD</AvatarFallback>
-            </Avatar>
+            <ProfileDropdown user={user} />
           </div>
         </header>
 
@@ -160,7 +161,7 @@ export default function AccountsClient({
               </SheetHeader>
             </div>
             
-            <form action={async (formData) => {
+            <form key={selectedAccount?.id || "new"} action={async (formData) => {
               if (selectedAccount) formData.append('id', selectedAccount.id as string);
               await saveAccount(formData);
               handleClose();

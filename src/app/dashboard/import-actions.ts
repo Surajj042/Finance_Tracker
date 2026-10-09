@@ -4,9 +4,10 @@ import { db } from "@/db";
 import { transactions, recurringTransactions } from "@/db/schema";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
+import { toMinorUnits } from "@/lib/financial";
 
-export async function importTransactions(records: any[]) {
+export async function importTransactions(records: Array<{ accountId: string; categoryId?: string; amount: string; type: string; merchant?: string; date: string; notes?: string }>) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -19,7 +20,7 @@ export async function importTransactions(records: any[]) {
       userId: user.id,
       accountId: r.accountId,
       categoryId: r.categoryId,
-      amount: Math.round(parseFloat(r.amount) * 100),
+      amount: toMinorUnits(parseFloat(r.amount)),
       type: r.type,
       merchant: r.merchant || 'Imported Transaction',
       date: new Date(r.date),
@@ -34,9 +35,9 @@ export async function importTransactions(records: any[]) {
     }
 
     return { success: true, count: validRecords.length };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Import error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
 }
 
@@ -49,7 +50,7 @@ export async function saveRecurringTransaction(data: any) {
   }
 
   try {
-    const amountMinor = Math.round(parseFloat(data.amount) * 100);
+    const amountMinor = toMinorUnits(parseFloat(data.amount));
     
     if (data.id) {
       await db.update(recurringTransactions).set({
@@ -65,7 +66,7 @@ export async function saveRecurringTransaction(data: any) {
         notes: data.notes,
         status: data.status,
         updatedAt: new Date(),
-      }).where(eq(recurringTransactions.id, data.id));
+      }).where(and(eq(recurringTransactions.id, data.id), eq(recurringTransactions.userId, user.id)));
     } else {
       await db.insert(recurringTransactions).values({
         userId: user.id,
@@ -85,9 +86,9 @@ export async function saveRecurringTransaction(data: any) {
 
     revalidatePath("/dashboard/transactions");
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Save recurring error:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
 }
 
@@ -98,10 +99,10 @@ export async function deleteRecurringTransaction(id: string) {
   if (!user) return { success: false, error: "Unauthorized" };
 
   try {
-    await db.delete(recurringTransactions).where(eq(recurringTransactions.id, id));
+    await db.delete(recurringTransactions).where(and(eq(recurringTransactions.id, id), eq(recurringTransactions.userId, user.id)));
     revalidatePath("/dashboard/transactions");
     return { success: true };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error: unknown) {
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
 }

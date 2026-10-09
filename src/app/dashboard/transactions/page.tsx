@@ -4,9 +4,12 @@ import { eq, desc } from 'drizzle-orm'
 import { createClient } from '@/utils/supabase/server'
 import TransactionsClient from './transactions-client'
 
+import { connection } from 'next/server'
+
 export const instant = false;
 
 export default async function TransactionsPage() {
+  await connection()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -45,7 +48,7 @@ export default async function TransactionsPage() {
     amount: tx.amount / 100, // convert minor units back to dollars
     status: tx.status,
     notes: tx.notes || '',
-    isIncome: tx.type === 'income',
+    isIncome: tx.amount > 0,
     isTransfer: tx.type === 'transfer',
     tags: []
   }))
@@ -56,6 +59,7 @@ export default async function TransactionsPage() {
       accounts={dbAccounts}
       categories={dbCategories}
       recurringTransactions={dbRecurring}
+      user={user}
     />
   )
 }

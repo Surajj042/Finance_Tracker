@@ -5,9 +5,12 @@ import { createClient } from '@/utils/supabase/server'
 import AccountsClient from './accounts-client'
 import { Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone } from "lucide-react"
 
+import { connection } from 'next/server'
+
 export const instant = false;
 
 export default async function AccountsPage() {
+  await connection()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -53,6 +56,7 @@ export default async function AccountsPage() {
       initialAccounts={formattedAccounts}
       totalAssets={totalAssets}
       totalLiabilities={totalLiabilities}
+      user={user}
     />
   )
 }
