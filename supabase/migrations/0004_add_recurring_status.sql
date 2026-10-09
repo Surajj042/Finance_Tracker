@@ -1,0 +1,1 @@
+ALTER TABLE "recurring_transactions" ADD COLUMN "status" text DEFAULT 'active' NOT NULL;

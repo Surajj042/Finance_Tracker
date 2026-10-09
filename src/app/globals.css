@@ -1,26 +1,191 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-heading);
+  
+  /* Standard Shadcn UI Colors */
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Charts */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* LIGHT MODE (Editorial Fintech) */
+  --background: #F6F7F9;
+  --foreground: #111318;
+  
+  --card: #FFFFFF;
+  --card-foreground: #111318;
+  
+  --popover: #FFFFFF;
+  --popover-foreground: #111318;
+  
+  --primary: #1D4ED8;
+  --primary-foreground: #FFFFFF;
+  
+  --secondary: #EEF1F5;
+  --secondary-foreground: #111318;
+  
+  --muted: #EEF1F5;
+  --muted-foreground: #8A919D;
+  
+  --accent: #EEF1F5;
+  --accent-foreground: #111318;
+  
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  
+  --border: #DDE2E8;
+  --input: #EEF1F5;
+  --ring: rgba(29, 78, 216, 0.4);
+  
+  --chart-1: #1D4ED8;
+  --chart-2: #38BDF8;
+  --chart-3: #818CF8;
+  --chart-4: #34D399;
+  --chart-5: #F472B6;
+  
+  --radius: 0.5rem;
+}
+
+.dark {
+  /* DARK MODE (Cinematic Technical) */
+  --background: #050608;
+  --foreground: #F5F7FA;
+  
+  --card: #0A0C10;
+  --card-foreground: #F5F7FA;
+  
+  --popover: #0A0C10;
+  --popover-foreground: #F5F7FA;
+  
+  --primary: #2563FF;
+  --primary-foreground: #FFFFFF;
+  
+  --secondary: #12141A;
+  --secondary-foreground: #F5F7FA;
+  
+  --muted: #12141A;
+  --muted-foreground: #8A92A3;
+  
+  --accent: #1A1D24;
+  --accent-foreground: #F5F7FA;
+  
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  
+  --border: #1D2430;
+  --input: #12141A;
+  --ring: rgba(37, 99, 255, 0.4);
+  
+  --chart-1: #2563FF;
+  --chart-2: #38BDF8;
+  --chart-3: #818CF8;
+  --chart-4: #34D399;
+  --chart-5: #F472B6;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 300ms;
+  }
+  body {
+    @apply bg-background text-foreground tracking-tight;
+  }
+  html {
+    @apply font-sans;
+  }
+
+  /* Custom Scrollbar for a premium feel */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-muted-foreground/30 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/50;
+  }
+
+  /* Typography tweaks */
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-medium tracking-tight text-foreground;
+  }
+  
+  /* Number styling */
+  .font-numbers {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessibility & Focus States */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-delay: -1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    background-attachment: initial !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
 }
