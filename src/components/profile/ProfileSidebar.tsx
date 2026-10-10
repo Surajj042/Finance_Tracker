@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 
 const profileNavItems = [
   { href: "/profile", label: "Profile Overview", icon: User },
-  { href: "/profile/personal-information", label: "Personal Information", icon: Settings },
   { href: "/profile/appearance", label: "Appearance", icon: Palette },
   { href: "/profile/dashboard-preferences", label: "Dashboard Preferences", icon: LayoutDashboard },
   { href: "/profile/financial-preferences", label: "Financial Preferences", icon: CreditCard },

@@ -29,9 +29,9 @@ export default async function ProfileOverviewPage() {
     where: eq(profiles.id, user.id)
   });
 
-  const displayName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
+  const displayName = dbProfile?.fullName || user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
   const email = user.email || '';
-  const avatarUrl = user.user_metadata?.avatar_url;
+  const avatarUrl = dbProfile?.avatarUrl || user.user_metadata?.avatar_url;
   const createdAt = dbProfile?.createdAt ? new Date(dbProfile.createdAt).toLocaleDateString('en-US', {
     year: 'numeric', month: 'long', day: 'numeric'
   }) : 'Unknown';
@@ -102,68 +102,106 @@ export default async function ProfileOverviewPage() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="border-border/50 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-lg">Profile Setup</CardTitle>
-            <CardDescription>Complete your profile for a better experience</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex justify-between items-center text-sm mb-2">
-              <span className="font-medium text-muted-foreground">Completion</span>
-              <span className="font-bold text-primary">{completionPercentage}%</span>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="border-border/50 shadow-sm md:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <div>
+              <CardTitle className="text-lg">Personal Information</CardTitle>
+              <CardDescription>Your contact and identity details.</CardDescription>
             </div>
-            <Progress value={completionPercentage} className="h-2" />
-            <ul className="space-y-2 mt-4 text-sm">
-              <li className={`flex items-center gap-2 ${user.email_confirmed_at ? 'text-primary' : 'text-muted-foreground'}`}>
-                <div className={`w-2 h-2 rounded-full ${user.email_confirmed_at ? 'bg-primary' : 'bg-muted'}`} />
-                Verify email address
-              </li>
-              <li className={`flex items-center gap-2 ${user.user_metadata?.full_name ? 'text-primary' : 'text-muted-foreground'}`}>
-                <div className={`w-2 h-2 rounded-full ${user.user_metadata?.full_name ? 'bg-primary' : 'bg-muted'}`} />
-                Add full name
-              </li>
-              <li className={`flex items-center gap-2 ${avatarUrl ? 'text-primary' : 'text-muted-foreground'}`}>
-                <div className={`w-2 h-2 rounded-full ${avatarUrl ? 'bg-primary' : 'bg-muted'}`} />
-                Upload profile picture
-              </li>
-              <li className={`flex items-center gap-2 ${dbProfile?.currency ? 'text-primary' : 'text-muted-foreground'}`}>
-                <div className={`w-2 h-2 rounded-full ${dbProfile?.currency ? 'bg-primary' : 'bg-muted'}`} />
-                Set financial preferences
-              </li>
-            </ul>
+            <Link href="/profile/personal-information" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              <Edit2 className="w-4 h-4" />
+            </Link>
+          </CardHeader>
+          <CardContent className="space-y-4 pt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <span className="text-sm text-muted-foreground">Full Name</span>
+                <p className="font-medium">{displayName}</p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-sm text-muted-foreground">Email Address</span>
+                <p className="font-medium">{email}</p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-sm text-muted-foreground">Phone Number</span>
+                <p className="font-medium">{dbProfile?.phone || 'Not provided'}</p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-sm text-muted-foreground">Location</span>
+                <p className="font-medium">{dbProfile?.country?.toUpperCase() || 'US'} • {dbProfile?.timezone || 'UTC'}</p>
+              </div>
+            </div>
+            {dbProfile?.bio && (
+              <div className="space-y-1 pt-2 border-t border-border/50">
+                <span className="text-sm text-muted-foreground">Bio</span>
+                <p className="text-sm">{dbProfile.bio}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card className="border-border/50 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-lg">Account Summary</CardTitle>
-            <CardDescription>Your current subscription and limits</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="p-4 bg-muted/50 rounded-lg border border-border/50 flex justify-between items-center">
-              <div>
-                <p className="font-semibold">Standard Plan</p>
-                <p className="text-xs text-muted-foreground">Free forever</p>
+        <div className="space-y-6 flex flex-col">
+          <Card className="border-border/50 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-lg">Account Summary</CardTitle>
+              <CardDescription>Your current subscription and limits</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="p-4 bg-muted/50 rounded-lg border border-border/50 flex justify-between items-center">
+                <div>
+                  <p className="font-semibold">Standard Plan</p>
+                  <p className="text-xs text-muted-foreground">Free forever</p>
+                </div>
+                <Badge variant="outline">Current</Badge>
               </div>
-              <Badge variant="outline">Current</Badge>
-            </div>
-            <div className="space-y-2 pt-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Login Provider</span>
-                <span className="font-medium capitalize">{user.app_metadata?.provider || 'Email'}</span>
+              <div className="space-y-2 pt-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Login Provider</span>
+                  <span className="font-medium capitalize">{user.app_metadata?.provider || 'Email'}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Default Currency</span>
+                  <span className="font-medium">{dbProfile?.currency || 'USD'}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Theme Preference</span>
+                  <span className="font-medium capitalize">{dbProfile?.themePreference || 'System'}</span>
+                </div>
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Default Currency</span>
-                <span className="font-medium">{dbProfile?.currency || 'USD'}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Theme Preference</span>
-                <span className="font-medium capitalize">{dbProfile?.themePreference || 'System'}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+
+          {completionPercentage < 100 && (
+            <Card className="border-border/50 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-lg">Profile Setup</CardTitle>
+                <CardDescription>Complete your profile</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex justify-between items-center text-sm mb-2">
+                  <span className="font-medium text-muted-foreground">Completion</span>
+                  <span className="font-bold text-primary">{completionPercentage}%</span>
+                </div>
+                <Progress value={completionPercentage} className="h-2" />
+                <ul className="space-y-2 mt-4 text-sm">
+                  <li className={`flex items-center gap-2 ${user.email_confirmed_at ? 'text-primary' : 'text-muted-foreground'}`}>
+                    <div className={`w-2 h-2 rounded-full ${user.email_confirmed_at ? 'bg-primary' : 'bg-muted'}`} />
+                    Verify email
+                  </li>
+                  <li className={`flex items-center gap-2 ${user.user_metadata?.full_name ? 'text-primary' : 'text-muted-foreground'}`}>
+                    <div className={`w-2 h-2 rounded-full ${user.user_metadata?.full_name ? 'bg-primary' : 'bg-muted'}`} />
+                    Add full name
+                  </li>
+                  <li className={`flex items-center gap-2 ${avatarUrl ? 'text-primary' : 'text-muted-foreground'}`}>
+                    <div className={`w-2 h-2 rounded-full ${avatarUrl ? 'bg-primary' : 'bg-muted'}`} />
+                    Upload picture
+                  </li>
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

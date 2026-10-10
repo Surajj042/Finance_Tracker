@@ -1,45 +1,107 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion, useScroll, useTransform, useSpring, useInView } from "framer-motion";
-import { 
-  ArrowRight, Shield, PieChart, Activity, Lock, Wallet, 
-  ArrowUpRight, CheckCircle2, TrendingUp, BarChart3, LineChart, ShieldCheck
-} from "lucide-react";
+import { motion, useScroll, useTransform, useInView, AnimatePresence } from "framer-motion";
+import { ArrowRight, ChevronDown, Check, Activity, BarChart, Shield, Lock, Target, ArrowDownRight, Menu, X, ArrowUpRight } from "lucide-react";
+import { Playfair_Display } from "next/font/google";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts";
 
-// Mock Data
-const cashFlowData = [
-  { name: "Jan", balance: 4200 },
-  { name: "Feb", balance: 5100 },
-  { name: "Mar", balance: 4800 },
-  { name: "Apr", balance: 6400 },
-  { name: "May", balance: 7200 },
-  { name: "Jun", balance: 9100 },
-];
+const playfair = Playfair_Display({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
-const spendingData = [
-  { category: "Housing", amount: 2400 },
-  { category: "Food", amount: 800 },
-  { category: "Transport", amount: 400 },
-  { category: "Lifestyle", amount: 600 },
-];
+const Navigation = () => {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  return (
+    <>
+      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-700 ease-in-out ${scrolled ? 'bg-background/80 backdrop-blur-md border-b border-white/5 py-4' : 'bg-transparent py-8'}`}>
+        <div className="container mx-auto px-6 md:px-12 flex items-center justify-between">
+          <div className="flex items-center gap-3 z-50">
+            <Link href="/" className={`flex items-center transition-colors duration-500 hover:opacity-80 ${scrolled || mobileMenuOpen ? 'text-foreground' : 'text-white'}`}>
+              <svg className="h-12 w-auto shrink-0" viewBox="0 0 600 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M60 30L90 60H68V90H52V60H30L60 30Z" fill="var(--color-primary, #5B8CFF)"/>
+                <rect x="30" y="30" width="15" height="15" fill="currentColor"/>
+                <text x="120" y="80" fontFamily="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" fontWeight="700" fontSize="48" fill="currentColor" letterSpacing="-1.5">FinSpace</text>
+              </svg>
+            </Link>
+          </div>
+
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-12">
+            <Link href="#experience" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>The Experience</Link>
+            <Link href="#features" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>Philosophy</Link>
+            <Link href="#security" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>Trust</Link>
+          </nav>
+
+          <div className="hidden md:flex items-center gap-8">
+            <Link href="/login" className={`link-underline text-sm transition-colors duration-300 ${scrolled ? 'text-foreground/80 hover:text-foreground' : 'text-white/80 hover:text-white'}`}>
+              Login
+            </Link>
+            <Link href="/signup">
+              <Button className={`rounded-xl px-6 py-5 hover-lift text-xs uppercase tracking-widest transition-all duration-500 ${scrolled ? 'bg-foreground text-background hover:bg-foreground/90' : 'bg-white text-black hover:bg-white/90'}`}>
+                Get started
+              </Button>
+            </Link>
+          </div>
+
+          {/* Mobile Menu Toggle */}
+          <button 
+            className={`md:hidden z-50 p-2 transition-colors ${scrolled || mobileMenuOpen ? 'text-foreground' : 'text-white'}`}
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Toggle Menu"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
+      </header>
+      
+      {/* Mobile Menu Overlay */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="fixed inset-0 z-40 bg-background flex flex-col pt-32 px-8"
+          >
+            <nav className="flex flex-col gap-10 text-3xl font-light">
+              <a href="#experience" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>The Experience</a>
+              <a href="#features" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>Philosophy</a>
+              <a href="#security" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>Trust</a>
+              <div className="h-px bg-border my-2" />
+              <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="text-xl link-underline self-start">Login</Link>
+              <Link href="/signup" onClick={() => setMobileMenuOpen(false)}>
+                <Button size="lg" className="w-full rounded-xl hover-lift text-sm uppercase tracking-widest mt-4 h-14">Get started</Button>
+              </Link>
+            </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+};
 
 const FadeIn = ({ children, delay = 0, className = "" }: { children: React.ReactNode, delay?: number, className?: string }) => {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-100px" });
+  const isInView = useInView(ref, { once: true, margin: "-10%" });
   
   return (
     <motion.div
       ref={ref}
       initial={{ opacity: 0, y: 30 }}
       animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
-      transition={{ duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 1.2, delay, ease: [0.16, 1, 0.3, 1] }}
       className={className}
     >
       {children}
@@ -48,436 +110,382 @@ const FadeIn = ({ children, delay = 0, className = "" }: { children: React.React
 };
 
 export default function LandingPage() {
-  const { scrollYProgress } = useScroll();
-  const smoothProgress = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 });
-  
   const heroRef = useRef(null);
-  const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-  const heroY = useTransform(heroScroll, [0, 1], [0, 150]);
-  const heroOpacity = useTransform(heroScroll, [0, 1], [1, 0]);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"]
+  });
+  
+  const y = useTransform(scrollYProgress, [0, 1], ["0%", "40%"]);
+  const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground overflow-hidden">
+    <main className="min-h-screen bg-background text-foreground selection:bg-primary/20">
+      <Navigation />
       
-      {/* Top Progress Bar */}
-      <motion.div 
-        className="fixed top-0 left-0 right-0 h-1 bg-primary z-50 origin-left"
-        style={{ scaleX: smoothProgress }}
-      />
+      {/* 4. Hero — Cinematic Lifestyle First */}
+      <section ref={heroRef} className="relative h-screen min-h-[850px] flex items-end pb-32 overflow-hidden bg-[#080A0F] hover-zoom-image-container">
+        <motion.div style={{ y, opacity }} className="absolute inset-0 z-0">
+          <Image 
+            src="/images/hero-cinematic.jpg" 
+            alt="Cinematic luxury penthouse overlooking city at blue hour" 
+            fill 
+            className="object-cover hover-zoom-image" 
+            priority
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080A0F] via-[#080A0F]/40 to-transparent opacity-90" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#080A0F]/80 via-transparent to-transparent opacity-60 pointer-events-none" />
+        </motion.div>
 
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-40 border-b border-white/5 bg-background/50 backdrop-blur-md">
-        <div className="container mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
-            <span className="font-semibold text-lg tracking-tight">FinSpace</span>
-          </div>
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">Features</a>
-            <a href="#security" className="hover:text-foreground transition-colors">Security</a>
-            <a href="#insights" className="hover:text-foreground transition-colors">Insights</a>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link href="/login">
-              <Button variant="ghost" className="hidden sm:flex text-muted-foreground hover:text-foreground">Log In</Button>
-            </Link>
-            <Link href="/login">
-              <Button className="shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] rounded-full px-6">
-                Get Started
-              </Button>
-            </Link>
+        <div className="container mx-auto px-6 md:px-12 relative z-10">
+          <div className="max-w-2xl">
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1.2, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <p className="text-white/60 uppercase tracking-[0.3em] text-xs font-semibold mb-8">Your money. Your next chapter.</p>
+            </motion.div>
+            
+            <motion.h1 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1.2, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className={`${playfair.className} text-5xl md:text-7xl text-white leading-[1.05] mb-8 font-normal tracking-tight`}
+            >
+              Build a life that<br />feels like yours.
+            </motion.h1>
+            
+            <motion.p 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1.2, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className="text-lg text-white/70 max-w-lg font-light leading-relaxed mb-12"
+            >
+              Bring your finances into focus, make intentional decisions, and turn your goals into progress you can see.
+            </motion.p>
+            
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 1.2, delay: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col sm:flex-row gap-6 items-center"
+            >
+              <Link href="/signup" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto h-14 px-10 rounded-xl hover-lift bg-white text-black hover:bg-white/90 text-sm uppercase tracking-widest font-medium">
+                  Get started
+                </Button>
+              </Link>
+              <Link href="#experience" className="w-full sm:w-auto">
+                <Button size="lg" variant="ghost" className="w-full sm:w-auto h-14 px-8 rounded-xl text-white hover:bg-white/10 hover:text-white text-sm tracking-wide font-light transition-all link-underline">
+                  Explore the experience
+                </Button>
+              </Link>
+            </motion.div>
           </div>
         </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section ref={heroRef} className="relative pt-32 pb-20 md:pt-48 md:pb-32 overflow-hidden">
-        {/* Abstract Background Glow */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
-        
-        <motion.div 
-          style={{ y: heroY, opacity: heroOpacity }}
-          className="container mx-auto px-6 relative z-10 flex flex-col items-center text-center"
-        >
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-          >
-            <Badge variant="outline" className="mb-6 rounded-full border-primary/30 bg-primary/10 text-primary px-4 py-1 text-sm font-medium">
-              The New Standard in Personal Finance
-            </Badge>
-          </motion.div>
-          
-          <motion.h1 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.1, ease: "easeOut" }}
-            className="text-5xl md:text-7xl lg:text-8xl font-medium tracking-tighter max-w-4xl leading-[1.1]"
-          >
-            Understand your money. <br className="hidden md:block" />
-            <span className="text-muted-foreground">Make better decisions.</span>
-          </motion.h1>
-          
-          <motion.p 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
-            className="mt-8 text-lg md:text-xl text-muted-foreground max-w-2xl leading-relaxed"
-          >
-            Experience a beautifully designed, highly intentional financial dashboard that brings absolute clarity to your wealth building journey.
-          </motion.p>
-          
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.3, ease: "easeOut" }}
-            className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto"
-          >
-            <Link href="/login" className="w-full sm:w-auto">
-              <Button size="lg" className="w-full rounded-full h-14 px-8 text-base shadow-[0_0_20px_rgba(37,99,255,0.3)] hover:shadow-[0_0_30px_rgba(37,99,255,0.5)] transition-all gap-2 group">
-                Start Tracking <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Button>
-            </Link>
-            <Link href="/dashboard" className="w-full sm:w-auto">
-              <Button size="lg" variant="outline" className="w-full rounded-full h-14 px-8 text-base border-border hover:bg-accent hover:text-foreground">
-                Explore Dashboard
-              </Button>
-            </Link>
-          </motion.div>
-        </motion.div>
-
-        {/* Hero Dashboard Preview */}
-        <motion.div 
-          initial={{ opacity: 0, y: 100, rotateX: 10 }}
-          animate={{ opacity: 1, y: 0, rotateX: 0 }}
-          transition={{ duration: 1.2, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="container mx-auto px-4 md:px-6 mt-20 md:mt-32 relative z-20 perspective-[2000px]"
-        >
-          <div className="relative rounded-2xl border border-white/10 bg-card/40 backdrop-blur-2xl shadow-2xl overflow-hidden ring-1 ring-white/5">
-            <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
-            
-            {/* Dashboard Mockup Grid */}
-            <div className="p-4 md:p-8 grid grid-cols-1 md:grid-cols-12 gap-6">
-              
-              {/* Main Balance Card */}
-              <div className="md:col-span-8 flex flex-col gap-6">
-                <Card className="bg-background/50 border-white/5 shadow-none rounded-xl">
-                  <CardContent className="p-6 md:p-8">
-                    <div className="flex justify-between items-start mb-8">
-                      <div>
-                        <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest mb-2">Total Net Worth</p>
-                        <h2 className="text-4xl md:text-5xl font-medium font-numbers tracking-tight">$124,592.00</h2>
-                      </div>
-                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-sm py-1 px-3">
-                        <TrendingUp className="w-4 h-4 mr-1" /> +12.5%
-                      </Badge>
-                    </div>
-                    
-                    <div className="h-[200px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={cashFlowData}>
-                          <defs>
-                            <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#2563FF" stopOpacity={0.4}/>
-                              <stop offset="95%" stopColor="#2563FF" stopOpacity={0}/>
-                            </linearGradient>
-                          </defs>
-                          <XAxis dataKey="name" hide />
-                          <YAxis hide domain={['dataMin - 1000', 'dataMax + 1000']} />
-                          <RechartsTooltip 
-                            contentStyle={{ backgroundColor: '#0A0C10', borderColor: '#1A1D24', borderRadius: '8px' }}
-                            itemStyle={{ color: '#F5F7FA' }}
-                            cursor={{ stroke: '#2563FF', strokeWidth: 1, strokeDasharray: '4 4' }}
-                          />
-                          <Area type="monotone" dataKey="balance" stroke="#2563FF" strokeWidth={3} fillOpacity={1} fill="url(#colorBalance)" />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Sub Cards Row */}
-                <div className="grid grid-cols-2 gap-6">
-                  <Card className="bg-background/50 border-white/5 shadow-none rounded-xl">
-                    <CardContent className="p-5 flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Monthly Income</p>
-                        <p className="text-xl font-medium font-numbers mt-1">$8,240.00</p>
-                      </div>
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                        <ArrowUpRight className="w-5 h-5" />
-                      </div>
-                    </CardContent>
-                  </Card>
-                  <Card className="bg-background/50 border-white/5 shadow-none rounded-xl">
-                    <CardContent className="p-5 flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Monthly Expenses</p>
-                        <p className="text-xl font-medium font-numbers mt-1">$3,420.50</p>
-                      </div>
-                      <div className="w-10 h-10 rounded-full bg-background border border-border flex items-center justify-center text-muted-foreground">
-                        <ArrowRight className="w-5 h-5" />
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              </div>
-
-              {/* Side Panel */}
-              <div className="md:col-span-4 flex flex-col gap-6">
-                <Card className="bg-background/50 border-white/5 shadow-none rounded-xl flex-1 flex flex-col">
-                  <CardContent className="p-6 flex-1 flex flex-col">
-                    <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-widest mb-6">Spending Breakdown</h3>
-                    <div className="flex-1 flex flex-col justify-center gap-6">
-                      {spendingData.map((item, i) => (
-                        <div key={i} className="space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="font-medium">{item.category}</span>
-                            <span className="text-muted-foreground font-numbers">${item.amount}</span>
-                          </div>
-                          <div className="h-2 w-full bg-accent rounded-full overflow-hidden">
-                            <motion.div 
-                              initial={{ width: 0 }}
-                              whileInView={{ width: `${(item.amount / 4200) * 100}%` }}
-                              transition={{ duration: 1, delay: 0.5 + (i * 0.1) }}
-                              viewport={{ once: true }}
-                              className={`h-full rounded-full ${i === 0 ? 'bg-primary' : 'bg-muted-foreground/40'}`}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-            </div>
-          </div>
-        </motion.div>
       </section>
 
-      {/* Financial Overview / Features */}
-      <section id="features" className="py-24 md:py-32 relative">
-        <div className="container mx-auto px-6">
-          <FadeIn>
-            <div className="text-center max-w-3xl mx-auto mb-20">
-              <h2 className="text-3xl md:text-5xl font-medium tracking-tight mb-6">Absolute clarity on every transaction.</h2>
-              <p className="text-lg text-muted-foreground">
-                We replaced cluttered spreadsheets with an intuitive, highly visual experience that categorizes and analyzes your spending in real-time.
+      {/* 6. Editorial Product Showcase */}
+      <section id="experience" className="py-32 bg-background relative z-10 border-b border-border/50">
+        <div className="container mx-auto px-6 md:px-12">
+          <div className="grid lg:grid-cols-12 gap-16 items-center">
+            <FadeIn className="lg:col-span-4 lg:pr-8">
+              <span className="text-primary/80 uppercase tracking-[0.2em] text-xs font-semibold mb-6 block">Clarity changes everything</span>
+              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6`}>Know where<br />you stand.</h2>
+              <p className="text-muted-foreground font-light leading-relaxed text-lg mb-8">
+                See the bigger picture, understand your spending, and make your next financial decision with greater clarity.
               </p>
-            </div>
-          </FadeIn>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            <FadeIn delay={0.1}>
-              <div className="p-8 rounded-2xl bg-card/40 border border-white/5 hover:border-primary/30 transition-colors group">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:scale-110 transition-transform">
-                  <BarChart3 className="w-6 h-6" />
+              <div className="h-px w-12 bg-foreground/20" />
+            </FadeIn>
+            
+            <FadeIn delay={0.2} className="lg:col-span-8">
+              <div className="relative overflow-hidden border border-border/50 bg-secondary/30 p-2 md:p-4 shadow-2xl rounded-2xl hover-lift">
+                <div className="relative aspect-[16/10] overflow-hidden bg-background rounded-xl">
+                  <Image 
+                    src="/dashboard-mockup.jpg" 
+                    alt="Finance Tracker Dashboard" 
+                    fill
+                    className="object-cover object-top opacity-95 transition-opacity duration-700"
+                  />
+                  {/* Subtle overlay to blend into the cinematic vibe */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-background/40 to-transparent pointer-events-none" />
                 </div>
-                <h3 className="text-xl font-medium mb-3">Expense Tracking</h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  Automatically sync and categorize your transactions. See exactly where your money goes without manual entry.
+              </div>
+            </FadeIn>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. Lifestyle-Driven Feature Storytelling */}
+      {/* Section A — Understand Your Money */}
+      <section id="features" className="py-32 bg-background/50">
+        <div className="container mx-auto px-6 md:px-12">
+          <div className="grid lg:grid-cols-2 gap-20 items-center">
+            <FadeIn className="order-2 lg:order-1 relative">
+              <div className="aspect-[4/3] relative border border-border/50 bg-secondary/20 p-8 flex flex-col justify-between overflow-hidden rounded-2xl hover-lift">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px]" />
+                
+                <div className="relative z-10 mb-8">
+                  <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Monthly Analytics</p>
+                  <h3 className="text-3xl font-light">$6,450.00</h3>
+                </div>
+
+                <div className="relative z-10 flex-1 flex items-end gap-1 h-32">
+                  {[30, 45, 25, 60, 40, 75, 50, 90, 55, 80].map((height, i) => (
+                    <motion.div 
+                      key={i}
+                      initial={{ height: 0 }}
+                      whileInView={{ height: `${height}%` }}
+                      transition={{ duration: 1.2, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                      viewport={{ once: true }}
+                      className="flex-1 bg-primary/40 hover:bg-primary/80 transition-colors cursor-pointer rounded-t-[4px]"
+                    />
+                  ))}
+                </div>
+                <div className="relative z-10 mt-8 pt-6 border-t border-border/50 flex justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Top Category</p>
+                    <p className="text-sm font-medium">Housing</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground mb-1">Trend</p>
+                    <p className="text-sm font-medium text-emerald-500">-4.2%</p>
+                  </div>
+                </div>
+              </div>
+            </FadeIn>
+
+            <FadeIn delay={0.2} className="order-1 lg:order-2 max-w-lg">
+              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6`}>See your money clearly.</h2>
+              <p className="text-lg text-muted-foreground font-light leading-relaxed mb-8">
+                Communicate clarity and awareness, not financial perfection. Our analytics engine seamlessly categorizes your habits, giving you a precise understanding of your financial reality.
+              </p>
+              <ul className="space-y-4">
+                <li className="flex items-start gap-4">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                  <span className="text-foreground/80 font-light">Automatic intelligent categorization</span>
+                </li>
+                <li className="flex items-start gap-4">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                  <span className="text-foreground/80 font-light">Historical spending comparisons</span>
+                </li>
+              </ul>
+            </FadeIn>
+          </div>
+        </div>
+      </section>
+
+      {/* Section B — Make Your Goals Real */}
+      <section className="py-32 bg-[#10141D] text-[#F5F5F2]">
+        <div className="container mx-auto px-6 md:px-12">
+          <div className="grid lg:grid-cols-12 gap-16 items-center">
+            <FadeIn className="lg:col-span-5 max-w-lg">
+              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6 text-white`}>Give your goals a destination.</h2>
+              <p className="text-lg text-[#A6ACB8] font-light leading-relaxed mb-10">
+                Track your progress toward the objectives that actually matter. Whether it's a coastal escape or a new foundation, watch your intentions become reality.
+              </p>
+              <Link href="/signup" className="inline-flex items-center gap-3 text-sm uppercase tracking-widest text-white hover:text-primary transition-colors group link-underline self-start">
+                Define your goals <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </Link>
+            </FadeIn>
+
+            <FadeIn delay={0.2} className="lg:col-span-7 relative">
+              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl hover-zoom-image-container">
+                <Image 
+                  src="/images/goals-cinematic.jpg" 
+                  alt="Cinematic coastal view at dusk" 
+                  fill 
+                  className="object-cover hover-zoom-image"
+                />
+                <div className="absolute inset-0 bg-black/30" />
+                
+                {/* Embedded UI */}
+                <motion.div 
+                  initial={{ y: 30, opacity: 0 }}
+                  whileInView={{ y: 0, opacity: 1 }}
+                  transition={{ duration: 1, delay: 0.5 }}
+                  viewport={{ once: true }}
+                  className="absolute bottom-0 left-0 right-0 md:bottom-8 md:left-8 md:right-8 bg-[#080A0F]/90 backdrop-blur-md border border-white/10 p-6 md:p-8 rounded-t-2xl md:rounded-2xl"
+                >
+                  <div className="flex justify-between items-end mb-6">
+                    <div>
+                      <p className="text-xs uppercase tracking-widest text-[#A6ACB8] mb-2">Target</p>
+                      <h4 className="font-normal text-xl text-white">Amalfi Coast</h4>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-light text-2xl text-white">$4,200</span>
+                      <span className="text-[#A6ACB8] text-sm ml-2">/ $8,000</span>
+                    </div>
+                  </div>
+                  <div className="w-full h-1 bg-white/10 overflow-hidden">
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      whileInView={{ width: "52.5%" }}
+                      transition={{ duration: 1.5, delay: 0.8, ease: "easeOut" }}
+                      viewport={{ once: true }}
+                      className="h-full bg-primary"
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            </FadeIn>
+          </div>
+        </div>
+      </section>
+
+      {/* Section C & D — Customization & Transactions */}
+      <section className="py-32 bg-background border-t border-border/50">
+        <div className="container mx-auto px-6 md:px-12">
+          <div className="grid md:grid-cols-2 gap-24">
+            <FadeIn>
+              <div className="space-y-6">
+                <h2 className={`${playfair.className} text-3xl md:text-4xl font-normal tracking-tight mb-4`}>A clearer view,<br />built around you.</h2>
+                <p className="text-muted-foreground font-light leading-relaxed">
+                  Every financial life is unique. Customize your dashboard with the widgets and charts that matter to your specific situation. Discard the noise, keep the signal.
+                </p>
+              </div>
+            </FadeIn>
+            
+            <FadeIn delay={0.2}>
+              <div className="space-y-6">
+                <h2 className={`${playfair.className} text-3xl md:text-4xl font-normal tracking-tight mb-4`}>Built around<br />everyday decisions.</h2>
+                <p className="text-muted-foreground font-light leading-relaxed">
+                  Seamlessly organize transactions and monitor your habits. The platform acts as a quiet companion, bringing structure to your daily financial activity without overwhelming you.
+                </p>
+              </div>
+            </FadeIn>
+          </div>
+        </div>
+      </section>
+
+      {/* 8. Security and Trust — A Dedicated, Elegant Section */}
+      <section id="security" className="py-32 bg-[#080A0F] text-[#F5F5F2] border-t border-white/5 relative overflow-hidden">
+        {/* Subtle abstract background element */}
+        <div className="absolute top-0 right-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/5 via-[#080A0F] to-[#080A0F] pointer-events-none" />
+        
+        <div className="container mx-auto px-6 md:px-12 relative z-10">
+          <div className="max-w-2xl mb-24">
+            <FadeIn>
+              <span className="text-primary/80 uppercase tracking-[0.2em] text-xs font-semibold mb-6 block">Privacy matters</span>
+              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6 text-white`}>Your finances are personal.<br />Your trust matters.</h2>
+              <p className="text-lg text-[#A6ACB8] font-light leading-relaxed">
+                Financial clarity starts with confidence in the tools you use. We believe privacy, responsible data handling, and transparent security practices should be part of the experience.
+              </p>
+            </FadeIn>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-12 lg:gap-16">
+            <FadeIn delay={0.1}>
+              <div className="border-t border-white/10 pt-8">
+                <Shield className="w-5 h-5 text-primary mb-6" strokeWidth={1.5} />
+                <h3 className="text-lg font-normal mb-3 text-white">Privacy by design</h3>
+                <p className="text-[#A6ACB8] font-light leading-relaxed text-sm">
+                  We handle your personal financial information with restraint and care, prioritizing secure architecture over unnecessary data collection.
                 </p>
               </div>
             </FadeIn>
             <FadeIn delay={0.2}>
-              <div className="p-8 rounded-2xl bg-card/40 border border-white/5 hover:border-primary/30 transition-colors group">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:scale-110 transition-transform">
-                  <PieChart className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-medium mb-3">Budget Management</h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  Set dynamic budgets that adapt to your lifestyle. Get gentle nudges before you overspend.
+              <div className="border-t border-white/10 pt-8">
+                <Lock className="w-5 h-5 text-primary mb-6" strokeWidth={1.5} />
+                <h3 className="text-lg font-normal mb-3 text-white">Protected access</h3>
+                <p className="text-[#A6ACB8] font-light leading-relaxed text-sm">
+                  Access to your account is safeguarded through modern authentication standards, ensuring only you have visibility into your financial life.
                 </p>
               </div>
             </FadeIn>
             <FadeIn delay={0.3}>
-              <div className="p-8 rounded-2xl bg-card/40 border border-white/5 hover:border-primary/30 transition-colors group">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-6 group-hover:scale-110 transition-transform">
-                  <LineChart className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-medium mb-3">Savings Goals</h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  Create visual targets for vacations, emergencies, or investments, and watch your progress grow daily.
+              <div className="border-t border-white/10 pt-8">
+                <Activity className="w-5 h-5 text-primary mb-6" strokeWidth={1.5} />
+                <h3 className="text-lg font-normal mb-3 text-white">Transparency matters</h3>
+                <p className="text-[#A6ACB8] font-light leading-relaxed text-sm mb-4">
+                  We believe in clear communication about how your information is managed. No hidden policies, no convoluted terms.
                 </p>
+                <Link href="#" className="text-xs uppercase tracking-widest text-primary hover:text-white transition-colors inline-flex items-center gap-1 link-underline self-start">
+                  View Privacy Policy <ArrowUpRight className="w-3 h-3" />
+                </Link>
               </div>
             </FadeIn>
           </div>
         </div>
       </section>
 
-      {/* Deep Insights / Storytelling */}
-      <section id="insights" className="py-24 md:py-32 bg-accent/20 border-y border-white/5 overflow-hidden">
-        <div className="container mx-auto px-6">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <FadeIn>
-              <div className="space-y-8">
-                <Badge variant="outline" className="rounded-full border-primary/30 bg-primary/10 text-primary px-4 py-1">AI-Powered Insights</Badge>
-                <h2 className="text-3xl md:text-5xl font-medium tracking-tight">Your personal financial analyst.</h2>
-                <p className="text-lg text-muted-foreground leading-relaxed">
-                  Go beyond simple charts. Our intelligent system analyzes your historical data to predict upcoming expenses, highlight subscription creep, and suggest optimal savings rates based on your specific goals.
-                </p>
-                
-                <ul className="space-y-4 pt-4">
-                  {[
-                    "Predictive cash flow modeling",
-                    "Automated subscription detection",
-                    "Smart anomaly alerts for unusual charges"
-                  ].map((item, i) => (
-                    <li key={i} className="flex items-center gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-primary" />
-                      <span className="font-medium text-foreground/90">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </FadeIn>
-            
-            <FadeIn delay={0.2} className="relative">
-              {/* Abstract decorative elements */}
-              <div className="absolute -inset-4 bg-primary/10 blur-[80px] rounded-full" />
-              
-              <div className="relative bg-card/80 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-2xl">
-                <div className="flex items-center justify-between mb-6 border-b border-border pb-4">
-                  <h4 className="font-medium">Monthly Insight</h4>
-                  <span className="text-xs text-muted-foreground">Generated Today</span>
-                </div>
-                <div className="space-y-6">
-                  <div className="p-4 bg-primary/10 border border-primary/20 rounded-xl flex gap-4">
-                    <Activity className="w-6 h-6 text-primary shrink-0 mt-1" />
-                    <div>
-                      <h5 className="font-medium text-primary mb-1">Subscription Creep Detected</h5>
-                      <p className="text-sm text-foreground/80 leading-relaxed">
-                        Your monthly recurring charges have increased by $45 over the last 3 months. Review your active subscriptions to optimize spending.
-                      </p>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Streaming Services</span>
-                      <span className="font-numbers text-destructive">+$15.00</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Software Tools</span>
-                      <span className="font-numbers text-destructive">+$30.00</span>
-                    </div>
-                  </div>
-                  
-                  <Button className="w-full bg-accent text-foreground hover:bg-accent/80 border border-border">
-                    Review Subscriptions
-                  </Button>
-                </div>
-              </div>
-            </FadeIn>
-          </div>
+      {/* 10. Final Cinematic Call to Action */}
+      <section className="relative h-[80vh] min-h-[600px] flex items-center justify-center overflow-hidden bg-[#080A0F] hover-zoom-image-container">
+        <div className="absolute inset-0 z-0">
+          <Image 
+            src="/images/cta-cinematic.jpg" 
+            alt="Abstract architecture at night" 
+            fill 
+            className="object-cover opacity-60 hover-zoom-image" 
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080A0F] via-transparent to-[#080A0F]/50" />
         </div>
-      </section>
-
-      {/* Security Section */}
-      <section id="security" className="py-24 md:py-32">
-        <div className="container mx-auto px-6 text-center">
-          <FadeIn>
-            <div className="w-16 h-16 rounded-2xl bg-card border border-white/10 flex items-center justify-center mx-auto mb-8 shadow-[0_0_30px_rgba(255,255,255,0.05)]">
-              <Shield className="w-8 h-8 text-foreground" />
-            </div>
-            <h2 className="text-3xl md:text-5xl font-medium tracking-tight mb-6">Bank-level security. <br/>Without the bank.</h2>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-12 leading-relaxed">
-              Your financial data is encrypted at rest and in transit. We use read-only access to connect with your institutions, meaning nobody can move your money—not even us.
-            </p>
-            
-            <div className="flex flex-wrap justify-center gap-4">
-              <Badge variant="outline" className="border-border bg-card px-4 py-2 text-sm">
-                <Lock className="w-4 h-4 mr-2 text-muted-foreground" /> 256-bit Encryption
-              </Badge>
-              <Badge variant="outline" className="border-border bg-card px-4 py-2 text-sm">
-                <ShieldCheck className="w-4 h-4 mr-2 text-muted-foreground" /> Read-Only Access
-              </Badge>
-              <Badge variant="outline" className="border-border bg-card px-4 py-2 text-sm">
-                <CheckCircle2 className="w-4 h-4 mr-2 text-muted-foreground" /> SOC2 Compliant
-              </Badge>
-            </div>
-          </FadeIn>
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="py-24 md:py-32 relative overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-primary/5" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/20 blur-[150px] rounded-full pointer-events-none" />
         
-        <div className="container mx-auto px-6 relative z-10 text-center">
-          <FadeIn>
-            <h2 className="text-4xl md:text-6xl font-medium tracking-tighter mb-8">Take control of your wealth.</h2>
-            <p className="text-xl text-muted-foreground mb-10 max-w-2xl mx-auto">
-              Join thousands of users who have transformed their relationship with money using our beautifully engineered platform.
-            </p>
-            <Link href="/login">
-              <Button size="lg" className="rounded-full h-14 px-10 text-base shadow-[0_0_20px_rgba(37,99,255,0.3)] hover:shadow-[0_0_30px_rgba(37,99,255,0.5)] transition-all">
-                Create Free Account
-              </Button>
-            </Link>
-            <p className="mt-6 text-sm text-muted-foreground">No credit card required. Setup takes 2 minutes.</p>
-          </FadeIn>
+        <div className="container mx-auto px-6 relative z-10">
+          <div className="max-w-2xl">
+            <FadeIn>
+              <h2 className={`${playfair.className} text-5xl md:text-6xl font-normal tracking-tight text-white mb-6 drop-shadow-xl`}>
+                The future is yours<br />to shape.
+              </h2>
+              <p className="text-lg text-white/70 font-light leading-relaxed mb-10 max-w-md">
+                Start with a clearer view of your money. Take the next step on your own terms.
+              </p>
+              <Link href="/signup">
+                <Button size="lg" className="h-14 px-10 rounded-xl hover-lift bg-white text-black hover:bg-white/90 text-sm uppercase tracking-widest font-medium">
+                  Start your journey
+                </Button>
+              </Link>
+            </FadeIn>
+          </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-white/5 bg-background pt-16 pb-8">
-        <div className="container mx-auto px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 mb-16">
-            <div className="col-span-2 lg:col-span-2">
-              <div className="flex items-center gap-2 mb-6">
-                <Image src="/brand/icon.svg" alt="FinSpace Logo" width={24} height={24} className="rounded-full" />
-                <span className="font-semibold tracking-tight">FinSpace</span>
+      {/* 14. Footer and Legal Links */}
+      <footer className="bg-background pt-24 pb-12 border-t border-border/30">
+        <div className="container mx-auto px-6 md:px-12">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-12 lg:gap-20 mb-20">
+            <div className="md:col-span-2">
+              <div className="mb-6">
+                <svg className="h-14 w-auto shrink-0" viewBox="0 0 600 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M60 30L90 60H68V90H52V60H30L60 30Z" fill="var(--color-primary, #5B8CFF)"/>
+                  <rect x="30" y="30" width="15" height="15" fill="currentColor"/>
+                  <text x="120" y="80" fontFamily="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" fontWeight="700" fontSize="48" fill="currentColor" letterSpacing="-1.5">FinSpace</text>
+                </svg>
               </div>
-              <p className="text-muted-foreground text-sm max-w-xs leading-relaxed">
-                The premium financial dashboard designed for clarity, intention, and wealth building.
+              <p className="text-muted-foreground text-sm max-w-sm leading-relaxed font-light">
+                The premium financial experience designed for clarity, intention, and building the life you want.
               </p>
             </div>
             
             <div>
-              <h4 className="font-medium mb-4">Product</h4>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-foreground transition-colors">Features</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Pricing</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Security</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Integrations</a></li>
+              <h4 className="font-medium mb-6 text-xs uppercase tracking-widest text-foreground">Platform</h4>
+              <ul className="space-y-4 text-sm text-muted-foreground font-light">
+                <li><Link href="#experience" className="hover:text-foreground transition-colors link-underline">The Experience</Link></li>
+                <li><Link href="#features" className="hover:text-foreground transition-colors link-underline">Philosophy</Link></li>
+                <li><Link href="#security" className="hover:text-foreground transition-colors link-underline">Trust</Link></li>
+                <li><Link href="/login" className="hover:text-foreground transition-colors link-underline">Login</Link></li>
               </ul>
             </div>
             
             <div>
-              <h4 className="font-medium mb-4">Company</h4>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-foreground transition-colors">About Us</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Careers</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Blog</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Contact</a></li>
-              </ul>
-            </div>
-            
-            <div>
-              <h4 className="font-medium mb-4">Legal</h4>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-foreground transition-colors">Privacy Policy</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Terms of Service</a></li>
-                <li><a href="#" className="hover:text-foreground transition-colors">Cookie Policy</a></li>
+              <h4 className="font-medium mb-6 text-xs uppercase tracking-widest text-foreground">Legal</h4>
+              <ul className="space-y-4 text-sm text-muted-foreground font-light">
+                <li><Link href="#" className="hover:text-foreground transition-colors link-underline">Privacy Policy</Link></li>
+                <li><Link href="#" className="hover:text-foreground transition-colors link-underline">Terms of Service</Link></li>
               </ul>
             </div>
           </div>
           
-          <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">© 2026 FinSpace Inc. All rights reserved.</p>
-            <div className="flex gap-4">
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">Twitter</a>
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">GitHub</a>
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors text-sm">LinkedIn</a>
+          <div className="pt-8 border-t border-border/50 flex flex-col md:flex-row items-center justify-between gap-6 text-xs font-light text-muted-foreground">
+            <p>© 2026 FinSpace. All rights reserved.</p>
+            <div className="flex gap-8">
+              <Link href="#" className="hover:text-foreground transition-colors uppercase tracking-wider link-underline">Twitter</Link>
+              <Link href="#" className="hover:text-foreground transition-colors uppercase tracking-wider link-underline">LinkedIn</Link>
             </div>
           </div>
         </div>
       </footer>
-
-    </div>
+    </main>
   );
 }

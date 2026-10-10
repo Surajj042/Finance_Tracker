@@ -45,75 +45,75 @@
 }
 
 :root {
-  /* LIGHT MODE (Editorial Fintech) */
-  --background: #F6F7F9;
-  --foreground: #111318;
+  /* LIGHT MODE (Editorial Luxury) */
+  --background: #F0EFEA;
+  --foreground: #17191E;
   
   --card: #FFFFFF;
-  --card-foreground: #111318;
+  --card-foreground: #17191E;
   
   --popover: #FFFFFF;
-  --popover-foreground: #111318;
+  --popover-foreground: #17191E;
   
-  --primary: #1D4ED8;
+  --primary: #5B8CFF;
   --primary-foreground: #FFFFFF;
   
-  --secondary: #EEF1F5;
-  --secondary-foreground: #111318;
+  --secondary: #E5E4DE;
+  --secondary-foreground: #17191E;
   
-  --muted: #EEF1F5;
-  --muted-foreground: #8A919D;
+  --muted: #E5E4DE;
+  --muted-foreground: #646875;
   
-  --accent: #EEF1F5;
-  --accent-foreground: #111318;
+  --accent: #E5E4DE;
+  --accent-foreground: #17191E;
   
   --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;
   
   --border: #DDE2E8;
-  --input: #EEF1F5;
-  --ring: rgba(29, 78, 216, 0.4);
+  --input: #E5E4DE;
+  --ring: rgba(91, 140, 255, 0.4);
   
-  --chart-1: #1D4ED8;
+  --chart-1: #5B8CFF;
   --chart-2: #38BDF8;
   --chart-3: #818CF8;
   --chart-4: #34D399;
   --chart-5: #F472B6;
   
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 }
 
 .dark {
-  /* DARK MODE (Cinematic Technical) */
-  --background: #050608;
-  --foreground: #F5F7FA;
+  /* DARK MODE (Dark Cinematic Luxury) */
+  --background: #080A0F;
+  --foreground: #F5F5F2;
   
-  --card: #0A0C10;
-  --card-foreground: #F5F7FA;
+  --card: #10141D;
+  --card-foreground: #F5F5F2;
   
-  --popover: #0A0C10;
-  --popover-foreground: #F5F7FA;
+  --popover: #10141D;
+  --popover-foreground: #F5F5F2;
   
-  --primary: #2563FF;
+  --primary: #5B8CFF;
   --primary-foreground: #FFFFFF;
   
-  --secondary: #12141A;
-  --secondary-foreground: #F5F7FA;
+  --secondary: #171D28;
+  --secondary-foreground: #F5F5F2;
   
-  --muted: #12141A;
-  --muted-foreground: #8A92A3;
+  --muted: #171D28;
+  --muted-foreground: #A6ACB8;
   
-  --accent: #1A1D24;
-  --accent-foreground: #F5F7FA;
+  --accent: #171D28;
+  --accent-foreground: #F5F5F2;
   
   --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;
   
-  --border: #1D2430;
-  --input: #12141A;
-  --ring: rgba(37, 99, 255, 0.4);
+  --border: #171D28;
+  --input: #10141D;
+  --ring: rgba(91, 140, 255, 0.4);
   
-  --chart-1: #2563FF;
+  --chart-1: #5B8CFF;
   --chart-2: #38BDF8;
   --chart-3: #818CF8;
   --chart-4: #34D399;
@@ -124,8 +124,8 @@
   * {
     @apply border-border outline-ring/50;
     transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 300ms;
+    transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+    transition-duration: 250ms;
   }
   body {
     @apply bg-background text-foreground tracking-tight;
@@ -173,6 +173,51 @@
   .hide-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+
+  /* Soften and Premium Hover Utilities */
+  .hover-lift {
+    transition: transform 250ms cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 250ms cubic-bezier(0.25, 0.1, 0.25, 1), background-color 250ms ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(91, 140, 255, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  }
+  .hover-lift:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  .hover-zoom-image-container {
+    overflow: hidden;
+  }
+  .hover-zoom-image {
+    transition: transform 700ms cubic-bezier(0.2, 0, 0, 1);
+    will-change: transform;
+  }
+  .hover-zoom-image-container:hover .hover-zoom-image {
+    transform: scale(1.035);
+  }
+
+  .link-underline {
+    position: relative;
+    display: inline-block;
+  }
+  .link-underline::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    transform: scaleX(0);
+    height: 1px;
+    bottom: -2px;
+    left: 0;
+    background-color: currentColor;
+    transform-origin: bottom right;
+    transition: transform 300ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+  .link-underline:hover::after {
+    transform: scaleX(1);
+    transform-origin: bottom left;
   }
 }
 

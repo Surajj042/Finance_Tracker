@@ -1,3 +1,4 @@
+export const instant = false;
 import React from "react";
 import { connection } from 'next/server';
 import { createClient } from '@/utils/supabase/server';

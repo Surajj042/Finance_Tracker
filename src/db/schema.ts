@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
 
 // Users profile table extending Supabase Auth
 export const profiles = pgTable("profiles", {
@@ -6,6 +6,18 @@ export const profiles = pgTable("profiles", {
   email: text("email").notNull(),
   currency: text("currency").default("USD").notNull(),
   themePreference: text("theme_preference").default("system").notNull(),
+  
+  // Personal Info
+  fullName: text("full_name"),
+  avatarUrl: text("avatar_url"),
+  phone: text("phone"),
+  country: text("country").default("us"),
+  timezone: text("timezone").default("UTC"),
+  bio: text("bio"),
+  
+  // Preferences
+  preferences: jsonb("preferences").default({}).notNull(),
+
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

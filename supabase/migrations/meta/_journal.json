@@ -50,6 +50,13 @@
       "when": 1791542141487,
       "tag": "0006_add_savings_goals_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791599236224,
+      "tag": "0007_material_sphinx",
+      "breakpoints": true
     }
   ]
 }
