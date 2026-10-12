@@ -2,128 +2,269 @@
 
 import { useActionState, useState } from 'react'
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Icons } from "@/components/icons"
-import { Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react"
 import Link from 'next/link'
 import { useFormStatus } from 'react-dom'
 
-function SubmitButton({ text }: { text: string }) {
+function SubmitButton({ text, loadingText }: { text: string; loadingText: string }) {
   const { pending } = useFormStatus()
-  
+
   return (
-    <Button 
-      type="submit" 
-      disabled={pending} 
-      className="w-full h-11 text-sm font-medium shadow-md transition-all hover:shadow-lg"
+    <Button
+      type="submit"
+      disabled={pending}
+      className="w-full h-12 rounded-xl text-sm font-medium tracking-wide bg-primary text-primary-foreground hover:bg-primary/90 hover-lift shadow-lg shadow-primary/20 hover:shadow-primary/30 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
     >
-      {pending && <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />}
-      {text}
+      {pending ? (
+        <>
+          <Icons.spinner className="h-4 w-4 animate-spin" />
+          <span>{loadingText}</span>
+        </>
+      ) : (
+        <span>{text}</span>
+      )}
     </Button>
   )
 }
 
-export function AuthForm({ 
-  action, 
+export function AuthForm({
+  action,
   mode,
-  error: initialError
-}: { 
-  action: (state: any, formData: FormData) => Promise<any>,
-  mode: 'login' | 'signup',
+  error: initialError,
+}: {
+  action: (state: any, formData: FormData) => Promise<any>
+  mode: 'login' | 'signup'
   error?: string
 }) {
-  const [showPassword, setShowPassword] = useState(false)
   const isLogin = mode === 'login'
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [clientError, setClientError] = useState<string | null>(null)
+
   const [state, formAction] = useActionState(action, { error: initialError })
 
+  // Validation rules for signup
+  const hasMinLength = password.length >= 6
+  const hasNumber = /\d/.test(password)
+  const passwordsMatch = !confirmPassword || password === confirmPassword
+
+  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!isLogin) {
+      if (password.length < 6) {
+        e.preventDefault()
+        setClientError('Password must be at least 6 characters.')
+        return
+      }
+      if (confirmPassword && password !== confirmPassword) {
+        e.preventDefault()
+        setClientError('Passwords do not match.')
+        return
+      }
+    }
+    setClientError(null)
+  }
+
+  const displayedError = clientError || state?.error
+
   return (
-    <form action={formAction} className="space-y-4">
-      {state?.error && (
-        <div className="p-3 text-sm text-red-500 bg-red-500/10 rounded-md border border-red-500/20">
-          {state.error}
+    <form
+      action={formAction}
+      onSubmit={handleFormSubmit}
+      className="space-y-4"
+      noValidate={false}
+    >
+      {displayedError && (
+        <div
+          role="alert"
+          className="p-3.5 text-sm text-destructive bg-destructive/10 rounded-xl border border-destructive/25 flex items-start gap-2.5 transition-all animate-in fade-in-50 duration-200"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-destructive" />
+          <span className="leading-snug">{displayedError}</span>
         </div>
       )}
+
       {!isLogin && (
-        <div className="space-y-2">
-          <label htmlFor="name" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="name"
+            className="text-xs uppercase tracking-wider font-medium text-foreground/80 block"
+          >
             Full name
           </label>
-          <Input 
-            id="name" 
-            name="name" 
-            type="text" 
-            placeholder="John Doe" 
+          <input
+            id="name"
+            name="name"
+            type="text"
+            placeholder="Suraj Joshi"
             autoComplete="name"
-            required 
-            className="h-11"
+            required
+            className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
         </div>
       )}
-      
-      <div className="space-y-2">
-        <label htmlFor="email" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="email"
+          className="text-xs uppercase tracking-wider font-medium text-foreground/80 block"
+        >
           Email address
         </label>
-        <Input 
-          id="email" 
-          name="email" 
-          type="email" 
-          placeholder="name@example.com" 
+        <input
+          id="email"
+          name="email"
+          type="email"
+          placeholder="name@example.com"
           autoComplete="email"
-          required 
-          className="h-11"
+          required
+          className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="password" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+          <label
+            htmlFor="password"
+            className="text-xs uppercase tracking-wider font-medium text-foreground/80 block"
+          >
             Password
           </label>
           {isLogin && (
-            <Link href="/forgot-password" className="text-sm font-medium text-primary hover:text-primary/80 transition-colors">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-primary hover:text-primary/80 transition-colors link-underline"
+            >
               Forgot password?
             </Link>
           )}
         </div>
         <div className="relative">
-          <Input 
-            id="password" 
-            name="password" 
-            type={showPassword ? "text" : "password"} 
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
             autoComplete={isLogin ? "current-password" : "new-password"}
-            required 
-            className="h-11 pr-10"
+            required
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value)
+              if (clientError) setClientError(null)
+            }}
+            placeholder={isLogin ? "••••••••" : "At least 6 characters"}
+            className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+            aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" />
             ) : (
               <Eye className="h-4 w-4" />
             )}
-            <span className="sr-only">{showPassword ? "Hide password" : "Show password"}</span>
           </button>
         </div>
       </div>
 
       {!isLogin && (
-        <div className="text-xs text-muted-foreground mt-2 mb-4">
-          By clicking continue, you agree to our <Link href="/terms" className="underline hover:text-foreground transition-colors">Terms of Service</Link> and <Link href="/privacy" className="underline hover:text-foreground transition-colors">Privacy Policy</Link>.
-        </div>
-      )}
+        <>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="confirmPassword"
+              className="text-xs uppercase tracking-wider font-medium text-foreground/80 block"
+            >
+              Confirm Password
+            </label>
+            <div className="relative">
+              <input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value)
+                  if (clientError) setClientError(null)
+                }}
+                placeholder="Re-enter your password"
+                className={`w-full h-12 rounded-xl border bg-card/60 dark:bg-card/30 px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:ring-2 ${
+                  confirmPassword && !passwordsMatch
+                    ? 'border-destructive/80 focus:border-destructive focus:ring-destructive/20'
+                    : 'border-border/80 focus:border-primary focus:ring-primary/25'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
 
-      {state?.error && (
-        <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-sm text-destructive font-medium flex items-center gap-2">
-          {state.error}
-        </div>
+          {/* Inline password requirement pills */}
+          <div className="pt-1 pb-1">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span
+                className={`inline-flex items-center gap-1.5 transition-colors duration-200 ${
+                  hasMinLength ? 'text-primary font-medium' : 'text-muted-foreground/80'
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-3.5 h-3.5 ${
+                    hasMinLength ? 'text-primary' : 'text-muted-foreground/40'
+                  }`}
+                />
+                At least 6 characters
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 transition-colors duration-200 ${
+                  hasNumber ? 'text-primary font-medium' : 'text-muted-foreground/80'
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-3.5 h-3.5 ${
+                    hasNumber ? 'text-primary' : 'text-muted-foreground/40'
+                  }`}
+                />
+                Includes number
+              </span>
+              {confirmPassword && (
+                <span
+                  className={`inline-flex items-center gap-1.5 transition-colors duration-200 ${
+                    passwordsMatch ? 'text-primary font-medium' : 'text-destructive font-medium'
+                  }`}
+                >
+                  <CheckCircle2
+                    className={`w-3.5 h-3.5 ${
+                      passwordsMatch ? 'text-primary' : 'text-destructive'
+                    }`}
+                  />
+                  {passwordsMatch ? 'Passwords match' : 'Passwords mismatch'}
+                </span>
+              )}
+            </div>
+          </div>
+        </>
       )}
 
       <div className="pt-2">
-        <SubmitButton text={isLogin ? 'Sign In' : 'Create account'} />
+        <SubmitButton
+          text={isLogin ? 'Log in' : 'Create account'}
+          loadingText={isLogin ? 'Signing in...' : 'Creating account...'}
+        />
       </div>
     </form>
   )

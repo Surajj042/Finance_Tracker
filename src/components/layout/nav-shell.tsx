@@ -1,0 +1,93 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { Sidebar } from "./sidebar";
+import { TopNav } from "./top-nav";
+import { MobileNav } from "./mobile-nav";
+
+type NavPlacement = "side" | "top";
+
+interface NavContextType {
+  navPlacement: NavPlacement;
+  setNavPlacement: (placement: NavPlacement, persist?: boolean) => void;
+  previewNavPlacement: (placement: NavPlacement) => void;
+}
+
+const NavContext = createContext<NavContextType>({
+  navPlacement: "side",
+  setNavPlacement: () => {},
+  previewNavPlacement: () => {},
+});
+
+export const useNavPlacement = () => useContext(NavContext);
+
+interface NavShellProps {
+  initialPlacement?: NavPlacement;
+  user?: any;
+  children: React.ReactNode;
+}
+
+export function NavShell({ initialPlacement = "side", user, children }: NavShellProps) {
+  const [overridePlacement, setOverridePlacement] = useState<NavPlacement | null>(null);
+  const [prevInitial, setPrevInitial] = useState(initialPlacement);
+
+  if (initialPlacement !== prevInitial) {
+    setPrevInitial(initialPlacement);
+    setOverridePlacement(null);
+  }
+
+  const navPlacement = overridePlacement ?? initialPlacement;
+
+  // Clean up any stale localStorage and sync across components in the same window
+  useEffect(() => {
+    try {
+      localStorage.removeItem("finspace_nav_placement");
+    } catch {}
+
+    const handlePlacementEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<NavPlacement>;
+      if (customEvent.detail === "side" || customEvent.detail === "top") {
+        setOverridePlacement(customEvent.detail);
+      }
+    };
+
+    window.addEventListener("finspace_nav_placement" as any, handlePlacementEvent);
+    return () => {
+      window.removeEventListener("finspace_nav_placement" as any, handlePlacementEvent);
+    };
+  }, []);
+
+  const previewNavPlacement = (placement: NavPlacement) => {
+    setOverridePlacement(placement);
+  };
+
+  const setNavPlacement = (placement: NavPlacement, persist = true) => {
+    setOverridePlacement(placement);
+    if (persist && typeof document !== "undefined") {
+      document.cookie = `nav_placement=${placement}; path=/; max-age=31536000; SameSite=Lax`;
+      window.dispatchEvent(new CustomEvent("finspace_nav_placement", { detail: placement }));
+    }
+  };
+
+  return (
+    <NavContext.Provider value={{ navPlacement, setNavPlacement, previewNavPlacement }}>
+      {navPlacement === "top" ? (
+        <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
+          <TopNav user={user} />
+          <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+            {children}
+          </div>
+          <MobileNav />
+        </div>
+      ) : (
+        <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
+          <Sidebar user={user} />
+          <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+            {children}
+          </div>
+          <MobileNav />
+        </div>
+      )}
+    </NavContext.Provider>
+  );
+}

@@ -1,0 +1,233 @@
+import React from "react";
+import { 
+  ArrowRightLeft, 
+  CreditCard, 
+  DollarSign, 
+  Tag, 
+  Wallet,
+  Coffee,
+  ShoppingBag,
+  Zap,
+  Car,
+  Film,
+  Smartphone,
+  Briefcase,
+  Utensils,
+  Home,
+  Plane,
+  HeartPulse,
+  GraduationCap,
+  RefreshCw,
+  TrendingUp,
+  Receipt
+} from "lucide-react";
+
+export type TransactionKind = 'income' | 'expense' | 'transfer-deduction' | 'transfer-income';
+
+export interface BaseTransaction {
+  id?: string;
+  amount: number;
+  type?: string;
+  merchant?: string | null;
+  categoryId?: string | null;
+  category?: string | null;
+  icon?: string | null;
+  date?: string | Date;
+  isIncome?: boolean;
+  isTransfer?: boolean;
+  notes?: string | null;
+  transferGroupId?: string | null;
+}
+
+export interface CategoryLike {
+  id: string;
+  name: string;
+  icon?: string | null;
+  color?: string | null;
+  type?: string | null;
+}
+
+export const transactionIconMap: Record<string, React.ElementType> = {
+  Coffee,
+  ShoppingBag,
+  Zap,
+  Car,
+  Film,
+  Smartphone,
+  Briefcase,
+  Tag,
+  Wallet,
+  CreditCard,
+  DollarSign,
+  ArrowRightLeft,
+  Transfer: ArrowRightLeft,
+  Utensils,
+  Home,
+  Plane,
+  HeartPulse,
+  GraduationCap,
+  RefreshCw,
+  TrendingUp,
+  Receipt
+};
+
+/**
+ * Determine the exact transaction kind: income, expense, transfer-deduction, or transfer-income
+ */
+export function resolveTransactionKind(tx: BaseTransaction): TransactionKind {
+  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
+
+  if (isTransfer) {
+    // If it's a transfer, check whether it is a deduction (outgoing) or credit (incoming)
+    // In DB: source account has negative amount, destination has positive amount.
+    // If tx.amount is signed:
+    if (tx.amount < 0) return 'transfer-deduction';
+    if (tx.amount > 0) return 'transfer-income';
+    // Fallback if amount was absolute and isIncome was provided
+    if (tx.isIncome === false) return 'transfer-deduction';
+    if (tx.isIncome === true) return 'transfer-income';
+    return 'transfer-deduction';
+  }
+
+  if (tx.type === 'income' || tx.isIncome === true || (tx.type !== 'expense' && tx.amount > 0)) {
+    return 'income';
+  }
+
+  return 'expense';
+}
+
+/**
+ * Format transaction amount with sign (+ or -) and currency
+ */
+export function formatTransactionAmount(
+  tx: BaseTransaction,
+  options?: { isMinorUnits?: boolean }
+) {
+  const kind = resolveTransactionKind(tx);
+  const isMinorUnits = options?.isMinorUnits ?? false;
+  const rawValue = isMinorUnits ? Math.abs(tx.amount) / 100 : Math.abs(tx.amount);
+  const isPositive = kind === 'income' || kind === 'transfer-income';
+  const sign = isPositive ? '+' : '-';
+  const formatted = `${sign}$${rawValue.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+
+  return {
+    kind,
+    value: rawValue,
+    isPositive,
+    sign,
+    formatted
+  };
+}
+
+/**
+ * Get color scheme based on transaction kind:
+ * - Transfer deduction: Orange color (as requested: "make transfer deduction to orange color")
+ * - Expense: Rose / Red
+ * - Income & Transfer income: Emerald / Green
+ */
+export function getTransactionColors(tx: BaseTransaction) {
+  const kind = resolveTransactionKind(tx);
+
+  switch (kind) {
+    case 'transfer-deduction':
+      return {
+        kind,
+        text: 'text-orange-500 dark:text-orange-400',
+        border: 'border-orange-500/20',
+        badge: 'border-orange-500/30 text-orange-600 dark:text-orange-400 bg-orange-500/10',
+        iconBg: 'bg-orange-500/10 text-orange-500 dark:text-orange-400 group-hover/item:bg-orange-500/20 group-hover/tx:bg-orange-500/20',
+        hoverBorder: 'group-hover/item:border-orange-500/50 group-hover/tx:border-orange-500/50',
+        dot: 'bg-orange-500'
+      };
+
+    case 'transfer-income':
+      return {
+        kind,
+        text: 'text-emerald-500 dark:text-emerald-400',
+        border: 'border-emerald-500/20',
+        badge: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
+        iconBg: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 group-hover/item:bg-emerald-500/20 group-hover/tx:bg-emerald-500/20',
+        hoverBorder: 'group-hover/item:border-emerald-500/50 group-hover/tx:border-emerald-500/50',
+        dot: 'bg-emerald-500'
+      };
+
+    case 'income':
+      return {
+        kind,
+        text: 'text-emerald-500 dark:text-emerald-400',
+        border: 'border-emerald-500/20',
+        badge: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
+        iconBg: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 group-hover/item:bg-emerald-500/20 group-hover/tx:bg-emerald-500/20',
+        hoverBorder: 'group-hover/item:border-emerald-500/50 group-hover/tx:border-emerald-500/50',
+        dot: 'bg-emerald-500'
+      };
+
+    case 'expense':
+    default:
+      return {
+        kind,
+        text: 'text-rose-500 dark:text-rose-400',
+        border: 'border-border',
+        badge: 'border-border bg-background text-muted-foreground',
+        iconBg: 'bg-accent text-muted-foreground group-hover/item:text-rose-500 group-hover/item:bg-rose-500/10 group-hover/tx:text-rose-500 group-hover/tx:bg-rose-500/10',
+        hoverBorder: 'group-hover/item:border-rose-500/50 group-hover/tx:border-rose-500/50',
+        dot: 'bg-rose-500'
+      };
+  }
+}
+
+/**
+ * Resolve display category name for a transaction
+ */
+export function getTransactionCategoryName(
+  tx: BaseTransaction,
+  categories?: CategoryLike[]
+): string {
+  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
+  if (isTransfer) {
+    return 'Transfer';
+  }
+
+  if (tx.categoryId && categories && categories.length > 0) {
+    const matched = categories.find(c => c.id === tx.categoryId);
+    if (matched?.name) return matched.name;
+  }
+
+  if (tx.category && tx.category !== 'Uncategorized') {
+    return tx.category;
+  }
+
+  const kind = resolveTransactionKind(tx);
+  if (kind === 'income') return 'Income';
+  return 'General';
+}
+
+/**
+ * Resolve icon component for a transaction
+ */
+export function getTransactionIcon(
+  tx: BaseTransaction,
+  categories?: CategoryLike[]
+): React.ElementType {
+  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
+  if (isTransfer) {
+    return ArrowRightLeft;
+  }
+
+  let iconKey = tx.icon;
+  if (!iconKey && tx.categoryId && categories && categories.length > 0) {
+    const matched = categories.find(c => c.id === tx.categoryId);
+    if (matched?.icon) iconKey = matched.icon;
+  }
+
+  if (iconKey && transactionIconMap[iconKey]) {
+    return transactionIconMap[iconKey];
+  }
+
+  const kind = resolveTransactionKind(tx);
+  if (kind === 'income') return DollarSign;
+  return CreditCard;
+}

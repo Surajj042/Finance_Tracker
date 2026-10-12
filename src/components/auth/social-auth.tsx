@@ -1,31 +1,42 @@
 'use client'
 
-import { useActionState } from 'react'
-import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 import { signInWithProvider } from "@/app/auth/actions"
-import type { Provider } from '@supabase/supabase-js'
 
 export function SocialAuth() {
   return (
-    <div className="flex flex-col space-y-3">
-      <form action={signInWithProvider.bind(null, 'google')}>
-        <Button variant="outline" type="submit" className="w-full flex items-center justify-center gap-2 h-11 text-sm font-medium hover:bg-secondary/50 transition-colors">
-          <Icons.google className="w-5 h-5" />
-          Continue with Google
-        </Button>
+    <div className="grid grid-cols-3 gap-3">
+      <form action={signInWithProvider.bind(null, 'google')} className="w-full">
+        <button
+          type="submit"
+          aria-label="Continue with Google"
+          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 text-foreground hover:bg-muted/60 hover:border-foreground/20 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 text-xs font-medium cursor-pointer shadow-sm group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Icons.google className="w-4 h-4 transition-transform group-hover:scale-105" />
+          <span className="hidden sm:inline">Google</span>
+        </button>
       </form>
-      <form action={signInWithProvider.bind(null, 'github')}>
-        <Button variant="outline" type="submit" className="w-full flex items-center justify-center gap-2 h-11 text-sm font-medium hover:bg-secondary/50 transition-colors">
-          <Icons.gitHub className="w-5 h-5" />
-          Continue with GitHub
-        </Button>
+
+      <form action={signInWithProvider.bind(null, 'github')} className="w-full">
+        <button
+          type="submit"
+          aria-label="Continue with GitHub"
+          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 text-foreground hover:bg-muted/60 hover:border-foreground/20 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 text-xs font-medium cursor-pointer shadow-sm group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Icons.gitHub className="w-4 h-4 transition-transform group-hover:scale-105" />
+          <span className="hidden sm:inline">GitHub</span>
+        </button>
       </form>
-      <form action={signInWithProvider.bind(null, 'facebook')}>
-        <Button variant="outline" type="submit" className="w-full flex items-center justify-center gap-2 h-11 text-sm font-medium hover:bg-secondary/50 transition-colors">
-          <Icons.facebook className="w-5 h-5 text-blue-600" />
-          Continue with Facebook
-        </Button>
+
+      <form action={signInWithProvider.bind(null, 'facebook')} className="w-full">
+        <button
+          type="submit"
+          aria-label="Continue with Facebook"
+          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 text-foreground hover:bg-muted/60 hover:border-foreground/20 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 text-xs font-medium cursor-pointer shadow-sm group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Icons.facebook className="w-4 h-4 text-[#1877F2] transition-transform group-hover:scale-105" />
+          <span className="hidden sm:inline">Facebook</span>
+        </button>
       </form>
     </div>
   )

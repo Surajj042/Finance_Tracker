@@ -8,6 +8,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
+import { GlobalSearch } from "@/components/layout/global-search";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 import { 
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip, 
   BarChart, Bar, CartesianGrid, LineChart, Line
@@ -20,6 +23,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   keyMetrics: any,
   user?: any
 }) {
+  const { navPlacement } = useNavPlacement();
   const [range, setRange] = useState("yearly");
   const handleExport = () => {
     const csvHeader = "Month,Income,Expense,Savings Rate,Net Worth\n";
@@ -48,27 +52,28 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
 
   return (
     <>
-      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
-        <div className="flex items-center gap-4">
-          <div className="md:hidden">
-            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+      {navPlacement === 'side' && (
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+          <div className="flex items-center gap-4">
+            <div className="md:hidden">
+              <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+            </div>
+            <h1 className="text-lg font-medium hidden sm:block">Financial Reports</h1>
           </div>
-          <h1 className="text-lg font-medium hidden sm:block">Financial Reports</h1>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
-            <Bell size={18} />
-          </Button>
-          <ProfileDropdown user={user} />
-        </div>
-      </header>
+          
+          <div className="flex items-center gap-2">
+            <GlobalSearch />
+            <NotificationDropdown />
+            <ProfileDropdown user={user} />
+          </div>
+        </header>
+      )}
 
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-12 flex flex-col">
-        
+      <div className="flex-1 overflow-y-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0">
           <div>
-            <h2 className="text-3xl md:text-4xl font-medium tracking-tight mb-2">Analytics</h2>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Analytics</h1>
             <p className="text-muted-foreground text-sm">Deep dive into your financial intelligence.</p>
           </div>
           
@@ -233,6 +238,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
               </div>
             </div>
           </motion.section>
+        </div>
         </div>
       </div>
     </>

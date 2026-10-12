@@ -12,10 +12,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
+import { GlobalSearch } from "@/components/layout/global-search";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 import { ResponsiveContainer, PieChart as RechartsPie, Pie, Cell } from "recharts";
 import { saveGoal, updateGoalProgress, deleteGoal } from "../actions";
 
 export default function GoalsClient({ goals, categories, user }: { goals: any[], categories: any[], user?: any }) {
+  const { navPlacement } = useNavPlacement();
   const [isGoalOpen, setIsGoalOpen] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<any>(null);
   
@@ -77,28 +81,30 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
 
   return (
     <div className="flex-1 flex flex-col min-w-0">
-      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
-        <div className="flex items-center gap-4">
-          <div className="md:hidden">
-            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+      {navPlacement === 'side' && (
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+          <div className="flex items-center gap-4">
+            <div className="md:hidden">
+              <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+            </div>
+            <h1 className="text-lg font-medium hidden sm:block">Goals</h1>
           </div>
-          <h1 className="text-lg font-medium hidden sm:block">Goals</h1>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
-            <Bell size={18} />
-          </Button>
-          <ProfileDropdown user={user} />
-        </div>
-      </header>
+          
+          <div className="flex items-center gap-2">
+            <GlobalSearch />
+            <NotificationDropdown goals={goals} />
+            <ProfileDropdown user={user} />
+          </div>
+        </header>
+      )}
 
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-12">
+      <div className="flex-1 overflow-y-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
           <div>
-          <h2 className="text-3xl md:text-4xl font-medium tracking-tight mb-2">Savings Goals</h2>
-          <p className="text-muted-foreground">Turn your plans into progress.</p>
-        </div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Savings Goals</h1>
+            <p className="text-muted-foreground text-sm">Turn your plans into progress.</p>
+          </div>
         
         <Button onClick={() => { setSelectedGoal(null); setIsGoalOpen(true); }} className="w-full md:w-auto shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all bg-primary text-primary-foreground">
           <Plus size={16} className="mr-2" /> Create Goal
@@ -301,6 +307,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
             </Button>
           </div>
         )}
+        </div>
       </div>
 
       {/* Goal Sheet */}

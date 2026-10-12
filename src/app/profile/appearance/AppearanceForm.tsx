@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { updateAppearance } from "../actions";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 import { toast } from "sonner";
 
 export function AppearanceForm({ 
@@ -16,41 +18,161 @@ export function AppearanceForm({
     accentColor: string;
     compactDensity: boolean;
     reducedMotion: boolean;
+    navPlacement?: 'side' | 'top';
   } 
 }) {
-  const { theme, setTheme } = useTheme();
+  const router = useRouter();
+  const { setTheme } = useTheme();
+  const { setNavPlacement, previewNavPlacement } = useNavPlacement();
   const [isLoading, setIsLoading] = useState(false);
-  const [accentColor, setAccentColor] = useState(initialData.accentColor || '#2563eb');
+
+  const initialNavPlacement = initialData.navPlacement || 'side';
+  const initialTheme = initialData.themePreference || 'system';
+  const initialAccent = initialData.accentColor || '#2563eb';
+
+  const [accentColor, setAccentColor] = useState(initialAccent);
   const [compactDensity, setCompactDensity] = useState(initialData.compactDensity || false);
   const [reducedMotion, setReducedMotion] = useState(initialData.reducedMotion || false);
-  
-  // Update local theme state to match DB if needed, but next-themes handles client
-  // However, we want to show the currently SAVED theme preference from DB.
-  const [localThemePref, setLocalThemePref] = useState(initialData.themePreference || 'system');
+  const [navPlacement, setLocalNavPlacement] = useState<'side' | 'top'>(initialNavPlacement);
+  const [localThemePref, setLocalThemePref] = useState(initialTheme);
+
+  const isSavedRef = useRef(false);
+
+  // Sync state if server initialData updates
+  useEffect(() => {
+    setLocalNavPlacement(initialNavPlacement);
+    setLocalThemePref(initialTheme);
+    setAccentColor(initialAccent);
+  }, [initialNavPlacement, initialTheme, initialAccent]);
+
+  // Live preview layout change in-memory without saving to database or cookies
+  const handleNavPlacementChange = (placement: 'side' | 'top') => {
+    setLocalNavPlacement(placement);
+    previewNavPlacement(placement);
+  };
+
+  // Live preview theme change on this page without saving to database
+  const handleThemeSelect = (t: string) => {
+    setLocalThemePref(t);
+    setTheme(t);
+  };
+
+  // Live preview accent color on this page without saving to database
+  const handleAccentSelect = (color: string) => {
+    setAccentColor(color);
+    document.documentElement.style.setProperty('--primary', color);
+  };
+
+  // Cleanup: if the user navigates away without saving, revert all previewed states back to initial!
+  useEffect(() => {
+    return () => {
+      if (!isSavedRef.current) {
+        previewNavPlacement(initialNavPlacement);
+        setTheme(initialTheme);
+        if (initialAccent) {
+          document.documentElement.style.setProperty('--primary', initialAccent);
+        }
+      }
+    };
+  }, [initialNavPlacement, initialTheme, initialAccent, previewNavPlacement, setTheme]);
 
   async function handleSave() {
     try {
       setIsLoading(true);
-      await updateAppearance(localThemePref, accentColor, compactDensity, reducedMotion);
+      isSavedRef.current = true;
+
+      // Save all preferences together to database and set cookie
+      await updateAppearance(localThemePref, accentColor, compactDensity, reducedMotion, navPlacement);
+
+      // Persist client state, cookie, and theme permanently
+      setNavPlacement(navPlacement, true);
       setTheme(localThemePref);
-      
-      // Also inject accent color css variables if we want to actually change the UI
-      document.documentElement.style.setProperty('--primary', accentColor); // Simple implementation
-      
-      toast.success("Appearance updated successfully");
-    } catch (error) {
+      document.documentElement.style.setProperty('--primary', accentColor);
+
+      router.refresh();
+      toast.success("Appearance preferences saved successfully");
+    } catch {
+      isSavedRef.current = false;
       toast.error("Failed to update appearance");
     } finally {
       setIsLoading(false);
     }
   }
 
-  const handleThemeSelect = (t: string) => {
-    setLocalThemePref(t);
-  };
-
   return (
     <div className="space-y-6">
+      {/* Navigation Placement Option */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Navigation Placement</CardTitle>
+          <CardDescription>Choose between a classic sidebar on the left or a top horizontal navbar.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <button 
+              type="button"
+              onClick={() => handleNavPlacementChange('side')}
+              className={`flex flex-col items-start p-5 border-2 rounded-xl transition-all text-left cursor-pointer ${
+                navPlacement === 'side' ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
+              }`}
+            >
+              <div className="w-full h-24 rounded-lg bg-card border border-border/80 mb-3 p-2 flex gap-2">
+                <div className="w-8 h-full rounded bg-primary/20 border border-primary/30 flex flex-col gap-1.5 p-1">
+                  <div className="w-full h-1.5 bg-primary/80 rounded-xs" />
+                  <div className="w-full h-1 bg-primary/50 rounded-xs" />
+                  <div className="w-full h-1 bg-primary/50 rounded-xs" />
+                  <div className="w-full h-1 bg-primary/50 rounded-xs" />
+                </div>
+                <div className="flex-1 h-full rounded bg-muted/40 p-1.5 flex flex-col gap-1.5">
+                  <div className="w-16 h-2 bg-muted-foreground/30 rounded" />
+                  <div className="w-full flex-1 bg-background/60 rounded border border-border/40" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between w-full">
+                <div>
+                  <span className="font-medium text-sm">Sidebar (Left)</span>
+                  <p className="text-xs text-muted-foreground">Classic dashboard with vertical left menu</p>
+                </div>
+                {navPlacement === 'side' && <CheckCircle2 size={18} className="text-primary shrink-0 ml-2" />}
+              </div>
+            </button>
+
+            <button 
+              type="button"
+              onClick={() => handleNavPlacementChange('top')}
+              className={`flex flex-col items-start p-5 border-2 rounded-xl transition-all text-left cursor-pointer ${
+                navPlacement === 'top' ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
+              }`}
+            >
+              <div className="w-full h-24 rounded-lg bg-card border border-border/80 mb-3 p-2 flex flex-col gap-2">
+                <div className="w-full h-6 rounded bg-primary/20 border border-primary/30 flex items-center justify-between px-2">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-primary" />
+                    <div className="w-8 h-1 bg-primary/80 rounded" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="w-4 h-1 bg-primary/50 rounded" />
+                    <div className="w-4 h-1 bg-primary/50 rounded" />
+                    <div className="w-4 h-1 bg-primary/50 rounded" />
+                  </div>
+                </div>
+                <div className="flex-1 w-full rounded bg-muted/40 p-1.5 flex flex-col gap-1.5">
+                  <div className="w-20 h-2 bg-muted-foreground/30 rounded" />
+                  <div className="w-full flex-1 bg-background/60 rounded border border-border/40" />
+                </div>
+              </div>
+              <div className="flex items-center justify-between w-full">
+                <div>
+                  <span className="font-medium text-sm">Top Navbar</span>
+                  <p className="text-xs text-muted-foreground">Modern horizontal header across the top of the screen</p>
+                </div>
+                {navPlacement === 'top' && <CheckCircle2 size={18} className="text-primary shrink-0 ml-2" />}
+              </div>
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Theme Preferences</CardTitle>
@@ -102,7 +224,7 @@ export function AppearanceForm({
             {['#2563eb', '#4f46e5', '#0284c7', '#0891b2', '#475569'].map((color, i) => (
               <button 
                 key={color}
-                onClick={() => setAccentColor(color)}
+                onClick={() => handleAccentSelect(color)}
                 className={`w-12 h-12 rounded-full transition-transform hover:scale-110 flex items-center justify-center ${accentColor === color ? 'ring-2 ring-offset-2 ring-primary' : ''}`}
                 style={{ backgroundColor: color }}
               >

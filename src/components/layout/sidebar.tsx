@@ -1,18 +1,77 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
-  PieChart, FileText, Settings, LogOut 
+  PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen 
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "cn";
 
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
   const pathname = usePathname();
+  const isSettingsPage = pathname.startsWith('/profile') || pathname.startsWith('/settings');
+  const prevIsSettingsRef = useRef(isSettingsPage);
+
+  const [isCollapsed, setIsCollapsed] = useState(isSettingsPage);
+
+  useEffect(() => {
+    if (isSettingsPage) {
+      setIsCollapsed(true);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem("finspace_sidebar_collapsed");
+      if (saved !== null) {
+        setIsCollapsed(saved === "true");
+      }
+    } catch {
+      // localStorage unavailable or restricted
+    }
+  }, []);
+
+  // When opening settings with sidebar navbar on, automatically turn on "Hide letters"
+  useEffect(() => {
+    if (isSettingsPage) {
+      setIsCollapsed(true);
+    } else if (prevIsSettingsRef.current && !isSettingsPage) {
+      // Restores saved preference when navigating away from settings
+      try {
+        const saved = localStorage.getItem("finspace_sidebar_collapsed");
+        if (saved !== null) {
+          setIsCollapsed(saved === "true");
+        } else {
+          setIsCollapsed(false);
+        }
+      } catch {
+        setIsCollapsed(false);
+      }
+    }
+    prevIsSettingsRef.current = isSettingsPage;
+  }, [isSettingsPage]);
+
+  const toggleCollapsed = () => {
+    setIsCollapsed(prev => {
+      const next = !prev;
+      if (!isSettingsPage) {
+        try {
+          localStorage.setItem("finspace_sidebar_collapsed", String(next));
+        } catch {}
+      }
+      return next;
+    });
+  };
+
+  const isItemActive = (href: string, exact: boolean = false) => {
+    if (exact) {
+      return pathname === href;
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   const getInitials = (email?: string, name?: string) => {
     if (name) {
@@ -28,59 +87,184 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
   const email = user?.email || '';
 
   return (
-    <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card/30 shrink-0">
-      <Link href="/dashboard" className="p-6 flex items-center gap-2 hover:opacity-80 transition-opacity">
-        <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
-        <span className="font-semibold text-lg tracking-tight">FinSpace</span>
-      </Link>
-      
-      <div className="flex-1 px-4 py-6 flex flex-col gap-1 overflow-y-auto">
-        <div className="text-xs font-medium text-muted-foreground uppercase tracking-widest px-2 mb-2">Menu</div>
-        <NavButton href="/dashboard" icon={<LayoutDashboard size={18} />} label="Overview" isActive={pathname === "/dashboard"} />
-        <NavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={18} />} label="Transactions" isActive={pathname === "/dashboard/transactions"} />
-        <NavButton href="/dashboard/budgets" icon={<PieChart size={18} />} label="Budgets" isActive={pathname === "/dashboard/budgets"} />
-        <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={pathname === "/dashboard/goals"} />
-        <NavButton href="/dashboard/reports" icon={<FileText size={18} />} label="Reports" isActive={pathname === "/dashboard/reports"} />
-        <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={pathname === "/dashboard/accounts"} />
-        
+    <aside 
+      className={cn(
+        "hidden md:flex flex-col border-r border-border bg-card/30 shrink-0 select-none transition-all duration-300 ease-in-out",
+        isCollapsed ? "w-[68px]" : "w-64"
+      )}
+    >
+      {/* Brand Header & Toggle */}
+      <div 
+        className={cn(
+          "border-b border-border/60 transition-all duration-200",
+          isCollapsed 
+            ? "py-3 px-2 flex flex-col items-center gap-2.5" 
+            : "p-4 flex items-center justify-between"
+        )}
+      >
+        <Link 
+          href="/dashboard" 
+          className="flex items-center gap-2.5 hover:opacity-85 transition-opacity group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg min-w-0"
+          title="FinSpace"
+        >
+          <Image 
+            src="/brand/icon.svg" 
+            alt="FinSpace Logo" 
+            width={32} 
+            height={32} 
+            className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)] transition-transform duration-300 group-hover:scale-105 shrink-0" 
+            priority
+          />
+          {!isCollapsed && (
+            <div className="flex flex-col min-w-0">
+              <span className="font-semibold text-base tracking-tight leading-none text-foreground truncate">FinSpace</span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mt-0.5 truncate">Wealth OS</span>
+            </div>
+          )}
+        </Link>
 
+        {/* Toggle to hide / show letters */}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer shrink-0"
+          title={isCollapsed ? "Show letters (Expand sidebar)" : "Hide letters (Collapse sidebar)"}
+          aria-label={isCollapsed ? "Show letters" : "Hide letters"}
+        >
+          {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
+      </div>
+
+      {/* Navigation Links */}
+      <div 
+        className={cn(
+          "flex-1 py-3 flex flex-col gap-1 overflow-y-auto hide-scrollbar transition-all",
+          isCollapsed ? "px-2" : "px-3"
+        )}
+      >
+        {!isCollapsed && (
+          <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-1.5">
+            Menu
+          </div>
+        )}
+
+        <NavButton href="/dashboard" icon={<LayoutDashboard size={18} />} label="Overview" isActive={isItemActive("/dashboard", true)} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={18} />} label="Transactions" isActive={isItemActive("/dashboard/transactions")} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/budgets" icon={<PieChart size={18} />} label="Budgets" isActive={isItemActive("/dashboard/budgets")} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={isItemActive("/dashboard/goals")} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/reports" icon={<FileText size={18} />} label="Reports" isActive={isItemActive("/dashboard/reports")} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={isItemActive("/dashboard/accounts")} isCollapsed={isCollapsed} />
+
+        {/* Quick Action: Add Transaction */}
+        <div className="mt-auto pt-3 border-t border-border/50">
+          <Link
+            href="/dashboard/transactions?add=true"
+            title="Add Transaction"
+            className={cn(
+              "flex items-center rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground font-medium text-xs transition-colors shadow-xs",
+              isCollapsed ? "justify-center p-2.5" : "justify-center gap-2 w-full py-2 px-3"
+            )}
+          >
+            <Plus size={16} className="shrink-0" />
+            {!isCollapsed && <span>Add Transaction</span>}
+          </Link>
+        </div>
       </div>
       
-      <div className="p-4 border-t border-border">
-        <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-accent transition-colors group">
-          <Link href="/profile" className="flex items-center gap-3 flex-1 min-w-0">
-            <Avatar className="h-9 w-9 border border-border group-hover:border-primary/50 transition-colors">
-              <AvatarImage src={user?.user_metadata?.avatar_url} />
-              <AvatarFallback className="bg-primary/10 text-primary font-medium">{getInitials(email, displayName)}</AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{displayName}</p>
-              <p className="text-xs text-muted-foreground truncate">{email}</p>
-            </div>
-          </Link>
-          <form action={signout}>
-            <button type="submit" className="text-muted-foreground hover:text-foreground p-1">
-              <LogOut size={16} />
-            </button>
-          </form>
-        </div>
+      {/* Bottom Profile & Utilities */}
+      <div 
+        className={cn(
+          "border-t border-border/80 bg-card/20 transition-all",
+          isCollapsed ? "p-2" : "p-3"
+        )}
+      >
+        {isCollapsed ? (
+          <div className="flex flex-col items-center gap-2 py-1">
+            <Link href="/profile" title={`${displayName} (${email})`}>
+              <Avatar className="h-8 w-8 border border-border hover:border-primary/50 transition-colors shrink-0">
+                <AvatarImage src={user?.user_metadata?.avatar_url} />
+                <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
+                  {getInitials(email, displayName)}
+                </AvatarFallback>
+              </Avatar>
+            </Link>
+            <form action={signout}>
+              <button 
+                type="submit" 
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-accent cursor-pointer transition-colors" 
+                title="Sign out" 
+                aria-label="Sign out"
+              >
+                <LogOut size={16} />
+              </button>
+            </form>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-lg hover:bg-accent/50 transition-colors">
+            <Link href="/profile" className="flex items-center gap-2.5 flex-1 min-w-0 group" title="Account settings">
+              <Avatar className="h-8 w-8 border border-border group-hover:border-primary/50 transition-colors shrink-0">
+                <AvatarImage src={user?.user_metadata?.avatar_url} />
+                <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
+                  {getInitials(email, displayName)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold truncate text-foreground leading-tight">{displayName}</p>
+                <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">{email}</p>
+              </div>
+            </Link>
+
+            <form action={signout} className="shrink-0">
+              <button 
+                type="submit" 
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-accent cursor-pointer transition-colors" 
+                title="Sign out" 
+                aria-label="Sign out"
+              >
+                <LogOut size={15} />
+              </button>
+            </form>
+          </div>
+        )}
       </div>
     </aside>
   );
 }
 
-function NavButton({ icon, label, href, isActive = false }: { icon: React.ReactNode, label: string, href: string, isActive?: boolean }) {
+function NavButton({ 
+  icon, 
+  label, 
+  href, 
+  isActive = false, 
+  isCollapsed = false 
+}: { 
+  icon: React.ReactNode, 
+  label: string, 
+  href: string, 
+  isActive?: boolean, 
+  isCollapsed?: boolean 
+}) {
   return (
     <Link 
       href={href}
-      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-300 w-full group ${
+      title={isCollapsed ? label : undefined}
+      className={cn(
+        "flex items-center rounded-lg text-sm font-medium transition-all duration-200 group",
+        isCollapsed 
+          ? "justify-center p-2.5" 
+          : "gap-3 px-3 py-2 w-full",
         isActive 
-          ? "bg-primary/10 text-primary" 
-          : "text-muted-foreground hover:bg-accent hover:text-foreground hover:translate-x-1"
-      }`}
+          ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/20" 
+          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground" + (!isCollapsed ? " hover:translate-x-0.5" : "")
+      )}
     >
-      {icon}
-      {label}
+      <span className={cn(
+        "shrink-0",
+        isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground transition-colors"
+      )}>
+        {icon}
+      </span>
+      {!isCollapsed && <span className="truncate">{label}</span>}
     </Link>
   );
 }

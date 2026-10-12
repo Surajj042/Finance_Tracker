@@ -15,14 +15,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
+import { GlobalSearch } from "@/components/layout/global-search";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ImportDialog } from "./import-dialog";
-
-const iconMap: Record<string, React.ElementType> = {
-  Coffee, ShoppingBag, Zap, Car, Film, Smartphone, Briefcase, Tag, Wallet
-};
+import { useNavPlacement } from "@/components/layout/nav-shell";
+import { 
+  formatTransactionAmount, 
+  getTransactionColors, 
+  getTransactionCategoryName, 
+  getTransactionIcon 
+} from "@/lib/transaction-utils";
 
 export default function TransactionsClient({ 
   initialTransactions,
@@ -37,6 +42,7 @@ export default function TransactionsClient({
   recurringTransactions?: any[];
   user?: any
 }) {
+  const { navPlacement } = useNavPlacement();
   const [activeTab, setActiveTab] = useState("history");
   
   // Transaction State
@@ -136,6 +142,7 @@ export default function TransactionsClient({
 
   return (
     <>
+      {navPlacement === 'side' && (
         <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
@@ -144,22 +151,21 @@ export default function TransactionsClient({
             <h1 className="text-lg font-medium hidden sm:block">Transactions</h1>
           </div>
           
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
-              <Bell size={18} />
-              <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary"></span>
-            </Button>
+          <div className="flex items-center gap-2">
+            <GlobalSearch />
+            <NotificationDropdown transactions={initialTransactions} />
             <ProfileDropdown user={user} />
           </div>
         </header>
+      )}
 
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-12 flex flex-col">
-          
+      <div className="flex-1 overflow-y-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0">
-            <div>
-              <h2 className="text-3xl md:text-4xl font-medium tracking-tight mb-2">Transactions</h2>
-              <p className="text-muted-foreground text-sm">Track where your money goes across all your accounts.</p>
-            </div>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Transactions</h1>
+            <p className="text-muted-foreground text-sm">Track where your money goes across all your accounts.</p>
+          </div>
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
               <Button onClick={() => setIsImportOpen(true)} variant="outline" className="border-border hover:bg-accent hover:text-foreground">
                 <Upload size={16} className="mr-2" /> Import
@@ -312,50 +318,50 @@ export default function TransactionsClient({
                     </thead>
                     <tbody>
                       <AnimatePresence>
-                        {filteredTransactions.map((tx, i) => (
-                          <motion.tr 
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.03, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                            key={tx.id} 
-                            onClick={() => openEdit(tx)}
-                            className="border-b border-border/50 hover:bg-accent/40 transition-colors group cursor-pointer"
-                          >
-                            <td className="px-6 py-4 font-medium flex items-center gap-4">
-                              <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${
-                                tx.isIncome 
-                                  ? 'bg-emerald-500/10 text-emerald-500 group-hover:bg-emerald-500/20' 
-                                  : 'bg-accent text-muted-foreground group-hover:text-primary group-hover:bg-primary/10'
-                              }`}>
-                                {(() => {
-                                  const Icon = iconMap[tx.icon] || Tag;
-                                  return <Icon size={16} />;
-                                })()}
-                              </div>
-                              <div>
-                                <p className="text-foreground">{tx.merchant}</p>
-                                {tx.notes && <p className="text-xs text-muted-foreground truncate max-w-[200px] mt-0.5">{tx.notes}</p>}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 text-muted-foreground">
-                              <Badge variant="outline" className="border-border bg-background font-normal text-xs">
-                                {tx.category}
-                              </Badge>
-                            </td>
-                            <td className="px-6 py-4 text-muted-foreground">
-                              <div className="flex items-center gap-2">
-                                <CreditCard size={14} /> {tx.account}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 text-muted-foreground">
-                              <p>{tx.date}</p>
-                              <p className="text-xs opacity-70 mt-0.5">{tx.time}</p>
-                            </td>
-                            <td className={`px-6 py-4 text-right font-medium font-numbers text-base ${tx.isIncome ? 'text-emerald-500' : 'text-rose-500'}`}>
-                              {tx.isIncome ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
-                            </td>
-                          </motion.tr>
-                        ))}
+                        {filteredTransactions.map((tx, i) => {
+                          const colors = getTransactionColors(tx);
+                          const amountInfo = formatTransactionAmount(tx, { isMinorUnits: false });
+                          const categoryName = getTransactionCategoryName(tx, categories);
+                          const Icon = getTransactionIcon(tx, categories);
+
+                          return (
+                            <motion.tr 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: i * 0.03, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                              key={tx.id} 
+                              onClick={() => openEdit(tx)}
+                              className="border-b border-border/50 hover:bg-accent/40 transition-colors group/tx cursor-pointer"
+                            >
+                              <td className="px-6 py-4 font-medium flex items-center gap-4">
+                                <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover/tx:scale-110 shrink-0 ${colors.iconBg}`}>
+                                  <Icon size={16} />
+                                </div>
+                                <div>
+                                  <p className="text-foreground">{tx.merchant}</p>
+                                  {tx.notes && <p className="text-xs text-muted-foreground truncate max-w-[200px] mt-0.5">{tx.notes}</p>}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-muted-foreground">
+                                <Badge variant="outline" className={`font-normal text-xs ${colors.badge}`}>
+                                  {categoryName}
+                                </Badge>
+                              </td>
+                              <td className="px-6 py-4 text-muted-foreground">
+                                <div className="flex items-center gap-2">
+                                  <CreditCard size={14} /> {tx.account}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-muted-foreground">
+                                <p>{tx.date}</p>
+                                <p className="text-xs opacity-70 mt-0.5">{tx.time}</p>
+                              </td>
+                              <td className={`px-6 py-4 text-right font-medium font-numbers text-base ${colors.text}`}>
+                                {amountInfo.formatted}
+                              </td>
+                            </motion.tr>
+                          );
+                        })}
                       </AnimatePresence>
                     </tbody>
                   </table>
@@ -370,34 +376,36 @@ export default function TransactionsClient({
 
               <div className="md:hidden space-y-4">
                 <AnimatePresence>
-                  {filteredTransactions.map((tx, i) => (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: i * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                      key={tx.id}
-                      onClick={() => openEdit(tx)}
-                      className="bg-card/30 border border-border rounded-xl p-4 flex items-center justify-between active:scale-[0.98] transition-transform cursor-pointer"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
-                          tx.isIncome ? 'bg-emerald-500/10 text-emerald-500' : 'bg-accent text-muted-foreground'
-                        }`}>
-                          {(() => {
-                            const Icon = iconMap[tx.icon] || Tag;
-                            return <Icon size={20} />;
-                          })()}
+                  {filteredTransactions.map((tx, i) => {
+                    const colors = getTransactionColors(tx);
+                    const amountInfo = formatTransactionAmount(tx, { isMinorUnits: false });
+                    const categoryName = getTransactionCategoryName(tx, categories);
+                    const Icon = getTransactionIcon(tx, categories);
+
+                    return (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.98 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: i * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                        key={tx.id}
+                        onClick={() => openEdit(tx)}
+                        className="bg-card/30 border border-border rounded-xl p-4 flex items-center justify-between active:scale-[0.98] transition-transform cursor-pointer"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${colors.iconBg}`}>
+                            <Icon size={20} />
+                          </div>
+                          <div className="flex flex-col min-w-0">
+                            <p className="font-medium text-foreground truncate">{tx.merchant}</p>
+                            <p className="text-sm text-muted-foreground truncate">{categoryName} • {tx.date}</p>
+                          </div>
                         </div>
-                        <div className="flex flex-col min-w-0">
-                          <p className="font-medium text-foreground truncate">{tx.merchant}</p>
-                          <p className="text-sm text-muted-foreground truncate">{tx.category} • {tx.date}</p>
+                        <div className={`text-right font-medium font-numbers pl-4 shrink-0 ${colors.text}`}>
+                          {amountInfo.formatted}
                         </div>
-                      </div>
-                      <div className={`text-right font-medium font-numbers pl-4 shrink-0 ${tx.isIncome ? 'text-emerald-500' : 'text-rose-500'}`}>
-                        {tx.isIncome ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
-                      </div>
-                    </motion.div>
-                  ))}
+                      </motion.div>
+                    );
+                  })}
                 </AnimatePresence>
               </div>
             </>
@@ -442,6 +450,7 @@ export default function TransactionsClient({
           )}
 
         </div>
+      </div>
 
         <Sheet open={isAddOpen} onOpenChange={(open) => !open && handleClose()}>
           <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { 
-  ArrowRight, CreditCard, DollarSign, Activity, Wallet, 
+  ArrowRight, ArrowRightLeft, CreditCard, DollarSign, Activity, Wallet, 
   Bell, Search, Menu, User, ArrowUpRight, ArrowDownRight, 
   Settings, LogOut, CheckCircle2, AlertCircle, Plus, MoreHorizontal
 } from "lucide-react";
@@ -413,26 +413,33 @@ export default function DesignSystem() {
                 <CardContent className="flex-1">
                   <div className="space-y-6">
                     {[
-                      { name: "Apple Store", cat: "Electronics", amount: "-$1,299.00", date: "Today" },
-                      { name: "Whole Foods", cat: "Groceries", amount: "-$142.50", date: "Yesterday" },
-                      { name: "Salary Deposit", cat: "Income", amount: "+$4,200.00", date: "Oct 12", isPositive: true },
-                      { name: "Netflix", cat: "Entertainment", amount: "-$15.99", date: "Oct 10" },
-                    ].map((tx, i) => (
-                      <div key={i} className="flex items-center justify-between group cursor-pointer">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-background border border-border flex items-center justify-center text-muted-foreground group-hover:border-primary/50 group-hover:text-primary transition-colors">
-                            {tx.isPositive ? <DollarSign className="w-4 h-4" /> : <CreditCard className="w-4 h-4" />}
+                      { name: "Apple Store", cat: "Electronics", amount: "-$1,299.00", date: "Today", type: "expense" },
+                      { name: "Transfer to Savings", cat: "Transfer", amount: "-$500.00", date: "Yesterday", type: "transfer-deduction" },
+                      { name: "Salary Deposit", cat: "Income", amount: "+$4,200.00", date: "Oct 12", type: "income" },
+                      { name: "Netflix", cat: "Entertainment", amount: "-$15.99", date: "Oct 10", type: "expense" },
+                    ].map((tx, i) => {
+                      const isTransfer = tx.type === 'transfer-deduction';
+                      const isIncome = tx.type === 'income';
+                      const colorClass = isTransfer ? 'text-orange-500' : isIncome ? 'text-emerald-500' : 'text-rose-500';
+                      const iconBg = isTransfer ? 'bg-orange-500/10 text-orange-500' : isIncome ? 'bg-emerald-500/10 text-emerald-500' : 'bg-accent text-muted-foreground group-hover/item:text-rose-500 group-hover/item:bg-rose-500/10';
+
+                      return (
+                        <div key={i} className="flex items-center justify-between group/item cursor-pointer hover:bg-accent/30 p-1.5 -mx-1.5 rounded-lg transition-colors">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover/item:scale-105 ${iconBg}`}>
+                              {isTransfer ? <ArrowRightLeft className="w-4 h-4" /> : isIncome ? <DollarSign className="w-4 h-4" /> : <CreditCard className="w-4 h-4" />}
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-foreground">{tx.name}</p>
+                              <p className="text-xs text-muted-foreground">{tx.cat} • {tx.date}</p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-medium text-foreground">{tx.name}</p>
-                            <p className="text-xs text-muted-foreground">{tx.cat} • {tx.date}</p>
-                          </div>
+                          <span className={`text-sm font-medium font-numbers ${colorClass}`}>
+                            {tx.amount}
+                          </span>
                         </div>
-                        <span className={`text-sm font-medium font-numbers ${tx.isPositive ? 'text-emerald-500' : 'text-foreground'}`}>
-                          {tx.amount}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </CardContent>
                 <CardFooter className="pt-4 border-t border-border/50">

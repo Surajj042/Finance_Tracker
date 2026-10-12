@@ -42,12 +42,23 @@ export async function updatePersonalInfo(formData: FormData) {
   return { success: true };
 }
 
+import { cookies } from 'next/headers';
+
 // Update Theme and Appearance
-export async function updateAppearance(themePreference: string, accentColor: string, compactDensity: boolean, reducedMotion: boolean) {
+export async function updateAppearance(
+  themePreference: string, 
+  accentColor: string, 
+  compactDensity: boolean, 
+  reducedMotion: boolean,
+  navPlacement: 'side' | 'top' = 'side'
+) {
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
+
+  const cookieStore = await cookies();
+  cookieStore.set('nav_placement', navPlacement, { path: '/', maxAge: 31536000, sameSite: 'lax' });
 
   const currentProfile = await db.query.profiles.findFirst({
     where: eq(profiles.id, user.id)
@@ -63,13 +74,42 @@ export async function updateAppearance(themePreference: string, accentColor: str
         accentColor,
         compactDensity,
         reducedMotion,
+        navPlacement,
       },
       updatedAt: new Date(),
     })
     .where(eq(profiles.id, user.id));
 
-  revalidatePath('/profile/appearance');
-  revalidatePath('/profile');
+  revalidatePath('/', 'layout');
+  return { success: true };
+}
+
+// Instant Navigation Placement update
+export async function setNavPlacementAction(placement: 'side' | 'top') {
+  await connection();
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  const cookieStore = await cookies();
+  cookieStore.set('nav_placement', placement, { path: '/', maxAge: 31536000, sameSite: 'lax' });
+
+  if (user) {
+    const currentProfile = await db.query.profiles.findFirst({
+      where: eq(profiles.id, user.id)
+    });
+    const preferences = (currentProfile?.preferences as Record<string, any>) || {};
+    await db.update(profiles)
+      .set({
+        preferences: {
+          ...preferences,
+          navPlacement: placement,
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(profiles.id, user.id));
+  }
+
+  revalidatePath('/', 'layout');
   return { success: true };
 }
 

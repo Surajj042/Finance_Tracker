@@ -1,0 +1,400 @@
+"use client";
+
+import React from "react";
+import { 
+  AreaChart, Area, LineChart, Line, BarChart, Bar,
+  XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip, CartesianGrid 
+} from "recharts";
+import { Zap, TrendingDown, TrendingUp, Layers } from "lucide-react";
+import { WidgetConfig } from "../types";
+
+/**
+ * 1. Net Worth History Widget (Image 1 Bottom-Left)
+ */
+export function NetWorthWidget({ 
+  accounts = [], 
+  transactions = [] 
+}: { 
+  widget: WidgetConfig; 
+  accounts: any[]; 
+  transactions: any[]; 
+}) {
+  const currentNetWorth = React.useMemo(() => {
+    return accounts.filter(a => !a.isArchived).reduce((acc, a) => acc + (a.balance / 100), 0);
+  }, [accounts]);
+
+  const yearlyData = React.useMemo(() => {
+    const months: any[] = [];
+    const now = new Date();
+
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        monthName: d.toLocaleString("default", { month: "short" }),
+        income: 0,
+        expense: 0,
+        netWorth: 0
+      });
+    }
+
+    transactions.forEach(t => {
+      if (t.type === "transfer") return;
+      const d = new Date(t.date);
+      const m = months.find(item => item.year === d.getFullYear() && item.month === d.getMonth());
+      if (m) {
+        if (t.type === "income" || t.amount > 0) m.income += Math.abs(t.amount) / 100;
+        else m.expense += Math.abs(t.amount) / 100;
+      }
+    });
+
+    let runningNW = currentNetWorth;
+    for (let i = 11; i >= 0; i--) {
+      const m = months[i];
+      m.netWorth = runningNW;
+      runningNW -= (m.income - m.expense);
+    }
+
+    return months;
+  }, [accounts, transactions, currentNetWorth]);
+
+  return (
+    <div className="w-full h-full flex flex-col justify-between">
+      <div className="pb-2">
+        <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground">
+          ${currentNetWorth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </p>
+        <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium">
+          Current Net Worth
+        </p>
+      </div>
+
+      <div className="w-full flex-1 min-h-[180px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={yearlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <defs>
+              <linearGradient id="colorNetWorth" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#818CF8" stopOpacity={0.35}/>
+                <stop offset="95%" stopColor="#818CF8" stopOpacity={0}/>
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
+            <XAxis 
+              dataKey="monthName" 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
+              dy={8} 
+            />
+            <YAxis 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
+              tickFormatter={(val) => `$${Math.round(val / 1000)}k`} 
+            />
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
+              itemStyle={{ color: "var(--foreground)" }}
+              formatter={(value: any) => [`$${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, "Net Worth"]}
+            />
+            <Area 
+              type="monotone" 
+              dataKey="netWorth" 
+              stroke="#818CF8" 
+              strokeWidth={2.5} 
+              fillOpacity={1} 
+              fill="url(#colorNetWorth)" 
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 2. Savings Rate Widget (Image 1 Top-Right)
+ */
+export function SavingsRateWidget({ 
+  transactions = [] 
+}: { 
+  widget: WidgetConfig; 
+  transactions: any[]; 
+}) {
+  const { currentRate, yearlyData } = React.useMemo(() => {
+    const months: any[] = [];
+    const now = new Date();
+
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        monthName: d.toLocaleString("default", { month: "short" }),
+        income: 0,
+        expense: 0,
+        savingsRate: 0
+      });
+    }
+
+    transactions.forEach(t => {
+      if (t.type === "transfer") return;
+      const d = new Date(t.date);
+      const m = months.find(item => item.year === d.getFullYear() && item.month === d.getMonth());
+      if (m) {
+        if (t.type === "income" || t.amount > 0) m.income += Math.abs(t.amount) / 100;
+        else m.expense += Math.abs(t.amount) / 100;
+      }
+    });
+
+    months.forEach(m => {
+      m.savingsRate = m.income > 0 ? Math.max(0, Math.min(100, ((m.income - m.expense) / m.income) * 100)) : 0;
+    });
+
+    const latest = months[11]?.savingsRate || 0;
+    return { currentRate: latest, yearlyData: months };
+  }, [transactions]);
+
+  return (
+    <div className="w-full h-full flex flex-col justify-between">
+      <div className="pb-2">
+        <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground">
+          {currentRate.toFixed(1)}%
+        </p>
+        <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium">
+          Current Rate
+        </p>
+      </div>
+
+      <div className="w-full flex-1 min-h-[180px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={yearlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
+            <XAxis 
+              dataKey="monthName" 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
+              dy={8} 
+            />
+            <YAxis hide domain={[0, 100]} />
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
+              itemStyle={{ color: "var(--foreground)" }}
+              formatter={(value: any) => [`${Number(value).toFixed(1)}%`, "Savings Rate"]}
+            />
+            <Line 
+              type="monotone" 
+              dataKey="savingsRate" 
+              stroke="#34D399" 
+              strokeWidth={3} 
+              dot={{ r: 3.5, fill: "#34D399", strokeWidth: 0 }} 
+              activeDot={{ r: 5, strokeWidth: 0 }} 
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 3. Category Breakdown Bars Widget (Image 1 Bottom-Right)
+ */
+export function CategoryBreakdownBarsWidget({ 
+  transactions = [], 
+  categories = [] 
+}: { 
+  widget: WidgetConfig; 
+  transactions: any[]; 
+  categories: any[]; 
+}) {
+  const breakdown = React.useMemo(() => {
+    const map = new Map<string, number>();
+    let total = 0;
+
+    transactions.forEach(t => {
+      if (t.type !== "expense" && t.amount >= 0) return;
+      const cat = categories.find(c => c.id === t.categoryId);
+      const name = cat?.name || "General";
+      const val = Math.abs(t.amount) / 100;
+      map.set(name, (map.get(name) || 0) + val);
+      total += val;
+    });
+
+    return Array.from(map.entries())
+      .map(([name, amount]) => ({
+        name,
+        amount,
+        percentage: total > 0 ? (amount / total) * 100 : 0
+      }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+  }, [transactions, categories]);
+
+  if (breakdown.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-4">
+        <Layers className="w-8 h-8 mb-2 opacity-30" />
+        <p className="text-sm">No category expenses recorded</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full h-full flex flex-col justify-between overflow-y-auto hide-scrollbar space-y-4">
+      <div className="space-y-4 flex-1">
+        {breakdown.map((item, i) => (
+          <div key={i} className="space-y-1.5">
+            <div className="flex justify-between items-baseline text-sm">
+              <span className="font-medium text-foreground">{item.name}</span>
+              <div className="flex items-center gap-2 font-numbers">
+                <span className="font-semibold text-foreground">
+                  ${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className="text-xs text-muted-foreground w-9 text-right">
+                  {item.percentage.toFixed(0)}%
+                </span>
+              </div>
+            </div>
+            <div className="h-2 w-full bg-accent/40 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-primary rounded-full transition-all duration-700" 
+                style={{ width: `${Math.min(item.percentage, 100)}%` }} 
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 4. Income vs Expenses Comparison Bars Widget (Image 1 Top-Left)
+ */
+export function IncomeVsExpenseWidget({ 
+  transactions = [] 
+}: { 
+  widget: WidgetConfig; 
+  transactions: any[]; 
+}) {
+  const data = React.useMemo(() => {
+    const months: any[] = [];
+    const now = new Date();
+
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        monthName: d.toLocaleString("default", { month: "short" }),
+        income: 0,
+        expense: 0
+      });
+    }
+
+    transactions.forEach(t => {
+      if (t.type === "transfer") return;
+      const d = new Date(t.date);
+      const m = months.find(item => item.year === d.getFullYear() && item.month === d.getMonth());
+      if (m) {
+        if (t.type === "income" || t.amount > 0) m.income += Math.abs(t.amount) / 100;
+        else m.expense += Math.abs(t.amount) / 100;
+      }
+    });
+
+    return months;
+  }, [transactions]);
+
+  return (
+    <div className="w-full h-full flex flex-col justify-between">
+      <div className="w-full flex-1 min-h-[220px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barGap={3}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
+            <XAxis 
+              dataKey="monthName" 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
+              dy={8} 
+            />
+            <YAxis 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
+              tickFormatter={(val) => `$${Math.round(val / 1000)}k`} 
+            />
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
+              itemStyle={{ color: "var(--foreground)" }}
+            />
+            <Bar dataKey="income" name="Income" fill="#2563FF" radius={[3, 3, 0, 0]} maxBarSize={30} />
+            <Bar dataKey="expense" name="Expense" fill="hsl(var(--muted-foreground))" opacity={0.45} radius={[3, 3, 0, 0]} maxBarSize={30} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 5. Financial Intelligence / Insights Widget
+ */
+export function InsightsWidget({ 
+  transactions = [] 
+}: { 
+  widget: WidgetConfig; 
+  transactions: any[]; 
+  categories?: any[]; 
+}) {
+  const insights = React.useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    transactions.forEach(t => {
+      if (t.type === "income" || t.amount > 0) income += Math.abs(t.amount) / 100;
+      else if (t.type === "expense" || t.amount < 0) expense += Math.abs(t.amount) / 100;
+    });
+
+    const savingsRate = income > 0 ? ((income - expense) / income) * 100 : 0;
+
+    return [
+      {
+        positive: savingsRate >= 20,
+        text: savingsRate >= 20 
+          ? `Healthy savings rate of ${savingsRate.toFixed(1)}% maintained across accounts.`
+          : `Savings rate is currently ${savingsRate.toFixed(1)}%. Aim for 20%+ to build wealth faster.`
+      },
+      {
+        positive: income > expense,
+        text: income > expense
+          ? `Positive cash flow: income exceeds spending by $${(income - expense).toLocaleString(undefined, { maximumFractionDigits: 0 })}.`
+          : `Expenses exceed income by $${(expense - income).toLocaleString(undefined, { maximumFractionDigits: 0 })}. Review discretionary budget.`
+      }
+    ];
+  }, [transactions]);
+
+  return (
+    <div className="w-full h-full flex flex-col justify-between space-y-3">
+      <div className="flex items-center gap-2 pb-1 border-b border-border/50">
+        <Zap className="w-4 h-4 text-primary" />
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Financial Intelligence</h4>
+      </div>
+
+      <div className="space-y-3 flex-1 overflow-y-auto hide-scrollbar">
+        {insights.map((insight, i) => (
+          <div key={i} className="flex gap-3 p-3 rounded-xl bg-accent/30 border border-border/50">
+            <div className={`mt-0.5 shrink-0 ${insight.positive ? "text-emerald-500" : "text-amber-500"}`}>
+              {insight.positive ? <TrendingDown size={16} /> : <TrendingUp size={16} />}
+            </div>
+            <p className="text-xs text-foreground leading-relaxed font-medium">
+              {insight.text}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

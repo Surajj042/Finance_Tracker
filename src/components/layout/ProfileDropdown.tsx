@@ -23,18 +23,15 @@ import {
   Link as LinkIcon,
   HelpCircle,
   LogOut,
-  LayoutDashboard,
   Tag
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 interface ProfileDropdownProps {
   user: any;
 }
 
 export function ProfileDropdown({ user }: ProfileDropdownProps) {
-  const router = useRouter();
-  
   const getInitials = (email?: string, name?: string) => {
     if (name) {
       return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
@@ -49,25 +46,20 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
   const email = user?.email || '';
   const avatarUrl = user?.user_metadata?.avatar_url;
 
-  const handleSignOut = async () => {
-    // The signout is a server action imported from auth actions. 
-    // We can call it directly or wrap it in a form. Since it's a server action, calling it usually redirects, but if we need a form submission, we should use a form.
-    // Let's create a hidden form and submit it, or just call the action.
-    // However, it's safer to use the form approach as used in sidebar.
-  };
-
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ml-2">
-          <Avatar className="h-8 w-8 hidden md:flex border border-border hover:border-primary/50 transition-colors">
-            {avatarUrl && <AvatarImage src={avatarUrl} />}
-            <AvatarFallback className="bg-primary/10 text-primary text-xs">
-              {getInitials(email, displayName)}
-            </AvatarFallback>
-          </Avatar>
-        </button>
-      </DropdownMenuTrigger>
+    <div className="flex items-center gap-1.5">
+      <ThemeToggle />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ml-1 cursor-pointer" aria-label="Open profile menu">
+            <Avatar className="h-8 w-8 flex border border-border hover:border-primary/50 transition-colors">
+              {avatarUrl && <AvatarImage src={avatarUrl} />}
+              <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                {getInitials(email, displayName)}
+              </AvatarFallback>
+            </Avatar>
+          </button>
+        </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" align="end">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="font-normal">
@@ -140,5 +132,6 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  </div>
+);
 }

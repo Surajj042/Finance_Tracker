@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { cookies } from 'next/headers';
 import { AppearanceForm } from "./AppearanceForm";
 
 export const instant = false;
@@ -22,11 +23,23 @@ export default async function AppearancePage() {
 
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
 
+  let savedNavPlacement: 'side' | 'top' = 'side';
+  if (preferences.navPlacement === 'top' || preferences.navPlacement === 'side') {
+    savedNavPlacement = preferences.navPlacement;
+  } else {
+    const cookieStore = await cookies();
+    const cookiePlacement = cookieStore.get('nav_placement')?.value as 'side' | 'top' | undefined;
+    if (cookiePlacement === 'top' || cookiePlacement === 'side') {
+      savedNavPlacement = cookiePlacement;
+    }
+  }
+
   const initialData = {
     themePreference: dbProfile?.themePreference || 'system',
     accentColor: preferences.accentColor || '#2563eb',
     compactDensity: preferences.compactDensity || false,
     reducedMotion: preferences.reducedMotion || false,
+    navPlacement: savedNavPlacement,
   };
 
   return (

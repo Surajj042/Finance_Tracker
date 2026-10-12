@@ -27,7 +27,7 @@ export default async function CategoriesPage() {
   });
 
   return (
-    <div className="space-y-8 max-w-3xl">
+    <div className="space-y-8 w-full">
       <div>
         <h2 className="text-3xl font-medium tracking-tight mb-2">Categories</h2>
         <p className="text-muted-foreground">Manage your income and expense categories.</p>

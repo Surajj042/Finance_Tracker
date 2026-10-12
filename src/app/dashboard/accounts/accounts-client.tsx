@@ -13,8 +13,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
+import { GlobalSearch } from "@/components/layout/global-search";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 
 const iconMap: Record<string, React.ElementType> = {
   Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone
@@ -31,6 +34,7 @@ export default function AccountsClient({
   totalLiabilities: number,
   user?: any
 }) {
+  const { navPlacement } = useNavPlacement();
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   
@@ -49,6 +53,7 @@ export default function AccountsClient({
 
   return (
     <>
+      {navPlacement === 'side' && (
         <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
@@ -57,21 +62,21 @@ export default function AccountsClient({
             <h1 className="text-lg font-medium hidden sm:block">Accounts</h1>
           </div>
           
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
-              <Bell size={18} />
-            </Button>
+          <div className="flex items-center gap-2">
+            <GlobalSearch />
+            <NotificationDropdown />
             <ProfileDropdown user={user} />
           </div>
         </header>
+      )}
 
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-12">
-          
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-10 shrink-0 border-b border-border pb-8">
-            <div>
-              <h2 className="text-3xl md:text-4xl font-medium tracking-tight mb-2">Accounts</h2>
-              <p className="text-muted-foreground text-sm">Manage your cash, credit, and investment accounts.</p>
-            </div>
+      <div className="flex-1 overflow-y-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-10 shrink-0 border-b border-border pb-8">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Accounts</h1>
+            <p className="text-muted-foreground text-sm">Manage your cash, credit, and investment accounts.</p>
+          </div>
             <div className="w-full md:w-auto">
               <Button 
                 onClick={() => {
@@ -149,6 +154,7 @@ export default function AccountsClient({
           </motion.div>
 
         </div>
+      </div>
 
         <Sheet open={isAddOpen} onOpenChange={(open) => !open && handleClose()}>
           <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">

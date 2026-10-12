@@ -38,18 +38,20 @@ export default async function TransactionsPage() {
     id: tx.id,
     merchant: tx.merchant,
     categoryId: tx.categoryId,
-    category: tx.category?.name || 'Uncategorized',
-    icon: tx.category?.icon || 'Tag',
+    category: tx.category?.name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized'),
+    icon: tx.type === 'transfer' ? 'Transfer' : (tx.category?.icon || 'Tag'),
     date: tx.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     time: tx.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
     dateStr: tx.date.toISOString(),
     account: tx.account?.name || 'Unknown Account',
     accountId: tx.accountId,
     amount: tx.amount / 100, // convert minor units back to dollars
+    type: tx.type,
     status: tx.status,
     notes: tx.notes || '',
     isIncome: tx.amount > 0,
     isTransfer: tx.type === 'transfer',
+    transferGroupId: tx.transferGroupId,
     tags: []
   }))
 

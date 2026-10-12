@@ -1,0 +1,73 @@
+import { describe, it, expect } from 'vitest';
+import { 
+  resolveTransactionKind, 
+  formatTransactionAmount, 
+  getTransactionColors, 
+  getTransactionCategoryName, 
+  getTransactionIcon 
+} from './transaction-utils';
+import { ArrowRightLeft, CreditCard, DollarSign, Car } from 'lucide-react';
+
+describe('Transaction Utilities', () => {
+  it('correctly resolves transfer deduction and transfer income', () => {
+    // Transfer deduction (outgoing leg)
+    expect(resolveTransactionKind({ amount: -100000, type: 'transfer' })).toBe('transfer-deduction');
+    expect(resolveTransactionKind({ amount: -1000, isTransfer: true })).toBe('transfer-deduction');
+
+    // Transfer income (incoming leg)
+    expect(resolveTransactionKind({ amount: 100000, type: 'transfer' })).toBe('transfer-income');
+    expect(resolveTransactionKind({ amount: 1000, isTransfer: true })).toBe('transfer-income');
+  });
+
+  it('correctly resolves standard income and expense', () => {
+    expect(resolveTransactionKind({ amount: 990000, type: 'income' })).toBe('income');
+    expect(resolveTransactionKind({ amount: -5000, type: 'expense' })).toBe('expense');
+  });
+
+  it('formats transfer deduction to orange color scheme and negative sign', () => {
+    const tx = { amount: -100000, type: 'transfer' };
+    const amount = formatTransactionAmount(tx, { isMinorUnits: true });
+    expect(amount.formatted).toBe('-$1,000.00');
+    expect(amount.sign).toBe('-');
+
+    const colors = getTransactionColors(tx);
+    expect(colors.text).toContain('text-orange-500');
+    expect(colors.iconBg).toContain('text-orange-500');
+  });
+
+  it('formats transfer income to emerald color scheme and positive sign', () => {
+    const tx = { amount: 100000, type: 'transfer' };
+    const amount = formatTransactionAmount(tx, { isMinorUnits: true });
+    expect(amount.formatted).toBe('+$1,000.00');
+    expect(amount.sign).toBe('+');
+
+    const colors = getTransactionColors(tx);
+    expect(colors.text).toContain('text-emerald-500');
+  });
+
+  it('formats standard expense with negative sign and rose color scheme', () => {
+    const tx = { amount: -100000, type: 'expense' };
+    const amount = formatTransactionAmount(tx, { isMinorUnits: true });
+    expect(amount.formatted).toBe('-$1,000.00');
+
+    const colors = getTransactionColors(tx);
+    expect(colors.text).toContain('text-rose-500');
+  });
+
+  it('resolves category name for transfers as "Transfer"', () => {
+    const transferTx = { amount: -100000, type: 'transfer', categoryId: null };
+    expect(getTransactionCategoryName(transferTx)).toBe('Transfer');
+  });
+
+  it('resolves category name from categories list for regular transactions', () => {
+    const categories = [{ id: 'cat-1', name: 'Petrol', icon: 'Car' }];
+    const tx = { amount: -5000, type: 'expense', categoryId: 'cat-1' };
+    expect(getTransactionCategoryName(tx, categories)).toBe('Petrol');
+    expect(getTransactionIcon(tx, categories)).toBe(Car);
+  });
+
+  it('resolves transfer icon to ArrowRightLeft', () => {
+    const transferTx = { amount: -100000, type: 'transfer' };
+    expect(getTransactionIcon(transferTx)).toBe(ArrowRightLeft);
+  });
+});

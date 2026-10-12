@@ -10,6 +10,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
+import { GlobalSearch } from "@/components/layout/global-search";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,6 +24,7 @@ const iconMap: Record<string, any> = {
 };
 
 export default function PlanningClient({ budgets, goals, categories, initialTab = "budgets", user }: { budgets: any[], goals: any[], categories: any[], initialTab?: string, user?: any }) {
+  const { navPlacement } = useNavPlacement();
   const [activeTab, setActiveTab] = useState(initialTab);
   
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
@@ -38,32 +42,42 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
 
   return (
     <>
-      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
-        <div className="flex items-center gap-4">
-          <div className="md:hidden">
-            <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+      {navPlacement === 'side' && (
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+          <div className="flex items-center gap-4">
+            <div className="md:hidden">
+              <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
+            </div>
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-accent/30 text-sm cursor-pointer hover:bg-accent transition-colors">
+              <Calendar size={14} className="text-muted-foreground" />
+              <span>October 2026</span>
+              <ChevronDown size={14} className="text-muted-foreground" />
+            </div>
           </div>
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-accent/30 text-sm cursor-pointer hover:bg-accent transition-colors">
-            <Calendar size={14} className="text-muted-foreground" />
-            <span>October 2026</span>
-            <ChevronDown size={14} className="text-muted-foreground" />
+          
+          <div className="flex items-center gap-2">
+            <GlobalSearch />
+            <NotificationDropdown goals={goals} />
+            <ProfileDropdown user={user} />
           </div>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="rounded-full relative hover:bg-accent hover:text-primary transition-colors">
-            <Bell size={18} />
-            <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary"></span>
-          </Button>
-          <ProfileDropdown user={user} />
-        </div>
-      </header>
+        </header>
+      )}
 
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:px-12 pb-24 md:pb-12">
+      <div className="flex-1 overflow-y-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
             <div>
-              <h2 className="text-3xl md:text-4xl font-medium tracking-tight mb-4">Planning</h2>
+              <div className="flex items-center gap-3 mb-3">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">Planning</h1>
+                {navPlacement === 'top' && (
+                  <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-border/80 bg-accent/30 text-xs font-medium cursor-pointer hover:bg-accent transition-colors">
+                    <Calendar size={13} className="text-muted-foreground" />
+                    <span>October 2026</span>
+                    <ChevronDown size={13} className="text-muted-foreground" />
+                  </div>
+                )}
+              </div>
               <TabsList className="bg-accent/50 border border-border h-10 px-1">
                 <TabsTrigger value="budgets" className="text-sm px-6">Budgets</TabsTrigger>
                 <TabsTrigger value="goals" className="text-sm px-6">Savings Goals</TabsTrigger>
@@ -238,6 +252,7 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
             </motion.div>
           </TabsContent>
         </Tabs>
+        </div>
       </div>
 
       {/* Budget Sheet */}

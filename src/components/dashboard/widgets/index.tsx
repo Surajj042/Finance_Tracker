@@ -1,56 +1,182 @@
-import React from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { 
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, 
   Tooltip as RechartsTooltip, PieChart, Pie, Cell,
   BarChart, Bar, Legend, CartesianGrid
 } from "recharts";
-import { TrendingUp, Coffee, Tag } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { TrendingUp, Coffee, Tag, CreditCard, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
+import { KpiCardsWidget, SingleKpiWidget } from "./kpi-cards";
+import { TextWidget } from "./text-widget";
+import { GoalCardWidget } from "./goal-widget";
+import { 
+  NetWorthWidget, 
+  SavingsRateWidget, 
+  CategoryBreakdownBarsWidget, 
+  IncomeVsExpenseWidget, 
+  InsightsWidget 
+} from "./report-widgets";
+import { 
+  DividerWidget, 
+  SectionHeaderWidget, 
+  QuickLinksWidget, 
+  MilestoneCountdownWidget 
+} from "./creative-widgets";
+import { 
+  formatTransactionAmount, 
+  getTransactionColors, 
+  getTransactionCategoryName, 
+  getTransactionIcon 
+} from "@/lib/transaction-utils";
+
+export { 
+  KpiCardsWidget, 
+  SingleKpiWidget, 
+  TextWidget,
+  GoalCardWidget,
+  NetWorthWidget,
+  SavingsRateWidget,
+  CategoryBreakdownBarsWidget,
+  IncomeVsExpenseWidget,
+  InsightsWidget,
+  DividerWidget,
+  SectionHeaderWidget,
+  QuickLinksWidget,
+  MilestoneCountdownWidget
+};
 
 const iconMap: Record<string, any> = {
   Coffee, TrendingUp, Tag
 };
 
 export function CashFlowWidget({ widget, transactions }: { widget: WidgetConfig, transactions: any[] }) {
+  const [timeframe, setTimeframe] = useState<'1M' | '6M' | '1Y'>('6M');
+
   const data = React.useMemo(() => {
-    // Basic computation based on widget.settings.dateRange
-    const dataMap = new Map<string, { income: number; expense: number }>();
-    const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    
-    for (const t of sorted) {
-      if (t.type === 'transfer') continue;
-      const d = new Date(t.date);
-      const key = `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`;
-      if (!dataMap.has(key)) dataMap.set(key, { income: 0, expense: 0 });
-      const entry = dataMap.get(key)!;
-      if (t.type === 'income') entry.income += t.amount / 100;
-      else if (t.type === 'expense') entry.expense += Math.abs(t.amount) / 100;
+    const now = new Date();
+    let monthsToShow = 6;
+    if (timeframe === '1M') monthsToShow = 1;
+    if (timeframe === '1Y') monthsToShow = 12;
+
+    const dataMap = new Map<string, { income: number; expense: number; total: number }>();
+
+    // Seed months if 6M or 1Y
+    if (monthsToShow > 1) {
+      for (let i = monthsToShow - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const monthName = d.toLocaleString('default', { month: 'short' });
+        dataMap.set(monthName, { income: 0, expense: 0, total: 0 });
+      }
     }
-    return Array.from(dataMap.entries()).map(([date, data]) => ({ date, ...data }));
-  }, [transactions]);
+
+    const cutoffDate = new Date();
+    cutoffDate.setMonth(cutoffDate.getMonth() - monthsToShow);
+
+    const relevant = [...transactions].filter(t => new Date(t.date) >= cutoffDate && t.type !== 'transfer');
+
+    for (const t of relevant) {
+      const d = new Date(t.date);
+      const key = monthsToShow === 1 
+        ? `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`
+        : d.toLocaleString('default', { month: 'short' });
+
+      if (!dataMap.has(key)) dataMap.set(key, { income: 0, expense: 0, total: 0 });
+      const entry = dataMap.get(key)!;
+      const amt = Math.abs(t.amount) / 100;
+      if (t.type === 'income') {
+        entry.income += amt;
+        entry.total += amt;
+      } else if (t.type === 'expense') {
+        entry.expense += amt;
+        entry.total = Math.max(0, entry.total - amt);
+      }
+    }
+
+    const result = Array.from(dataMap.entries()).map(([name, val]) => ({
+      name,
+      total: val.total > 0 ? val.total : val.income,
+      income: val.income,
+      expense: val.expense
+    }));
+
+    // If completely empty, show smooth placeholder progression like in design system preview
+    if (result.length === 0 || result.every(r => r.total === 0)) {
+      return [
+        { name: "Jan", total: 1200 },
+        { name: "Feb", total: 2100 },
+        { name: "Mar", total: 1800 },
+        { name: "Apr", total: 2400 },
+        { name: "May", total: 2800 },
+        { name: "Jun", total: 3200 },
+      ];
+    }
+
+    return result;
+  }, [transactions, timeframe]);
 
   return (
-    <div className="w-full h-full min-h-[250px] flex-1">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-          <defs>
-            <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#2563FF" stopOpacity={0.3}/>
-              <stop offset="95%" stopColor="#2563FF" stopOpacity={0}/>
-            </linearGradient>
-          </defs>
-          <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-          <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `$${val}`} />
-          <RechartsTooltip 
-            contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
-            itemStyle={{ color: 'var(--foreground)' }}
-            cursor={{ stroke: '#2563FF', strokeWidth: 1, strokeDasharray: '4 4' }}
-          />
-          <Area type="monotone" dataKey="income" stroke="var(--primary)" strokeWidth={2} fillOpacity={1} fill="url(#colorIncome)" />
-          <Area type="monotone" dataKey="expense" stroke="var(--muted-foreground)" strokeWidth={2} fillOpacity={0} strokeDasharray="4 4" />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div className="w-full h-full flex flex-col justify-between">
+      <div className="flex items-center justify-between pb-3">
+        <p className="text-xs text-muted-foreground">Income vs Expenses over time</p>
+        <div className="flex items-center gap-1 bg-background/80 border border-border rounded-lg p-0.5">
+          {(['1M', '6M', '1Y'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setTimeframe(tab)}
+              className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${
+                timeframe === tab 
+                  ? 'bg-card text-foreground shadow-xs' 
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="w-full flex-1 min-h-[240px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <defs>
+              <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#2563FF" stopOpacity={0.35}/>
+                <stop offset="95%" stopColor="#2563FF" stopOpacity={0}/>
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
+            <XAxis 
+              dataKey="name" 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
+              dy={10} 
+            />
+            <YAxis 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} 
+              tickFormatter={(val) => `$${val}`} 
+            />
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
+              itemStyle={{ color: 'var(--foreground)' }}
+              cursor={{ stroke: '#2563FF', strokeWidth: 1, strokeDasharray: '4 4' }}
+            />
+            <Area 
+              type="monotone" 
+              dataKey="total" 
+              stroke="#2563FF" 
+              strokeWidth={2.5} 
+              fillOpacity={1} 
+              fill="url(#colorTotal)" 
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -114,34 +240,61 @@ export function CategorySpendingWidget({ widget, transactions, categories }: { w
 
 export function RecentTransactionsWidget({ widget, transactions, categories }: { widget: WidgetConfig, transactions: any[], categories: any[] }) {
   const recent = React.useMemo(() => {
-    const max = widget.settings?.maxItems || 5;
+    const max = widget.settings?.maxItems || 4;
     return [...transactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, max);
   }, [transactions, widget.settings?.maxItems]);
 
   return (
-    <div className="w-full h-full overflow-y-auto hide-scrollbar">
-      <div className="space-y-3">
-        {recent.map((tx, i) => {
-          const category = categories.find(c => c.id === tx.categoryId);
-          const isIncome = tx.type === 'income';
+    <div className="w-full h-full flex flex-col justify-between">
+      <div className="pb-3">
+        <p className="text-xs text-muted-foreground">Latest transactions across accounts</p>
+      </div>
+
+      <div className="space-y-2.5 flex-1">
+        {recent.map((tx) => {
+          const colors = getTransactionColors(tx);
+          const amountInfo = formatTransactionAmount(tx, { isMinorUnits: true });
+          const categoryName = getTransactionCategoryName(tx, categories);
+          const Icon = getTransactionIcon(tx, categories);
+          const dateStr = new Date(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
           return (
-            <div key={tx.id} className="flex items-center justify-between p-2 hover:bg-accent/50 rounded-lg transition-colors">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center text-muted-foreground">
-                  <Tag size={12} />
+            <Link 
+              key={tx.id} 
+              href="/dashboard/transactions"
+              className="flex items-center justify-between group/item cursor-pointer hover:bg-accent/40 p-2 -mx-2 rounded-xl transition-all duration-200"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 group-hover/item:scale-105 shrink-0 ${colors.iconBg}`}>
+                  <Icon className="w-4 h-4" />
                 </div>
-                <div>
-                  <p className="text-sm font-medium line-clamp-1">{tx.merchant}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(tx.date).toLocaleDateString()}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground line-clamp-1 group-hover/item:text-primary transition-colors">
+                    {tx.merchant || 'Transaction'}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {categoryName} • {dateStr}
+                  </p>
                 </div>
               </div>
-              <p className={`text-sm font-medium font-numbers ${isIncome ? 'text-emerald-500' : ''}`}>
-                {isIncome ? '+' : '-'}${Math.abs(tx.amount / 100).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-              </p>
-            </div>
+              <span className={`text-sm font-medium font-numbers shrink-0 pl-2 ${colors.text}`}>
+                {amountInfo.formatted}
+              </span>
+            </Link>
           );
         })}
-        {recent.length === 0 && <div className="text-center text-muted-foreground py-4 text-sm">No recent transactions</div>}
+
+        {recent.length === 0 && (
+          <div className="text-center text-muted-foreground py-8 text-sm">No recent transactions recorded</div>
+        )}
+      </div>
+
+      <div className="pt-3 border-t border-border/50 mt-2">
+        <Link href="/dashboard/transactions" className="w-full block">
+          <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground hover:text-foreground">
+            View All Transactions
+          </Button>
+        </Link>
       </div>
     </div>
   );
