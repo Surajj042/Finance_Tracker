@@ -1,15 +1,11 @@
 import { login } from './actions'
-import { connection } from 'next/server'
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout'
 import { AuthForm } from '@/components/auth/auth-form'
 import { SocialAuth } from '@/components/auth/social-auth'
 
-export const instant = false;
-
 export default async function LoginPage(props: {
   searchParams: Promise<{ error?: string }>
 }) {
-  await connection()
   const searchParams = await props.searchParams
 
   return (

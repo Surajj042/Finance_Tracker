@@ -1,18 +1,13 @@
 import React from "react";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { db } from "@/db";
 import { profiles, dashboardLayouts } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { DashboardPreferencesForm } from "./DashboardPreferencesForm";
 
-export const instant = false;
-
 export default async function DashboardPreferencesPage() {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   if (!user) redirect('/login');
 

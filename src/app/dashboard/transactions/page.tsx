@@ -1,37 +1,30 @@
 import { db } from '@/db'
 import { transactions, accounts, categories, recurringTransactions } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
-import { createClient } from '@/utils/supabase/server'
+import { getCurrentUser } from '@/utils/supabase/server'
 import TransactionsClient from './transactions-client'
 
-import { connection } from 'next/server'
-
-export const instant = false;
-
 export default async function TransactionsPage() {
-  await connection()
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
+  const user = await getCurrentUser()
   if (!user) return null
 
-  // Fetch transactions with related accounts and categories
-  const dbTransactions = await db.query.transactions.findMany({
-    where: eq(transactions.userId, user.id),
-    orderBy: [desc(transactions.date)],
-    with: {
-      account: true,
-      category: true,
-    }
-  })
-
-  // Fetch accounts and categories for the "Add Transaction" form
-  const dbAccounts = await db.select().from(accounts).where(eq(accounts.userId, user.id))
-  const dbCategories = await db.select().from(categories).where(eq(categories.userId, user.id))
-  const dbRecurring = await db.query.recurringTransactions.findMany({
-    where: eq(recurringTransactions.userId, user.id),
-    orderBy: [desc(recurringTransactions.nextDate)]
-  })
+  // Fetch all transactions and related data concurrently in a single round-trip
+  const [dbTransactions, dbAccounts, dbCategories, dbRecurring] = await Promise.all([
+    db.query.transactions.findMany({
+      where: eq(transactions.userId, user.id),
+      orderBy: [desc(transactions.date)],
+      with: {
+        account: true,
+        category: true,
+      },
+    }),
+    db.select().from(accounts).where(eq(accounts.userId, user.id)),
+    db.select().from(categories).where(eq(categories.userId, user.id)),
+    db.query.recurringTransactions.findMany({
+      where: eq(recurringTransactions.userId, user.id),
+      orderBy: [desc(recurringTransactions.nextDate)],
+    }),
+  ])
 
   // Map to the format expected by the client UI
   const formattedTransactions = dbTransactions.map(tx => ({

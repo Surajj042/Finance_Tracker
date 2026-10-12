@@ -1,18 +1,13 @@
 import React from "react";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NotificationsForm } from "./NotificationsForm";
 
-export const instant = false;
-
 export default async function NotificationsPage() {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   if (!user) redirect('/login');
 

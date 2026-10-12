@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
-  PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen 
+  PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
@@ -236,17 +236,20 @@ function NavButton({
   label, 
   href, 
   isActive = false, 
-  isCollapsed = false 
+  isCollapsed = false,
+  onClick
 }: { 
   icon: React.ReactNode, 
   label: string, 
   href: string, 
   isActive?: boolean, 
-  isCollapsed?: boolean 
+  isCollapsed?: boolean,
+  onClick?: (e: React.MouseEvent) => void
 }) {
   return (
     <Link 
       href={href}
+      onClick={onClick}
       title={isCollapsed ? label : undefined}
       className={cn(
         "flex items-center rounded-lg text-sm font-medium transition-all duration-200 group",

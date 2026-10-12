@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -23,7 +24,8 @@ import {
   Link as LinkIcon,
   HelpCircle,
   LogOut,
-  Tag
+  Tag,
+  Sparkles
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -32,6 +34,7 @@ interface ProfileDropdownProps {
 }
 
 export function ProfileDropdown({ user }: ProfileDropdownProps) {
+  const pathname = usePathname();
   const getInitials = (email?: string, name?: string) => {
     if (name) {
       return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
@@ -115,6 +118,23 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
         
         <DropdownMenuSeparator />
         
+        <DropdownMenuItem 
+          render={
+            <Link 
+              href="/dashboard?tour=true" 
+              onClick={(e) => {
+                if (pathname === "/dashboard") {
+                  e.preventDefault();
+                  window.dispatchEvent(new CustomEvent("finspace_open_tour"));
+                }
+              }}
+            />
+          }
+        >
+          <Sparkles className="mr-2 h-4 w-4 text-primary" />
+          <span>App Tour & Tutorial</span>
+        </DropdownMenuItem>
+
         <DropdownMenuItem render={<Link href="/help" />}>
           <HelpCircle className="mr-2 h-4 w-4" />
           <span>Help & Support</span>

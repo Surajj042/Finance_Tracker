@@ -1,6 +1,5 @@
 import React from "react";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { categories } from '@/db/schema';
@@ -13,18 +12,18 @@ import { Badge } from "@/components/ui/badge";
 import { Tag } from "lucide-react";
 import { saveCategory } from "@/app/dashboard/actions";
 
-export const instant = false;
-
 export default async function CategoriesPage() {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   if (!user) redirect('/login');
 
-  const dbCategories = await db.query.categories.findMany({
+  const { ensureDefaultCategories } = await import('@/lib/default-categories');
+  let dbCategories = await db.query.categories.findMany({
     where: eq(categories.userId, user.id)
   });
+  if (dbCategories.length === 0) {
+    dbCategories = await ensureDefaultCategories(user.id, user.email ?? '');
+  }
 
   return (
     <div className="space-y-8 w-full">

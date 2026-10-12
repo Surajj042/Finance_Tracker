@@ -1,4 +1,3 @@
-import { connection } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { db } from "@/db";
 import { transactions, accounts, categories } from "@/db/schema";
@@ -6,7 +5,6 @@ import { eq, desc } from "drizzle-orm";
 
 export async function POST(req: Request) {
   try {
-    await connection();
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     

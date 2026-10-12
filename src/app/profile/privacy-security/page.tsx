@@ -1,15 +1,10 @@
 import React from "react";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { PrivacySecurityForm } from "./PrivacySecurityForm";
 
-export const instant = false;
-
 export default async function PrivacySecurityPage() {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   if (!user) redirect('/login');
 

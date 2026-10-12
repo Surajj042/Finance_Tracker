@@ -1,16 +1,12 @@
-export const instant = false;
 import React from "react";
 import Link from "next/link";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ArrowLeft, LifeBuoy } from "lucide-react";
 
 export default async function HelpPage() {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   if (!user) redirect('/login');
 
@@ -36,12 +32,20 @@ export default async function HelpPage() {
             Need assistance with your accounts, budgets, or security? Our dedicated support team is here to help.
           </p>
           <div>
-            <a
-              href="mailto:support@finspace.com"
-              className="inline-flex items-center justify-center px-6 py-2.5 bg-primary text-primary-foreground rounded-xl text-sm font-medium hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20"
-            >
-              Contact Concierge Support
-            </a>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                href="/dashboard?tour=true"
+                className="inline-flex items-center justify-center px-5 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs font-semibold hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20 w-full sm:w-auto"
+              >
+                Launch App Tour & Tutorial →
+              </Link>
+              <a
+                href="mailto:support@finspace.com"
+                className="inline-flex items-center justify-center px-5 py-2.5 border border-border bg-background hover:bg-muted/50 rounded-xl text-xs font-medium transition-colors w-full sm:w-auto"
+              >
+                Contact Concierge Support
+              </a>
+            </div>
           </div>
         </div>
       </div>

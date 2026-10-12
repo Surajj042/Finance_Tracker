@@ -12,6 +12,16 @@ export async function GET(request: Request) {
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          const { ensureDefaultCategories } = await import('@/lib/default-categories')
+          await ensureDefaultCategories(user.id, user.email ?? '')
+        }
+      } catch (e) {
+        console.error('Error seeding categories in auth callback:', e)
+      }
+
       const forwardedHost = request.headers.get('x-forwarded-host') // original origin before load balancer
       const isLocalEnv = process.env.NODE_ENV === 'development'
       if (isLocalEnv) {

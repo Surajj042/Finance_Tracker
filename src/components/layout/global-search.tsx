@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { 
   Search, LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, 
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
-  Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download
+  Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTheme } from "next-themes";
@@ -244,6 +244,21 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
       icon: HelpCircle,
       href: "/help",
       keywords: ["support", "faq", "contact", "docs"],
+    },
+    {
+      id: "nav-tour",
+      title: "App Tour & Welcome Tutorial",
+      description: "Take the guided walkthrough and explore default categories",
+      category: "Navigation",
+      icon: Sparkles,
+      action: () => {
+        if (typeof window !== "undefined" && window.location.pathname === "/dashboard") {
+          window.dispatchEvent(new CustomEvent("finspace_open_tour"));
+        } else {
+          router.push("/dashboard?tour=true");
+        }
+      },
+      keywords: ["welcome", "tutorial", "tour", "onboarding", "guide", "categories"],
     },
   ], [theme, setTheme, navPlacement, setNavPlacement, router]);
 

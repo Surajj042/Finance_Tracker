@@ -1,33 +1,52 @@
-import { createClient } from '@/utils/supabase/server'
+import { getCurrentUser } from '@/utils/supabase/server'
 import DashboardClient from './dashboard-client'
 import { db } from '@/db'
-import { accounts, categories, transactions, savingsGoals } from '@/db/schema'
+import { accounts, categories, transactions, savingsGoals, profiles } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
-import { connection } from 'next/server'
 import { getDashboardLayout } from './layout-actions'
-
-export const instant = false;
+import { ensureDefaultCategories } from '@/lib/default-categories'
 
 export default async function DashboardPage() {
-  await connection()
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null;
+  const user = await getCurrentUser()
+  if (!user) return null
 
-  const userAccounts = await db.select().from(accounts).where(eq(accounts.userId, user.id));
-  const userCategories = await db.select().from(categories).where(eq(categories.userId, user.id));
-  const userTransactions = await db.select().from(transactions)
-    .where(eq(transactions.userId, user.id))
-    .orderBy(desc(transactions.date));
-  const userGoals = await db.select().from(savingsGoals).where(eq(savingsGoals.userId, user.id));
-  const savedLayout = await getDashboardLayout();
+  // Fetch all dashboard data concurrently in a single round-trip instead of 6 sequential round-trips
+  const [
+    userAccounts,
+    initialCategories,
+    userTransactions,
+    userGoals,
+    userProfile,
+    savedLayout,
+  ] = await Promise.all([
+    db.select().from(accounts).where(eq(accounts.userId, user.id)),
+    db.select().from(categories).where(eq(categories.userId, user.id)),
+    db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.userId, user.id))
+      .orderBy(desc(transactions.date)),
+    db.select().from(savingsGoals).where(eq(savingsGoals.userId, user.id)),
+    db.query.profiles.findFirst({
+      where: eq(profiles.id, user.id),
+    }),
+    getDashboardLayout(),
+  ])
 
-  return <DashboardClient 
-    accounts={userAccounts} 
-    categories={userCategories} 
-    transactions={userTransactions} 
-    goals={userGoals}
-    user={user}
-    initialLayout={savedLayout}
-  />
+  let userCategories = initialCategories
+  if (userCategories.length === 0) {
+    userCategories = await ensureDefaultCategories(user.id, user.email ?? '')
+  }
+
+  return (
+    <DashboardClient
+      accounts={userAccounts}
+      categories={userCategories}
+      transactions={userTransactions}
+      goals={userGoals}
+      user={user}
+      profile={userProfile}
+      initialLayout={savedLayout}
+    />
+  )
 }

@@ -1,6 +1,5 @@
 "use server";
 
-import { connection } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { db } from "@/db";
 import { profiles, dashboardLayouts } from "@/db/schema";
@@ -10,7 +9,6 @@ import { redirect } from 'next/navigation';
 
 // Update Personal Information
 export async function updatePersonalInfo(formData: FormData) {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
@@ -52,7 +50,6 @@ export async function updateAppearance(
   reducedMotion: boolean,
   navPlacement: 'side' | 'top' = 'side'
 ) {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
@@ -86,7 +83,6 @@ export async function updateAppearance(
 
 // Instant Navigation Placement update
 export async function setNavPlacementAction(placement: 'side' | 'top') {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -122,7 +118,6 @@ export async function updateFinancialPreferences(
   defaultReportingPeriod: string, 
   budgetWarningThreshold: number
 ) {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
@@ -155,7 +150,6 @@ export async function updateFinancialPreferences(
 
 // Update generic preferences (useful for other settings pages)
 export async function updatePreferences(newPreferences: Record<string, any>) {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
@@ -182,7 +176,6 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
 
 // Reset Dashboard Layout
 export async function resetDashboardLayout() {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
@@ -196,7 +189,6 @@ export async function resetDashboardLayout() {
 
 // Update Password
 export async function updatePassword(password: string) {
-  await connection();
   const supabase = await createClient();
   
   const { error } = await supabase.auth.updateUser({
@@ -219,7 +211,6 @@ export async function signOutOtherSessions() {
 
 // Delete Account
 export async function deleteAccount() {
-  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");

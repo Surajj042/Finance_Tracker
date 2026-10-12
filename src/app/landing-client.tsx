@@ -4,7 +4,7 @@ import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, useScroll, useTransform, useInView, AnimatePresence } from "framer-motion";
-import { ArrowRight, Activity, Shield, Lock, Menu, X, ArrowUpRight } from "lucide-react";
+import { ArrowRight, Activity, Shield, Lock, Menu, X, ArrowUpRight, Sparkles } from "lucide-react";
 import { Playfair_Display } from "next/font/google";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -38,7 +38,7 @@ const Navigation = () => {
           </div>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-12">
+          <nav className="hidden md:flex items-center gap-10">
             <Link href="#experience" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>The Experience</Link>
             <Link href="#features" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>Philosophy</Link>
             <Link href="#security" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>Trust</Link>
@@ -80,7 +80,7 @@ const Navigation = () => {
             transition={{ duration: 0.4 }}
             className="fixed inset-0 z-40 bg-background flex flex-col pt-32 px-8"
           >
-            <nav className="flex flex-col gap-10 text-3xl font-light">
+            <nav className="flex flex-col gap-8 text-3xl font-light">
               <a href="#experience" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>The Experience</a>
               <a href="#features" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>Philosophy</a>
               <a href="#security" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>Trust</a>
@@ -181,8 +181,9 @@ export default function LandingPageClient() {
               className="flex flex-col sm:flex-row gap-6 items-center"
             >
               <Link href="/signup" className="w-full sm:w-auto">
-                <Button size="lg" className="w-full sm:w-auto h-14 px-10 rounded-xl hover-lift bg-white text-black hover:bg-white/90 text-sm uppercase tracking-widest font-medium">
-                  Get started
+                <Button size="lg" className="w-full sm:w-auto h-14 px-10 rounded-xl hover-lift bg-white text-black hover:bg-white/90 text-sm uppercase tracking-widest font-medium flex items-center justify-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span>Get Started with FinSpace</span>
                 </Button>
               </Link>
               <Link href="#experience" className="w-full sm:w-auto">

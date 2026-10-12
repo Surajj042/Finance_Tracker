@@ -1,22 +1,23 @@
-import { createClient } from '@/utils/supabase/server'
+import { getCurrentUser } from '@/utils/supabase/server'
 import ReportsClient from './reports-client'
 import { db } from '@/db'
 import { accounts, categories, transactions } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
 
-import { connection } from 'next/server'
-
-export const instant = false;
-
 export default async function ReportsPage() {
-  await connection()
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null;
+  const user = await getCurrentUser()
+  if (!user) return null
 
-  const userAccounts = await db.select().from(accounts).where(eq(accounts.userId, user.id));
-  const userCategories = await db.select().from(categories).where(eq(categories.userId, user.id));
-  const userTransactions = await db.select().from(transactions).where(eq(transactions.userId, user.id)).orderBy(desc(transactions.date));
+  // Fetch accounts, categories, and transactions concurrently in a single round-trip
+  const [userAccounts, userCategories, userTransactions] = await Promise.all([
+    db.select().from(accounts).where(eq(accounts.userId, user.id)),
+    db.select().from(categories).where(eq(categories.userId, user.id)),
+    db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.userId, user.id))
+      .orderBy(desc(transactions.date)),
+  ])
 
   // Current Net Worth
   let currentNetWorth = userAccounts.reduce((acc, a) => acc + (a.balance / 100), 0);

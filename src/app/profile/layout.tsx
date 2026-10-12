@@ -1,6 +1,5 @@
 import React from "react";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { NavShell } from "@/components/layout/nav-shell";
 import { ProfileLayoutShell } from "./profile-layout-shell";
@@ -9,16 +8,12 @@ import { db } from '@/db';
 import { profiles } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
-export const instant = false;
-
 export default async function ProfileLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   if (!user) {
     redirect('/login');

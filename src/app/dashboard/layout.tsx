@@ -1,7 +1,6 @@
 import React from "react";
 import { NavShell } from "@/components/layout/nav-shell";
-import { connection } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { getCurrentUser } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { db } from '@/db';
 import { profiles } from '@/db/schema';
@@ -12,9 +11,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await connection();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   
   let placement: 'side' | 'top' = 'side';
 

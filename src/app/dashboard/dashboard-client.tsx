@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { 
-  Calendar, ChevronDown, Bell, Search, Edit2, Check, LayoutGrid, Plus, X
+  Calendar, ChevronDown, Bell, Search, Edit2, Check, LayoutGrid, Plus, X, GraduationCap, ArrowRight, Trash2, Building
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,9 +58,48 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useNavPlacement } from "@/components/layout/nav-shell";
+import { WelcomeModal } from "@/components/onboarding/welcome-modal";
 
-export default function DashboardClient({ accounts, categories, transactions, goals = [], user, initialLayout }: any) {
+export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout }: any) {
+  const router = useRouter();
   const { navPlacement } = useNavPlacement();
+  const [isWelcomeTourOpen, setIsWelcomeTourOpen] = useState(false);
+  const [activeCategories, setActiveCategories] = useState(categories);
+  const [showTrainingDock, setShowTrainingDock] = useState(true);
+
+  useEffect(() => {
+    setActiveCategories(categories);
+  }, [categories]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    // Check if ?tour=true is in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasTourParam = urlParams.get('tour') === 'true';
+
+    // Check if user has already seen the welcome tour
+    const prefs = (profile?.preferences as Record<string, any>) || {};
+    const localWelcomed = user?.id ? localStorage.getItem(`finspace_welcomed_${user.id}`) === 'true' : false;
+    const hasSeenTour = Boolean(prefs.hasSeenWelcomeTour) || localWelcomed;
+
+    if (hasTourParam || !hasSeenTour) {
+      setIsWelcomeTourOpen(true);
+      if (hasTourParam) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
+
+    const handleOpenTourEvent = () => {
+      setIsWelcomeTourOpen(true);
+    };
+
+    window.addEventListener("finspace_open_tour", handleOpenTourEvent);
+    return () => {
+      window.removeEventListener("finspace_open_tour", handleOpenTourEvent);
+    };
+  }, [profile, user]);
+
   const [isEditing, setIsEditing] = useState(false);
   const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
   const [lastSavedLayout, setLastSavedLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
@@ -963,6 +1003,67 @@ export default function DashboardClient({ accounts, categories, transactions, go
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Floating Training Quick Dock */}
+      {showTrainingDock && (
+        <div className="fixed bottom-6 right-6 z-30 flex items-center gap-2">
+          <div className="flex items-center gap-2 p-1.5 pl-3 rounded-2xl bg-card/95 border border-border/80 shadow-2xl backdrop-blur-xl">
+            <button
+              onClick={() => setIsWelcomeTourOpen(true)}
+              className="flex items-center gap-2.5 text-xs font-semibold text-foreground hover:text-primary transition-colors cursor-pointer mr-1"
+              title="Open Training Lab"
+            >
+              <div className="w-6 h-6 rounded-lg bg-primary/15 border border-primary/25 flex items-center justify-center text-primary">
+                <GraduationCap size={14} />
+              </div>
+              <span className="hidden sm:inline">Training Lab</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                3 Practice Lessons
+              </span>
+            </button>
+
+            <div className="h-4 w-px bg-border/80 hidden sm:block" />
+
+            <div className="hidden sm:flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push("/dashboard/accounts")}
+                className="h-7 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                + Account
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push("/dashboard/transactions?add=true")}
+                className="h-7 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                + Transaction
+              </Button>
+            </div>
+
+            <button
+              onClick={() => setShowTrainingDock(false)}
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors ml-1 cursor-pointer"
+              title="Dismiss Training Dock"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <WelcomeModal
+        isOpen={isWelcomeTourOpen}
+        onClose={() => setIsWelcomeTourOpen(false)}
+        user={user}
+        profile={profile}
+        categories={activeCategories}
+        accounts={accounts}
+        onCategoriesUpdated={(updated) => setActiveCategories(updated)}
+        onAccountsUpdated={() => router.refresh()}
+      />
     </>
   );
 }

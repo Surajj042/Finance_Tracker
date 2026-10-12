@@ -1,14 +1,10 @@
 import { updatePassword } from './actions'
-import { connection } from 'next/server'
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout'
 import { AuthFormUpdatePassword } from '@/components/auth/auth-form-update'
-
-export const instant = false;
 
 export default async function UpdatePasswordPage(props: {
   searchParams: Promise<{ error?: string; message?: string }>
 }) {
-  await connection()
   const searchParams = await props.searchParams
 
   return (

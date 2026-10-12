@@ -22,6 +22,6 @@ export async function updatePassword(formData: FormData) {
     redirect(`/update-password?error=${encodeURIComponent(error.message)}`)
   }
 
-  revalidatePath('/', 'layout')
+  revalidatePath('/dashboard')
   redirect('/dashboard')
 }

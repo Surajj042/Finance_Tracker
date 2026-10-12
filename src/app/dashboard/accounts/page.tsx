@@ -1,18 +1,12 @@
 import { db } from '@/db'
 import { accounts, transactions } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
-import { createClient } from '@/utils/supabase/server'
+import { getCurrentUser } from '@/utils/supabase/server'
 import AccountsClient from './accounts-client'
 import { Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone } from "lucide-react"
 
-import { connection } from 'next/server'
-
-export const instant = false;
-
 export default async function AccountsPage() {
-  await connection()
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCurrentUser()
 
   if (!user) return null
 

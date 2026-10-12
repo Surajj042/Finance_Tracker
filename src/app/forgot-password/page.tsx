@@ -1,15 +1,11 @@
 import { resetPassword } from './actions'
-import { connection } from 'next/server'
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout'
 import { Button } from "@/components/ui/button"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 
-export const instant = false;
-
 export default async function ForgotPasswordPage(props: {
   searchParams: Promise<{ error?: string; message?: string }>
 }) {
-  await connection()
   const searchParams = await props.searchParams
 
   return (
