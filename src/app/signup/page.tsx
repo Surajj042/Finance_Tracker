@@ -23,13 +23,6 @@ export default async function SignupPage(props: {
       alternateHref="/login"
     >
       <div className="space-y-6">
-        {/* First-time Welcome Tour Info Banner */}
-        <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/25 flex items-center gap-2.5 text-xs text-foreground">
-          <span className="text-base shrink-0">✨</span>
-          <p className="font-medium leading-relaxed">
-            New here? An interactive welcome tour and default setup guide will pop up automatically as soon as you sign in!
-          </p>
-        </div>
 
         <AuthForm action={signup} mode="signup" error={searchParams?.error} />
 
