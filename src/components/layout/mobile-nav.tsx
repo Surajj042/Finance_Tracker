@@ -7,8 +7,10 @@ import {
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useQuickActions } from "@/components/layout/nav-shell";
 
 export function MobileNav() {
+  const { openAddTransaction } = useQuickActions();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -21,8 +23,8 @@ export function MobileNav() {
         <div className="relative -top-6">
           <Button 
             size="icon" 
-            className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background"
-            onClick={() => router.push('/dashboard/transactions?add=true')}
+            className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background cursor-pointer"
+            onClick={openAddTransaction}
           >
             <Plus size={28} />
           </Button>

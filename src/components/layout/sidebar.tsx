@@ -11,8 +11,10 @@ import {
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
+import { useQuickActions } from "@/components/layout/nav-shell";
 
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
+  const { openAddTransaction } = useQuickActions();
   const pathname = usePathname();
   const isSettingsPage = pathname.startsWith('/profile') || pathname.startsWith('/settings');
   const prevIsSettingsRef = useRef(isSettingsPage);
@@ -157,17 +159,18 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
 
         {/* Quick Action: Add Transaction */}
         <div className="mt-auto pt-3 border-t border-border/50">
-          <Link
-            href="/dashboard/transactions?add=true"
+          <button
+            type="button"
+            onClick={openAddTransaction}
             title="Add Transaction"
             className={cn(
-              "flex items-center rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground font-medium text-xs transition-colors shadow-xs",
+              "flex items-center rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground font-medium text-xs transition-colors shadow-xs cursor-pointer",
               isCollapsed ? "justify-center p-2.5" : "justify-center gap-2 w-full py-2 px-3"
             )}
           >
             <Plus size={16} className="shrink-0" />
             {!isCollapsed && <span>Add Transaction</span>}
-          </Link>
+          </button>
         </div>
       </div>
       

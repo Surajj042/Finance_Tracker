@@ -1,0 +1,217 @@
+"use client";
+
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { saveTransaction, createTransfer } from "@/app/dashboard/actions";
+
+interface AddTransactionSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  accounts: any[];
+  categories: any[];
+  onSuccess?: () => void;
+}
+
+export function AddTransactionSheet({
+  open,
+  onOpenChange,
+  accounts = [],
+  categories = [],
+  onSuccess
+}: AddTransactionSheetProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [txType, setTxType] = useState<string>("expense");
+
+  const getLocalDateString = (d = new Date()) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  const getLocalTimeString = (d = new Date()) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setTxType("expense");
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={(val) => !val && handleClose()}>
+      <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+        <div className="p-6 border-b border-border">
+          <SheetHeader>
+            <SheetTitle>Add Transaction</SheetTitle>
+            <SheetDescription>
+              Record a new expense, income, or transfer between accounts.
+            </SheetDescription>
+          </SheetHeader>
+        </div>
+
+        <form
+          key={open ? "open" : "closed"}
+          action={async (formData) => {
+            startTransition(async () => {
+              try {
+                const datePart = (formData.get('datePart') as string) || getLocalDateString();
+                const timePart = (formData.get('timePart') as string) || getLocalTimeString();
+                formData.set('date', `${datePart}T${timePart}`);
+
+                if (txType === 'transfer') {
+                  await createTransfer(formData);
+                } else {
+                  await saveTransaction(formData);
+                }
+                router.refresh();
+                if (onSuccess) onSuccess();
+                handleClose();
+              } catch (err) {
+                console.error("Failed to save transaction:", err);
+              }
+            });
+          }}
+          className="flex-1 overflow-y-auto p-6 space-y-6"
+        >
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Type</label>
+              <Select name="type" value={txType} onValueChange={(val) => setTxType(val as string)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select type">
+                    {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfer' : 'Select type'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="expense" label="Expense">Expense</SelectItem>
+                  <SelectItem value="income" label="Income">Income</SelectItem>
+                  <SelectItem value="transfer" label="Transfer">Transfer</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Amount</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <Input name="amount" type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Date</label>
+                <Input 
+                  name="datePart" 
+                  type="date" 
+                  defaultValue={getLocalDateString()} 
+                  required 
+                  className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                  onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Time</label>
+                <Input 
+                  name="timePart" 
+                  type="time" 
+                  defaultValue={getLocalTimeString()} 
+                  required 
+                  className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                  onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
+                />
+              </div>
+            </div>
+
+            {txType === 'transfer' ? (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">From</label>
+                  <Select name="sourceAccountId" required>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Account">
+                        {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">To</label>
+                  <Select name="destinationAccountId" required>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Account">
+                        {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">{txType === 'income' ? 'Source / Payer' : 'Merchant / Payee'}</label>
+                  <Input name="merchant" required placeholder={txType === 'income' ? 'e.g. Salary, Client' : 'e.g. Starbucks, Amazon'} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Account</label>
+                    <Select name="accountId" defaultValue={accounts[0]?.id} required>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Account">
+                          {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Category</label>
+                    <Select name="categoryId" defaultValue={categories[0]?.id} required>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Category">
+                          {(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Notes (Optional)</label>
+              <Input name="notes" placeholder="Add a note..." />
+            </div>
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-3">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending} className="bg-primary text-primary-foreground shadow-lg shadow-primary/25">
+              {isPending ? 'Saving...' : 'Add Transaction'}
+            </Button>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

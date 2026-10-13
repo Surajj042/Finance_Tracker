@@ -4,6 +4,8 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { Sidebar } from "./sidebar";
 import { TopNav } from "./top-nav";
 import { MobileNav } from "./mobile-nav";
+import { AddTransactionSheet } from "@/components/modals/add-transaction-sheet";
+import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
 
 type NavPlacement = "side" | "top";
 
@@ -21,15 +23,37 @@ const NavContext = createContext<NavContextType>({
 
 export const useNavPlacement = () => useContext(NavContext);
 
+interface QuickActionsContextType {
+  openAddTransaction: () => void;
+  openAddGoal: () => void;
+}
+
+const QuickActionsContext = createContext<QuickActionsContextType>({
+  openAddTransaction: () => {},
+  openAddGoal: () => {},
+});
+
+export const useQuickActions = () => useContext(QuickActionsContext);
+
 interface NavShellProps {
   initialPlacement?: NavPlacement;
   user?: any;
+  accounts?: any[];
+  categories?: any[];
   children: React.ReactNode;
 }
 
-export function NavShell({ initialPlacement = "side", user, children }: NavShellProps) {
+export function NavShell({ 
+  initialPlacement = "side", 
+  user, 
+  accounts = [], 
+  categories = [], 
+  children 
+}: NavShellProps) {
   const [overridePlacement, setOverridePlacement] = useState<NavPlacement | null>(null);
   const [prevInitial, setPrevInitial] = useState(initialPlacement);
+  const [isAddTxOpen, setIsAddTxOpen] = useState(false);
+  const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
 
   if (initialPlacement !== prevInitial) {
     setPrevInitial(initialPlacement);
@@ -69,25 +93,43 @@ export function NavShell({ initialPlacement = "side", user, children }: NavShell
     }
   };
 
+  const openAddTransaction = () => setIsAddTxOpen(true);
+  const openAddGoal = () => setIsAddGoalOpen(true);
+
   return (
     <NavContext.Provider value={{ navPlacement, setNavPlacement, previewNavPlacement }}>
-      {navPlacement === "top" ? (
-        <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
-          <TopNav user={user} />
-          <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-            {children}
+      <QuickActionsContext.Provider value={{ openAddTransaction, openAddGoal }}>
+        {navPlacement === "top" ? (
+          <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
+            <TopNav user={user} />
+            <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+              {children}
+            </div>
+            <MobileNav />
           </div>
-          <MobileNav />
-        </div>
-      ) : (
-        <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
-          <Sidebar user={user} />
-          <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-            {children}
+        ) : (
+          <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
+            <Sidebar user={user} />
+            <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+              {children}
+            </div>
+            <MobileNav />
           </div>
-          <MobileNav />
-        </div>
-      )}
+        )}
+
+        <AddTransactionSheet
+          open={isAddTxOpen}
+          onOpenChange={setIsAddTxOpen}
+          accounts={accounts}
+          categories={categories}
+        />
+
+        <AddGoalSheet
+          open={isAddGoalOpen}
+          onOpenChange={setIsAddGoalOpen}
+          categories={categories}
+        />
+      </QuickActionsContext.Provider>
     </NavContext.Provider>
   );
 }

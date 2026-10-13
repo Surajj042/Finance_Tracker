@@ -6,6 +6,7 @@ import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Plus, Tag, Calendar as CalendarIcon, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
+import { useQuickActions } from "@/components/layout/nav-shell";
 
 export function GoalCardWidget({ 
   widget, 
@@ -16,6 +17,7 @@ export function GoalCardWidget({
   goals: any[]; 
   categories: any[]; 
 }) {
+  const { openAddGoal } = useQuickActions();
   const goal = React.useMemo(() => {
     if (goals.length === 0) return null;
     if (widget.settings?.goalId) {
@@ -40,11 +42,9 @@ export function GoalCardWidget({
         <p className="text-xs text-muted-foreground mb-4 max-w-[200px]">
           Create a savings goal to track your financial targets.
         </p>
-        <Link href="/dashboard/goals">
-          <Button size="sm" className="text-xs">
-            <Plus size={14} className="mr-1.5" /> Create Goal
-          </Button>
-        </Link>
+        <Button size="sm" className="text-xs cursor-pointer" onClick={openAddGoal}>
+          <Plus size={14} className="mr-1.5" /> Create Goal
+        </Button>
       </div>
     );
   }
@@ -136,3 +136,35 @@ export function GoalCardWidget({
     </div>
   );
 }
+
+export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: any[] }) {
+  const activeGoals = React.useMemo(() => {
+    return goals.filter(g => g.status !== 'completed' && g.currentAmount < g.targetAmount).slice(0, widget.settings?.maxItems || 3);
+  }, [goals, widget.settings?.maxItems]);
+
+  if (activeGoals.length === 0) {
+    return <div className="flex items-center justify-center h-full text-muted-foreground">No active goals</div>;
+  }
+
+  return (
+    <div className="w-full h-full overflow-y-auto hide-scrollbar space-y-4">
+      {activeGoals.map((goal, i) => {
+        const percent = goal.targetAmount > 0 ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100) : 0;
+        return (
+          <div key={i}>
+            <div className="flex justify-between items-center mb-1.5">
+              <span className="text-sm font-medium">{goal.name}</span>
+              <span className="text-xs font-numbers text-muted-foreground">
+                ${(goal.currentAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})} / ${(goal.targetAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})}
+              </span>
+            </div>
+            <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden">
+              <div className="h-full bg-primary rounded-full transition-all duration-1000" style={{ width: `${percent}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+

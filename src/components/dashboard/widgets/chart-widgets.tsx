@@ -1,0 +1,115 @@
+import React from "react";
+import { 
+  BarChart, Bar, XAxis, YAxis, ResponsiveContainer, 
+  Tooltip as RechartsTooltip, PieChart, Pie, Cell,
+  Legend, CartesianGrid 
+} from "recharts";
+import { WidgetConfig } from "../types";
+import { CategorySpendingWidget } from "./category-spending-widget";
+
+export function BarChartWidget({ 
+  widget, 
+  transactions 
+}: { 
+  widget?: WidgetConfig; 
+  transactions: any[];
+}) {
+  const data = React.useMemo(() => {
+    const dataMap = new Map<string, { income: number; expense: number }>();
+    const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    
+    for (const t of sorted) {
+      if (t.type === 'transfer') continue;
+      const d = new Date(t.date);
+      const key = `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`;
+      if (!dataMap.has(key)) dataMap.set(key, { income: 0, expense: 0 });
+      const entry = dataMap.get(key)!;
+      if (t.type === 'income') entry.income += t.amount / 100;
+      else if (t.type === 'expense') entry.expense += Math.abs(t.amount) / 100;
+    }
+    return Array.from(dataMap.entries()).map(([date, data]) => ({ date, ...data }));
+  }, [transactions]);
+
+  return (
+    <div className="w-full h-full min-h-[250px] flex-1">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
+          <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
+          <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `$${val}`} />
+          <RechartsTooltip 
+            contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
+            itemStyle={{ color: 'var(--foreground)' }}
+            cursor={{ fill: 'var(--accent)' }}
+          />
+          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+          <Bar dataKey="income" name="Income" fill="#2563FF" radius={[4, 4, 0, 0]} maxBarSize={40} />
+          <Bar dataKey="expense" name="Expense" fill="hsl(var(--muted-foreground))" opacity={0.5} radius={[4, 4, 0, 0]} maxBarSize={40} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function PieChartWidget({ 
+  widget, 
+  transactions, 
+  categories 
+}: { 
+  widget?: WidgetConfig; 
+  transactions: any[]; 
+  categories: any[];
+}) {
+  const data = React.useMemo(() => {
+    const catMap = new Map<string, { value: number; color: string; name: string }>();
+    let total = 0;
+    for (const t of transactions) {
+      if (t.type !== 'expense' || !t.categoryId) continue;
+      const category = categories.find(c => c.id === t.categoryId);
+      if (!category) continue;
+      if (!catMap.has(category.id)) {
+        catMap.set(category.id, { name: category.name, value: 0, color: category.color || "#A0AEC0" });
+      }
+      catMap.get(category.id)!.value += Math.abs(t.amount) / 100;
+      total += Math.abs(t.amount) / 100;
+    }
+    return { 
+      items: Array.from(catMap.values()).sort((a, b) => b.value - a.value).slice(0, 6),
+      total 
+    };
+  }, [transactions, categories]);
+
+  if (data.items.length === 0) {
+    return <div className="flex items-center justify-center h-full text-muted-foreground">No expenses found</div>;
+  }
+
+  return (
+    <div className="flex flex-col h-full overflow-y-auto hide-scrollbar">
+      <div className="relative mb-4 flex-shrink-0">
+        <div className="h-[200px] w-full mx-auto">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie data={data.items} cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({name, percent}: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}>
+                {data.items.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DonutChartWidget({ 
+  widget, 
+  transactions, 
+  categories 
+}: { 
+  widget?: WidgetConfig; 
+  transactions: any[]; 
+  categories: any[];
+}) {
+  return <CategorySpendingWidget widget={widget} transactions={transactions} categories={categories} />;
+}

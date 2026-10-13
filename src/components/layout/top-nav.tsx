@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useQuickActions } from "@/components/layout/nav-shell";
 
 interface TopNavProps {
   user?: any;
@@ -41,6 +42,7 @@ export const primaryNavItems = [
 ];
 
 export function TopNav({ user }: TopNavProps) {
+  const { openAddTransaction } = useQuickActions();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -246,14 +248,17 @@ export function TopNav({ user }: TopNavProps) {
 
                   {/* Quick Action */}
                   <div className="py-3 border-t border-border/60">
-                    <Link
-                      href="/dashboard/transactions?add=true"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-medium text-xs shadow-md shadow-primary/20 hover:bg-primary/90 transition-all"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        openAddTransaction();
+                      }}
+                      className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-medium text-xs shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer"
                     >
                       <Plus size={16} />
                       <span>Add Transaction</span>
-                    </Link>
+                    </button>
                   </div>
 
                   {/* Profile Summary in Drawer */}

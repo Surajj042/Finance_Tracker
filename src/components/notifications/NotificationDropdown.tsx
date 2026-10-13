@@ -11,61 +11,14 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "cn";
 
-export interface NotificationItem {
-  id: string;
-  title: string;
-  description: string;
-  timestamp: string;
-  type: "income" | "expense" | "warning" | "goal" | "system" | "bill";
-  href?: string;
-  read?: boolean;
-}
+import { NotificationItem } from "./notification-types";
+import { 
+  DEFAULT_NOTIFICATIONS, 
+  STORAGE_KEY_READ, 
+  STORAGE_KEY_DISMISSED 
+} from "./notification-data";
 
-const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "notif-1",
-    title: "Income Received",
-    description: "Salary deposit of $9,900.00 was credited to your main account.",
-    timestamp: "Today, 10:30 AM",
-    type: "income",
-    href: "/dashboard/transactions",
-  },
-  {
-    id: "notif-2",
-    title: "Budget Alert",
-    description: "Monthly expenses reached $1,990.00. Check category limits.",
-    timestamp: "Yesterday",
-    type: "warning",
-    href: "/dashboard/budgets",
-  },
-  {
-    id: "notif-3",
-    title: "Savings Goal Milestone",
-    description: "You're 75% towards your savings goal target. Keep going!",
-    timestamp: "2 days ago",
-    type: "goal",
-    href: "/dashboard/goals",
-  },
-  {
-    id: "notif-4",
-    title: "Upcoming Bill Reminder",
-    description: "Internet & utilities payment scheduled for end of month.",
-    timestamp: "3 days ago",
-    type: "bill",
-    href: "/dashboard/transactions",
-  },
-  {
-    id: "notif-5",
-    title: "Security & System Update",
-    description: "Your session security and preferences were synchronized.",
-    timestamp: "4 days ago",
-    type: "system",
-    href: "/profile/notifications",
-  },
-];
-
-const STORAGE_KEY_READ = "finspace_notifications_read";
-const STORAGE_KEY_DISMISSED = "finspace_notifications_dismissed";
+export type { NotificationItem };
 
 interface NotificationDropdownProps {
   className?: string;

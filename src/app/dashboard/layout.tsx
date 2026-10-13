@@ -3,7 +3,7 @@ import { NavShell } from "@/components/layout/nav-shell";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { db } from '@/db';
-import { profiles } from '@/db/schema';
+import { profiles, accounts, categories } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 export default async function DashboardLayout({
@@ -14,17 +14,28 @@ export default async function DashboardLayout({
   const user = await getCurrentUser();
   
   let placement: 'side' | 'top' = 'side';
+  let dbAccounts: any[] = [];
+  let dbCategories: any[] = [];
 
   if (user) {
-    let userProfile = await db.query.profiles.findFirst({
-      where: eq(profiles.id, user.id)
-    });
-    if (!userProfile && user.email) {
-      userProfile = await db.query.profiles.findFirst({
+    const [userProfile, accs, cats] = await Promise.all([
+      db.query.profiles.findFirst({
+        where: eq(profiles.id, user.id)
+      }),
+      db.select().from(accounts).where(eq(accounts.userId, user.id)),
+      db.select().from(categories).where(eq(categories.userId, user.id)),
+    ]);
+
+    dbAccounts = accs;
+    dbCategories = cats;
+
+    let profile = userProfile;
+    if (!profile && user.email) {
+      profile = await db.query.profiles.findFirst({
         where: eq(profiles.email, user.email)
       });
     }
-    const prefs = (userProfile?.preferences as Record<string, any>) || {};
+    const prefs = (profile?.preferences as Record<string, any>) || {};
     if (prefs.navPlacement === 'top' || prefs.navPlacement === 'side') {
       placement = prefs.navPlacement;
     } else {
@@ -43,7 +54,12 @@ export default async function DashboardLayout({
   }
   
   return (
-    <NavShell initialPlacement={placement} user={user}>
+    <NavShell 
+      initialPlacement={placement} 
+      user={user} 
+      accounts={dbAccounts} 
+      categories={dbCategories}
+    >
       {children}
     </NavShell>
   );

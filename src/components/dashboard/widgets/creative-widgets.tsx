@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
+import { useQuickActions } from "@/components/layout/nav-shell";
 
 /**
  * 1. Horizontal Line / Divider Widget
@@ -115,8 +116,10 @@ export function SectionHeaderWidget({
  * One-click interactive buttons for common finance workflows
  */
 export function QuickLinksWidget() {
+  const { openAddTransaction } = useQuickActions();
+
   const links = [
-    { label: "Add Transaction", href: "/dashboard/transactions", icon: Receipt, color: "text-blue-500 bg-blue-500/10 border-blue-500/20" },
+    { label: "Add Transaction", onClick: openAddTransaction, icon: Receipt, color: "text-blue-500 bg-blue-500/10 border-blue-500/20" },
     { label: "View Budgets", href: "/dashboard/budgets", icon: PieIcon, color: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20" },
     { label: "Savings Goals", href: "/dashboard/goals", icon: Target, color: "text-purple-500 bg-purple-500/10 border-purple-500/20" },
     { label: "Analytics", href: "/dashboard/reports", icon: ArrowUpRight, color: "text-amber-500 bg-amber-500/10 border-amber-500/20" },
@@ -128,18 +131,37 @@ export function QuickLinksWidget() {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         {links.map((item, idx) => {
           const Icon = item.icon;
-          return (
-            <Link
-              key={idx}
-              href={item.href}
-              className="flex items-center gap-2 p-2.5 rounded-xl border border-border/70 bg-card/60 hover:bg-accent hover:border-primary/40 transition-all group"
-            >
+          const content = (
+            <>
               <div className={cn("p-1.5 rounded-lg border shrink-0 transition-transform group-hover:scale-105", item.color)}>
                 <Icon size={14} />
               </div>
               <span className="text-xs font-medium text-foreground truncate group-hover:text-primary transition-colors">
                 {item.label}
               </span>
+            </>
+          );
+
+          if (item.onClick) {
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={item.onClick}
+                className="flex items-center gap-2 p-2.5 rounded-xl border border-border/70 bg-card/60 hover:bg-accent hover:border-primary/40 transition-all group text-left cursor-pointer"
+              >
+                {content}
+              </button>
+            );
+          }
+
+          return (
+            <Link
+              key={idx}
+              href={item.href!}
+              className="flex items-center gap-2 p-2.5 rounded-xl border border-border/70 bg-card/60 hover:bg-accent hover:border-primary/40 transition-all group"
+            >
+              {content}
             </Link>
           );
         })}

@@ -1,0 +1,207 @@
+"use client";
+
+import React from "react";
+import { Trash } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { saveRecurringTransaction, deleteRecurringTransaction } from "@/app/dashboard/import-actions";
+
+interface RecurringTransactionSheetProps {
+  open: boolean;
+  onClose: () => void;
+  selectedRecur: any | null;
+  accounts: any[];
+  categories: any[];
+  recurType: string;
+  onRecurTypeChange: (val: string) => void;
+  getLocalDateString: (dateInput?: string | Date | null) => string;
+}
+
+export function RecurringTransactionSheet({
+  open,
+  onClose,
+  selectedRecur,
+  accounts,
+  categories,
+  recurType,
+  onRecurTypeChange,
+  getLocalDateString,
+}: RecurringTransactionSheetProps) {
+  return (
+    <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+        <div className="p-6 border-b border-border">
+          <SheetHeader>
+            <SheetTitle>{selectedRecur ? 'Edit Recurring' : 'Add Recurring'}</SheetTitle>
+            <SheetDescription>
+              {selectedRecur ? 'Update this automated transaction rule.' : 'Schedule a recurring transaction.'}
+            </SheetDescription>
+          </SheetHeader>
+        </div>
+        
+        <form 
+          key={selectedRecur?.id || "new"} 
+          action={async (formData) => {
+            const data = {
+              id: selectedRecur?.id,
+              type: recurType,
+              amount: formData.get('amount'),
+              merchant: formData.get('merchant'),
+              accountId: formData.get('accountId'),
+              categoryId: formData.get('categoryId'),
+              frequency: formData.get('frequency'),
+              startDate: formData.get('startDate'),
+              endDate: formData.get('endDate') || null,
+              nextDate: formData.get('nextDate'),
+              notes: formData.get('notes'),
+              status: formData.get('status')
+            };
+            await saveRecurringTransaction(data);
+            onClose();
+          }} 
+          className="flex-1 overflow-y-auto p-6 space-y-6"
+        >
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Type</label>
+              <Select name="type" value={recurType} onValueChange={(val) => onRecurTypeChange(val as string)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select type">
+                    {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : 'Select type'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="expense" label="Expense">Expense</SelectItem>
+                  <SelectItem value="income" label="Income">Income</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Amount</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <Input name="amount" defaultValue={selectedRecur ? (selectedRecur.amount / 100).toFixed(2) : ""} type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">{recurType === 'income' ? 'Source' : 'Merchant'}</label>
+              <Input name="merchant" defaultValue={selectedRecur?.merchant || ""} required placeholder="e.g. Netflix" />
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Account</label>
+                <Select name="accountId" defaultValue={selectedRecur?.accountId || accounts[0]?.id} required>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                  <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Category</label>
+                <Select name="categoryId" defaultValue={selectedRecur?.categoryId || categories[0]?.id} required>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
+                  <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Frequency</label>
+                <Select name="frequency" defaultValue={selectedRecur?.frequency || 'monthly'} required>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Freq">{(val: any) => val === 'daily' ? 'Daily' : val === 'weekly' ? 'Weekly' : val === 'monthly' ? 'Monthly' : val === 'yearly' ? 'Yearly' : 'Freq'}</SelectValue></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily" label="Daily">Daily</SelectItem>
+                    <SelectItem value="weekly" label="Weekly">Weekly</SelectItem>
+                    <SelectItem value="monthly" label="Monthly">Monthly</SelectItem>
+                    <SelectItem value="yearly" label="Yearly">Yearly</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Status</label>
+                <Select name="status" defaultValue={selectedRecur?.status || 'active'} required>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Status">{(val: any) => val === 'active' ? 'Active' : val === 'paused' ? 'Paused' : 'Status'}</SelectValue></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active" label="Active">Active</SelectItem>
+                    <SelectItem value="paused" label="Paused">Paused</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">First / Next Scheduled Date</label>
+              <Input 
+                name="nextDate" 
+                type="date" 
+                defaultValue={selectedRecur?.nextDate ? getLocalDateString(selectedRecur.nextDate) : getLocalDateString()} 
+                required 
+                className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Start Date</label>
+                <Input 
+                  name="startDate" 
+                  type="date" 
+                  defaultValue={selectedRecur?.startDate ? getLocalDateString(selectedRecur.startDate) : getLocalDateString()} 
+                  required 
+                  className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                  onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">End Date (Opt)</label>
+                <Input 
+                  name="endDate" 
+                  type="date" 
+                  defaultValue={selectedRecur?.endDate ? getLocalDateString(selectedRecur.endDate) : ""} 
+                  className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                  onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Notes</label>
+              <Input name="notes" defaultValue={selectedRecur?.notes || ""} placeholder="Add a note..." />
+            </div>
+          </div>
+          
+          <div className="pt-4 flex items-center justify-between gap-3">
+            {selectedRecur && (
+              <Button 
+                type="button" 
+                variant="ghost" 
+                className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                onClick={async () => {
+                  if (confirm("Are you sure you want to delete this recurring transaction?")) {
+                    await deleteRecurringTransaction(selectedRecur.id);
+                    onClose();
+                  }
+                }}
+              >
+                <Trash size={18} />
+              </Button>
+            )}
+            <div className="flex gap-3 ml-auto">
+              <Button type="button" variant="outline" onClick={onClose} className="cursor-pointer">Cancel</Button>
+              <Button type="submit" className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
+                {selectedRecur ? 'Save Changes' : 'Save Recurring'}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

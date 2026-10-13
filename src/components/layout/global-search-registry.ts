@@ -1,0 +1,245 @@
+import React from "react";
+import { 
+  LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, 
+  Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
+  Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles
+} from "lucide-react";
+import { toast } from "sonner";
+import { setNavPlacementAction } from "@/app/profile/actions";
+
+export interface SearchItem {
+  id: string;
+  title: string;
+  description: string;
+  category: "Navigation" | "Actions" | "Settings";
+  icon: React.ComponentType<{ className?: string; size?: number }>;
+  href?: string;
+  action?: () => void;
+  keywords?: string[];
+}
+
+interface BuildSearchItemsParams {
+  theme?: string;
+  setTheme: (theme: string) => void;
+  navPlacement: "side" | "top";
+  setNavPlacement: (placement: "side" | "top") => void;
+  openAddTransaction: () => void;
+  openAddGoal: () => void;
+  handleClose: () => void;
+  router: { push: (url: string) => void; refresh: () => void };
+}
+
+export function buildSearchItems({
+  theme,
+  setTheme,
+  navPlacement,
+  setNavPlacement,
+  openAddTransaction,
+  openAddGoal,
+  handleClose,
+  router,
+}: BuildSearchItemsParams): SearchItem[] {
+  return [
+    // Navigation
+    {
+      id: "nav-overview",
+      title: "Overview",
+      description: "Financial overview and customizable dashboard widgets",
+      category: "Navigation",
+      icon: LayoutDashboard,
+      href: "/dashboard",
+      keywords: ["dashboard", "home", "stats", "charts", "net worth", "kpi"],
+    },
+    {
+      id: "nav-transactions",
+      title: "Transactions",
+      description: "View, filter, import, and export all financial activity",
+      category: "Navigation",
+      icon: ArrowRightLeft,
+      href: "/dashboard/transactions",
+      keywords: ["activity", "history", "expenses", "income", "csv", "import", "export"],
+    },
+    {
+      id: "nav-budgets",
+      title: "Budgets & Planning",
+      description: "Set category spending limits and monthly planning targets",
+      category: "Navigation",
+      icon: PieChart,
+      href: "/dashboard/budgets",
+      keywords: ["planning", "budgeting", "spending limit", "envelope"],
+    },
+    {
+      id: "nav-goals",
+      title: "Savings Goals",
+      description: "Track milestones for vacations, emergency funds, and targets",
+      category: "Navigation",
+      icon: Target,
+      href: "/dashboard/goals",
+      keywords: ["savings", "milestones", "targets", "future"],
+    },
+    {
+      id: "nav-reports",
+      title: "Financial Reports",
+      description: "Deep analytics, category breakdowns, and yearly trends",
+      category: "Navigation",
+      icon: FileText,
+      href: "/dashboard/reports",
+      keywords: ["analytics", "charts", "graphs", "breakdown", "trends"],
+    },
+    {
+      id: "nav-accounts",
+      title: "Accounts",
+      description: "Manage bank accounts, credit cards, and cash balances",
+      category: "Navigation",
+      icon: Wallet,
+      href: "/dashboard/accounts",
+      keywords: ["banks", "wallets", "cards", "balances", "checking"],
+    },
+
+    // Actions
+    {
+      id: "act-add-tx",
+      title: "Add New Transaction",
+      description: "Record an expense, income, or account transfer",
+      category: "Actions",
+      icon: Plus,
+      action: () => {
+        handleClose();
+        openAddTransaction();
+      },
+      keywords: ["new expense", "record", "income", "transfer", "pay"],
+    },
+    {
+      id: "act-create-goal",
+      title: "Create Savings Goal",
+      description: "Set up a new target and target completion date",
+      category: "Actions",
+      icon: Target,
+      action: () => {
+        handleClose();
+        openAddGoal();
+      },
+      keywords: ["new goal", "save target", "emergency fund"],
+    },
+    {
+      id: "act-toggle-theme",
+      title: `Switch Theme to ${theme === "dark" ? "Light" : "Dark"}`,
+      description: "Toggle between high-contrast dark and light appearance",
+      category: "Actions",
+      icon: theme === "dark" ? Sun : Moon,
+      action: () => {
+        const nextTheme = theme === "dark" ? "light" : "dark";
+        setTheme(nextTheme);
+        toast.success(`Theme set to ${nextTheme} mode`);
+      },
+      keywords: ["dark mode", "light mode", "color theme", "mode"],
+    },
+    {
+      id: "act-toggle-layout",
+      title: `Switch Layout to ${navPlacement === "top" ? "Sidebar" : "Top Navbar"}`,
+      description: "Toggle between horizontal top navbar and vertical sidebar",
+      category: "Actions",
+      icon: navPlacement === "top" ? PanelLeft : LayoutTemplate,
+      action: async () => {
+        const nextPlacement = navPlacement === "top" ? "side" : "top";
+        setNavPlacement(nextPlacement);
+        try {
+          await setNavPlacementAction(nextPlacement);
+          router.refresh();
+        } catch {}
+        toast.success(`Layout changed to ${nextPlacement === "top" ? "Top Navbar" : "Sidebar"}`);
+      },
+      keywords: ["navigation", "sidebar", "top bar", "layout", "menu"],
+    },
+
+    // Settings
+    {
+      id: "set-profile",
+      title: "Profile Overview",
+      description: "User details, completion stats, and connected email",
+      category: "Settings",
+      icon: Settings,
+      href: "/profile",
+      keywords: ["account", "user", "email", "name", "avatar"],
+    },
+    {
+      id: "set-appearance",
+      title: "Appearance & Layout Settings",
+      description: "Customize theme, accent colors, and navigation layout",
+      category: "Settings",
+      icon: Palette,
+      href: "/profile/appearance",
+      keywords: ["accent color", "layout switcher", "density", "reduced motion"],
+    },
+    {
+      id: "set-finance-prefs",
+      title: "Financial Preferences",
+      description: "Base currency, fiscal year, and number formatting",
+      category: "Settings",
+      icon: CreditCard,
+      href: "/profile/financial-preferences",
+      keywords: ["currency", "usd", "npr", "eur", "formatting", "fiscal"],
+    },
+    {
+      id: "set-categories",
+      title: "Categories Management",
+      description: "Customize budget categories and transaction tags",
+      category: "Settings",
+      icon: Tag,
+      href: "/profile/categories",
+      keywords: ["tags", "labels", "budget categories"],
+    },
+    {
+      id: "set-notifications",
+      title: "Notification Settings",
+      description: "Configure email alerts, push notifications, and thresholds",
+      category: "Settings",
+      icon: Bell,
+      href: "/profile/notifications",
+      keywords: ["alerts", "emails", "push", "reminders"],
+    },
+    {
+      id: "set-security",
+      title: "Privacy & Security",
+      description: "Password updates, active sessions, and security logs",
+      category: "Settings",
+      icon: Shield,
+      href: "/profile/privacy-security",
+      keywords: ["password", "2fa", "sessions", "login activity"],
+    },
+    {
+      id: "set-export",
+      title: "Data & Export",
+      description: "Export financial records and manage backup options",
+      category: "Settings",
+      icon: Download,
+      href: "/profile/data-export",
+      keywords: ["backup", "download", "json", "csv"],
+    },
+    {
+      id: "set-help",
+      title: "Help & Support",
+      description: "Concierge assistance, guides, and documentation",
+      category: "Settings",
+      icon: HelpCircle,
+      href: "/help",
+      keywords: ["support", "faq", "contact", "docs"],
+    },
+    {
+      id: "nav-tour",
+      title: "App Tour & Welcome Tutorial",
+      description: "Take the guided walkthrough and explore default categories",
+      category: "Navigation",
+      icon: Sparkles,
+      action: () => {
+        if (typeof window !== "undefined" && window.location.pathname === "/dashboard") {
+          window.dispatchEvent(new CustomEvent("finspace_open_tour"));
+        } else {
+          router.push("/dashboard?tour=true");
+        }
+        handleClose();
+      },
+      keywords: ["tour", "onboarding", "tutorial", "welcome", "getting started", "training"],
+    },
+  ];
+}
