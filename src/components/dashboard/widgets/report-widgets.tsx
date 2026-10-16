@@ -57,7 +57,7 @@ export function NetWorthWidget({
     }
 
     return months;
-  }, [accounts, transactions, currentNetWorth]);
+  }, [transactions, currentNetWorth]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">

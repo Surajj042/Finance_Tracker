@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveRecurringTransaction, deleteRecurringTransaction } from "@/app/dashboard/import-actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface RecurringTransactionSheetProps {
   open: boolean;
@@ -29,6 +30,7 @@ export function RecurringTransactionSheet({
   onRecurTypeChange,
   getLocalDateString,
 }: RecurringTransactionSheetProps) {
+  const { currencySymbol } = usePreferences();
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
@@ -82,7 +84,7 @@ export function RecurringTransactionSheet({
             <div className="space-y-2">
               <label className="text-sm font-medium">Amount</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
                 <Input name="amount" defaultValue={selectedRecur ? (selectedRecur.amount / 100).toFixed(2) : ""} type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
               </div>
             </div>

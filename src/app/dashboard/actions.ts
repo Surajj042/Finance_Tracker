@@ -31,6 +31,10 @@ export async function saveCategory(formData: FormData) {
   return catActions.saveCategory(formData)
 }
 
+export async function deleteCategory(id: string) {
+  return catActions.deleteCategory(id)
+}
+
 export async function saveBudget(formData: FormData) {
   return budgetActions.saveBudget(formData)
 }

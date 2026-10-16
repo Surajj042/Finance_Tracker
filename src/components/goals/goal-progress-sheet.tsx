@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { updateGoalProgress } from "@/app/dashboard/actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface GoalProgressSheetProps {
   open: boolean;
@@ -17,6 +18,7 @@ export function GoalProgressSheet({
   onOpenChange,
   progressGoal,
 }: GoalProgressSheetProps) {
+  const { formatCurrency } = usePreferences();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="bg-background border-border sm:max-w-md w-full p-0 flex flex-col">
@@ -43,7 +45,7 @@ export function GoalProgressSheet({
             </div>
             <div className="text-right">
               <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Remaining</p>
-              <p className="font-medium font-numbers text-lg">${progressGoal?.remaining.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</p>
+              <p className="font-medium font-numbers text-lg">{formatCurrency(Math.round((progressGoal?.remaining || 0) * 100))}</p>
             </div>
           </div>
           

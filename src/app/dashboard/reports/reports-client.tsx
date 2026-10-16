@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { 
-  Wallet, Bell, Download, TrendingUp, TrendingDown, Zap
+  Download, TrendingUp, TrendingDown, Zap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
@@ -15,6 +15,7 @@ import {
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip, 
   BarChart, Bar, CartesianGrid, LineChart, Line
 } from "recharts";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 export default function ReportsClient({ yearlyData, categoryRankings, insights, keyMetrics, user }: { 
   yearlyData: any[], 
@@ -24,7 +25,8 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   user?: any
 }) {
   const { navPlacement } = useNavPlacement();
-  const [range, setRange] = useState("yearly");
+  const { formatCurrency, currencySymbol, preferences } = usePreferences();
+  const [range, setRange] = useState(() => preferences.reportingPeriod || "yearly");
   const handleExport = () => {
     const csvHeader = "Month,Income,Expense,Savings Rate,Net Worth\n";
     const csvRows = yearlyData.map(row => {
@@ -47,7 +49,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
     document.body.removeChild(link);
   };
   
-  const formatMoney = (val: number) => `$${val.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+  const formatMoney = (val: number) => formatCurrency(Math.round(val * 100));
   const formatTrend = (val: number) => `${val > 0 ? '+' : ''}${val.toFixed(1)}%`;
 
   return (
@@ -79,7 +81,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
           
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
             <div className="bg-accent/50 p-1 rounded-lg border border-border flex shrink-0 overflow-x-auto hide-scrollbar w-full md:w-auto">
-              {["Yearly"].map((tab) => (
+              {["Monthly", "Quarterly", "Yearly"].map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setRange(tab.toLowerCase())}
@@ -138,7 +140,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 <BarChart data={yearlyData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `$${val/1000}k`} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val/1000}k`} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                     itemStyle={{ color: 'var(--foreground)' }}
@@ -185,7 +187,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             
             <div className="h-[350px] w-full bg-card/10 border border-border/50 rounded-xl p-4 relative">
               <div className="absolute top-6 left-6 z-10">
-                <p className="text-3xl font-medium font-numbers">${yearlyData[yearlyData.length-1]?.netWorth.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
+                <p className="text-3xl font-medium font-numbers">{formatMoney(yearlyData[yearlyData.length-1]?.netWorth || 0)}</p>
                 <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">Current Net Worth</p>
               </div>
               <ResponsiveContainer width="100%" height="100%">
@@ -197,7 +199,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `$${val/1000}k`} domain={['dataMin - 10000', 'dataMax + 10000']} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val/1000}k`} domain={['dataMin - 10000', 'dataMax + 10000']} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                     itemStyle={{ color: 'var(--foreground)' }}
@@ -219,7 +221,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                   <div key={i} className="space-y-2">
                     <div className="flex justify-between items-end">
                       <span className="font-medium text-sm">{cat.category}</span>
-                      <span className="font-numbers font-medium">${cat.amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                      <span className="font-numbers font-medium">{formatMoney(cat.amount || 0)}</span>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="h-1.5 flex-1 bg-accent/50 rounded-full overflow-hidden">

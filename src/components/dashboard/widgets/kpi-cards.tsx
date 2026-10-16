@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface KpiCardsWidgetProps {
   widget: WidgetConfig;
@@ -241,6 +242,8 @@ export function SingleKpiWidget({
     isInvestmentUp,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod);
 
+  const { formatCurrency } = usePreferences();
+
   let label = widget.title;
   let formattedValue = "$0.00";
   let trend = "+0.0%";
@@ -250,30 +253,21 @@ export function SingleKpiWidget({
 
   if (type === "balance") {
     label = widget.title || "Total Balance";
-    formattedValue = `$${totalBalance.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+    formattedValue = formatCurrency(Math.round(totalBalance * 100));
     trend = balanceTrend;
     isUp = isBalanceUp;
     trendColor = isBalanceUp ? "text-emerald-500" : "text-rose-500";
     Icon = Wallet;
   } else if (type === "spending") {
     label = widget.title || "Monthly Spending";
-    formattedValue = `$${currentExpense.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+    formattedValue = formatCurrency(Math.round(currentExpense * 100));
     trend = expenseTrend;
     isUp = !isExpenseDown;
     trendColor = isExpenseDown ? "text-emerald-500" : "text-rose-500";
     Icon = CreditCard;
   } else if (type === "income") {
     label = widget.title || investmentLabel || "Monthly Income";
-    formattedValue = `$${investmentValue.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+    formattedValue = formatCurrency(Math.round(investmentValue * 100));
     trend = investmentTrend;
     isUp = isInvestmentUp;
     trendColor = isInvestmentUp ? "text-emerald-500" : "text-rose-500";
@@ -311,7 +305,8 @@ export function SingleKpiWidget({
   );
 }
 
-export function KpiCardsWidget({ accounts, transactions, allTransactions, selectedPeriod, widget }: KpiCardsWidgetProps) {
+export function KpiCardsWidget({ accounts, transactions, allTransactions, selectedPeriod }: KpiCardsWidgetProps) {
+  const { formatCurrency } = usePreferences();
   const {
     totalBalance,
     balanceTrend,
@@ -328,10 +323,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
   const cards = [
     {
       label: "Total Balance",
-      value: `$${totalBalance.toLocaleString(undefined, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`,
+      value: formatCurrency(Math.round(totalBalance * 100)),
       trend: balanceTrend,
       isUp: isBalanceUp,
       icon: Wallet,
@@ -339,10 +331,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     },
     {
       label: "Monthly Spending",
-      value: `$${currentExpense.toLocaleString(undefined, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`,
+      value: formatCurrency(Math.round(currentExpense * 100)),
       trend: expenseTrend,
       isUp: !isExpenseDown,
       icon: CreditCard,
@@ -350,10 +339,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     },
     {
       label: investmentLabel,
-      value: `$${investmentValue.toLocaleString(undefined, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`,
+      value: formatCurrency(Math.round(investmentValue * 100)),
       trend: investmentTrend,
       isUp: isInvestmentUp,
       icon: Activity,

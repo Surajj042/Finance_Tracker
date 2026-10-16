@@ -34,4 +34,19 @@ export async function saveCategory(formData: FormData) {
   }
 
   revalidatePath('/profile/categories')
+  revalidatePath('/dashboard')
+}
+
+export async function deleteCategory(id: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error("Unauthorized")
+
+  await db.delete(categories)
+    .where(and(eq(categories.id, id), eq(categories.userId, user.id)))
+
+  revalidatePath('/profile/categories')
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard/budgets')
 }

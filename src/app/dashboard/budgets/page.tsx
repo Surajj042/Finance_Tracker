@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/utils/supabase/server'
+import { redirect } from 'next/navigation'
 import PlanningClient from './planning-client'
 import { db } from '@/db'
 import { budgets, savingsGoals, categories, transactions } from '@/db/schema'
@@ -6,7 +7,9 @@ import { eq, and, gte, lte } from 'drizzle-orm'
 
 export default async function PlanningPage() {
   const user = await getCurrentUser()
-  if (!user) return null
+  if (!user) {
+    redirect('/login')
+  }
 
   const now = new Date()
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)

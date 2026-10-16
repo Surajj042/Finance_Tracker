@@ -6,7 +6,7 @@ import {
   getTransactionCategoryName, 
   getTransactionIcon 
 } from './transaction-utils';
-import { ArrowRightLeft, CreditCard, DollarSign, Car } from 'lucide-react';
+import { ArrowRightLeft, Car } from 'lucide-react';
 
 describe('Transaction Utilities', () => {
   it('correctly resolves transfer deduction and transfer income', () => {

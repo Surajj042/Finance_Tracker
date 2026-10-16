@@ -21,6 +21,7 @@ import {
   TrendingUp,
   Receipt
 } from "lucide-react";
+import { formatMoney } from "./currency";
 
 export type TransactionKind = 'income' | 'expense' | 'transfer-deduction' | 'transfer-income';
 
@@ -101,17 +102,28 @@ export function resolveTransactionKind(tx: BaseTransaction): TransactionKind {
  */
 export function formatTransactionAmount(
   tx: BaseTransaction,
-  options?: { isMinorUnits?: boolean }
+  options?: { 
+    isMinorUnits?: boolean; 
+    currency?: string; 
+    numberFormatting?: string; 
+    decimalPrecision?: number | string; 
+  }
 ) {
   const kind = resolveTransactionKind(tx);
   const isMinorUnits = options?.isMinorUnits ?? false;
   const rawValue = isMinorUnits ? Math.abs(tx.amount) / 100 : Math.abs(tx.amount);
+  const rawValueCents = isMinorUnits ? Math.abs(tx.amount) : Math.round(Math.abs(tx.amount) * 100);
   const isPositive = kind === 'income' || kind === 'transfer-income';
   const sign = isPositive ? '+' : '-';
-  const formatted = `${sign}$${rawValue.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })}`;
+  
+  const moneyFormatted = formatMoney(rawValueCents, {
+    currency: options?.currency,
+    numberFormatting: options?.numberFormatting,
+    decimalPrecision: options?.decimalPrecision,
+    absolute: true,
+  });
+
+  const formatted = `${sign}${moneyFormatted}`;
 
   return {
     kind,

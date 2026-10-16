@@ -3,7 +3,6 @@ import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { WidgetConfig } from "../types";
 
 export function CategorySpendingWidget({ 
-  widget, 
   transactions, 
   categories 
 }: { 
@@ -12,21 +11,34 @@ export function CategorySpendingWidget({
   categories: any[];
 }) {
   const data = React.useMemo(() => {
-    const catMap = new Map<string, { value: number; color: string; name: string }>();
-    let total = 0;
+    const catMap = new Map<string, { valueCents: number; color: string; name: string }>();
+    let totalCents = 0;
+
     for (const t of transactions) {
       if (t.type !== 'expense' || !t.categoryId) continue;
       const category = categories.find(c => c.id === t.categoryId);
       if (!category) continue;
+
       if (!catMap.has(category.id)) {
-        catMap.set(category.id, { name: category.name, value: 0, color: category.color || "#A0AEC0" });
+        catMap.set(category.id, { name: category.name, valueCents: 0, color: category.color || "#A0AEC0" });
       }
-      catMap.get(category.id)!.value += Math.abs(t.amount) / 100;
-      total += Math.abs(t.amount) / 100;
+      const amtCents = Math.abs(t.amount);
+      catMap.get(category.id)!.valueCents += amtCents;
+      totalCents += amtCents;
     }
+
+    const items = Array.from(catMap.values())
+      .sort((a, b) => b.valueCents - a.valueCents)
+      .slice(0, 6)
+      .map(item => ({
+        name: item.name,
+        color: item.color,
+        value: item.valueCents / 100
+      }));
+
     return { 
-      items: Array.from(catMap.values()).sort((a, b) => b.value - a.value).slice(0, 6),
-      total 
+      items, 
+      total: totalCents / 100 
     };
   }, [transactions, categories]);
 
@@ -41,8 +53,8 @@ export function CategorySpendingWidget({
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie data={data.items} cx="50%" cy="50%" innerRadius={50} outerRadius={70} dataKey="value">
-                {data.items.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
+                {data.items.map((entry) => (
+                  <Cell key={`cell-${entry.name}`} fill={entry.color} />
                 ))}
               </Pie>
             </PieChart>
@@ -53,8 +65,8 @@ export function CategorySpendingWidget({
         </div>
       </div>
       <div className="space-y-3 flex-1">
-        {data.items.map((cat, i) => (
-          <div key={i} className="flex items-center justify-between">
+        {data.items.map((cat) => (
+          <div key={cat.name} className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }}></div>
               <span className="text-xs font-medium">{cat.name}</span>

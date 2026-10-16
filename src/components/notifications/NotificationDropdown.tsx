@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { 
   Bell, Check, CheckCheck, Trash2, TrendingUp, AlertTriangle, 
-  Target, ShieldCheck, CreditCard, ChevronRight, Settings, ExternalLink
+  Target, ShieldCheck, CreditCard, ChevronRight, Settings
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   STORAGE_KEY_READ, 
   STORAGE_KEY_DISMISSED 
 } from "./notification-data";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 export type { NotificationItem };
 
@@ -26,45 +27,95 @@ interface NotificationDropdownProps {
   goals?: any[];
 }
 
+function subscribeStorage(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
 export function NotificationDropdown({ className, transactions, goals }: NotificationDropdownProps) {
+  const { preferences, formatCurrency } = usePreferences();
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread">("all");
-  const [readIds, setReadIds] = useState<Set<string>>(new Set());
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
-  const [isClient, setIsClient] = useState(false);
+  const isClient = useSyncExternalStore(() => () => {}, () => true, () => false);
 
-  // Initialize from localStorage
-  useEffect(() => {
-    setIsClient(true);
+  const [localReadIds, setLocalReadIds] = useState<Set<string> | null>(null);
+  const [localDismissedIds, setLocalDismissedIds] = useState<Set<string> | null>(null);
+
+  const storedReadRaw = useSyncExternalStore(
+    subscribeStorage,
+    () => {
+      try {
+        return localStorage.getItem(STORAGE_KEY_READ) || "[]";
+      } catch {
+        return "[]";
+      }
+    },
+    () => "[]"
+  );
+
+  const storedDismissedRaw = useSyncExternalStore(
+    subscribeStorage,
+    () => {
+      try {
+        return localStorage.getItem(STORAGE_KEY_DISMISSED) || "[]";
+      } catch {
+        return "[]";
+      }
+    },
+    () => "[]"
+  );
+
+  const readIds = useMemo(() => {
+    if (localReadIds !== null) return localReadIds;
     try {
-      const storedRead = localStorage.getItem(STORAGE_KEY_READ);
-      if (storedRead) {
-        setReadIds(new Set(JSON.parse(storedRead)));
-      }
-      const storedDismissed = localStorage.getItem(STORAGE_KEY_DISMISSED);
-      if (storedDismissed) {
-        setDismissedIds(new Set(JSON.parse(storedDismissed)));
-      }
-    } catch (e) {
-      console.error("Failed to load notifications state", e);
+      return new Set<string>(JSON.parse(storedReadRaw));
+    } catch {
+      return new Set<string>();
     }
-  }, []);
+  }, [localReadIds, storedReadRaw]);
+
+  const dismissedIds = useMemo(() => {
+    if (localDismissedIds !== null) return localDismissedIds;
+    try {
+      return new Set<string>(JSON.parse(storedDismissedRaw));
+    } catch {
+      return new Set<string>();
+    }
+  }, [localDismissedIds, storedDismissedRaw]);
 
   // Dynamically enrich notifications if transactions or goals exist
   const notifications = useMemo(() => {
     const list = [...DEFAULT_NOTIFICATIONS];
+    const toggles = preferences.notifications?.toggles;
 
-    // If transactions are provided, add recent transaction alert if large
-    if (transactions && transactions.length > 0) {
+    // If transactions are provided and largeSpending notifications are enabled, add recent transaction alert if large
+    const showLargeSpending = toggles?.largeSpending?.push !== false;
+    if (showLargeSpending && transactions && transactions.length > 0) {
       const recentExpense = transactions.find((t: any) => t.type === "expense" && Math.abs(t.amount) >= 50000);
       if (recentExpense) {
         list.unshift({
           id: `tx-${recentExpense.id}`,
           title: "Large Expense Detected",
-          description: `${recentExpense.merchant || "Expense"} of $${(Math.abs(recentExpense.amount) / 100).toFixed(2)} was recorded.`,
+          description: `${recentExpense.merchant || "Expense"} of ${formatCurrency(recentExpense.amount, { absolute: true })} was recorded.`,
           timestamp: new Date(recentExpense.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
           type: "expense",
           href: "/dashboard/transactions",
+        });
+      }
+    }
+
+    // If goals are provided and savingsGoals notifications are enabled, add milestone notification
+    const showSavingsGoals = toggles?.savingsGoals?.push !== false;
+    if (showSavingsGoals && goals && goals.length > 0) {
+      const completedGoal = goals.find((g: any) => g.currentAmount >= g.targetAmount);
+      if (completedGoal) {
+        list.unshift({
+          id: `goal-${completedGoal.id}`,
+          title: "Goal Reached! 🎉",
+          description: `You achieved your savings target for "${completedGoal.name}".`,
+          timestamp: "Milestone",
+          type: "goal",
+          href: "/dashboard/goals",
         });
       }
     }
@@ -74,7 +125,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
       ...n,
       read: readIds.has(n.id)
     }));
-  }, [transactions, readIds, dismissedIds]);
+  }, [transactions, goals, readIds, dismissedIds, formatCurrency, preferences.notifications?.toggles]);
 
   const unreadCount = useMemo(() => {
     return notifications.filter(n => !n.read).length;
@@ -89,19 +140,17 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
 
   const markAsRead = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setReadIds(prev => {
-      const next = new Set(prev).add(id);
-      try {
-        localStorage.setItem(STORAGE_KEY_READ, JSON.stringify(Array.from(next)));
-      } catch {}
-      return next;
-    });
+    const next = new Set(readIds).add(id);
+    setLocalReadIds(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_READ, JSON.stringify(Array.from(next)));
+    } catch {}
   };
 
   const markAllAsRead = () => {
     const allIds = new Set(readIds);
     notifications.forEach(n => allIds.add(n.id));
-    setReadIds(allIds);
+    setLocalReadIds(allIds);
     try {
       localStorage.setItem(STORAGE_KEY_READ, JSON.stringify(Array.from(allIds)));
     } catch {}
@@ -110,29 +159,27 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
 
   const dismissNotification = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setDismissedIds(prev => {
-      const next = new Set(prev).add(id);
-      try {
-        localStorage.setItem(STORAGE_KEY_DISMISSED, JSON.stringify(Array.from(next)));
-      } catch {}
-      return next;
-    });
+    const next = new Set(dismissedIds).add(id);
+    setLocalDismissedIds(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_DISMISSED, JSON.stringify(Array.from(next)));
+    } catch {}
     toast.info("Notification dismissed");
   };
 
   const clearAllNotifications = () => {
     const allIds = new Set(dismissedIds);
     notifications.forEach(n => allIds.add(n.id));
-    setDismissedIds(allIds);
+    setLocalDismissedIds(allIds);
     try {
       localStorage.setItem(STORAGE_KEY_DISMISSED, JSON.stringify(Array.from(allIds)));
     } catch {}
-    toast.success("All notifications cleared");
+    toast.info("All notifications cleared");
   };
 
   const resetNotifications = () => {
-    setDismissedIds(new Set());
-    setReadIds(new Set());
+    setLocalDismissedIds(new Set());
+    setLocalReadIds(new Set());
     try {
       localStorage.removeItem(STORAGE_KEY_DISMISSED);
       localStorage.removeItem(STORAGE_KEY_READ);

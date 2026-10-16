@@ -2,9 +2,10 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
-import { budgets } from '@/db/schema'
+import { budgets, categories } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
+import { BudgetSchema } from '@/lib/schemas'
 import { toMinorUnits } from '@/lib/financial'
 
 export async function saveBudget(formData: FormData) {
@@ -15,22 +16,40 @@ export async function saveBudget(formData: FormData) {
   const id = formData.get('id') as string | null
   const categoryId = formData.get('categoryId') as string
   const amountStr = formData.get('amount') as string
-  const period = formData.get('period') as string || 'monthly'
+  const period = (formData.get('period') as 'monthly' | 'weekly') || 'monthly'
 
-  if (!categoryId || !amountStr) throw new Error("Missing required fields")
+  const validatedFields = BudgetSchema.parse({
+    id: id || undefined,
+    categoryId,
+    amount: parseFloat(amountStr || '0'),
+    period
+  })
 
-  const amountInCents = toMinorUnits(parseFloat(amountStr))
+  // Verify category belongs to user (prevents IDOR)
+  const category = await db.query.categories.findFirst({
+    where: and(eq(categories.id, validatedFields.categoryId), eq(categories.userId, user.id))
+  })
+  if (!category) {
+    throw new Error("Category not found or access denied")
+  }
 
-  if (id) {
+  const amountInCents = toMinorUnits(validatedFields.amount)
+
+  if (validatedFields.id) {
     await db.update(budgets)
-      .set({ categoryId, amount: amountInCents, period, updatedAt: new Date() })
-      .where(and(eq(budgets.id, id), eq(budgets.userId, user.id)))
+      .set({ 
+        categoryId: validatedFields.categoryId, 
+        amount: amountInCents, 
+        period: validatedFields.period, 
+        updatedAt: new Date() 
+      })
+      .where(and(eq(budgets.id, validatedFields.id), eq(budgets.userId, user.id)))
   } else {
     await db.insert(budgets).values({
       userId: user.id,
-      categoryId,
+      categoryId: validatedFields.categoryId,
       amount: amountInCents,
-      period
+      period: validatedFields.period
     })
   }
 

@@ -8,9 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Tag } from "lucide-react";
 import { saveCategory } from "@/app/dashboard/actions";
+import { CategoriesListClient } from "./CategoriesListClient";
 
 export default async function CategoriesPage() {
   const user = await getCurrentUser();
@@ -62,28 +61,7 @@ export default async function CategoriesPage() {
 
       <div className="space-y-4">
         <h3 className="text-lg font-medium">Existing Categories</h3>
-        {dbCategories.length === 0 ? (
-          <div className="p-8 border border-border border-dashed bg-card/5 rounded-xl text-center">
-            <Tag className="w-8 h-8 mx-auto text-muted-foreground mb-3 opacity-20" />
-            <p className="text-sm text-muted-foreground">No custom categories found.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {dbCategories.map(cat => (
-              <div key={cat.id} className="flex items-center justify-between p-4 border border-border bg-card/10 rounded-xl hover:border-border/80 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${cat.type === 'income' ? 'bg-emerald-500/10' : 'bg-rose-500/10'}`}>
-                    <Tag size={16} className={cat.type === 'income' ? 'text-emerald-500' : 'text-rose-500'} />
-                  </div>
-                  <span className="font-medium">{cat.name}</span>
-                </div>
-                <Badge variant="outline" className={cat.type === 'income' ? 'border-emerald-500/20 text-emerald-500 bg-emerald-500/5' : 'border-rose-500/20 text-rose-500 bg-rose-500/5'}>
-                  {cat.type}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        )}
+        <CategoriesListClient categories={dbCategories} />
       </div>
     </div>
   );

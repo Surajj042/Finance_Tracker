@@ -8,6 +8,7 @@ import { Monitor, Moon, Sun, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { updateAppearance } from "../actions";
 import { useNavPlacement } from "@/components/layout/nav-shell";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
 
 export function AppearanceForm({ 
@@ -24,6 +25,7 @@ export function AppearanceForm({
   const router = useRouter();
   const { setTheme } = useTheme();
   const { setNavPlacement, previewNavPlacement } = useNavPlacement();
+  const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
 
   const initialNavPlacement = initialData.navPlacement || 'side';
@@ -39,11 +41,17 @@ export function AppearanceForm({
   const isSavedRef = useRef(false);
 
   // Sync state if server initialData updates
-  useEffect(() => {
+  const [prevProps, setPrevProps] = useState({ initialNavPlacement, initialTheme, initialAccent });
+  if (
+    prevProps.initialNavPlacement !== initialNavPlacement ||
+    prevProps.initialTheme !== initialTheme ||
+    prevProps.initialAccent !== initialAccent
+  ) {
+    setPrevProps({ initialNavPlacement, initialTheme, initialAccent });
     setLocalNavPlacement(initialNavPlacement);
     setLocalThemePref(initialTheme);
     setAccentColor(initialAccent);
-  }, [initialNavPlacement, initialTheme, initialAccent]);
+  }
 
   // Live preview layout change in-memory without saving to database or cookies
   const handleNavPlacementChange = (placement: 'side' | 'top') => {
@@ -88,6 +96,11 @@ export function AppearanceForm({
       setNavPlacement(navPlacement, true);
       setTheme(localThemePref);
       document.documentElement.style.setProperty('--primary', accentColor);
+      updateClientPreferences({
+        accentColor,
+        compactDensity,
+        reducedMotion,
+      });
 
       router.refresh();
       toast.success("Appearance preferences saved successfully");
@@ -221,7 +234,7 @@ export function AppearanceForm({
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-4">
-            {['#2563eb', '#4f46e5', '#0284c7', '#0891b2', '#475569'].map((color, i) => (
+            {['#2563eb', '#4f46e5', '#0284c7', '#0891b2', '#475569'].map((color) => (
               <button 
                 key={color}
                 onClick={() => handleAccentSelect(color)}

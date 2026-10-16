@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -13,59 +13,40 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
 
+function subscribeStorage(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
-  const { openAddTransaction } = useQuickActions();
   const pathname = usePathname();
+  const { openAddTransaction } = useQuickActions();
   const isSettingsPage = pathname.startsWith('/profile') || pathname.startsWith('/settings');
-  const prevIsSettingsRef = useRef(isSettingsPage);
 
-  const [isCollapsed, setIsCollapsed] = useState(isSettingsPage);
-
-  useEffect(() => {
-    if (isSettingsPage) {
-      setIsCollapsed(true);
-      return;
-    }
-    try {
-      const saved = localStorage.getItem("finspace_sidebar_collapsed");
-      if (saved !== null) {
-        setIsCollapsed(saved === "true");
-      }
-    } catch {
-      // localStorage unavailable or restricted
-    }
-  }, []);
-
-  // When opening settings with sidebar navbar on, automatically turn on "Hide letters"
-  useEffect(() => {
-    if (isSettingsPage) {
-      setIsCollapsed(true);
-    } else if (prevIsSettingsRef.current && !isSettingsPage) {
-      // Restores saved preference when navigating away from settings
+  const [overrideCollapsed, setOverrideCollapsed] = useState<boolean | null>(null);
+  const storedCollapsed = useSyncExternalStore(
+    subscribeStorage,
+    () => {
       try {
-        const saved = localStorage.getItem("finspace_sidebar_collapsed");
-        if (saved !== null) {
-          setIsCollapsed(saved === "true");
-        } else {
-          setIsCollapsed(false);
-        }
+        return localStorage.getItem("finspace_sidebar_collapsed") === "true";
       } catch {
-        setIsCollapsed(false);
+        return false;
       }
-    }
-    prevIsSettingsRef.current = isSettingsPage;
-  }, [isSettingsPage]);
+    },
+    () => false
+  );
+  const userCollapsed = overrideCollapsed !== null ? overrideCollapsed : storedCollapsed;
+
+  const isCollapsed = isSettingsPage || userCollapsed;
 
   const toggleCollapsed = () => {
-    setIsCollapsed(prev => {
-      const next = !prev;
-      if (!isSettingsPage) {
-        try {
-          localStorage.setItem("finspace_sidebar_collapsed", String(next));
-        } catch {}
-      }
-      return next;
-    });
+    const next = !userCollapsed;
+    setOverrideCollapsed(next);
+    if (!isSettingsPage) {
+      try {
+        localStorage.setItem("finspace_sidebar_collapsed", String(next));
+      } catch {}
+    }
   };
 
   const isItemActive = (href: string, exact: boolean = false) => {

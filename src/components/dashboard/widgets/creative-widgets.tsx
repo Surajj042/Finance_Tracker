@@ -3,16 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { 
-  Plus, 
   ArrowUpRight, 
   Wallet, 
   Target, 
   PieChart as PieIcon, 
   Receipt, 
-  Calendar, 
-  Sparkles,
-  Clock,
-  Layers
+  Clock
 } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { cn } from "cn";

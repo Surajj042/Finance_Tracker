@@ -1,29 +1,50 @@
 import { z } from 'zod'
 
+// Max $20,000,000 to prevent 32-bit signed integer overflow in PostgreSQL minor unit columns
+const MAX_AMOUNT = 20_000_000
+
 export const TransactionSchema = z.object({
   id: z.string().uuid().optional(),
-  amount: z.number().positive("Amount must be positive"),
+  amount: z.number().finite().positive("Amount must be positive").max(MAX_AMOUNT, "Amount exceeds allowed limit"),
   type: z.enum(['income', 'expense', 'transfer']),
   accountId: z.string().uuid("Invalid account"),
   categoryId: z.string().uuid("Invalid category").optional().nullable(),
-  merchant: z.string().min(1, "Description is required"),
+  merchant: z.string().min(1, "Description is required").max(255),
   date: z.string().min(1, "Date is required"),
-  notes: z.string().optional()
+  notes: z.string().max(1000).optional().nullable()
 })
 
 export const TransferSchema = z.object({
-  amount: z.number().positive("Amount must be positive"),
+  amount: z.number().finite().positive("Amount must be positive").max(MAX_AMOUNT, "Amount exceeds allowed limit"),
   sourceAccountId: z.string().uuid("Invalid source account"),
   destinationAccountId: z.string().uuid("Invalid destination account"),
   date: z.string().min(1, "Date is required"),
-  notes: z.string().optional()
+  notes: z.string().max(1000).optional().nullable()
 })
 
 export const AccountSchema = z.object({
   id: z.string().uuid().optional(),
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "Name is required").max(100),
   type: z.string().min(1, "Type is required"),
-  balance: z.number(),
-  institution: z.string().optional(),
-  creditLimit: z.number().optional()
+  balance: z.number().finite().max(MAX_AMOUNT).min(-MAX_AMOUNT),
+  institution: z.string().max(100).optional().nullable(),
+  creditLimit: z.number().finite().positive().max(MAX_AMOUNT).optional().nullable()
+})
+
+export const BudgetSchema = z.object({
+  id: z.string().uuid().optional(),
+  categoryId: z.string().uuid("Invalid category"),
+  amount: z.number().finite().positive("Amount must be positive").max(MAX_AMOUNT),
+  period: z.enum(['monthly', 'weekly']).default('monthly')
+})
+
+export const GoalSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().min(1, "Goal name is required").max(100),
+  targetAmount: z.number().finite().positive("Target amount must be positive").max(MAX_AMOUNT),
+  currentAmount: z.number().finite().min(0).max(MAX_AMOUNT).default(0),
+  deadline: z.string().optional().nullable(),
+  description: z.string().max(500).optional().nullable(),
+  categoryId: z.string().uuid().optional().nullable(),
+  status: z.enum(['active', 'paused', 'archived', 'completed']).default('active')
 })

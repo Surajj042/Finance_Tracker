@@ -17,17 +17,53 @@ export const metadata: Metadata = {
 };
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { PreferencesProvider } from "@/components/providers/preferences-provider";
+import { getUiPreferencesFromCookies } from "@/lib/ui-preferences";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const uiPrefs = await getUiPreferencesFromCookies();
+  const accentColor = uiPrefs.accent || '#2563eb';
+  const compactDensity = Boolean(uiPrefs.compact);
+  const reducedMotion = Boolean(uiPrefs.reducedMotion);
+  const currency = uiPrefs.currency || 'USD';
+  const numberFormatting = uiPrefs.numberFormatting || 'comma';
+  const decimalPrecision = uiPrefs.decimalPrecision || '2';
+
+  const initialPreferences = {
+    accentColor,
+    compactDensity,
+    reducedMotion,
+    currency,
+    numberFormatting,
+    decimalPrecision,
+  };
+
   return (
-    <html lang="en" className={`${inter.variable} antialiased h-full`} suppressHydrationWarning>
+    <html 
+      lang="en" 
+      className={`${inter.variable} antialiased h-full`} 
+      data-density={compactDensity ? "compact" : undefined}
+      data-reduced-motion={reducedMotion ? "true" : undefined}
+      suppressHydrationWarning
+    >
+      <head>
+        {accentColor && (
+          <style
+            dangerouslySetInnerHTML={{
+              __html: `:root { --primary: ${accentColor}; --ring: ${accentColor}; }`,
+            }}
+          />
+        )}
+      </head>
       <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          {children}
+          <PreferencesProvider initialPreferences={initialPreferences}>
+            {children}
+          </PreferencesProvider>
         </ThemeProvider>
       </body>
     </html>

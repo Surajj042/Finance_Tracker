@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
   GraduationCap,
@@ -15,9 +15,8 @@ import {
   HeartPulse,
   Tag,
   Building,
-  X
+  X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
@@ -108,23 +107,7 @@ export function WelcomeModal({
   // Step 4: Finishing State
   const [isFinishing, setIsFinishing] = useState(false);
 
-  // Sync initial accounts if they change externally
-  useEffect(() => {
-    if (initialAccounts && initialAccounts.length > 0) {
-      setLocalAccounts(initialAccounts);
-      if (!activeAccount) {
-        setActiveAccount(initialAccounts[0]);
-      }
-    }
-  }, [initialAccounts, activeAccount]);
 
-  // Set default category for Step 2 if not set
-  useEffect(() => {
-    if (categories && categories.length > 0 && !selectedCatId) {
-      const defaultCat = categories.find((c) => c.name.toLowerCase().includes("groceries")) || categories[0];
-      setSelectedCatId(defaultCat.id);
-    }
-  }, [categories, selectedCatId]);
 
   const displayName =
     profile?.fullName ||

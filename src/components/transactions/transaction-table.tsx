@@ -11,6 +11,7 @@ import {
   getTransactionCategoryName, 
   getTransactionIcon 
 } from "@/lib/transaction-utils";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface TransactionTableProps {
   transactions: any[];
@@ -25,6 +26,14 @@ export function TransactionTable({
   searchQuery,
   onSelectTransaction,
 }: TransactionTableProps) {
+  const { preferences } = usePreferences();
+  const formatOpts = {
+    isMinorUnits: false,
+    currency: preferences.currency,
+    numberFormatting: preferences.numberFormatting,
+    decimalPrecision: preferences.decimalPrecision,
+  };
+
   return (
     <>
       <div className="hidden md:block bg-card/20 border border-border rounded-xl flex-1 overflow-hidden">
@@ -43,7 +52,7 @@ export function TransactionTable({
               <AnimatePresence>
                 {transactions.map((tx, i) => {
                   const colors = getTransactionColors(tx);
-                  const amountInfo = formatTransactionAmount(tx, { isMinorUnits: false });
+                  const amountInfo = formatTransactionAmount(tx, formatOpts);
                   const categoryName = getTransactionCategoryName(tx, categories);
                   const Icon = getTransactionIcon(tx, categories);
 
@@ -101,7 +110,7 @@ export function TransactionTable({
         <AnimatePresence>
           {transactions.map((tx, i) => {
             const colors = getTransactionColors(tx);
-            const amountInfo = formatTransactionAmount(tx, { isMinorUnits: false });
+            const amountInfo = formatTransactionAmount(tx, formatOpts);
             const categoryName = getTransactionCategoryName(tx, categories);
             const Icon = getTransactionIcon(tx, categories);
 

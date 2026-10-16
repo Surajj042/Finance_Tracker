@@ -34,9 +34,9 @@ export default function TransactionsClient({
   
   // Transaction State
   const [selectedTx, setSelectedTx] = useState<any | null>(null);
-  const [isAddOpen, setIsAddOpen] = useState(false);
   const searchParams = useSearchParams();
   const router = useRouter();
+  const [isAddOpen, setIsAddOpen] = useState(() => searchParams.get("add") === "true");
 
   const getLocalDateString = (dateInput?: string | Date | null) => {
     const d = dateInput ? new Date(dateInput) : new Date();
@@ -54,7 +54,6 @@ export default function TransactionsClient({
 
   useEffect(() => {
     if (searchParams.get("add") === "true") {
-      setIsAddOpen(true);
       router.replace("/dashboard/transactions", { scroll: false });
     }
   }, [searchParams, router]);

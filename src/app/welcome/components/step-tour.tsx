@@ -315,7 +315,7 @@ export function StepTour({ onNext, onBack }: StepTourProps) {
             <div>
               <h4 className="text-base font-semibold mb-1">Uncompromising Privacy & Architecture</h4>
               <p className="text-xs text-muted-foreground">
-                Your finances are nobody else's business. Here is how FinSpace protects your vault:
+                Your finances are nobody else&apos;s business. Here is how FinSpace protects your vault:
               </p>
             </div>
 

@@ -67,7 +67,7 @@ export default async function DataExportPage() {
             </form>
           </div>
           <p className="text-xs text-muted-foreground mt-4">
-            Archives may take a few minutes to generate. We'll email you a secure download link when it's ready.
+            Archives may take a few minutes to generate. We&apos;ll email you a secure download link when it&apos;s ready.
           </p>
         </CardContent>
       </Card>

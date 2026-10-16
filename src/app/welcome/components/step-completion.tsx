@@ -40,7 +40,7 @@ export function StepCompletion({
           Setup Complete
         </div>
         <h2 className="text-3xl font-bold tracking-tight text-foreground">
-          You're all set! Welcome to FinSpace.
+          You&apos;re all set! Welcome to FinSpace.
         </h2>
         <p className="text-xs md:text-sm text-muted-foreground max-w-md mx-auto">
           Your private wealth operating system is primed. Here is a quick snapshot of what is ready:
@@ -102,7 +102,7 @@ export function StepCompletion({
           </div>
           <div className="p-2 rounded-lg bg-background/50 border border-border/40">
             <span className="font-medium text-foreground block">2. Log First Tx</span>
-            Tap "+ Add Transaction" in the sidebar.
+            Tap &quot;+ Add Transaction&quot; in the sidebar.
           </div>
           <div className="p-2 rounded-lg bg-background/50 border border-border/40">
             <span className="font-medium text-foreground block">3. Set a Goal</span>

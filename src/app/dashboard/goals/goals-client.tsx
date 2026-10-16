@@ -17,6 +17,12 @@ import { GoalFormSheet } from "@/components/goals/goal-form-sheet";
 import { GoalProgressSheet } from "@/components/goals/goal-progress-sheet";
 import { GoalDeleteSheet } from "@/components/goals/goal-delete-sheet";
 
+function getComputedStatus(goal: any, now = new Date()) {
+  if (goal.currentAmount >= goal.targetAmount) return "Completed";
+  if (goal.deadline && new Date(goal.deadline) < now) return "Overdue";
+  return "Active";
+}
+
 export default function GoalsClient({ goals, categories, user }: { goals: any[], categories: any[], user?: any }) {
   const { navPlacement } = useNavPlacement();
   const [isGoalOpen, setIsGoalOpen] = useState(false);
@@ -32,14 +38,6 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
-
-  const now = new Date();
-
-  const getComputedStatus = (goal: any) => {
-    if (goal.currentAmount >= goal.targetAmount) return "Completed";
-    if (goal.deadline && new Date(goal.deadline) < now) return "Overdue";
-    return "Active";
-  };
 
   const processedGoals = useMemo(() => {
     let result = [...goals].map(goal => ({

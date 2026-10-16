@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import Link from "next/link";
 import { Edit2, RefreshCw } from "lucide-react";
 import { updatePreferences, resetDashboardLayout } from "../actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
 
 export function DashboardPreferencesForm({ 
@@ -20,6 +21,7 @@ export function DashboardPreferencesForm({
   },
   hasCustomLayout: boolean
 }) {
+  const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
@@ -28,7 +30,7 @@ export function DashboardPreferencesForm({
       setIsResetting(true);
       await resetDashboardLayout();
       toast.success("Dashboard layout reset to default");
-    } catch (error) {
+    } catch {
       toast.error("Failed to reset layout");
     } finally {
       setIsResetting(false);
@@ -48,9 +50,15 @@ export function DashboardPreferencesForm({
         defaultDateRange,
         defaultAccountFilter
       });
+
+      updateClientPreferences({
+        defaultLandingPage,
+        defaultDateRange,
+        defaultAccountFilter
+      });
       
       toast.success("Dashboard preferences updated successfully");
-    } catch (error) {
+    } catch {
       toast.error("Failed to update preferences");
     } finally {
       setIsLoading(false);

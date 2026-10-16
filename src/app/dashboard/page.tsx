@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/utils/supabase/server'
+import { redirect } from 'next/navigation'
 import DashboardClient from './dashboard-client'
 import { db } from '@/db'
 import { accounts, categories, transactions, savingsGoals, profiles } from '@/db/schema'
@@ -8,7 +9,9 @@ import { ensureDefaultCategories } from '@/lib/default-categories'
 
 export default async function DashboardPage() {
   const user = await getCurrentUser()
-  if (!user) return null
+  if (!user) {
+    redirect('/login')
+  }
 
   // Fetch all dashboard data concurrently in a single round-trip instead of 6 sequential round-trips
   const [

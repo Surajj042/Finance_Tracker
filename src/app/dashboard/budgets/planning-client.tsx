@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { 
-  Wallet, Calendar, ChevronDown, Bell, Plus, Coffee, ShoppingBag, 
+  Calendar, ChevronDown, Plus, Coffee, ShoppingBag, 
   Zap, Car, Film, Smartphone, Shield, Plane, Tag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ResponsiveContainer, PieChart as RechartsPie, Pie, Cell } from "recharts";
 import { saveBudget, deleteBudget, saveGoal, updateGoalProgress, deleteGoal } from "../actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 const iconMap: Record<string, any> = {
   Coffee, ShoppingBag, Zap, Car, Film, Smartphone, Shield, Plane, Tag
@@ -25,6 +26,8 @@ const iconMap: Record<string, any> = {
 
 export default function PlanningClient({ budgets, goals, categories, initialTab = "budgets", user }: { budgets: any[], goals: any[], categories: any[], initialTab?: string, user?: any }) {
   const { navPlacement } = useNavPlacement();
+  const { formatCurrency, currencySymbol, preferences } = usePreferences();
+  const warningThreshold = preferences.budgetWarningThreshold || 80;
   const [activeTab, setActiveTab] = useState(initialTab);
   
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
@@ -109,8 +112,8 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Overall Budget</p>
                   <div className="flex items-end gap-2 mb-2">
-                    <h1 className="text-5xl md:text-6xl font-medium tracking-tighter font-numbers">${totalSpent.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</h1>
-                    <span className="text-2xl text-muted-foreground font-numbers mb-1.5">/ ${totalBudget.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+                    <h1 className="text-5xl md:text-6xl font-medium tracking-tighter font-numbers">{formatCurrency(Math.round(totalSpent * 100))}</h1>
+                    <span className="text-2xl text-muted-foreground font-numbers mb-1.5">/ {formatCurrency(Math.round(totalBudget * 100))}</span>
                   </div>
                   <p className="text-sm text-foreground/80">You have spent {percentSpent.toFixed(0)}% of your monthly budget.</p>
                 </div>
@@ -118,12 +121,12 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                 <div className="flex w-full xl:w-auto gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar">
                    <div className="min-w-[120px]">
                      <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Spent</p>
-                     <p className="text-3xl font-medium font-numbers">${totalSpent.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</p>
+                     <p className="text-3xl font-medium font-numbers">{formatCurrency(Math.round(totalSpent * 100))}</p>
                    </div>
                    <div className="w-px bg-border shrink-0"></div>
                    <div className="min-w-[120px]">
                      <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Remaining</p>
-                     <p className="text-3xl font-medium font-numbers text-primary">${Math.max(0, totalBudget - totalSpent).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</p>
+                     <p className="text-3xl font-medium font-numbers text-primary">{formatCurrency(Math.round(Math.max(0, totalBudget - totalSpent) * 100))}</p>
                    </div>
                 </div>
               </div>
@@ -138,7 +141,7 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                     const bTotal = budget.amount / 100;
                     const bSpent = budget.spent / 100;
                     const percent = bTotal > 0 ? Math.min((bSpent / bTotal) * 100, 100) : 0;
-                    const isNearLimit = percent > 85;
+                    const isNearLimit = percent >= warningThreshold;
                     const Icon = category?.icon && iconMap[category.icon] ? iconMap[category.icon] : Tag;
                     
                     return (
@@ -158,8 +161,8 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                             <span className="font-medium text-sm">{category?.name || 'Unknown'}</span>
                           </div>
                           <div className="text-right">
-                            <span className="font-medium font-numbers">${bSpent.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
-                            <span className="text-xs text-muted-foreground font-numbers ml-1">/ ${bTotal.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+                            <span className="font-medium font-numbers">{formatCurrency(budget.spent)}</span>
+                            <span className="text-xs text-muted-foreground font-numbers ml-1">/ {formatCurrency(budget.amount)}</span>
                           </div>
                         </div>
                         <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden relative">
@@ -235,8 +238,8 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                       
                       <div className="space-y-3 relative z-10">
                         <div className="flex justify-between items-end">
-                          <span className="font-medium font-numbers text-primary">${saved.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
-                          <span className="text-xs text-muted-foreground font-numbers">/ ${target.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+                          <span className="font-medium font-numbers text-primary">{formatCurrency(goal.currentAmount)}</span>
+                          <span className="text-xs text-muted-foreground font-numbers">/ {formatCurrency(goal.targetAmount)}</span>
                         </div>
                       </div>
                     </motion.div>
@@ -282,7 +285,10 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Amount</label>
-                <Input name="amount" type="number" step="0.01" defaultValue={selectedBudget ? selectedBudget.amount / 100 : ''} required />
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">{currencySymbol}</span>
+                  <Input name="amount" type="number" step="0.01" defaultValue={selectedBudget ? selectedBudget.amount / 100 : ''} required className="pl-7 font-numbers" />
+                </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Period</label>
@@ -331,7 +337,10 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Target Amount</label>
-                <Input name="targetAmount" type="number" step="0.01" defaultValue={selectedGoal ? selectedGoal.targetAmount / 100 : ''} required />
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">{currencySymbol}</span>
+                  <Input name="targetAmount" type="number" step="0.01" defaultValue={selectedGoal ? selectedGoal.targetAmount / 100 : ''} required className="pl-7 font-numbers" />
+                </div>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Target Date</label>
@@ -370,7 +379,10 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
             <div className="space-y-6">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Amount to Add</label>
-                <Input name="addAmount" type="number" step="0.01" required />
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">{currencySymbol}</span>
+                  <Input name="addAmount" type="number" step="0.01" required className="pl-7 font-numbers" />
+                </div>
               </div>
             </div>
             <div className="pt-6 mt-6 border-t border-border flex justify-end gap-2">

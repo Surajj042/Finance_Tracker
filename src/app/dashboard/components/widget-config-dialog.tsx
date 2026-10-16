@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,11 +21,13 @@ export function WidgetConfigDialog({
   onClose,
   onSave
 }: WidgetConfigDialogProps) {
+  const [prevWidget, setPrevWidget] = useState<WidgetConfig | null>(widget);
   const [localConfig, setLocalConfig] = useState<WidgetConfig | null>(widget);
 
-  useEffect(() => {
+  if (widget !== prevWidget) {
+    setPrevWidget(widget);
     setLocalConfig(widget);
-  }, [widget]);
+  }
 
   if (!localConfig) return null;
 

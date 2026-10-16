@@ -17,11 +17,18 @@ export async function updatePersonalInfo(formData: FormData) {
   const phone = formData.get("phone") as string;
   const country = formData.get("country") as string;
   const bio = formData.get("bio") as string;
+  const avatarUrl = formData.get("avatarUrl") as string | null;
 
-  // Update in auth if needed, but primarily our profile table
-  if (fullName) {
+  // Update in auth if needed, but primarily our profile table.
+  // Never save base64 data URLs in auth.users user_metadata because GoTrue serializes
+  // user_metadata into JWTs and crashes with 500 Internal Server Error when metadata exceeds payload limits.
+  if (fullName || avatarUrl !== null) {
+    const isBase64 = avatarUrl?.startsWith("data:");
     await supabase.auth.updateUser({
-      data: { full_name: fullName }
+      data: { 
+        ...(fullName ? { full_name: fullName } : {}),
+        avatar_url: (!isBase64 && avatarUrl) ? avatarUrl : null,
+      }
     });
   }
 
@@ -31,6 +38,7 @@ export async function updatePersonalInfo(formData: FormData) {
       phone,
       country,
       bio,
+      ...(avatarUrl !== null ? { avatarUrl } : {}),
       updatedAt: new Date(),
     })
     .where(eq(profiles.id, user.id));
@@ -40,7 +48,7 @@ export async function updatePersonalInfo(formData: FormData) {
   return { success: true };
 }
 
-import { cookies } from 'next/headers';
+import { setUiPreferencesCookie } from '@/lib/ui-preferences';
 
 // Update Theme and Appearance
 export async function updateAppearance(
@@ -54,8 +62,12 @@ export async function updateAppearance(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  const cookieStore = await cookies();
-  cookieStore.set('nav_placement', navPlacement, { path: '/', maxAge: 31536000, sameSite: 'lax' });
+  await setUiPreferencesCookie({
+    nav: navPlacement,
+    accent: accentColor,
+    compact: compactDensity,
+    reducedMotion: reducedMotion,
+  });
 
   const currentProfile = await db.query.profiles.findFirst({
     where: eq(profiles.id, user.id)
@@ -86,8 +98,7 @@ export async function setNavPlacementAction(placement: 'side' | 'top') {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const cookieStore = await cookies();
-  cookieStore.set('nav_placement', placement, { path: '/', maxAge: 31536000, sameSite: 'lax' });
+  await setUiPreferencesCookie({ nav: placement });
 
   if (user) {
     const currentProfile = await db.query.profiles.findFirst({
@@ -122,6 +133,14 @@ export async function updateFinancialPreferences(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
+  await setUiPreferencesCookie({
+    currency,
+    numberFormatting,
+    decimalPrecision,
+    budgetWarningThreshold,
+    defaultReportingPeriod,
+  });
+
   const currentProfile = await db.query.profiles.findFirst({
     where: eq(profiles.id, user.id)
   });
@@ -143,6 +162,7 @@ export async function updateFinancialPreferences(
     })
     .where(eq(profiles.id, user.id));
 
+  revalidatePath('/', 'layout');
   revalidatePath('/profile/financial-preferences');
   revalidatePath('/profile');
   return { success: true };
@@ -202,11 +222,14 @@ export async function updatePassword(password: string) {
   return { success: true };
 }
 
-// Sign out other sessions (dummy implementation as Supabase requires specific session management API, typically you need to call an endpoint or sign out and in)
+// Sign out other sessions using Supabase Auth scope
 export async function signOutOtherSessions() {
-  // Supabase doesn't have a direct "sign out other sessions" method available on the client/server easily without admin API. 
-  // We will return a dummy success for now as marking unavailable or partially functional.
-  return { success: true, message: "This feature requires Supabase Admin API" };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signOut({ scope: 'others' });
+  if (error) {
+    throw new Error(error.message);
+  }
+  return { success: true, message: "Successfully signed out of all other sessions." };
 }
 
 // Delete Account

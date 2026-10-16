@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { cookies } from 'next/headers';
+import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { AppearanceForm } from "./AppearanceForm";
 
 export default async function AppearancePage() {
@@ -22,10 +22,9 @@ export default async function AppearancePage() {
   if (preferences.navPlacement === 'top' || preferences.navPlacement === 'side') {
     savedNavPlacement = preferences.navPlacement;
   } else {
-    const cookieStore = await cookies();
-    const cookiePlacement = cookieStore.get('nav_placement')?.value as 'side' | 'top' | undefined;
-    if (cookiePlacement === 'top' || cookiePlacement === 'side') {
-      savedNavPlacement = cookiePlacement;
+    const uiPrefs = await getUiPreferencesFromCookies();
+    if (uiPrefs.nav === 'top' || uiPrefs.nav === 'side') {
+      savedNavPlacement = uiPrefs.nav;
     }
   }
 

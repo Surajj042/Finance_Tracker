@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus
 } from "lucide-react";
@@ -12,7 +12,6 @@ import { useQuickActions } from "@/components/layout/nav-shell";
 export function MobileNav() {
   const { openAddTransaction } = useQuickActions();
   const pathname = usePathname();
-  const router = useRouter();
 
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-50">

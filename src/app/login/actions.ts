@@ -24,6 +24,7 @@ export async function login(prevState: any, formData: FormData) {
       return { error: error.message }
     }
 
+    let targetPath = '/dashboard'
     if (authData?.user) {
       try {
         const { ensureDefaultCategories } = await import('@/lib/default-categories')
@@ -31,7 +32,28 @@ export async function login(prevState: any, formData: FormData) {
       } catch (err) {
         console.error('Error ensuring default categories on login:', err)
       }
+
+      try {
+        const { db } = await import('@/db')
+        const { profiles } = await import('@/db/schema')
+        const { eq } = await import('drizzle-orm')
+        const profile = await db.query.profiles.findFirst({
+          where: eq(profiles.id, authData.user.id),
+        })
+        const prefs = profile?.preferences as any
+        const landing = prefs?.defaultLandingPage
+        if (landing === 'transactions') {
+          targetPath = '/dashboard/transactions'
+        } else if (landing === 'budgets') {
+          targetPath = '/dashboard/budgets'
+        }
+      } catch (err) {
+        console.error('Error fetching landing page preference on login:', err)
+      }
     }
+
+    revalidatePath(targetPath)
+    redirect(targetPath)
   } catch (error: any) {
     if (error?.message === 'NEXT_REDIRECT' || error?.digest?.startsWith?.('NEXT_REDIRECT')) {
       throw error
@@ -39,8 +61,5 @@ export async function login(prevState: any, formData: FormData) {
     console.error('Unexpected login action error:', error)
     return { error: error?.message || 'An unexpected error occurred during sign in. Please try again.' }
   }
-
-  revalidatePath('/dashboard')
-  redirect('/dashboard')
 }
 

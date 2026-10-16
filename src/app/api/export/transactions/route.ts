@@ -1,9 +1,19 @@
 import { createClient } from '@/utils/supabase/server';
 import { db } from "@/db";
-import { transactions, accounts, categories } from "@/db/schema";
+import { transactions } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 
-export async function POST(req: Request) {
+function escapeCsvField(val: string | number | null | undefined): string {
+  if (val === null || val === undefined) return '""';
+  let str = String(val);
+  // Neutralize CSV formula injection triggers (=, +, -, @, \t, \r)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = "'" + str;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+export async function POST() {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -33,14 +43,14 @@ export async function POST(req: Request) {
       const amountMajor = (t.amount / 100).toFixed(2);
       
       return [
-        new Date(t.date).toISOString().split('T')[0],
-        `"${t.account?.name || 'Unknown'}"`,
-        `"${t.category?.name || 'Uncategorized'}"`,
-        t.type,
+        escapeCsvField(new Date(t.date).toISOString().split('T')[0]),
+        escapeCsvField(t.account?.name || 'Unknown'),
+        escapeCsvField(t.category?.name || 'Uncategorized'),
+        escapeCsvField(t.type),
         amountMajor,
-        t.status,
-        `"${t.merchant || ''}"`,
-        `"${(t.notes || '').replace(/"/g, '""')}"`
+        escapeCsvField(t.status),
+        escapeCsvField(t.merchant || ''),
+        escapeCsvField(t.notes || '')
       ].join(',');
     });
 

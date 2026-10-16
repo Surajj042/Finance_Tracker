@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { db } from '@/db'
 import { profiles, categories, accounts, transactions } from '@/db/schema'
-import { eq, and, desc } from 'drizzle-orm'
+import { eq, and } from 'drizzle-orm'
 import { ensureDefaultCategories, DEFAULT_CATEGORIES } from '@/lib/default-categories'
 import { toMinorUnits, calculateTransactionAmount } from '@/lib/financial'
 import { revalidatePath } from 'next/cache'
@@ -347,16 +347,17 @@ export async function trainingCreateTransaction(params: {
       }).returning()
 
       const targetAccount = await tx.query.accounts.findFirst({
-        where: eq(accounts.id, params.accountId)
+        where: and(eq(accounts.id, params.accountId), eq(accounts.userId, user.id))
       })
 
-      let updatedBalance = 0
-      if (targetAccount) {
-        updatedBalance = targetAccount.balance + amountInCents
-        await tx.update(accounts)
-          .set({ balance: updatedBalance, updatedAt: new Date() })
-          .where(eq(accounts.id, targetAccount.id))
+      if (!targetAccount) {
+        throw new Error('Account not found or access denied')
       }
+
+      const updatedBalance = targetAccount.balance + amountInCents
+      await tx.update(accounts)
+        .set({ balance: updatedBalance, updatedAt: new Date() })
+        .where(eq(accounts.id, targetAccount.id))
 
       return { newTx, updatedBalance }
     })

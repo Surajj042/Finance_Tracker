@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { NavShell } from "@/components/layout/nav-shell";
 import { ProfileLayoutShell } from "./profile-layout-shell";
-import { cookies } from 'next/headers';
+import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { db } from '@/db';
 import { profiles } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -33,16 +33,24 @@ export default async function ProfileLayout({
   if (prefs.navPlacement === 'top' || prefs.navPlacement === 'side') {
     placement = prefs.navPlacement;
   } else {
-    const cookieStore = await cookies();
-    const cookiePlacement = cookieStore.get('nav_placement')?.value as 'side' | 'top' | undefined;
-    if (cookiePlacement === 'top' || cookiePlacement === 'side') {
-      placement = cookiePlacement;
+    const uiPrefs = await getUiPreferencesFromCookies();
+    if (uiPrefs.nav === 'top' || uiPrefs.nav === 'side') {
+      placement = uiPrefs.nav;
     }
   }
   
+  const enrichedUser = {
+    ...user,
+    user_metadata: {
+      ...user.user_metadata,
+      full_name: userProfile?.fullName || user.user_metadata?.full_name,
+      avatar_url: userProfile?.avatarUrl || user.user_metadata?.avatar_url,
+    }
+  };
+  
   return (
-    <NavShell initialPlacement={placement} user={user}>
-      <ProfileLayoutShell user={user}>
+    <NavShell initialPlacement={placement} user={enrichedUser}>
+      <ProfileLayoutShell user={enrichedUser}>
         {children}
       </ProfileLayoutShell>
     </NavShell>

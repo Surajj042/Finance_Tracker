@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import { cookies, headers } from 'next/headers'
+import { cookies } from 'next/headers'
 import { cache } from 'react'
 import type { User } from '@supabase/supabase-js'
 
@@ -32,38 +32,30 @@ export async function createClient() {
 
 /**
  * Request-scoped memoized user getter.
- * First inspects headers forwarded by middleware (0ms local resolution).
- * Falls back to remote HTTPS auth.getUser() only when headers are missing.
+ * Cryptographically verifies user authentication with Supabase auth.
+ * Memoized across the request tree using React cache().
  */
 export const getCurrentUser = cache(async (): Promise<User | null> => {
   try {
-    const headerList = await headers()
-    const userId = headerList.get('x-user-id')
-    if (userId) {
-      const email = headerList.get('x-user-email') || undefined
-      const userDataStr = headerList.get('x-user-data')
-      let parsedData: any = {}
-      if (userDataStr) {
-        try {
-          parsedData = JSON.parse(userDataStr)
-        } catch {}
+    const supabase = await createClient()
+    const { data: { user }, error } = await supabase.auth.getUser()
+    if (error) {
+      // AuthSessionMissingError is expected for unauthenticated visitors
+      const isMissingSession =
+        error.name === 'AuthSessionMissingError' ||
+        error.message?.toLowerCase().includes('auth session missing') ||
+        error.status === 400
+      if (!isMissingSession) {
+        console.warn('[getCurrentUser] Auth error:', error.message)
       }
-
-      return {
-        id: userId,
-        email: email || parsedData.email,
-        app_metadata: parsedData.app_metadata || {},
-        user_metadata: parsedData.user_metadata || {},
-        aud: 'authenticated',
-        created_at: '',
-      } as User
+      return null
     }
-  } catch {
-    // headers() may throw in isolated test contexts
+    return user
+  } catch (error: any) {
+    if (error?.digest === 'DYNAMIC_SERVER_USAGE') {
+      throw error
+    }
+    console.error('Error fetching current user:', error)
+    return null
   }
-
-  const supabase = await createClient()
-  const { data: { user }, error } = await supabase.auth.getUser()
-  if (error || !user) return null
-  return user
 })

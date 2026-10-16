@@ -48,8 +48,12 @@ export function PrivacySecurityForm({
   async function handleSignOutOther() {
     try {
       const res = await signOutOtherSessions();
-      toast.info(res.message);
-    } catch (e) {
+      if (res?.success) {
+        toast.success(res.message);
+      } else {
+        toast.info(res?.message || "Session update complete");
+      }
+    } catch {
       toast.error("Action failed");
     }
   }

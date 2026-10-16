@@ -88,7 +88,18 @@ export function NavShell({
   const setNavPlacement = (placement: NavPlacement, persist = true) => {
     setOverridePlacement(placement);
     if (persist && typeof document !== "undefined") {
-      document.cookie = `nav_placement=${placement}; path=/; max-age=31536000; SameSite=Lax`;
+      try {
+        const match = document.cookie.match(/(?:^|; )finspace_ui_prefs=([^;]*)/);
+        let currentPrefs = {};
+        if (match && match[1]) {
+          try { currentPrefs = JSON.parse(decodeURIComponent(match[1])); } catch {}
+        }
+        const updated = { ...currentPrefs, nav: placement };
+        document.cookie = `finspace_ui_prefs=${encodeURIComponent(JSON.stringify(updated))}; path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = `nav_placement=; path=/; max-age=0`;
+      } catch {
+        document.cookie = `finspace_ui_prefs=${encodeURIComponent(JSON.stringify({ nav: placement }))}; path=/; max-age=31536000; SameSite=Lax`;
+      }
       window.dispatchEvent(new CustomEvent("finspace_nav_placement", { detail: placement }));
     }
   };

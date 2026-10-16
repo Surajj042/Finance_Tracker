@@ -60,16 +60,17 @@ export default function DashboardClient({ accounts, categories, transactions, go
   const { navPlacement } = useNavPlacement();
   const { openAddTransaction, openAddGoal } = useQuickActions();
   const [isWelcomeTourOpen, setIsWelcomeTourOpen] = useState(false);
+  const [prevCategories, setPrevCategories] = useState(categories);
   const [activeCategories, setActiveCategories] = useState(categories);
+
+  if (categories !== prevCategories) {
+    setPrevCategories(categories);
+    setActiveCategories(categories);
+  }
+
   const [showTrainingDock, setShowTrainingDock] = useState(true);
 
   useEffect(() => {
-    setActiveCategories(categories);
-  }, [categories]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
     // Check if ?tour=true is in URL
     const urlParams = new URLSearchParams(window.location.search);
     const hasTourParam = urlParams.get('tour') === 'true';
@@ -80,12 +81,17 @@ export default function DashboardClient({ accounts, categories, transactions, go
     const hasSeenTour = Boolean(prefs.hasSeenWelcomeTour) || localWelcomed;
 
     if (hasTourParam || !hasSeenTour) {
-      setIsWelcomeTourOpen(true);
+      const timer = setTimeout(() => {
+        setIsWelcomeTourOpen(true);
+      }, 0);
       if (hasTourParam) {
         window.history.replaceState({}, '', window.location.pathname);
       }
+      return () => clearTimeout(timer);
     }
+  }, [profile?.preferences, user?.id]);
 
+  useEffect(() => {
     const handleOpenTourEvent = () => {
       setIsWelcomeTourOpen(true);
     };
@@ -94,7 +100,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
     return () => {
       window.removeEventListener("finspace_open_tour", handleOpenTourEvent);
     };
-  }, [profile, user]);
+  }, []);
 
   const [isEditing, setIsEditing] = useState(false);
   const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
@@ -103,12 +109,43 @@ export default function DashboardClient({ accounts, categories, transactions, go
   const [isWidgetLibraryOpen, setIsWidgetLibraryOpen] = useState(false);
   const [configWidget, setConfigWidget] = useState<WidgetConfig | null>(null);
 
+  const userAccountFilter = (profile?.preferences as Record<string, any>)?.defaultAccountFilter || 'all';
+  const filteredAccounts = useMemo(() => {
+    if (!accounts || accounts.length === 0) return [];
+    if (userAccountFilter === 'checking') {
+      return accounts.filter((a: any) => a.type?.toLowerCase() === 'checking');
+    }
+    if (userAccountFilter === 'credit') {
+      return accounts.filter((a: any) => a.type?.toLowerCase() === 'credit' || a.type?.toLowerCase() === 'credit card');
+    }
+    return accounts;
+  }, [accounts, userAccountFilter]);
+
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>(() => {
+    const defaultRange = (profile?.preferences as Record<string, any>)?.defaultDateRange || 'this-month';
     const d = new Date();
     const monthNames = [
       "January", "February", "March", "April", "May", "June",
       "July", "August", "September", "October", "November", "December"
     ];
+
+    if (defaultRange === 'last-30-days') {
+      return {
+        type: 'last30days',
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        label: 'Last 30 Days'
+      };
+    }
+    if (defaultRange === 'this-year') {
+      return {
+        type: 'ytd',
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        label: `YTD ${d.getFullYear()}`
+      };
+    }
+
     return {
       type: "month",
       year: d.getFullYear(),
@@ -230,12 +267,12 @@ export default function DashboardClient({ accounts, categories, transactions, go
 
   const renderWidget = (widget: WidgetConfig) => {
     switch (widget.type) {
-      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={accounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={accounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={accounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={accounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
+      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
+      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
+      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
+      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
       case 'text': return <TextWidget widget={widget} isEditing={isEditing} onEdit={() => setConfigWidget(widget)} />;
-      case 'summary': return <SummaryWidget widget={widget} accounts={accounts} transactions={filteredTransactions} />;
+      case 'summary': return <SummaryWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} />;
       case 'cash-flow': return <CashFlowWidget widget={widget} transactions={filteredTransactions} />;
       case 'category-spending': return <CategorySpendingWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'recent-transactions': return <RecentTransactionsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
@@ -244,7 +281,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'pie-chart': return <PieChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'donut-chart': return <DonutChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'goal-card': return <GoalCardWidget widget={widget} goals={goals} categories={categories} />;
-      case 'net-worth': return <NetWorthWidget widget={widget} accounts={accounts} transactions={transactions} />;
+      case 'net-worth': return <NetWorthWidget widget={widget} accounts={filteredAccounts} transactions={transactions} />;
       case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} />;
       case 'category-breakdown-bars': return <CategoryBreakdownBarsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={filteredTransactions} />;

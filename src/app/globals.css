@@ -234,3 +234,34 @@
     transition-delay: 0s !important;
   }
 }
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-density="compact"] {
+  --table-padding-y: 0.35rem;
+  --card-padding: 1rem;
+}
+
+html[data-density="compact"] .p-6 {
+  padding: 1rem !important;
+}
+
+html[data-density="compact"] .p-5 {
+  padding: 0.85rem !important;
+}
+
+html[data-density="compact"] .py-4 {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+html[data-density="compact"] .gap-4 {
+  gap: 0.65rem !important;
+}

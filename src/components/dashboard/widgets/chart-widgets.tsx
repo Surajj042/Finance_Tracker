@@ -6,14 +6,15 @@ import {
 } from "recharts";
 import { WidgetConfig } from "../types";
 import { CategorySpendingWidget } from "./category-spending-widget";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 export function BarChartWidget({ 
-  widget, 
   transactions 
 }: { 
   widget?: WidgetConfig; 
   transactions: any[];
 }) {
+  const { currencySymbol } = usePreferences();
   const data = React.useMemo(() => {
     const dataMap = new Map<string, { income: number; expense: number }>();
     const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -36,7 +37,7 @@ export function BarChartWidget({
         <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
           <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-          <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `$${val}`} />
+          <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val}`} />
           <RechartsTooltip 
             contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
             itemStyle={{ color: 'var(--foreground)' }}
@@ -52,7 +53,6 @@ export function BarChartWidget({
 }
 
 export function PieChartWidget({ 
-  widget, 
   transactions, 
   categories 
 }: { 

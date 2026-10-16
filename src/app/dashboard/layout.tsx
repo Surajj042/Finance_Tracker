@@ -1,7 +1,7 @@
 import React from "react";
 import { NavShell } from "@/components/layout/nav-shell";
 import { getCurrentUser } from '@/utils/supabase/server';
-import { cookies } from 'next/headers';
+import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { db } from '@/db';
 import { profiles, accounts, categories } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -16,6 +16,7 @@ export default async function DashboardLayout({
   let placement: 'side' | 'top' = 'side';
   let dbAccounts: any[] = [];
   let dbCategories: any[] = [];
+  let enrichedUser: any = null;
 
   if (user) {
     const [userProfile, accs, cats] = await Promise.all([
@@ -35,28 +36,36 @@ export default async function DashboardLayout({
         where: eq(profiles.email, user.email)
       });
     }
+
+    enrichedUser = {
+      ...user,
+      user_metadata: {
+        ...user.user_metadata,
+        full_name: profile?.fullName || user.user_metadata?.full_name,
+        avatar_url: profile?.avatarUrl || user.user_metadata?.avatar_url,
+      }
+    };
+
     const prefs = (profile?.preferences as Record<string, any>) || {};
     if (prefs.navPlacement === 'top' || prefs.navPlacement === 'side') {
       placement = prefs.navPlacement;
     } else {
-      const cookieStore = await cookies();
-      const cookiePlacement = cookieStore.get('nav_placement')?.value as 'side' | 'top' | undefined;
-      if (cookiePlacement === 'top' || cookiePlacement === 'side') {
-        placement = cookiePlacement;
+      const uiPrefs = await getUiPreferencesFromCookies();
+      if (uiPrefs.nav === 'top' || uiPrefs.nav === 'side') {
+        placement = uiPrefs.nav;
       }
     }
   } else {
-    const cookieStore = await cookies();
-    const cookiePlacement = cookieStore.get('nav_placement')?.value as 'side' | 'top' | undefined;
-    if (cookiePlacement === 'top' || cookiePlacement === 'side') {
-      placement = cookiePlacement;
+    const uiPrefs = await getUiPreferencesFromCookies();
+    if (uiPrefs.nav === 'top' || uiPrefs.nav === 'side') {
+      placement = uiPrefs.nav;
     }
   }
-  
+
   return (
     <NavShell 
       initialPlacement={placement} 
-      user={user} 
+      user={enrichedUser} 
       accounts={dbAccounts} 
       categories={dbCategories}
     >

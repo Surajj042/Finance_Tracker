@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, index } from "drizzle-orm/pg-core";
 
 // Users profile table extending Supabase Auth
 export const profiles = pgTable("profiles", {
@@ -33,7 +33,9 @@ export const accounts = pgTable("accounts", {
   isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("accounts_user_id_idx").on(table.userId),
+]);
 
 export const categories = pgTable("categories", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -43,7 +45,9 @@ export const categories = pgTable("categories", {
   icon: text("icon"),
   color: text("color"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("categories_user_id_idx").on(table.userId),
+]);
 
 export const transactions = pgTable("transactions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -60,7 +64,12 @@ export const transactions = pgTable("transactions", {
   recurringId: uuid("recurring_id"), // null if one-time
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("transactions_user_id_idx").on(table.userId),
+  index("transactions_user_date_idx").on(table.userId, table.date),
+  index("transactions_account_id_idx").on(table.accountId),
+  index("transactions_category_id_idx").on(table.categoryId),
+]);
 
 export const budgets = pgTable("budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -70,7 +79,10 @@ export const budgets = pgTable("budgets", {
   period: text("period").default("monthly").notNull(), // monthly, weekly
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("budgets_user_id_idx").on(table.userId),
+  index("budgets_category_id_idx").on(table.categoryId),
+]);
 
 export const savingsGoals = pgTable("savings_goals", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -84,7 +96,9 @@ export const savingsGoals = pgTable("savings_goals", {
   status: text("status").default("active").notNull(), // active, paused, archived, completed
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("savings_goals_user_id_idx").on(table.userId),
+]);
 
 export const recurringTransactions = pgTable("recurring_transactions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -102,7 +116,10 @@ export const recurringTransactions = pgTable("recurring_transactions", {
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("recurring_user_id_idx").on(table.userId),
+  index("recurring_next_date_idx").on(table.nextDate, table.status),
+]);
 
 export const recurringExecutions = pgTable("recurring_executions", {
   id: uuid("id").primaryKey().defaultRandom(),

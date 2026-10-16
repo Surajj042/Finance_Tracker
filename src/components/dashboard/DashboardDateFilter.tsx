@@ -5,7 +5,6 @@ import {
   Calendar, ChevronDown, ChevronLeft, ChevronRight, Check, RotateCcw
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 export interface PeriodFilter {

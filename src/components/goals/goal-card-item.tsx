@@ -6,6 +6,7 @@ import { Tag, Calendar as CalendarIcon, MoreVertical, Edit2, Trash2, Plus } from
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ResponsiveContainer, PieChart as RechartsPie, Pie, Cell } from "recharts";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface GoalCardItemProps {
   goal: any;
@@ -22,6 +23,7 @@ export function GoalCardItem({
   onDelete,
   onAddMoney,
 }: GoalCardItemProps) {
+  const { formatCurrency } = usePreferences();
   return (
     <motion.div 
       initial={{ opacity: 0, scale: 0.95 }}
@@ -90,11 +92,11 @@ export function GoalCardItem({
         
         <div className="space-y-1">
           <div className="flex justify-between items-end">
-            <span className="font-medium font-numbers text-primary text-lg">${goal.saved.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
-            <span className="text-sm text-muted-foreground font-numbers">Target: ${goal.target.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+            <span className="font-medium font-numbers text-primary text-lg">{formatCurrency(goal.currentAmount || 0)}</span>
+            <span className="text-sm text-muted-foreground font-numbers">Target: {formatCurrency(goal.targetAmount || 0)}</span>
           </div>
           <div className="flex justify-between text-xs text-muted-foreground font-numbers">
-            <span>Remaining: ${goal.remaining.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</span>
+            <span>Remaining: {formatCurrency(Math.max(0, (goal.targetAmount || 0) - (goal.currentAmount || 0)))}</span>
           </div>
         </div>
       </div>

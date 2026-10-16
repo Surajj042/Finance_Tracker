@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import Image from "next/image";
 import { saveAccount, archiveAccount } from "../actions";
 import { 
-  Wallet, LayoutDashboard, ArrowRightLeft, Target, 
-  PieChart, FileText, Settings, Bell, Plus, 
+  Wallet, Plus, 
   Building, CreditCard, Smartphone, Briefcase, Landmark, 
   ChevronRight, ArrowUpRight, ArrowDownRight
 } from "lucide-react";
@@ -18,6 +17,7 @@ import { GlobalSearch } from "@/components/layout/global-search";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavPlacement } from "@/components/layout/nav-shell";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 const iconMap: Record<string, React.ElementType> = {
   Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone
@@ -35,6 +35,7 @@ export default function AccountsClient({
   user?: any
 }) {
   const { navPlacement } = useNavPlacement();
+  const { formatCurrency } = usePreferences();
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   
@@ -101,7 +102,7 @@ export default function AccountsClient({
                 <ArrowUpRight size={16} className="text-emerald-500" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Assets</span>
               </div>
-              <p className="text-3xl lg:text-4xl font-medium font-numbers">${totalAssets.toFixed(2)}</p>
+              <p className="text-3xl lg:text-4xl font-medium font-numbers">{formatCurrency(Math.round(totalAssets * 100))}</p>
             </div>
             
             <div className="p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between h-32">
@@ -109,7 +110,7 @@ export default function AccountsClient({
                 <ArrowDownRight size={16} className="text-destructive" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Liabilities</span>
               </div>
-              <p className="text-3xl lg:text-4xl font-medium font-numbers">-${Math.abs(totalLiabilities).toFixed(2)}</p>
+              <p className="text-3xl lg:text-4xl font-medium font-numbers">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</p>
             </div>
             
             <div className="p-6 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col justify-between h-32 relative overflow-hidden">
@@ -118,7 +119,7 @@ export default function AccountsClient({
                 <Wallet size={16} />
                 <span className="text-xs uppercase tracking-widest font-medium">Net Worth</span>
               </div>
-              <p className="text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary">${(totalAssets + totalLiabilities).toFixed(2)}</p>
+              <p className="text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary">{formatCurrency(Math.round((totalAssets + totalLiabilities) * 100))}</p>
             </div>
           </motion.div>
 
@@ -130,7 +131,7 @@ export default function AccountsClient({
           >
             <section>
               <h3 className="text-lg font-medium border-b border-border pb-4 mb-4 flex justify-between items-center">
-                Assets <span className="text-muted-foreground font-numbers text-sm">${totalAssets.toFixed(2)}</span>
+                Assets <span className="text-muted-foreground font-numbers text-sm">{formatCurrency(Math.round(totalAssets * 100))}</span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {assets.filter(a => !a.isArchived).map((account) => (
@@ -142,7 +143,7 @@ export default function AccountsClient({
 
             <section>
               <h3 className="text-lg font-medium border-b border-border pb-4 mb-4 flex justify-between items-center">
-                Liabilities <span className="text-muted-foreground font-numbers text-sm">-${Math.abs(totalLiabilities).toFixed(2)}</span>
+                Liabilities <span className="text-muted-foreground font-numbers text-sm">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {liabilities.filter(a => !a.isArchived).map((account) => (
@@ -230,6 +231,8 @@ export default function AccountsClient({
 
 function AccountCard({ account, onClick }: { account: Record<string, any>, onClick: () => void }) {
   const IconComponent = iconMap[account.iconName] || Wallet;
+  const { formatCurrency } = usePreferences();
+  const balanceCents = Math.round((account.balance || 0) * 100);
 
   return (
     <div 
@@ -250,7 +253,7 @@ function AccountCard({ account, onClick }: { account: Record<string, any>, onCli
       <div className="text-right flex items-center gap-4">
         <div>
           <p className={`font-medium font-numbers ${account.isAsset ? 'text-foreground' : 'text-foreground'}`}>
-            {account.balance < 0 ? '-' : ''}${Math.abs(account.balance).toFixed(2)}
+            {formatCurrency(balanceCents)}
           </p>
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1 opacity-70">
             Updated {account.lastUpdated}

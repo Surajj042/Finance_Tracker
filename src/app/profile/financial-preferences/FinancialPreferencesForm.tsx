@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { updateFinancialPreferences } from "../actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
 
 export function FinancialPreferencesForm({ 
@@ -20,6 +21,7 @@ export function FinancialPreferencesForm({
     budgetWarningThreshold: number;
   } 
 }) {
+  const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
 
   async function onSubmit(formData: FormData) {
@@ -41,8 +43,18 @@ export function FinancialPreferencesForm({
         defaultReportingPeriod,
         budgetWarningThreshold
       );
+
+      updateClientPreferences({
+        currency,
+        numberFormatting,
+        decimalPrecision,
+        fiscalYearStart,
+        defaultReportingPeriod,
+        budgetWarningThreshold,
+      });
+
       toast.success("Financial preferences updated successfully");
-    } catch (error) {
+    } catch {
       toast.error("Failed to update preferences");
     } finally {
       setIsLoading(false);

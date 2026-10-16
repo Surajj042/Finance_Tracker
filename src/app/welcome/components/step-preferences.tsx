@@ -58,7 +58,7 @@ export function StepPreferences({
           Default Categories & Currency
         </h2>
         <p className="text-xs md:text-sm text-muted-foreground max-w-lg mx-auto">
-          We've automatically provisioned default smart categories for your account. You can inspect them, pick your preferred currency, or add custom tags below.
+          We&apos;ve automatically provisioned default smart categories for your account. You can inspect them, pick your preferred currency, or add custom tags below.
         </p>
       </div>
 

@@ -2,11 +2,14 @@ import { db } from '@/db'
 import { transactions, accounts, categories, recurringTransactions } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
 import { getCurrentUser } from '@/utils/supabase/server'
+import { redirect } from 'next/navigation'
 import TransactionsClient from './transactions-client'
 
 export default async function TransactionsPage() {
   const user = await getCurrentUser()
-  if (!user) return null
+  if (!user) {
+    redirect('/login')
+  }
 
   // Fetch all transactions and related data concurrently in a single round-trip
   const [dbTransactions, dbAccounts, dbCategories, dbRecurring] = await Promise.all([

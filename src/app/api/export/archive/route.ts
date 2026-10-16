@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { profiles, accounts, categories, transactions, savingsGoals, budgets } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
