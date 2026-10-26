@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,7 @@ export function ConnectedAccountsClient({
   identities,
   userAccounts,
 }: ConnectedAccountsClientProps) {
+  const router = useRouter();
   const { formatCurrency, currencySymbol } = usePreferences();
   const [isBankDialogOpen, setIsBankDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,6 +62,7 @@ export function ConnectedAccountsClient({
       const formData = new FormData(e.currentTarget);
       formData.set("institution", selectedInstitution);
       await saveAccount(formData);
+      router.refresh();
       toast.success("Bank account connected successfully");
       setIsBankDialogOpen(false);
     } catch {
@@ -72,6 +75,7 @@ export function ConnectedAccountsClient({
   const handleDisconnectAccount = async (id: string, name: string) => {
     try {
       await archiveAccount(id);
+      router.refresh();
       toast.success(`Disconnected ${name}`);
     } catch {
       toast.error("Failed to disconnect bank account");

@@ -83,12 +83,15 @@ export default async function ReportsPage() {
     m.savingsRate = m.incomeCents > 0 ? ((m.incomeCents - m.expenseCents) / m.incomeCents) * 100 : 0
   }
 
-  // Category Rankings in minor units
+  // Category Rankings in minor units for the 12-month period (excluding future-dated transactions)
   const categoryMap = new Map<string, number>()
   let totalExpenseCents = 0
+  const reportStartDate = new Date(now.getFullYear(), now.getMonth() - 11, 1)
   
   userTransactions.forEach(t => {
     if (t.type !== 'expense' || !t.categoryId) return
+    const tDate = new Date(t.date)
+    if (tDate < reportStartDate || tDate > now) return
     const cat = userCategories.find(c => c.id === t.categoryId)
     if (!cat) return
     

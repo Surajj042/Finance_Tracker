@@ -3,11 +3,11 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { saveAccount, archiveAccount } from "../actions";
+import { saveAccount, archiveAccount, unarchiveAccount, deleteAccount } from "../actions";
 import { 
   Wallet, Plus, 
   Building, CreditCard, Smartphone, Briefcase, Landmark, 
-  ChevronRight, ArrowUpRight, ArrowDownRight
+  ChevronRight, ArrowUpRight, ArrowDownRight, Archive, ArchiveRestore, Trash2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,12 +35,14 @@ export default function AccountsClient({
   user?: any
 }) {
   const { navPlacement } = useNavPlacement();
-  const { formatCurrency } = usePreferences();
+  const { formatCurrency, currencySymbol } = usePreferences();
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   
-  const assets = initialAccounts.filter(a => a.isAsset);
-  const liabilities = initialAccounts.filter(a => !a.isAsset);
+  const activeAssets = initialAccounts.filter(a => a.isAsset && !a.isArchived);
+  const activeLiabilities = initialAccounts.filter(a => !a.isAsset && !a.isArchived);
+  const archivedAccounts = initialAccounts.filter(a => a.isArchived);
   
   const handleClose = () => {
     setIsAddOpen(false);
@@ -78,13 +80,23 @@ export default function AccountsClient({
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Accounts</h1>
             <p className="text-muted-foreground text-sm">Manage your cash, credit, and investment accounts.</p>
           </div>
-            <div className="w-full md:w-auto">
+            <div className="w-full md:w-auto flex items-center gap-3">
+              {archivedAccounts.length > 0 && (
+                <Button
+                  variant="outline"
+                  onClick={() => setShowArchived(!showArchived)}
+                  className="cursor-pointer"
+                >
+                  <Archive size={16} className="mr-2" />
+                  {showArchived ? "Hide Archived" : `Archived (${archivedAccounts.length})`}
+                </Button>
+              )}
               <Button 
                 onClick={() => {
                   setSelectedAccount(null);
                   setIsAddOpen(true);
                 }}
-                className="w-full shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all bg-primary text-primary-foreground"
+                className="w-full md:w-auto shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all bg-primary text-primary-foreground cursor-pointer"
               >
                 <Plus size={16} className="mr-2" /> Add Account
               </Button>
@@ -134,10 +146,10 @@ export default function AccountsClient({
                 Assets <span className="text-muted-foreground font-numbers text-sm">{formatCurrency(Math.round(totalAssets * 100))}</span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {assets.filter(a => !a.isArchived).map((account) => (
+                {activeAssets.map((account) => (
                   <AccountCard key={account.id} account={account} onClick={() => openEdit(account)} />
                 ))}
-                {assets.filter(a => !a.isArchived).length === 0 && <p className="text-muted-foreground text-sm">No assets found.</p>}
+                {activeAssets.length === 0 && <p className="text-muted-foreground text-sm">No assets found.</p>}
               </div>
             </section>
 
@@ -146,12 +158,25 @@ export default function AccountsClient({
                 Liabilities <span className="text-muted-foreground font-numbers text-sm">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {liabilities.filter(a => !a.isArchived).map((account) => (
+                {activeLiabilities.map((account) => (
                   <AccountCard key={account.id} account={account} onClick={() => openEdit(account)} />
                 ))}
-                {liabilities.filter(a => !a.isArchived).length === 0 && <p className="text-muted-foreground text-sm">No liabilities found.</p>}
+                {activeLiabilities.length === 0 && <p className="text-muted-foreground text-sm">No liabilities found.</p>}
               </div>
             </section>
+
+            {showArchived && archivedAccounts.length > 0 && (
+              <section className="pt-6 border-t border-border">
+                <h3 className="text-lg font-medium text-muted-foreground mb-4 flex items-center gap-2">
+                  <Archive size={18} /> Archived Accounts ({archivedAccounts.length})
+                </h3>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 opacity-75">
+                  {archivedAccounts.map((account) => (
+                    <AccountCard key={account.id} account={account} onClick={() => openEdit(account)} />
+                  ))}
+                </div>
+              </section>
+            )}
           </motion.div>
 
         </div>
@@ -161,9 +186,9 @@ export default function AccountsClient({
           <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
             <div className="p-6 border-b border-border">
               <SheetHeader>
-                <SheetTitle>{selectedAccount ? 'Edit Account' : 'Add Account'}</SheetTitle>
+                <SheetTitle>{selectedAccount ? (selectedAccount.isArchived ? 'Archived Account' : 'Edit Account') : 'Add Account'}</SheetTitle>
                 <SheetDescription>
-                  {selectedAccount ? 'Update the details of your account.' : 'Enter the details of your new account.'}
+                  {selectedAccount ? 'Update or manage this financial account.' : 'Enter the details of your new account.'}
                 </SheetDescription>
               </SheetHeader>
             </div>
@@ -197,27 +222,62 @@ export default function AccountsClient({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">{selectedAccount ? 'Current Balance ($)' : 'Starting Balance ($)'}</label>
+                  <label className="text-sm font-medium">{selectedAccount ? `Current Balance (${currencySymbol})` : `Starting Balance (${currencySymbol})`}</label>
                   <Input name="balance" type="number" step="0.01" placeholder="0.00" defaultValue={selectedAccount ? (selectedAccount.balance as number) : undefined} required />
                   {!selectedAccount && <p className="text-xs text-muted-foreground mt-1">For credit cards, enter balance as negative (e.g. -500).</p>}
                 </div>
               </div>
 
-              <div className="pt-6 mt-6 border-t border-border flex justify-between gap-3">
+              <div className="pt-6 mt-6 border-t border-border flex flex-col gap-3">
                 {selectedAccount && (
-                  <Button type="button" variant="destructive" onClick={async () => {
-                    await archiveAccount(selectedAccount.id as string);
-                    handleClose();
-                  }}>
-                    Archive Account
-                  </Button>
+                  <div className="flex items-center justify-between gap-2 pb-2">
+                    {selectedAccount.isArchived ? (
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        className="cursor-pointer"
+                        onClick={async () => {
+                          await unarchiveAccount(selectedAccount.id as string);
+                          handleClose();
+                        }}
+                      >
+                        <ArchiveRestore size={16} className="mr-1.5" /> Restore Account
+                      </Button>
+                    ) : (
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        className="cursor-pointer text-amber-500 hover:text-amber-600"
+                        onClick={async () => {
+                          await archiveAccount(selectedAccount.id as string);
+                          handleClose();
+                        }}
+                      >
+                        <Archive size={16} className="mr-1.5" /> Archive
+                      </Button>
+                    )}
+
+                    <Button 
+                      type="button" 
+                      variant="destructive" 
+                      className="cursor-pointer"
+                      onClick={async () => {
+                        if (confirm(`Are you sure you want to permanently delete "${selectedAccount.name}"? Transactions associated with this account will also be deleted.`)) {
+                          await deleteAccount(selectedAccount.id as string);
+                          handleClose();
+                        }
+                      }}
+                    >
+                      <Trash2 size={16} className="mr-1.5" /> Delete
+                    </Button>
+                  </div>
                 )}
-                {!selectedAccount && <div />}
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={handleClose}>
+                
+                <div className="flex justify-end gap-2 ml-auto">
+                  <Button type="button" variant="outline" onClick={handleClose} className="cursor-pointer">
                     Cancel
                   </Button>
-                  <Button type="submit">
+                  <Button type="submit" className="cursor-pointer">
                     {selectedAccount ? 'Save Changes' : 'Create Account'}
                   </Button>
                 </div>

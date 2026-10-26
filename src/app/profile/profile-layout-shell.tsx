@@ -6,12 +6,13 @@ import { usePathname } from "next/navigation";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { ProfileHeader } from "./profile-header";
 import { 
-  User, Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download 
+  User, UserCheck, Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download 
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const profileNavItems = [
   { href: "/profile", label: "Profile Overview", icon: User },
+  { href: "/profile/personal-information", label: "Personal Information", icon: UserCheck },
   { href: "/profile/appearance", label: "Appearance", icon: Palette },
   { href: "/profile/dashboard-preferences", label: "Dashboard Preferences", icon: LayoutDashboard },
   { href: "/profile/financial-preferences", label: "Financial Preferences", icon: CreditCard },

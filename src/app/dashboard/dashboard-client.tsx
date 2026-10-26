@@ -296,20 +296,22 @@ export default function DashboardClient({ accounts, categories, transactions, go
 
   return (
     <>
-      <DashboardHeader
-        navPlacement={navPlacement}
-        selectedPeriod={selectedPeriod}
-        onPeriodChange={setSelectedPeriod}
-        isEditing={isEditing}
-        isSaving={isSaving}
-        onStartEditing={startEditing}
-        onCancelEditing={cancelEditing}
-        onResetLayout={resetLayout}
-        onSaveLayout={saveLayout}
-        transactions={transactions}
-        goals={goals}
-        user={user}
-      />
+      {navPlacement !== 'top' && (
+        <DashboardHeader
+          navPlacement={navPlacement}
+          selectedPeriod={selectedPeriod}
+          onPeriodChange={setSelectedPeriod}
+          isEditing={isEditing}
+          isSaving={isSaving}
+          onStartEditing={startEditing}
+          onCancelEditing={cancelEditing}
+          onResetLayout={resetLayout}
+          onSaveLayout={saveLayout}
+          transactions={transactions}
+          goals={goals}
+          user={user}
+        />
+      )}
 
       <div className="flex-1 overflow-y-auto w-full relative z-0">
         <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
@@ -332,7 +334,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
 
           {/* Background accent */}
           <div className="absolute top-0 right-0 w-full max-w-2xl h-[600px] opacity-[0.03] dark:opacity-10 pointer-events-none -z-10 [mask-image:radial-gradient(ellipse_at_top_right,black_0%,transparent_70%)]">
-            <Image src="/images/dashboard/dashboard-accent.jpg" alt="" fill className="object-cover object-right-top" priority />
+            <Image src="/images/dashboard/dashboard-accent.jpg" alt="" fill sizes="(max-width: 768px) 100vw, 672px" className="object-cover object-right-top" priority />
           </div>
 
           {filteredTransactions.length === 0 && transactions?.length > 0 && (

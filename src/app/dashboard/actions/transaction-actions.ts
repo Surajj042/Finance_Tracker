@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { accounts, categories, transactions } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, ne } from 'drizzle-orm'
 import { TransactionSchema, TransferSchema } from '@/lib/schemas'
 import { calculateTransactionAmount, toMinorUnits } from '@/lib/financial'
 
@@ -60,6 +60,32 @@ export async function saveTransaction(formData: FormData) {
       })
       if (!existing) throw new Error("Transaction not found")
 
+      if (existing.transferGroupId && validatedFields.type !== 'transfer') {
+        // Clean up partner leg if converted from a transfer
+        const otherLegs = await tx.query.transactions.findMany({
+          where: and(
+            eq(transactions.transferGroupId, existing.transferGroupId),
+            eq(transactions.userId, user.id),
+            ne(transactions.id, existing.id)
+          )
+        })
+        for (const leg of otherLegs) {
+          const partnerAcc = await tx.query.accounts.findFirst({
+            where: and(eq(accounts.id, leg.accountId), eq(accounts.userId, user.id))
+          })
+          if (partnerAcc) {
+            await tx.update(accounts)
+              .set({ balance: partnerAcc.balance - leg.amount, updatedAt: new Date() })
+              .where(eq(accounts.id, partnerAcc.id))
+          }
+        }
+        await tx.delete(transactions).where(and(
+          eq(transactions.transferGroupId, existing.transferGroupId),
+          eq(transactions.userId, user.id),
+          ne(transactions.id, existing.id)
+        ))
+      }
+
       if (existing.accountId === validatedFields.accountId) {
         // Same account: apply delta
         const diff = amount - existing.amount
@@ -89,6 +115,7 @@ export async function saveTransaction(formData: FormData) {
         merchant: validatedFields.merchant,
         date: new Date(validatedFields.date),
         notes: validatedFields.notes,
+        transferGroupId: validatedFields.type === 'transfer' ? existing.transferGroupId : null,
         updatedAt: new Date()
       }).where(eq(transactions.id, validatedFields.id))
     } else {
@@ -168,6 +195,8 @@ export async function createTransfer(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
+  const id = formData.get('id') as string | null
+  const transferGroupIdParam = formData.get('transferGroupId') as string | null
   const amountStr = formData.get('amount') as string
   const sourceAccountId = formData.get('sourceAccountId') as string
   const destinationAccountId = formData.get('destinationAccountId') as string
@@ -201,9 +230,62 @@ export async function createTransfer(formData: FormData) {
   }
 
   const amountInCents = toMinorUnits(validatedFields.amount)
-  const transferGroupId = crypto.randomUUID()
+  const transferGroupId = transferGroupIdParam || crypto.randomUUID()
 
   await db.transaction(async (tx) => {
+    // If updating an existing transfer or transaction, reverse old legs first
+    if (transferGroupIdParam || id) {
+      const existingTx = await tx.query.transactions.findFirst({
+        where: and(
+          transferGroupIdParam ? eq(transactions.transferGroupId, transferGroupIdParam) : eq(transactions.id, id!),
+          eq(transactions.userId, user.id)
+        )
+      })
+
+      if (existingTx) {
+        const tGroupId = existingTx.transferGroupId || transferGroupIdParam
+        if (tGroupId) {
+          const oldLegs = await tx.query.transactions.findMany({
+            where: and(eq(transactions.transferGroupId, tGroupId), eq(transactions.userId, user.id))
+          })
+          for (const leg of oldLegs) {
+            const acc = await tx.query.accounts.findFirst({
+              where: and(eq(accounts.id, leg.accountId), eq(accounts.userId, user.id))
+            })
+            if (acc) {
+              await tx.update(accounts)
+                .set({ balance: acc.balance - leg.amount, updatedAt: new Date() })
+                .where(eq(accounts.id, acc.id))
+            }
+          }
+          await tx.delete(transactions).where(and(eq(transactions.transferGroupId, tGroupId), eq(transactions.userId, user.id)))
+        } else {
+          // If a single transaction is being replaced with a transfer
+          const oldAcc = await tx.query.accounts.findFirst({
+            where: and(eq(accounts.id, existingTx.accountId), eq(accounts.userId, user.id))
+          })
+          if (oldAcc) {
+            await tx.update(accounts)
+              .set({ balance: oldAcc.balance - existingTx.amount, updatedAt: new Date() })
+              .where(eq(accounts.id, oldAcc.id))
+          }
+          await tx.delete(transactions).where(and(eq(transactions.id, existingTx.id), eq(transactions.userId, user.id)))
+        }
+      }
+    }
+
+    // Refresh accounts after any reversal
+    const currentSource = await tx.query.accounts.findFirst({
+      where: and(eq(accounts.id, validatedFields.sourceAccountId), eq(accounts.userId, user.id))
+    })
+    const currentDest = await tx.query.accounts.findFirst({
+      where: and(eq(accounts.id, validatedFields.destinationAccountId), eq(accounts.userId, user.id))
+    })
+
+    if (!currentSource || !currentDest) {
+      throw new Error("Target accounts not found")
+    }
+
     // 1. Debit source account
     await tx.insert(transactions).values({
       userId: user.id,
@@ -218,8 +300,8 @@ export async function createTransfer(formData: FormData) {
     })
 
     await tx.update(accounts)
-      .set({ balance: sourceAcc.balance - amountInCents, updatedAt: new Date() })
-      .where(eq(accounts.id, sourceAcc.id))
+      .set({ balance: currentSource.balance - amountInCents, updatedAt: new Date() })
+      .where(eq(accounts.id, currentSource.id))
 
     // 2. Credit destination account
     await tx.insert(transactions).values({
@@ -235,8 +317,8 @@ export async function createTransfer(formData: FormData) {
     })
 
     await tx.update(accounts)
-      .set({ balance: destAcc.balance + amountInCents, updatedAt: new Date() })
-      .where(eq(accounts.id, destAcc.id))
+      .set({ balance: currentDest.balance + amountInCents, updatedAt: new Date() })
+      .where(eq(accounts.id, currentDest.id))
   })
 
   revalidatePath('/dashboard')

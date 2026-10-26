@@ -25,11 +25,14 @@ export async function updateProfile(formData: FormData) {
   // Update profile in DB
   await db.update(profiles)
     .set({ 
+      ...(name && { fullName: name }),
       ...(email && { email }), 
       ...(currency && { currency }), 
       updatedAt: new Date() 
     })
     .where(eq(profiles.id, user.id))
 
+  revalidatePath('/profile')
+  revalidatePath('/dashboard')
   revalidatePath('/dashboard/settings')
 }

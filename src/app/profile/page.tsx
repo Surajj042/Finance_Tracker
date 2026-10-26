@@ -53,7 +53,7 @@ export default async function ProfileOverviewPage() {
         <Card className="flex-1 bg-gradient-to-br from-card to-card/50 border-border/50 shadow-lg w-full">
           <CardContent className="p-8">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-              <div className="relative group">
+              <Link href="/profile/personal-information" className="relative group block rounded-full" title="Update profile picture">
                 <Avatar className="h-28 w-28 border-4 border-background shadow-xl">
                   {avatarUrl && <AvatarImage src={avatarUrl} />}
                   <AvatarFallback className="bg-primary/10 text-primary text-3xl font-semibold">
@@ -63,7 +63,7 @@ export default async function ProfileOverviewPage() {
                 <div className="absolute inset-0 bg-black/60 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
                   <Camera className="text-white w-8 h-8" />
                 </div>
-              </div>
+              </Link>
               <div className="text-center sm:text-left flex-1 space-y-1 mt-2">
                 <div className="flex items-center justify-center sm:justify-start gap-2">
                   <h2 className="text-2xl font-bold tracking-tight">{displayName}</h2>

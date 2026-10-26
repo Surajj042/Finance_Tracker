@@ -17,6 +17,66 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
   const [importResult, setImportResult] = useState<{success: boolean, count?: number, error?: string} | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  function parseCsv(text: string): string[][] {
+    const rows: string[][] = [];
+    let currentRow: string[] = [];
+    let currentField = '';
+    let insideQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const nextChar = text[i + 1];
+
+      if (insideQuotes) {
+        if (char === '"') {
+          if (nextChar === '"') {
+            currentField += '"';
+            i++;
+          } else {
+            insideQuotes = false;
+          }
+        } else {
+          currentField += char;
+        }
+      } else {
+        if (char === '"') {
+          insideQuotes = true;
+        } else if (char === ',') {
+          currentRow.push(currentField.trim());
+          currentField = '';
+        } else if (char === '\r') {
+          if (nextChar === '\n') {
+            i++;
+          }
+          currentRow.push(currentField.trim());
+          if (currentRow.some(cell => cell.length > 0)) {
+            rows.push(currentRow);
+          }
+          currentRow = [];
+          currentField = '';
+        } else if (char === '\n') {
+          currentRow.push(currentField.trim());
+          if (currentRow.some(cell => cell.length > 0)) {
+            rows.push(currentRow);
+          }
+          currentRow = [];
+          currentField = '';
+        } else {
+          currentField += char;
+        }
+      }
+    }
+
+    if (currentField.length > 0 || currentRow.length > 0) {
+      currentRow.push(currentField.trim());
+      if (currentRow.some(cell => cell.length > 0)) {
+        rows.push(currentRow);
+      }
+    }
+
+    return rows;
+  }
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const selectedFile = e.target.files[0];
@@ -28,11 +88,7 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
       const reader = new FileReader();
       reader.onload = (evt) => {
         const text = evt.target?.result as string;
-        const rows = text.split('\n').map(row => {
-          // Simple CSV parsing handling quotes
-          const matches = row.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
-          return matches ? matches.map(m => m.replace(/^"|"$/g, '').trim()) : [];
-        }).filter(r => r.length > 0);
+        const rows = parseCsv(text);
         
         if (rows.length > 0) {
           setHeaders(rows[0]);
@@ -47,6 +103,9 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
             else if (lower.includes("merchant") || lower.includes("description") || lower.includes("payee")) initialMap["merchant"] = i.toString();
             else if (lower.includes("type")) initialMap["type"] = i.toString();
           });
+          if (accounts.length > 0 && !initialMap["accountId"]) {
+            initialMap["accountId"] = accounts[0].id;
+          }
           setMapping(initialMap);
           setStep(2);
         }
@@ -58,19 +117,53 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
   const handleImport = async () => {
     setIsUploading(true);
     try {
+      const dateIdx = parseInt(mapping["date"] ?? "-1", 10);
+      const amountIdx = parseInt(mapping["amount"] ?? "-1", 10);
+      const merchantIdx = parseInt(mapping["merchant"] ?? "-1", 10);
+      const typeIdx = (mapping["type"] && !mapping["type"].startsWith("default_")) ? parseInt(mapping["type"], 10) : -1;
+      const targetAccountId = mapping["accountId"] || accounts[0]?.id;
+
+      if (dateIdx < 0 || amountIdx < 0 || merchantIdx < 0 || !targetAccountId) {
+        setImportResult({ success: false, error: "Please map Date, Amount, Merchant and Destination Account." });
+        setStep(3);
+        return;
+      }
+
       const records = csvData.map(row => {
+        const rawDate = row[dateIdx] || "";
+        const rawAmount = row[amountIdx] ? String(row[amountIdx]).replace(/[^0-9.-]+/g, "") : "";
+        const rawMerchant = merchantIdx >= 0 ? (row[merchantIdx] || "") : "";
+        
+        let txType = "expense";
+        if (mapping["type"] === "default_income") {
+          txType = "income";
+        } else if (typeIdx >= 0 && row[typeIdx]) {
+          const tVal = String(row[typeIdx]).toLowerCase();
+          if (tVal.includes("income") || tVal.includes("credit") || tVal.includes("deposit")) {
+            txType = "income";
+          } else {
+            txType = "expense";
+          }
+        } else if (mapping["type"] === "default_expense") {
+          txType = "expense";
+        }
+
         return {
-          date: row[parseInt(mapping["date"])],
-          amount: row[parseInt(mapping["amount"])].replace(/[^0-9.-]+/g, ""),
-          merchant: row[parseInt(mapping["merchant"])],
-          type: mapping["type"] && mapping["type"] !== "default_expense" && mapping["type"] !== "default_income" 
-                && row[parseInt(mapping["type"])] ? row[parseInt(mapping["type"])].toLowerCase() : 
-                (mapping["type"] === "default_income" ? "income" : "expense"),
-          accountId: mapping["accountId"] || accounts[0]?.id, 
-          categoryId: mapping["categoryId"], 
+          date: rawDate,
+          amount: rawAmount,
+          merchant: rawMerchant,
+          type: txType,
+          accountId: targetAccountId,
+          categoryId: mapping["categoryId"] || undefined,
           notes: mapping["notes"] && row[parseInt(mapping["notes"])] ? row[parseInt(mapping["notes"])] : "",
         };
-      }).filter(r => r.date && r.amount && !isNaN(parseFloat(r.amount)));
+      }).filter(r => r.date && r.amount && !isNaN(parseFloat(r.amount)) && parseFloat(r.amount) > 0);
+
+      if (records.length === 0) {
+        setImportResult({ success: false, error: "No valid rows found to import. Verify your column mappings." });
+        setStep(3);
+        return;
+      }
 
       const res = await importTransactions(records);
       setImportResult(res);

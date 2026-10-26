@@ -31,12 +31,18 @@ export async function POST() {
       }
     });
 
-    if (userTransactions.length === 0) {
-      return new Response("No transactions found", { status: 404 });
-    }
-
     // Generate CSV
     const headers = ["Date", "Account", "Category", "Type", "Amount", "Status", "Merchant", "Notes"];
+    
+    if (userTransactions.length === 0) {
+      return new Response(headers.join(',') + '\n', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv',
+          'Content-Disposition': `attachment; filename="transactions_export_${new Date().toISOString().split('T')[0]}.csv"`
+        }
+      });
+    }
     
     const rows = userTransactions.map(t => {
       // Amount is in minor units (cents), convert to major
@@ -69,3 +75,5 @@ export async function POST() {
     return new Response("Failed to export data", { status: 500 });
   }
 }
+
+export const GET = POST;

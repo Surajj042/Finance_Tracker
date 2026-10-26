@@ -42,9 +42,14 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let user = null
+  try {
+    const { data } = await supabase.auth.getUser()
+    user = data?.user ?? null
+  } catch {
+    // Network or reachability failure - fallback safely to unauthenticated
+    user = null
+  }
 
   const isAuthRoute =
     pathname.startsWith('/login') ||

@@ -8,11 +8,12 @@ import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { 
-  User, Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download
+  User, UserCheck, Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download
 } from "lucide-react";
 
 const profileTabs = [
   { href: "/profile", label: "Overview", icon: User },
+  { href: "/profile/personal-information", label: "Personal Info", icon: UserCheck },
   { href: "/profile/appearance", label: "Appearance", icon: Palette },
   { href: "/profile/dashboard-preferences", label: "Dashboard", icon: LayoutDashboard },
   { href: "/profile/financial-preferences", label: "Financial", icon: CreditCard },

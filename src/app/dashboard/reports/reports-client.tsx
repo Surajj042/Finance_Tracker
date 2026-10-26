@@ -27,9 +27,37 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   const { navPlacement } = useNavPlacement();
   const { formatCurrency, currencySymbol, preferences } = usePreferences();
   const [range, setRange] = useState(() => preferences.reportingPeriod || "yearly");
+
+  const displayData = React.useMemo(() => {
+    if (range === 'monthly') {
+      return yearlyData.slice(-6);
+    }
+    if (range === 'quarterly') {
+      const quarters = [];
+      for (let i = 0; i < yearlyData.length; i += 3) {
+        const chunk = yearlyData.slice(i, i + 3);
+        if (chunk.length === 0) continue;
+        const totalIncome = chunk.reduce((sum, m) => sum + m.income, 0);
+        const totalExpense = chunk.reduce((sum, m) => sum + m.expense, 0);
+        const quarterLabel = `Q${Math.floor(i / 3) + 1} (${chunk[0].month}-${chunk[chunk.length - 1].month})`;
+        const lastNw = chunk[chunk.length - 1].netWorth;
+        const savingsRate = totalIncome > 0 ? Math.max(0, ((totalIncome - totalExpense) / totalIncome) * 100) : 0;
+        quarters.push({
+          month: quarterLabel,
+          income: totalIncome,
+          expense: totalExpense,
+          netWorth: lastNw,
+          savingsRate: Math.round(savingsRate * 10) / 10,
+        });
+      }
+      return quarters;
+    }
+    return yearlyData;
+  }, [range, yearlyData]);
+
   const handleExport = () => {
-    const csvHeader = "Month,Income,Expense,Savings Rate,Net Worth\n";
-    const csvRows = yearlyData.map(row => {
+    const csvHeader = "Period,Income,Expense,Savings Rate,Net Worth\n";
+    const csvRows = displayData.map(row => {
       return [
         row.month,
         row.income,
@@ -43,7 +71,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `financial_report_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute("download", `financial_report_${range}_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -137,7 +165,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             
             <div className="h-[350px] w-full bg-card/10 border border-border/50 rounded-xl p-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={yearlyData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }} barGap={4}>
+                <BarChart data={displayData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val/1000}k`} />
@@ -164,7 +192,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">Current Rate</p>
               </div>
               <ResponsiveContainer width="100%" height="100%" className="mt-auto">
-                <LineChart data={yearlyData} margin={{ top: 80, right: 10, left: -20, bottom: 0 }}>
+                <LineChart data={displayData} margin={{ top: 80, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
                   <YAxis hide domain={[0, 100]} />
@@ -191,7 +219,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">Current Net Worth</p>
               </div>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={yearlyData} margin={{ top: 80, right: 0, left: -20, bottom: 0 }}>
+                <AreaChart data={displayData} margin={{ top: 80, right: 0, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorNw" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#818CF8" stopOpacity={0.3}/>

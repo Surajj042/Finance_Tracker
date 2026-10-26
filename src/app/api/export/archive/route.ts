@@ -50,3 +50,5 @@ export async function POST() {
     return new Response("Failed to generate archive", { status: 500 });
   }
 }
+
+export const GET = POST;

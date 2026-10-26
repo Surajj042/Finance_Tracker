@@ -19,6 +19,7 @@ interface TransactionFormSheetProps {
   onTxTypeChange: (val: string) => void;
   getLocalDateString: (dateInput?: string | Date | null) => string;
   getLocalTimeString: (dateInput?: string | Date | null) => string;
+  allTransactions?: any[];
 }
 
 export function TransactionFormSheet({
@@ -31,8 +32,22 @@ export function TransactionFormSheet({
   onTxTypeChange,
   getLocalDateString,
   getLocalTimeString,
+  allTransactions = [],
 }: TransactionFormSheetProps) {
   const { currencySymbol } = usePreferences();
+
+  const partnerTx = selectedTx?.transferGroupId && allTransactions.length > 0
+    ? allTransactions.find((t: any) => t.transferGroupId === selectedTx.transferGroupId && t.id !== selectedTx.id)
+    : null;
+
+  const defaultSourceAccountId = selectedTx?.isTransfer
+    ? (selectedTx.amount < 0 ? selectedTx.accountId : partnerTx?.accountId || accounts[0]?.id)
+    : accounts[0]?.id;
+
+  const defaultDestAccountId = selectedTx?.isTransfer
+    ? (selectedTx.amount > 0 ? selectedTx.accountId : partnerTx?.accountId || accounts[1]?.id || accounts[0]?.id)
+    : accounts[1]?.id || accounts[0]?.id;
+
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
@@ -52,10 +67,14 @@ export function TransactionFormSheet({
             const timePart = (formData.get('timePart') as string) || getLocalTimeString();
             formData.set('date', `${datePart}T${timePart}`);
 
+            if (selectedTx) {
+              if (selectedTx.id) formData.append('id', selectedTx.id as string);
+              if (selectedTx.transferGroupId) formData.append('transferGroupId', selectedTx.transferGroupId as string);
+            }
+
             if (txType === 'transfer') {
               await createTransfer(formData);
             } else {
-              if (selectedTx) formData.append('id', selectedTx.id as string);
               await saveTransaction(formData);
             }
             onClose();
@@ -83,7 +102,7 @@ export function TransactionFormSheet({
               <label className="text-sm font-medium">Amount</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
-                <Input name="amount" defaultValue={selectedTx?.amount || ""} type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
+                <Input name="amount" defaultValue={selectedTx?.amount != null ? Math.abs(selectedTx.amount) : ""} type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
               </div>
             </div>
 
@@ -116,14 +135,14 @@ export function TransactionFormSheet({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium">From</label>
-                  <Select name="sourceAccountId" required>
+                  <Select name="sourceAccountId" defaultValue={defaultSourceAccountId} required>
                     <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
                     <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">To</label>
-                  <Select name="destinationAccountId" required>
+                  <Select name="destinationAccountId" defaultValue={defaultDestAccountId} required>
                     <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
                     <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                   </Select>

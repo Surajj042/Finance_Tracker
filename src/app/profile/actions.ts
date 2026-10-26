@@ -2,7 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { db } from "@/db";
-import { profiles, dashboardLayouts } from "@/db/schema";
+import { profiles, dashboardLayouts, accounts, categories, transactions, budgets, savingsGoals, recurringTransactions } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -45,6 +45,8 @@ export async function updatePersonalInfo(formData: FormData) {
 
   revalidatePath('/profile/personal-information');
   revalidatePath('/profile');
+  revalidatePath('/dashboard');
+  revalidatePath('/', 'layout');
   return { success: true };
 }
 
@@ -191,6 +193,9 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
     .where(eq(profiles.id, user.id));
 
   revalidatePath('/profile');
+  revalidatePath('/profile/dashboard-preferences');
+  revalidatePath('/profile/notifications');
+  revalidatePath('/dashboard');
   return { success: true };
 }
 
@@ -238,12 +243,19 @@ export async function deleteAccount() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  // First delete from our DB. The CASCADE will handle linked records.
-  await db.delete(profiles).where(eq(profiles.id, user.id));
+  // Explicitly delete user records to guarantee complete data erasure across all tables
+  await db.transaction(async (tx) => {
+    await tx.delete(transactions).where(eq(transactions.userId, user.id));
+    await tx.delete(budgets).where(eq(budgets.userId, user.id));
+    await tx.delete(savingsGoals).where(eq(savingsGoals.userId, user.id));
+    await tx.delete(recurringTransactions).where(eq(recurringTransactions.userId, user.id));
+    await tx.delete(categories).where(eq(categories.userId, user.id));
+    await tx.delete(accounts).where(eq(accounts.userId, user.id));
+    await tx.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
+    await tx.delete(profiles).where(eq(profiles.id, user.id));
+  });
 
-  // Note: To delete the user from Supabase Auth completely, the Admin API is required.
-  // We can only delete their public profile data here using standard client.
-  // Then we sign them out.
+  // Sign out user session
   await supabase.auth.signOut();
   
   redirect('/login');

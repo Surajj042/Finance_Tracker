@@ -51,6 +51,7 @@ export async function saveAccount(formData: FormData) {
 
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
+  revalidatePath('/profile/connected-accounts')
 }
 
 export async function archiveAccount(id: string) {
@@ -58,6 +59,41 @@ export async function archiveAccount(id: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error("Unauthorized")
 
-  await db.update(accounts).set({ isArchived: true }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
+  await db.update(accounts).set({ isArchived: true, updatedAt: new Date() }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
   revalidatePath('/dashboard/accounts')
+  revalidatePath('/dashboard')
+  revalidatePath('/profile/connected-accounts')
+}
+
+export async function unarchiveAccount(id: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error("Unauthorized")
+
+  await db.update(accounts).set({ isArchived: false, updatedAt: new Date() }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
+  revalidatePath('/dashboard/accounts')
+  revalidatePath('/dashboard')
+  revalidatePath('/profile/connected-accounts')
+}
+
+export async function deleteAccount(id: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error("Unauthorized")
+
+  const existing = await db.query.accounts.findFirst({
+    where: and(eq(accounts.id, id), eq(accounts.userId, user.id))
+  })
+  if (!existing) {
+    throw new Error("Account not found or access denied")
+  }
+
+  await db.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
+
+  revalidatePath('/dashboard/accounts')
+  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard/reports')
+  revalidatePath('/dashboard/budgets')
+  revalidatePath('/dashboard')
+  revalidatePath('/profile/connected-accounts')
 }

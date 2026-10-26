@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { saveGoal } from "@/app/dashboard/actions";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface AddGoalSheetProps {
   open: boolean;
@@ -22,6 +23,7 @@ export function AddGoalSheet({
   onSuccess
 }: AddGoalSheetProps) {
   const router = useRouter();
+  const { currencySymbol } = usePreferences();
   const [isPending, startTransition] = useTransition();
 
   const handleClose = () => {
@@ -67,7 +69,7 @@ export function AddGoalSheet({
             <div className="space-y-2">
               <label className="text-sm font-medium">Target Amount <span className="text-rose-500">*</span></label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
                 <Input name="targetAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" className="pl-7 font-numbers" />
               </div>
             </div>
@@ -75,7 +77,7 @@ export function AddGoalSheet({
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground">Initial Saved Amount (Optional)</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
                 <Input name="currentAmount" type="number" step="0.01" min="0" defaultValue="0.00" className="pl-7 font-numbers" />
               </div>
             </div>

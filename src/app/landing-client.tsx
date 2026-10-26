@@ -139,6 +139,7 @@ export default function LandingPageClient() {
             src="/images/hero-cinematic.jpg" 
             alt="Cinematic luxury penthouse overlooking city at blue hour" 
             fill 
+            sizes="100vw"
             className="object-cover hover-zoom-image" 
             priority
           />
@@ -216,6 +217,7 @@ export default function LandingPageClient() {
                     src="/dashboard-mockup.jpg" 
                     alt="Finance Tracker Dashboard" 
                     fill
+                    sizes="(max-width: 1024px) 100vw, 66vw"
                     className="object-cover object-top opacity-95 transition-opacity duration-700"
                   />
                   {/* Subtle overlay to blend into the cinematic vibe */}
@@ -306,6 +308,7 @@ export default function LandingPageClient() {
                   src="/images/goals-cinematic.jpg" 
                   alt="Cinematic coastal view at dusk" 
                   fill 
+                  sizes="(max-width: 1024px) 100vw, 58vw"
                   className="object-cover hover-zoom-image" 
                 />
                 <div className="absolute inset-0 bg-black/30" />
@@ -427,6 +430,7 @@ export default function LandingPageClient() {
             src="/images/cta-cinematic.jpg" 
             alt="Abstract architecture at night" 
             fill 
+            sizes="100vw"
             className="object-cover opacity-60 hover-zoom-image" 
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#080A0F] via-transparent to-[#080A0F]/50" />

@@ -258,6 +258,7 @@ export default function TransactionsClient({
         onTxTypeChange={setTxType}
         getLocalDateString={getLocalDateString}
         getLocalTimeString={getLocalTimeString}
+        allTransactions={initialTransactions}
       />
 
       <RecurringTransactionSheet

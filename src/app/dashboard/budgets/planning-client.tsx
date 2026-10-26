@@ -42,6 +42,7 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
   const totalBudget = budgets.reduce((acc, b) => acc + (b.amount / 100), 0);
   const totalSpent = budgets.reduce((acc, b) => acc + (b.spent / 100), 0);
   const percentSpent = totalBudget > 0 ? Math.min((totalSpent / totalBudget) * 100, 100) : 0;
+  const currentMonthFormatted = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
     <>
@@ -53,7 +54,7 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
             </div>
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-accent/30 text-sm cursor-pointer hover:bg-accent transition-colors">
               <Calendar size={14} className="text-muted-foreground" />
-              <span>October 2026</span>
+              <span>{currentMonthFormatted}</span>
               <ChevronDown size={14} className="text-muted-foreground" />
             </div>
           </div>
@@ -76,7 +77,7 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                 {navPlacement === 'top' && (
                   <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-border/80 bg-accent/30 text-xs font-medium cursor-pointer hover:bg-accent transition-colors">
                     <Calendar size={13} className="text-muted-foreground" />
-                    <span>October 2026</span>
+                    <span>{currentMonthFormatted}</span>
                     <ChevronDown size={13} className="text-muted-foreground" />
                   </div>
                 )}

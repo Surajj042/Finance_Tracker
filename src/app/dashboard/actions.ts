@@ -27,6 +27,14 @@ export async function archiveAccount(id: string) {
   return accActions.archiveAccount(id)
 }
 
+export async function unarchiveAccount(id: string) {
+  return accActions.unarchiveAccount(id)
+}
+
+export async function deleteAccount(id: string) {
+  return accActions.deleteAccount(id)
+}
+
 export async function saveCategory(formData: FormData) {
   return catActions.saveCategory(formData)
 }
