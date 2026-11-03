@@ -98,6 +98,14 @@
   2. *Public Fallback Tier*: Zero-auth public endpoints (`/live/api/v2/nepselive/home-page-data`, `/data/api/v1/security/mini-screener`, `/live/api/v1/nepselive/market-status`) for immediate, out-of-the-box functionality without requiring commercial API keys.
   3. *Cache Strategy*: 25–30 seconds during market hours (Sun–Thu 11:00 AM – 3:00 PM NPT), 5–10 minutes after market close.
 
+#### ADR-015: Dedicated Settings Architecture, Appearance Overhaul & Baseline Validation
+- **Context**: The settings were previously intermixed under `/profile` navigation, several settings lacked active connections (e.g. `defaultReportingPeriod` vs reports tab range, notifications toggles vs in-app alerts, category/account mutations missing `/settings` revalidation), and dark mode rules in `globals.css` clobbered custom accent colors. Furthermore, KPI trend calculations displayed misleading `-0.4% vs last month` drops for brand-new accounts with zero historical baseline.
+- **Decision**: 
+  1. *Information Architecture*: Fully separated `/profile` (User identity, avatar, personal info) and `/settings` (8 dedicated hubs: appearance, financial preferences, categories, dashboard preferences, notifications, privacy & security, connected accounts, data export) with backward-compatible 307 redirects from legacy paths.
+  2. *Appearance Engine*: Enhanced `AppearanceForm` with 10 signature presets, interactive hex color picker, live UI preview card, immediate density (`data-density="compact"`) and reduced motion previews, and injected `!important` to `--primary` and `--ring` across `:root, .dark, [data-theme]` to ensure dark mode never overrides custom accents.
+  3. *Functional Preferences*: Connected `defaultReportingPeriod` directly to `ReportsClient` (`"month"`, `"quarter"`, `"year"`), wired `budgetWarningThreshold` to `PlanningClient`, and connected notification toggles (`budgetLimits`, `savingsGoals`, `upcomingBills`, `largeSpending`, `newSignins`) to `NotificationDropdown` to filter in-app alerts dynamically.
+  4. *KPI Baseline Validation*: Updated `useKpiCalculations` to verify `hasPriorData` (prior month account existence or historical transactions) before computing month-over-month trends, rendering `— No prior data` when no historical baseline exists.
+
 #### ADR-015: Investment Portfolio Cost-Basis Architecture & WAC Calculation
 - **Context**: Partial stock sales in NEPSE require precise capital gains tax and cost-basis tracking under Securities Board of Nepal (SEBON) guidelines.
 - **Decision**: Implemented Weighted Average Cost (WAC) tracking in `portfolio_holdings`. When recording a sell order in `portfolio_transactions`, the realized gain/loss is computed against the holding's current WAC, and the remaining shares retain that same average cost basis.
@@ -113,6 +121,35 @@
 #### ADR-018: PWA & Mobile Offline Architecture
 - **Context**: Fast mobile access and offline viewing require service worker caching.
 - **Decision**: Designed PWA manifest, service worker asset caching, and offline local fallback using IndexedDB for portfolio holdings.
+
+#### ADR-019: Interactive Dashboard Widgets & Deep-Dive Navigation
+- **Context**: Dashboard widgets previously served purely display roles. Users expect all widgets and sub-metrics to be interactive, enabling one-click drill-downs into dedicated modules (Accounts, Transactions, Budgets, Goals, Reports, Investments).
+- **Decision**: Implemented dual-mode interaction:
+  - When in view mode (`!isEditing`), widgets feature hover styling, clickable card header titles with `ArrowUpRight`, top-right `Details <ChevronRight />` links, and deep links on internal metrics (e.g., balance -> accounts, expenses -> transactions/budgets, savings rate & net worth -> reports, goals -> goals, stocks -> stock pages).
+  - When in edit mode (`isEditing === true`), interactive navigation is automatically disabled and drag overlays / resize hit areas are mounted, ensuring reordering (`@dnd-kit`) and custom resizing remain unhindered.
+
+#### ADR-020: Baseline Historical Detection for KPI Balance & Trend Cards
+- **Context**: The KPI cards back-calculated previous month-end balances via reverse cash-flow arithmetic. For brand new users who created accounts this month with an initial balance and made an expense, the formula incorrectly assumed the initial balance existed at the end of last month, producing a misleading negative trend (e.g. `↘ -0.4% vs last month`).
+- **Decision**: Updated [`useKpiCalculations`](file:///home/surajj/Documents/Projects/Finance%20Tracker/src/components/dashboard/widgets/kpi-cards.tsx) to inspect account creation timestamps and transaction history prior to the target month:
+  - If all active accounts were created in the target month and no transactions exist prior to that month, `hasPriorData` evaluates to `false`.
+  - When `hasPriorData` is `false`, the trend renders `— No prior data` with no misleading negative arrows or synthetic comparisons.
+  - When historical data exists (accounts created prior to target month or prior transactions), standard percentage trends vs last month are calculated and displayed.
+
+#### ADR-021: Decoupling of Profile and System Settings Architecture
+- **Context**: Profile overview and application-wide settings were previously entangled under `/profile/*` with an all-inclusive 10-tab sidebar labeled "Settings", causing navigational confusion between user identity and workspace configuration.
+- **Decision**: Decoupled into two dedicated, first-class routes:
+  - **Profile (`/profile`)**: Focuses purely on user identity, avatar, contact details, bio, and personal information (`/profile/personal-information`). Header and layout reflect "Profile".
+  - **Settings (`/settings`)**: Focuses on application configuration with a dedicated settings sidebar and hub page (`/settings`):
+    - `/settings/appearance` (Theme, accents, layout switcher)
+    - `/settings/financial-preferences` (Currency, formats, fiscal calendar)
+    - `/settings/categories` (Category envelopes & tags)
+    - `/settings/dashboard-preferences` (Widget layouts & default views)
+    - `/settings/notifications` (Email alerts & threshold digests)
+    - `/settings/privacy-security` (Auth passwords & sessions)
+    - `/settings/connected-accounts` (Bank integrations & Plaid)
+    - `/settings/data-export` (Sanitized CSV & JSON archives)
+  - Seamless HTTP 307 redirects placed at old `/profile/<setting>` paths for complete backward compatibility.
+  - Navigation menus (Sidebar, Top Nav, ProfileDropdown, and Global Search) updated with distinct Profile and Settings entries.
 
 ---
 
@@ -154,7 +191,6 @@
 │   │   ├── goals/                         # Goal cards, deposit sheets, stats summary
 │   │   ├── investments/                   # NEPSE ticker, holdings table, stock charts, buy/sell modal
 │   │   ├── layout/                        # Sidebar, top-nav, mobile-nav, global-search
-│   │   ├── onboarding/                    # Welcome modal, guided academy lessons
 │   │   ├── transactions/                  # Transaction table, filter bar, recurring grid
 │   │   └── ui/                            # Base UI / Shadcn accessible primitives
 │   ├── db/

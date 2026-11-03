@@ -61,7 +61,7 @@ export default async function RootLayout({
         {accentColor && (
           <style
             dangerouslySetInnerHTML={{
-              __html: `:root { --primary: ${accentColor}; --ring: ${accentColor}; }`,
+              __html: `:root, .dark, [data-theme] { --primary: ${accentColor} !important; --ring: ${accentColor} !important; }`,
             }}
           />
         )}

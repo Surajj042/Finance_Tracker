@@ -169,7 +169,9 @@ export async function updateFinancialPreferences(
     .where(eq(profiles.id, user.id));
 
   revalidatePath('/', 'layout');
+  revalidatePath('/settings/financial-preferences');
   revalidatePath('/profile/financial-preferences');
+  revalidatePath('/settings');
   revalidatePath('/profile');
   return { success: true };
 }
@@ -196,8 +198,11 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
     })
     .where(eq(profiles.id, user.id));
 
+  revalidatePath('/settings');
   revalidatePath('/profile');
+  revalidatePath('/settings/dashboard-preferences');
   revalidatePath('/profile/dashboard-preferences');
+  revalidatePath('/settings/notifications');
   revalidatePath('/profile/notifications');
   revalidatePath('/dashboard');
   return { success: true };
@@ -212,6 +217,7 @@ export async function resetDashboardLayout() {
   await db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
   
   revalidatePath('/dashboard');
+  revalidatePath('/settings/dashboard-preferences');
   revalidatePath('/profile/dashboard-preferences');
   return { success: true };
 }

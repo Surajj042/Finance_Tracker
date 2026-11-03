@@ -201,22 +201,29 @@ export function MilestoneCountdownWidget({
   }, [targetDateStr]);
 
   return (
-    <div className="w-full h-full flex flex-col justify-between">
+    <Link 
+      href="/dashboard/goals"
+      className="w-full h-full flex flex-col justify-between group cursor-pointer block p-1 -m-1 rounded-xl hover:bg-accent/30 transition-all"
+      title="View in Savings Goals"
+    >
       <div className="flex items-center justify-between pb-1 border-b border-border/50">
         <div className="flex items-center gap-2">
           <Clock size={14} className="text-primary" />
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground group-hover:text-primary transition-colors truncate">
             {widget.title || "Financial Milestone"}
           </h4>
         </div>
-        <span className="text-[10px] text-muted-foreground font-numbers">
-          {formattedTarget}
-        </span>
+        <div className="flex items-center gap-1">
+          <span className="text-[10px] text-muted-foreground font-numbers">
+            {formattedTarget}
+          </span>
+          <ArrowUpRight size={12} className="text-muted-foreground/40 group-hover:text-primary transition-colors" />
+        </div>
       </div>
 
       <div className="my-auto py-2 flex items-center justify-center gap-4">
         <div className="flex flex-col items-center">
-          <span className="text-3xl sm:text-4xl font-bold font-numbers tracking-tight text-foreground">
+          <span className="text-3xl sm:text-4xl font-bold font-numbers tracking-tight text-foreground group-hover:text-primary transition-colors">
             {daysRemaining}
           </span>
           <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium mt-0.5">
@@ -225,9 +232,9 @@ export function MilestoneCountdownWidget({
         </div>
       </div>
 
-      <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground text-center">
-        {isPassed ? "Milestone reached" : "Keep on track with your budget & savings"}
+      <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground text-center group-hover:text-primary transition-colors">
+        {isPassed ? "Milestone reached • View Goals →" : "Keep on track • View Goals →"}
       </div>
-    </div>
+    </Link>
   );
 }

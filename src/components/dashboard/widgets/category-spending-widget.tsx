@@ -1,5 +1,7 @@
 import React from "react";
+import Link from "next/link";
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
@@ -51,33 +53,51 @@ export function CategorySpendingWidget({
   }
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto hide-scrollbar">
-      <div className="relative mb-4 flex-shrink-0">
-        <div className="h-[150px] w-[150px] mx-auto">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie data={data.items} cx="50%" cy="50%" innerRadius={50} outerRadius={70} dataKey="value">
-                {data.items.map((entry) => (
-                  <Cell key={`cell-${entry.name}`} fill={entry.color} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <p className="text-2xl font-medium font-numbers">{formatCurrency(data.totalCents)}</p>
+    <div className="flex flex-col h-full overflow-y-auto hide-scrollbar justify-between">
+      <div>
+        <Link href="/dashboard/budgets" className="block relative mb-4 flex-shrink-0 group cursor-pointer" title="View in Budgets">
+          <div className="h-[150px] w-[150px] mx-auto">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={data.items} cx="50%" cy="50%" innerRadius={50} outerRadius={70} dataKey="value">
+                  {data.items.map((entry) => (
+                    <Cell key={`cell-${entry.name}`} fill={entry.color} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <p className="text-2xl font-medium font-numbers group-hover:text-primary transition-colors">{formatCurrency(data.totalCents)}</p>
+            <span className="text-[10px] text-muted-foreground group-hover:text-primary transition-colors flex items-center gap-0.5">
+              Budgets <ArrowUpRight size={10} />
+            </span>
+          </div>
+        </Link>
+        <div className="space-y-2 flex-1">
+          {data.items.map((cat) => (
+            <Link 
+              key={cat.name} 
+              href="/dashboard/budgets"
+              className="flex items-center justify-between p-1.5 -mx-1.5 rounded-lg hover:bg-accent/40 transition-colors group/row cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: cat.color }}></div>
+                <span className="text-xs font-medium truncate group-hover/row:text-primary transition-colors">{cat.name}</span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="text-xs font-numbers text-muted-foreground">{formatCurrency(cat.valueCents)}</span>
+                <ChevronRight size={11} className="text-muted-foreground/40 group-hover/row:text-primary transition-colors" />
+              </div>
+            </Link>
+          ))}
         </div>
       </div>
-      <div className="space-y-3 flex-1">
-        {data.items.map((cat) => (
-          <div key={cat.name} className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }}></div>
-              <span className="text-xs font-medium">{cat.name}</span>
-            </div>
-            <span className="text-xs font-numbers text-muted-foreground">{formatCurrency(cat.valueCents)}</span>
-          </div>
-        ))}
+
+      <div className="pt-2 border-t border-border/40 mt-3 text-center">
+        <Link href="/dashboard/budgets" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Manage Category Budgets <ArrowUpRight size={12} />
+        </Link>
       </div>
     </div>
   );

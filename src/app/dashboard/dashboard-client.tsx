@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PeriodFilter } from "@/components/dashboard/DashboardDateFilter";
@@ -51,58 +50,13 @@ import {
 import { saveDashboardLayout } from "./layout-actions";
 import { toast } from "sonner";
 import { useNavPlacement, useQuickActions } from "@/components/layout/nav-shell";
-import { WelcomeModal } from "@/components/onboarding/welcome-modal";
 import { DashboardHeader } from "./components/dashboard-header";
 import { WidgetLibraryDialog } from "./components/widget-library-dialog";
 import { WidgetConfigDialog } from "./components/widget-config-dialog";
-import { TrainingDock } from "./components/training-dock";
 
 export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout }: any) {
-  const router = useRouter();
   const { navPlacement } = useNavPlacement();
   const { openAddTransaction, openAddGoal } = useQuickActions();
-  const [isWelcomeTourOpen, setIsWelcomeTourOpen] = useState(false);
-  const [prevCategories, setPrevCategories] = useState(categories);
-  const [activeCategories, setActiveCategories] = useState(categories);
-
-  if (categories !== prevCategories) {
-    setPrevCategories(categories);
-    setActiveCategories(categories);
-  }
-
-  const [showTrainingDock, setShowTrainingDock] = useState(true);
-
-  useEffect(() => {
-    // Check if ?tour=true is in URL
-    const urlParams = new URLSearchParams(window.location.search);
-    const hasTourParam = urlParams.get('tour') === 'true';
-
-    // Check if user has already seen the welcome tour
-    const prefs = (profile?.preferences as Record<string, any>) || {};
-    const localWelcomed = user?.id ? localStorage.getItem(`finspace_welcomed_${user.id}`) === 'true' : false;
-    const hasSeenTour = Boolean(prefs.hasSeenWelcomeTour) || localWelcomed;
-
-    if (hasTourParam || !hasSeenTour) {
-      const timer = setTimeout(() => {
-        setIsWelcomeTourOpen(true);
-      }, 0);
-      if (hasTourParam) {
-        window.history.replaceState({}, '', window.location.pathname);
-      }
-      return () => clearTimeout(timer);
-    }
-  }, [profile?.preferences, user?.id]);
-
-  useEffect(() => {
-    const handleOpenTourEvent = () => {
-      setIsWelcomeTourOpen(true);
-    };
-
-    window.addEventListener("finspace_open_tour", handleOpenTourEvent);
-    return () => {
-      window.removeEventListener("finspace_open_tour", handleOpenTourEvent);
-    };
-  }, []);
 
   const [isEditing, setIsEditing] = useState(false);
   const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
@@ -418,26 +372,6 @@ export default function DashboardClient({ accounts, categories, transactions, go
         goals={goals}
         onClose={() => setConfigWidget(null)}
         onSave={updateWidgetConfig}
-      />
-
-      {showTrainingDock && (
-        <TrainingDock
-          onOpenTour={() => setIsWelcomeTourOpen(true)}
-          onOpenAddTransaction={openAddTransaction}
-          onOpenAddGoal={openAddGoal}
-          onClose={() => setShowTrainingDock(false)}
-        />
-      )}
-
-      <WelcomeModal
-        isOpen={isWelcomeTourOpen}
-        onClose={() => setIsWelcomeTourOpen(false)}
-        user={user}
-        profile={profile}
-        categories={activeCategories}
-        accounts={accounts}
-        onCategoriesUpdated={(updated) => setActiveCategories(updated)}
-        onAccountsUpdated={() => router.refresh()}
       />
     </>
   );

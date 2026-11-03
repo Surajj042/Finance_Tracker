@@ -33,6 +33,7 @@ export async function saveCategory(formData: FormData) {
     })
   }
 
+  revalidatePath('/settings/categories')
   revalidatePath('/profile/categories')
   revalidatePath('/dashboard')
 }
@@ -45,6 +46,7 @@ export async function deleteCategory(id: string) {
   await db.delete(categories)
     .where(and(eq(categories.id, id), eq(categories.userId, user.id)))
 
+  revalidatePath('/settings/categories')
   revalidatePath('/profile/categories')
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/transactions')

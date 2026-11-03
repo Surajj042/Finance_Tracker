@@ -1,9 +1,11 @@
 import React from "react";
+import Link from "next/link";
 import { 
   BarChart, Bar, XAxis, YAxis, ResponsiveContainer, 
   Tooltip as RechartsTooltip, PieChart, Pie, Cell,
   Legend, CartesianGrid 
 } from "recharts";
+import { ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { CategorySpendingWidget } from "./category-spending-widget";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -36,22 +38,29 @@ export function BarChartWidget({
   }, [transactions]);
 
   return (
-    <div className="w-full h-full min-h-[250px] flex-1">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
-          <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-          <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val}`} />
-          <RechartsTooltip 
-            contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
-            itemStyle={{ color: 'var(--foreground)' }}
-            cursor={{ fill: 'var(--accent)' }}
-          />
-          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-          <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[4, 4, 0, 0]} maxBarSize={40} />
-          <Bar dataKey="expense" name="Expense" fill="var(--muted-foreground)" opacity={0.5} radius={[4, 4, 0, 0]} maxBarSize={40} />
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="w-full h-full min-h-[250px] flex flex-col justify-between">
+      <div className="flex-1 w-full min-h-[190px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
+            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val}`} />
+            <RechartsTooltip 
+              contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
+              itemStyle={{ color: 'var(--foreground)' }}
+              cursor={{ fill: 'var(--accent)' }}
+            />
+            <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+            <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+            <Bar dataKey="expense" name="Expense" fill="var(--muted-foreground)" opacity={0.5} radius={[4, 4, 0, 0]} maxBarSize={40} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="pt-2 border-t border-border/40 text-center mt-2">
+        <Link href="/dashboard/reports" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Detailed Analytics <ArrowUpRight size={12} />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -96,12 +105,12 @@ export function PieChartWidget({
   }
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto hide-scrollbar">
-      <div className="relative mb-4 flex-shrink-0">
-        <div className="h-[200px] w-full mx-auto">
+    <div className="flex flex-col h-full overflow-y-auto hide-scrollbar justify-between">
+      <div className="relative mb-2 flex-shrink-0">
+        <div className="h-[180px] w-full mx-auto">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie data={data.items} cx="50%" cy="50%" outerRadius={80} dataKey="value" label={({name, percent}: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}>
+              <Pie data={data.items} cx="50%" cy="50%" outerRadius={75} dataKey="value" label={({name, percent}: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}>
                 {data.items.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
@@ -109,6 +118,11 @@ export function PieChartWidget({
             </PieChart>
           </ResponsiveContainer>
         </div>
+      </div>
+      <div className="pt-2 border-t border-border/40 text-center">
+        <Link href="/dashboard/reports" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Detailed Analytics <ArrowUpRight size={12} />
+        </Link>
       </div>
     </div>
   );

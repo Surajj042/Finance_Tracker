@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2 } from "lucide-react";
+import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, ShieldCheck, Zap, ArrowRight, Lock } from "lucide-react";
 import { signInWithProvider } from "@/app/auth/actions";
 import { saveAccount, archiveAccount } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -28,6 +28,7 @@ const POPULAR_INSTITUTIONS = [
   "Capital One",
   "Fidelity",
   "Revolut",
+  "Nepal Rastra Bank Linked",
   "Other Institution",
 ];
 
@@ -63,7 +64,7 @@ export function ConnectedAccountsClient({
       formData.set("institution", selectedInstitution);
       await saveAccount(formData);
       router.refresh();
-      toast.success("Bank account connected successfully");
+      toast.success("Bank account linked successfully");
       setIsBankDialogOpen(false);
     } catch {
       toast.error("Failed to connect bank account");
@@ -113,7 +114,7 @@ export function ConnectedAccountsClient({
     try {
       await archiveAccount(id);
       router.refresh();
-      toast.success(`Disconnected ${name}`);
+      toast.success(`Archived account "${name}"`);
     } catch {
       toast.error("Failed to disconnect bank account");
     }
@@ -121,127 +122,171 @@ export function ConnectedAccountsClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Connected Accounts</h2>
-        <p className="text-muted-foreground">Manage your login providers and linked services.</p>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/60">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <Landmark size={20} className="text-primary" />
+            <span>Connected Accounts & Integrations</span>
+          </h2>
+          <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
+            Manage your financial institution connections, Plaid Open Banking pipelines, and OAuth credentials.
+          </p>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Login Providers</CardTitle>
-          <CardDescription>Accounts you can use to log into FinSpace.</CardDescription>
+      {/* Institutional Security Banner */}
+      <div className="p-4 rounded-xl border border-primary/25 bg-gradient-to-r from-primary/10 via-card to-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary border border-primary/30 flex items-center justify-center shrink-0">
+            <ShieldCheck size={20} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <span>Read-Only Institutional Link</span>
+              <Badge variant="outline" className="text-[10px] uppercase font-bold text-emerald-500 border-emerald-500/30 bg-emerald-500/10">
+                Plaid Verified
+              </Badge>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              FinSpace cannot move funds or initiate withdrawals. All connections operate in zero-trust read-only mode.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Login & Identity Providers */}
+      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">Authentication Providers</CardTitle>
+          <CardDescription>Single sign-on accounts used to securely access your FinSpace ledger.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Email */}
-          <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                <Mail size={20} className="text-slate-600 dark:text-slate-300" />
+        <CardContent className="space-y-3 pt-1">
+          {/* Email Provider */}
+          <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 flex items-center justify-center">
+                <Mail size={18} />
               </div>
               <div>
-                <p className="font-medium flex items-center gap-2">
-                  Email & Password
+                <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span>Email & Password</span>
                   {isConnected("email") && (
-                    <Badge variant="outline" className="text-[10px] uppercase bg-green-500/10 text-green-500 border-green-500/20">
-                      Connected
+                    <Badge variant="outline" className="text-[10px] uppercase font-semibold bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                      Primary
                     </Badge>
                   )}
                 </p>
-                {isConnected("email") && <p className="text-xs text-muted-foreground">{user?.email}</p>}
+                <p className="text-xs text-muted-foreground font-mono">{user?.email}</p>
               </div>
             </div>
-            <Button variant="outline" size="sm" disabled>
-              Primary
-            </Button>
+            <Badge variant="outline" className="text-xs border-border text-muted-foreground">
+              Connected
+            </Badge>
           </div>
 
-          {/* Google */}
-          <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
-                <span className="font-bold text-red-600 dark:text-red-400 text-lg">G</span>
+          {/* Google OAuth */}
+          <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center font-bold text-sm">
+                G
               </div>
               <div>
-                <p className="font-medium flex items-center gap-2">
-                  Google
+                <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span>Google Account</span>
                   {isConnected("google") && (
-                    <Badge variant="outline" className="text-[10px] uppercase bg-green-500/10 text-green-500 border-green-500/20">
-                      Connected
+                    <Badge variant="outline" className="text-[10px] uppercase font-semibold bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                      Linked
                     </Badge>
                   )}
                 </p>
-                <p className="text-xs text-muted-foreground">Sign in securely with Google.</p>
+                <p className="text-xs text-muted-foreground">One-click biometric and mobile sign-in.</p>
               </div>
             </div>
             <Button
               variant={isConnected("google") ? "outline" : "default"}
               size="sm"
+              className="text-xs"
               onClick={() => handleConnectProvider("google")}
               disabled={isConnected("google")}
             >
-              {isConnected("google") ? "Connected" : "Connect"}
+              {isConnected("google") ? "Connected" : "Link Google"}
             </Button>
           </div>
 
-          {/* GitHub */}
-          <div className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50">
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center">
-                <Globe size={20} className="text-slate-700 dark:text-slate-300" />
+          {/* GitHub OAuth */}
+          <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background transition-colors">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20 flex items-center justify-center">
+                <Globe size={18} />
               </div>
               <div>
-                <p className="font-medium flex items-center gap-2">
-                  GitHub
+                <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span>GitHub Account</span>
                   {isConnected("github") && (
-                    <Badge variant="outline" className="text-[10px] uppercase bg-green-500/10 text-green-500 border-green-500/20">
-                      Connected
+                    <Badge variant="outline" className="text-[10px] uppercase font-semibold bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                      Linked
                     </Badge>
                   )}
                 </p>
-                <p className="text-xs text-muted-foreground">Sign in with your GitHub account.</p>
+                <p className="text-xs text-muted-foreground">Developer OAuth identity.</p>
               </div>
             </div>
             <Button
               variant={isConnected("github") ? "outline" : "default"}
               size="sm"
+              className="text-xs"
               onClick={() => handleConnectProvider("github")}
               disabled={isConnected("github")}
             >
-              {isConnected("github") ? "Connected" : "Connect"}
+              {isConnected("github") ? "Connected" : "Link GitHub"}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+      {/* Connected Bank Accounts */}
+      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
-            <CardTitle>Bank Connections</CardTitle>
-            <CardDescription>Financial institutions linked to your account.</CardDescription>
+            <div className="flex items-center gap-2">
+              <Landmark size={18} className="text-primary" />
+              <CardTitle className="text-base font-semibold">Bank Accounts & Institution Feeds</CardTitle>
+            </div>
+            <CardDescription>
+              {userAccounts.length} financial account{userAccounts.length === 1 ? '' : 's'} linked to your ledger.
+            </CardDescription>
           </div>
+
           <Dialog open={isBankDialogOpen} onOpenChange={setIsBankDialogOpen}>
             <DialogTrigger asChild>
-              <Button size="sm">
-                <Plus size={16} className="mr-1.5" /> Connect Bank
+              <Button size="sm" className="shadow-2xs text-xs gap-1.5">
+                <Plus size={14} /> Link Bank
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Connect Financial Institution</DialogTitle>
-                <DialogDescription>
-                  Link a bank account to track balances and transactions in real-time.
+                <DialogTitle className="flex items-center gap-2">
+                  <Landmark size={18} className="text-primary" />
+                  <span>Link Financial Institution</span>
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Connect your checking, savings, or credit card accounts to automatically track balances and transactions.
                 </DialogDescription>
               </DialogHeader>
+
               <form onSubmit={handleCreateBank} className="space-y-4 pt-2">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Institution</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Institution
+                  </label>
                   <Select
                     value={selectedInstitution}
                     onValueChange={(val) => {
                       if (val) setSelectedInstitution(val);
                     }}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="bg-background border-border">
                       <SelectValue placeholder="Select Bank" />
                     </SelectTrigger>
                     <SelectContent>
@@ -254,21 +299,26 @@ export function ConnectedAccountsClient({
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Account Name</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Account Name
+                  </label>
                   <Input
                     name="name"
                     required
-                    placeholder="e.g. Primary Checking or Premier Savings"
+                    placeholder="e.g. Primary Checking"
                     defaultValue="Primary Checking"
+                    className="bg-background border-border"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Account Type</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Account Type
+                    </label>
                     <Select name="type" defaultValue="checking">
-                      <SelectTrigger>
+                      <SelectTrigger className="bg-background border-border">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -280,8 +330,10 @@ export function ConnectedAccountsClient({
                     </Select>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Starting Balance</label>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Starting Balance
+                    </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
                         {currencySymbol}
@@ -292,7 +344,7 @@ export function ConnectedAccountsClient({
                         step="0.01"
                         placeholder="0.00"
                         defaultValue="1000.00"
-                        className="pl-7 font-numbers"
+                        className="pl-7 font-numbers bg-background border-border"
                         required
                       />
                     </div>
@@ -308,7 +360,7 @@ export function ConnectedAccountsClient({
                     onClick={handlePlaidInstantConnect}
                     disabled={isSubmitting}
                   >
-                    <Landmark size={14} className="text-primary" />
+                    <Zap size={14} className="text-primary" />
                     Instant Open Banking Sync
                   </Button>
                   <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -321,7 +373,7 @@ export function ConnectedAccountsClient({
                       Cancel
                     </Button>
                     <Button type="submit" size="sm" disabled={isSubmitting}>
-                      {isSubmitting ? "Connecting..." : "Link Institution"}
+                      {isSubmitting ? "Linking..." : "Link Account"}
                     </Button>
                   </div>
                 </div>
@@ -331,55 +383,59 @@ export function ConnectedAccountsClient({
         </CardHeader>
         <CardContent>
           {userAccounts.length === 0 ? (
-            <div className="text-center py-8">
-              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                <Landmark size={24} className="text-primary" />
+            <div className="text-center py-8 p-6 rounded-2xl border border-dashed border-border bg-background/50">
+              <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3 text-primary">
+                <Landmark size={24} />
               </div>
-              <h3 className="text-lg font-medium mb-2">No banks connected</h3>
-              <p className="text-muted-foreground text-sm max-w-sm mx-auto mb-6">
-                Connect your bank accounts to automatically sync transactions and balances.
+              <h3 className="text-base font-semibold text-foreground mb-1">No Bank Accounts Linked</h3>
+              <p className="text-muted-foreground text-xs max-w-sm mx-auto mb-4">
+                Connect your depository, savings, or investment accounts to begin ledger tracking.
               </p>
-              <Button onClick={() => setIsBankDialogOpen(true)}>Connect Bank</Button>
+              <Button size="sm" onClick={() => setIsBankDialogOpen(true)} className="gap-1.5">
+                <Plus size={14} /> Link Account
+              </Button>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-2.5">
               {userAccounts.map((account) => (
                 <div
                   key={account.id}
-                  className="flex items-center justify-between p-4 border border-border rounded-lg bg-card/50 hover:bg-card/70 transition-colors"
+                  className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background hover:border-primary/40 transition-all shadow-2xs group"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <Building2 size={20} />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                      <Building2 size={18} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="font-medium text-foreground">{account.name}</p>
-                        <Badge variant="outline" className="text-[10px] capitalize">
+                        <p className="text-sm font-semibold text-foreground truncate">{account.name}</p>
+                        <Badge variant="outline" className="text-[10px] capitalize font-semibold border-border">
                           {account.type}
                         </Badge>
                         <Badge
                           variant="outline"
-                          className="text-[10px] text-emerald-500 border-emerald-500/20 bg-emerald-500/10 flex items-center gap-1"
+                          className="text-[9px] text-emerald-500 border-emerald-500/25 bg-emerald-500/10 flex items-center gap-1 font-semibold"
                         >
-                          <CheckCircle2 size={10} /> Active Sync
+                          <CheckCircle2 size={10} /> Active
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {account.institution || "Linked Institution"} • Balance:{" "}
-                        <span className="font-numbers font-medium text-foreground">
+                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                        {account.institution || "Bank Account"} • Balance:{" "}
+                        <span className="font-numbers font-semibold text-foreground">
                           {formatCurrency(account.balance || 0)}
                         </span>
                       </p>
                     </div>
                   </div>
+
                   <Button
                     variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground hover:text-destructive"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
                     onClick={() => handleDisconnectAccount(account.id, account.name)}
+                    title={`Archive ${account.name}`}
                   >
-                    <Trash2 size={15} className="mr-1" /> Disconnect
+                    <Trash2 size={14} />
                   </Button>
                 </div>
               ))}

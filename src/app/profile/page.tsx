@@ -88,7 +88,7 @@ export default async function ProfileOverviewPage() {
                   <Edit2 className="w-4 h-4 mr-2" />
                   Edit Profile
                 </Link>
-                <Link href="/profile/appearance" className={buttonVariants({ variant: "outline", className: "w-full" })}>
+                <Link href="/settings/appearance" className={buttonVariants({ variant: "outline", className: "w-full" })}>
                   Personalize
                 </Link>
               </div>

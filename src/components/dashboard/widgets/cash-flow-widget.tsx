@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { 
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, 
   Tooltip as RechartsTooltip, CartesianGrid
@@ -100,10 +102,12 @@ export function CashFlowWidget({
   return (
     <div className="flex flex-col h-full justify-between">
       <div className="flex items-center justify-between pb-2 border-b border-border/50">
-        <div>
-          <h4 className="text-sm font-semibold tracking-tight text-foreground">Cash Flow</h4>
+        <Link href="/dashboard/reports" className="group/cf cursor-pointer" title="View in Financial Reports">
+          <h4 className="text-sm font-semibold tracking-tight text-foreground group-hover/cf:text-primary transition-colors flex items-center gap-1">
+            Cash Flow <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover/cf:text-primary group-hover/cf:translate-x-0.5 group-hover/cf:-translate-y-0.5 transition-all" />
+          </h4>
           <p className="text-xs text-muted-foreground">Net cash generated over time</p>
-        </div>
+        </Link>
         <div className="flex items-center gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40">
           {(['1M', '6M', '1Y'] as const).map(tf => (
             <button

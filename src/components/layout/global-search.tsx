@@ -162,7 +162,10 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
 
       {/* Search Modal */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="p-0 overflow-hidden max-w-xl border-border bg-card/95 backdrop-blur-xl shadow-2xl rounded-2xl top-[20%] translate-y-0">
+        <DialogContent 
+          showCloseButton={false}
+          className="p-0 overflow-hidden max-w-xl border-border bg-card/95 backdrop-blur-xl shadow-2xl rounded-2xl top-[20%] translate-y-0"
+        >
           <DialogTitle className="sr-only">Quick Search</DialogTitle>
           <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border/70 bg-muted/20">
             <Search size={18} className="text-muted-foreground shrink-0" />
@@ -178,9 +181,17 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
               className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/70 outline-none border-none ring-0"
               autoFocus
             />
-            <kbd className="text-[10px] font-mono bg-background border border-border/80 px-1.5 py-0.5 rounded text-muted-foreground shadow-xs shrink-0">
-              ESC
-            </kbd>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="cursor-pointer focus:outline-none"
+              title="Close search (Esc)"
+              aria-label="Close search"
+            >
+              <kbd className="text-[10px] font-mono bg-background hover:bg-accent border border-border/80 px-1.5 py-0.5 rounded text-muted-foreground hover:text-foreground shadow-xs shrink-0 transition-colors">
+                ESC
+              </kbd>
+            </button>
           </div>
 
           <div className="max-h-[380px] overflow-y-auto p-2 space-y-1">

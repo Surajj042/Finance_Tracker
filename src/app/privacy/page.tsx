@@ -116,7 +116,7 @@ export default async function PrivacyPolicyPage() {
                   <span>Sanitized Data Export</span>
                 </div>
                 <p className="text-xs">
-                  Export complete transaction histories in RFC-4180 CSV format (with formula injection neutralization) or full JSON data archives directly from `/profile/data-export`.
+                  Export complete transaction histories in RFC-4180 CSV format (with formula injection neutralization) or full JSON data archives directly from `/settings/data-export`.
                 </p>
               </div>
               <div className="p-4 rounded-xl border border-border bg-card/40 space-y-2">
@@ -125,7 +125,7 @@ export default async function PrivacyPolicyPage() {
                   <span>Atomic Account Erasure</span>
                 </div>
                 <p className="text-xs">
-                  Users can execute permanent account deletion in `/profile/privacy-security`. All records across 10+ tables are purged simultaneously in an atomic transaction.
+                  Users can execute permanent account deletion in `/settings/privacy-security`. All records across 10+ tables are purged simultaneously in an atomic transaction.
                 </p>
               </div>
             </div>

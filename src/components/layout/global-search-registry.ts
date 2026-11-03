@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, 
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
   Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles,
-  TrendingUp, Briefcase, Bookmark, Bot, Landmark
+  TrendingUp, Briefcase, Bookmark, Bot, Landmark, User, Link as LinkIcon
 } from "lucide-react";
 import { toast } from "sonner";
 import { setNavPlacementAction } from "@/app/profile/actions";
@@ -224,15 +224,26 @@ export function buildSearchItems({
       keywords: ["bank sync", "plaid", "open banking", "connect bank", "institution"],
     },
 
+    // Navigation - Profile
+    {
+      id: "nav-profile",
+      title: "User Profile",
+      description: "Personal details, bio, avatar, and account status",
+      category: "Navigation",
+      icon: User,
+      href: "/profile",
+      keywords: ["account", "user", "email", "name", "avatar", "profile"],
+    },
+
     // Settings
     {
-      id: "set-profile",
-      title: "Profile Overview",
-      description: "User details, completion stats, and connected email",
+      id: "set-overview",
+      title: "Settings Overview",
+      description: "System overview, preferences, and workspace configuration",
       category: "Settings",
       icon: Settings,
-      href: "/profile",
-      keywords: ["account", "user", "email", "name", "avatar"],
+      href: "/settings",
+      keywords: ["settings", "preferences", "config", "options"],
     },
     {
       id: "set-appearance",
@@ -240,8 +251,8 @@ export function buildSearchItems({
       description: "Customize theme, accent colors, and navigation layout",
       category: "Settings",
       icon: Palette,
-      href: "/profile/appearance",
-      keywords: ["accent color", "layout switcher", "density", "reduced motion"],
+      href: "/settings/appearance",
+      keywords: ["accent color", "layout switcher", "density", "reduced motion", "theme", "dark mode"],
     },
     {
       id: "set-finance-prefs",
@@ -249,7 +260,7 @@ export function buildSearchItems({
       description: "Base currency, fiscal year, and number formatting",
       category: "Settings",
       icon: CreditCard,
-      href: "/profile/financial-preferences",
+      href: "/settings/financial-preferences",
       keywords: ["currency", "usd", "npr", "eur", "formatting", "fiscal"],
     },
     {
@@ -258,7 +269,7 @@ export function buildSearchItems({
       description: "Customize budget categories and transaction tags",
       category: "Settings",
       icon: Tag,
-      href: "/profile/categories",
+      href: "/settings/categories",
       keywords: ["tags", "labels", "budget categories"],
     },
     {
@@ -267,7 +278,7 @@ export function buildSearchItems({
       description: "Configure email alerts, push notifications, and thresholds",
       category: "Settings",
       icon: Bell,
-      href: "/profile/notifications",
+      href: "/settings/notifications",
       keywords: ["alerts", "emails", "push", "reminders"],
     },
     {
@@ -276,8 +287,17 @@ export function buildSearchItems({
       description: "Password updates, active sessions, and security logs",
       category: "Settings",
       icon: Shield,
-      href: "/profile/privacy-security",
+      href: "/settings/privacy-security",
       keywords: ["password", "2fa", "sessions", "login activity"],
+    },
+    {
+      id: "set-connected-accounts",
+      title: "Connected Accounts",
+      description: "Bank sync and institutional integration settings",
+      category: "Settings",
+      icon: LinkIcon,
+      href: "/settings/connected-accounts",
+      keywords: ["bank sync", "plaid", "open banking", "accounts"],
     },
     {
       id: "set-export",
@@ -285,7 +305,7 @@ export function buildSearchItems({
       description: "Export financial records and manage backup options",
       category: "Settings",
       icon: Download,
-      href: "/profile/data-export",
+      href: "/settings/data-export",
       keywords: ["backup", "download", "json", "csv"],
     },
     {
@@ -296,22 +316,6 @@ export function buildSearchItems({
       icon: HelpCircle,
       href: "/help",
       keywords: ["support", "faq", "contact", "docs"],
-    },
-    {
-      id: "nav-tour",
-      title: "App Tour & Welcome Tutorial",
-      description: "Take the guided walkthrough and explore default categories",
-      category: "Navigation",
-      icon: Sparkles,
-      action: () => {
-        if (typeof window !== "undefined" && window.location.pathname === "/dashboard") {
-          window.dispatchEvent(new CustomEvent("finspace_open_tour"));
-        } else {
-          router.push("/dashboard?tour=true");
-        }
-        handleClose();
-      },
-      keywords: ["tour", "onboarding", "tutorial", "welcome", "getting started", "training"],
     },
   ];
 }

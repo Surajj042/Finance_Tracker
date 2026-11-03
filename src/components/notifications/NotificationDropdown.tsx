@@ -120,8 +120,28 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
       }
     }
 
+    // Filter out items disabled by user in Settings > Notifications
+    const activeList = list.filter((item) => {
+      if (item.type === "warning" || item.id === "notif-2") {
+        return toggles?.budgetLimits?.push !== false;
+      }
+      if (item.type === "goal" || item.id === "notif-3") {
+        return toggles?.savingsGoals?.push !== false;
+      }
+      if (item.type === "bill" || item.id === "notif-4") {
+        return toggles?.upcomingBills?.push !== false;
+      }
+      if (item.type === "system" || item.id === "notif-5") {
+        return toggles?.newSignins?.push !== false;
+      }
+      if (item.type === "expense") {
+        return toggles?.largeSpending?.push !== false;
+      }
+      return true;
+    });
+
     // Filter out dismissed
-    return list.filter(n => !dismissedIds.has(n.id)).map(n => ({
+    return activeList.filter(n => !dismissedIds.has(n.id)).map(n => ({
       ...n,
       read: readIds.has(n.id)
     }));
@@ -404,7 +424,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
         {/* Footer */}
         <div className="p-3 border-t border-border/60 bg-muted/10 flex items-center justify-between text-xs">
           <Link
-            href="/profile/notifications"
+            href="/settings/notifications"
             onClick={() => setIsOpen(false)}
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 transition-colors font-medium"
           >

@@ -51,6 +51,7 @@ export async function saveAccount(formData: FormData) {
 
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
+  revalidatePath('/settings/connected-accounts')
   revalidatePath('/profile/connected-accounts')
 }
 
@@ -62,6 +63,7 @@ export async function archiveAccount(id: string) {
   await db.update(accounts).set({ isArchived: true, updatedAt: new Date() }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
+  revalidatePath('/settings/connected-accounts')
   revalidatePath('/profile/connected-accounts')
 }
 
@@ -73,6 +75,7 @@ export async function unarchiveAccount(id: string) {
   await db.update(accounts).set({ isArchived: false, updatedAt: new Date() }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
+  revalidatePath('/settings/connected-accounts')
   revalidatePath('/profile/connected-accounts')
 }
 
@@ -95,5 +98,6 @@ export async function deleteAccount(id: string) {
   revalidatePath('/dashboard/reports')
   revalidatePath('/dashboard/budgets')
   revalidatePath('/dashboard')
+  revalidatePath('/settings/connected-accounts')
   revalidatePath('/profile/connected-accounts')
 }

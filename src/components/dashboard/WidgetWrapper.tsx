@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Card } from "@/components/ui/card";
-import { MoreVertical, Settings, Trash, Copy } from "lucide-react";
+import { MoreVertical, Settings, Trash, Copy, ArrowUpRight, ChevronRight } from "lucide-react";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -24,6 +25,50 @@ interface WidgetWrapperProps {
 }
 
 const SIZES: CardSize[] = ["small", "medium", "large", "full"];
+
+export function getWidgetTarget(widget: WidgetConfig): { href: string; label: string } | null {
+  switch (widget.type) {
+    case 'kpi-balance':
+      return { href: '/dashboard/accounts', label: 'Accounts' };
+    case 'kpi-spending':
+      return { href: '/dashboard/transactions', label: 'Transactions' };
+    case 'kpi-income':
+      return { href: '/dashboard/reports', label: 'Reports' };
+    case 'single-kpi': {
+      const metric = widget.settings?.metric;
+      if (metric === 'spending') return { href: '/dashboard/transactions', label: 'Transactions' };
+      if (metric === 'income') return { href: '/dashboard/reports', label: 'Reports' };
+      return { href: '/dashboard/accounts', label: 'Accounts' };
+    }
+    case 'cash-flow':
+      return { href: '/dashboard/reports', label: 'Financial Reports' };
+    case 'recent-transactions':
+      return { href: '/dashboard/transactions', label: 'Transactions' };
+    case 'category-spending':
+    case 'category-breakdown-bars':
+      return { href: '/dashboard/budgets', label: 'Budgets' };
+    case 'active-goals':
+    case 'goal-card':
+    case 'milestone-countdown':
+      return { href: '/dashboard/goals', label: 'Goals' };
+    case 'net-worth':
+    case 'savings-rate':
+    case 'income-vs-expenses':
+    case 'insights':
+    case 'summary':
+    case 'bar-chart':
+    case 'pie-chart':
+    case 'donut-chart':
+      return { href: '/dashboard/reports', label: 'Reports' };
+    case 'nepse-ticker':
+      return { href: '/dashboard/investments', label: 'NEPSE' };
+    case 'portfolio-top-holdings':
+    case 'portfolio-holdings':
+      return { href: '/dashboard/investments/portfolios', label: 'Portfolios' };
+    default:
+      return null;
+  }
+}
 
 export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConfigure, onResize, onHeightChange, children }: WidgetWrapperProps) {
   const {
@@ -55,6 +100,7 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
   const isSectionHeader = widget.type === 'section-header';
   const isCompact = isKpiGroup || isSingleKpi || widget.type === 'text' || widget.type === 'quick-links' || widget.type === 'milestone-countdown';
   const minHeight = isDivider ? 44 : isSectionHeader ? 50 : isCompact ? 140 : 240;
+  const target = getWidgetTarget(widget);
 
   const [resizeDirection, setResizeDirection] = useState<string | null>(null);
   const resizeDirectionRef = useRef<string | null>(null);
@@ -183,7 +229,8 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
         <Card 
           ref={cardRef}
           className={cn(
-            "relative flex flex-col w-full h-full overflow-hidden border-border bg-card shadow-sm transition-shadow hover:shadow-md",
+            "relative flex flex-col w-full h-full overflow-hidden border-border bg-card shadow-sm transition-all duration-200",
+            !isEditing && target && "hover:border-primary/40 hover:shadow-md",
             (isDivider || isSectionHeader) && "border-dashed bg-card/60",
             isEditing && "border-primary/30",
             (!!resizeDirection) && "ring-2 ring-primary ring-offset-1 ring-offset-background"
@@ -200,12 +247,33 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
             {...(isEditing ? listeners : {})}
           >
             <div className="flex items-center gap-2">
-              <h3 className="font-medium text-xs md:text-sm line-clamp-1">
-                {widget.title || (isDivider ? "Divider Line" : "Section Header")}
-              </h3>
+              {!isEditing && target ? (
+                <Link
+                  href={target.href}
+                  className="group/title inline-flex items-center gap-1.5 font-medium text-xs md:text-sm text-foreground hover:text-primary transition-colors cursor-pointer"
+                  title={`View ${target.label} in more detail`}
+                >
+                  <span className="line-clamp-1">{widget.title || (isDivider ? "Divider Line" : "Section Header")}</span>
+                  <ArrowUpRight size={13} className="text-muted-foreground/50 group-hover/title:text-primary group-hover/title:translate-x-0.5 group-hover/title:-translate-y-0.5 transition-all" />
+                </Link>
+              ) : (
+                <h3 className="font-medium text-xs md:text-sm line-clamp-1">
+                  {widget.title || (isDivider ? "Divider Line" : "Section Header")}
+                </h3>
+              )}
             </div>
             
             <div className="flex items-center gap-2" onPointerDown={(e) => e.stopPropagation()}>
+              {!isEditing && target && (
+                <Link
+                  href={target.href}
+                  className="text-[11px] font-medium text-muted-foreground/70 hover:text-primary flex items-center gap-0.5 py-0.5 px-1.5 rounded-md hover:bg-primary/10 transition-colors"
+                  title={`View ${target.label} in more detail`}
+                >
+                  <span className="hidden sm:inline">{target.label}</span>
+                  <ChevronRight size={13} />
+                </Link>
+              )}
               {isEditing && (
                 <DropdownMenu>
                   <DropdownMenuTrigger className="p-1 rounded-md hover:bg-accent text-muted-foreground transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">

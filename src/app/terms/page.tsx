@@ -82,7 +82,7 @@ export default async function TermsOfServicePage() {
             <ul className="list-disc pl-5 space-y-2">
               <li>You are responsible for maintaining the confidentiality of your credentials and multi-factor authentications.</li>
               <li>You agree not to bypass, probe, reverse-engineer, or compromise PostgreSQL Row Level Security policies or rate limiters.</li>
-              <li>You may sign out of all other active browser sessions at any time via `/profile/privacy-security`.</li>
+              <li>You may sign out of all other active browser sessions at any time via `/settings/privacy-security`.</li>
             </ul>
           </section>
 

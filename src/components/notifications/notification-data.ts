@@ -39,7 +39,7 @@ export const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
     description: "Your session security and preferences were synchronized.",
     timestamp: "4 days ago",
     type: "system",
-    href: "/profile/notifications",
+    href: "/settings/notifications",
   },
 ];
 

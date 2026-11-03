@@ -1,4 +1,6 @@
 import React from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
@@ -28,28 +30,70 @@ export function SummaryWidget({
 
   return (
     <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 w-full h-full">
-      <div>
-        <h2 className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-2">Total Balance</h2>
-        <h1 className="text-4xl md:text-5xl lg:text-6xl font-medium tracking-tighter font-numbers">
+      <Link
+        href="/dashboard/accounts"
+        className="group cursor-pointer p-2 -m-2 rounded-xl hover:bg-accent/40 transition-all block"
+        title="Manage accounts and view balances in detail"
+      >
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <h2 className="text-xs font-medium text-muted-foreground uppercase tracking-widest group-hover:text-primary transition-colors">
+            Total Balance
+          </h2>
+          <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+        </div>
+        <h1 className="text-4xl md:text-5xl lg:text-6xl font-medium tracking-tighter font-numbers group-hover:text-primary transition-colors">
           {formatCurrency(totalBalanceCents)}
         </h1>
-      </div>
+      </Link>
       
       <div className="flex w-full xl:w-auto gap-4 md:gap-8 overflow-x-auto hide-scrollbar">
-        <div className="min-w-[90px]">
-          <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-widest mb-1">Income</p>
-          <p className="text-xl md:text-2xl font-medium font-numbers">{formatCurrency(incomeCents)}</p>
-        </div>
+        <Link
+          href="/dashboard/transactions"
+          className="min-w-[90px] group cursor-pointer p-2 -m-2 rounded-xl hover:bg-accent/40 transition-all block"
+          title="View income transactions in detail"
+        >
+          <div className="flex items-center gap-1 mb-1">
+            <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-widest group-hover:text-primary transition-colors">
+              Income
+            </p>
+            <ArrowUpRight size={11} className="text-muted-foreground/30 group-hover:text-primary transition-colors" />
+          </div>
+          <p className="text-xl md:text-2xl font-medium font-numbers group-hover:text-primary transition-colors">
+            {formatCurrency(incomeCents)}
+          </p>
+        </Link>
         <div className="w-px bg-border shrink-0"></div>
-        <div className="min-w-[90px]">
-          <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-widest mb-1">Expenses</p>
-          <p className="text-xl md:text-2xl font-medium font-numbers">{formatCurrency(expenseCents)}</p>
-        </div>
+        <Link
+          href="/dashboard/transactions"
+          className="min-w-[90px] group cursor-pointer p-2 -m-2 rounded-xl hover:bg-accent/40 transition-all block"
+          title="View expense transactions in detail"
+        >
+          <div className="flex items-center gap-1 mb-1">
+            <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-widest group-hover:text-primary transition-colors">
+              Expenses
+            </p>
+            <ArrowUpRight size={11} className="text-muted-foreground/30 group-hover:text-primary transition-colors" />
+          </div>
+          <p className="text-xl md:text-2xl font-medium font-numbers group-hover:text-primary transition-colors">
+            {formatCurrency(expenseCents)}
+          </p>
+        </Link>
         <div className="w-px bg-border shrink-0"></div>
-        <div className="min-w-[90px]">
-          <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-widest mb-1">Savings Rate</p>
-          <p className="text-xl md:text-2xl font-medium font-numbers text-primary">{savingsRate.toFixed(1)}%</p>
-        </div>
+        <Link
+          href="/dashboard/reports"
+          className="min-w-[90px] group cursor-pointer p-2 -m-2 rounded-xl hover:bg-accent/40 transition-all block"
+          title="View savings rate in Financial Reports"
+        >
+          <div className="flex items-center gap-1 mb-1">
+            <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-widest group-hover:text-primary transition-colors">
+              Savings Rate
+            </p>
+            <ArrowUpRight size={11} className="text-muted-foreground/30 group-hover:text-primary transition-colors" />
+          </div>
+          <p className="text-xl md:text-2xl font-medium font-numbers text-primary group-hover:underline">
+            {savingsRate.toFixed(1)}%
+          </p>
+        </Link>
       </div>
     </div>
   );

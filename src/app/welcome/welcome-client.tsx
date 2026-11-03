@@ -233,7 +233,7 @@ export default function WelcomeClient({ initialState }: WelcomeClientProps) {
             <Link href="/help" className="hover:text-foreground transition-colors">
               Help Concierge
             </Link>
-            <Link href="/profile/categories" className="hover:text-foreground transition-colors">
+            <Link href="/settings/categories" className="hover:text-foreground transition-colors">
               Category Settings
             </Link>
           </div>

@@ -87,8 +87,8 @@ export function PreferencesProvider({
 
     // Accent Color
     if (preferences.accentColor) {
-      root.style.setProperty('--primary', preferences.accentColor);
-      root.style.setProperty('--ring', preferences.accentColor);
+      root.style.setProperty('--primary', preferences.accentColor, 'important');
+      root.style.setProperty('--ring', preferences.accentColor, 'important');
     }
 
     // Compact Density

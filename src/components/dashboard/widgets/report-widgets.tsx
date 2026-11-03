@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { 
   AreaChart, Area, LineChart, Line, BarChart, Bar,
   XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip, CartesianGrid 
 } from "recharts";
-import { Zap, TrendingDown, TrendingUp, Layers } from "lucide-react";
+import { Zap, TrendingDown, TrendingUp, Layers, ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
@@ -71,12 +72,15 @@ export function NetWorthWidget({
   return (
     <div className="w-full h-full flex flex-col justify-between">
       <div className="pb-2">
-        <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground">
-          {formatCurrency(currentNetWorthCents)}
-        </p>
-        <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium">
-          Current Net Worth
-        </p>
+        <Link href="/dashboard/reports" className="group inline-block cursor-pointer" title="View Net Worth Report">
+          <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground group-hover:text-primary transition-colors flex items-center gap-1.5">
+            {formatCurrency(currentNetWorthCents)}
+            <ArrowUpRight size={16} className="opacity-0 group-hover:opacity-100 transition-opacity text-primary" />
+          </p>
+          <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium group-hover:text-foreground transition-colors">
+            Current Net Worth
+          </p>
+        </Link>
       </div>
 
       <div className="w-full flex-1 min-h-[180px]">
@@ -168,12 +172,15 @@ export function SavingsRateWidget({
   return (
     <div className="w-full h-full flex flex-col justify-between">
       <div className="pb-2">
-        <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground">
-          {currentRate.toFixed(1)}%
-        </p>
-        <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium">
-          Current Rate
-        </p>
+        <Link href="/dashboard/reports" className="group inline-block cursor-pointer" title="View Savings Rate Report">
+          <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground group-hover:text-primary transition-colors flex items-center gap-1.5">
+            {currentRate.toFixed(1)}%
+            <ArrowUpRight size={16} className="opacity-0 group-hover:opacity-100 transition-opacity text-primary" />
+          </p>
+          <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium group-hover:text-foreground transition-colors">
+            Current Rate
+          </p>
+        </Link>
       </div>
 
       <div className="w-full flex-1 min-h-[180px]">
@@ -255,11 +262,19 @@ export function CategoryBreakdownBarsWidget({
 
   return (
     <div className="w-full h-full flex flex-col justify-between overflow-y-auto hide-scrollbar space-y-4">
-      <div className="space-y-4 flex-1">
+      <div className="space-y-2.5 flex-1">
         {breakdown.map((item, i) => (
-          <div key={i} className="space-y-1.5">
+          <Link
+            key={i}
+            href="/dashboard/budgets"
+            className="block space-y-1.5 p-1.5 -mx-1.5 rounded-lg hover:bg-accent/40 transition-colors group cursor-pointer"
+            title="View in Budgets"
+          >
             <div className="flex justify-between items-baseline text-sm">
-              <span className="font-medium text-foreground">{item.name}</span>
+              <span className="font-medium text-foreground group-hover:text-primary transition-colors flex items-center gap-1">
+                {item.name}
+                <ArrowUpRight size={11} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+              </span>
               <div className="flex items-center gap-2 font-numbers">
                 <span className="font-semibold text-foreground">
                   {formatCurrency(item.amountCents)}
@@ -275,8 +290,14 @@ export function CategoryBreakdownBarsWidget({
                 style={{ width: `${Math.min(item.percentage, 100)}%` }} 
               />
             </div>
-          </div>
+          </Link>
         ))}
+      </div>
+
+      <div className="pt-2 border-t border-border/40 text-center">
+        <Link href="/dashboard/budgets" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Manage Budgets & Targets <ArrowUpRight size={12} />
+        </Link>
       </div>
     </div>
   );
@@ -356,6 +377,12 @@ export function IncomeVsExpenseWidget({
           </BarChart>
         </ResponsiveContainer>
       </div>
+
+      <div className="pt-2 border-t border-border/40 text-center">
+        <Link href="/dashboard/reports" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Detailed Income & Spending Trends <ArrowUpRight size={12} />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -400,22 +427,37 @@ export function InsightsWidget({
 
   return (
     <div className="w-full h-full flex flex-col justify-between space-y-3">
-      <div className="flex items-center gap-2 pb-1 border-b border-border/50">
-        <Zap className="w-4 h-4 text-primary" />
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Financial Intelligence</h4>
-      </div>
+      <Link href="/dashboard/reports" className="flex items-center justify-between pb-1 border-b border-border/50 group/fi cursor-pointer" title="View in Financial Reports">
+        <div className="flex items-center gap-2">
+          <Zap className="w-4 h-4 text-primary" />
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-primary group-hover/fi:underline">Financial Intelligence</h4>
+        </div>
+        <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover/fi:text-primary transition-colors" />
+      </Link>
 
       <div className="space-y-3 flex-1 overflow-y-auto hide-scrollbar">
         {insights.map((insight, i) => (
-          <div key={i} className="flex gap-3 p-3 rounded-xl bg-accent/30 border border-border/50">
+          <Link 
+            key={i} 
+            href="/dashboard/reports"
+            className="flex gap-3 p-3 rounded-xl bg-accent/30 border border-border/50 hover:border-primary/50 hover:bg-accent/50 transition-all group cursor-pointer"
+            title="Explore full analytics in Reports"
+          >
             <div className={`mt-0.5 shrink-0 ${insight.positive ? "text-emerald-500" : "text-amber-500"}`}>
               {insight.positive ? <TrendingDown size={16} /> : <TrendingUp size={16} />}
             </div>
-            <p className="text-xs text-foreground leading-relaxed font-medium">
+            <p className="text-xs text-foreground leading-relaxed font-medium flex-1">
               {insight.text}
             </p>
-          </div>
+            <ArrowUpRight size={13} className="text-muted-foreground/30 group-hover:text-primary shrink-0 transition-colors" />
+          </Link>
         ))}
+      </div>
+
+      <div className="pt-2 border-t border-border/40 text-center">
+        <Link href="/dashboard/reports" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Explore Full Analytics <ArrowUpRight size={12} />
+        </Link>
       </div>
     </div>
   );

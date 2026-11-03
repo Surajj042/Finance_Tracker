@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { Plus, Tag, Calendar as CalendarIcon, Target } from "lucide-react";
+import { Plus, Tag, Calendar as CalendarIcon, Target, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
 import { useQuickActions } from "@/components/layout/nav-shell";
@@ -66,9 +66,12 @@ export function GoalCardWidget({
   return (
     <div className="w-full h-full flex flex-col justify-between">
       {/* Header Info */}
-      <div className="pb-2">
+      <Link href="/dashboard/goals" className="pb-2 block group/g cursor-pointer" title="View in Goals Suite">
         {widget.title !== goal.name && (
-          <h4 className="text-sm font-semibold text-foreground truncate mb-0.5">{goal.name}</h4>
+          <h4 className="text-sm font-semibold text-foreground group-hover/g:text-primary transition-colors truncate mb-0.5 flex items-center gap-1">
+            {goal.name}
+            <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover/g:text-primary transition-colors" />
+          </h4>
         )}
         <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
@@ -80,7 +83,7 @@ export function GoalCardWidget({
             </span>
           )}
         </div>
-      </div>
+      </Link>
 
       {/* Donut Progress Chart */}
       <div className="h-28 sm:h-32 w-full relative flex items-center justify-center my-auto">
@@ -143,27 +146,54 @@ export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: an
   }, [goals, widget.settings?.maxItems]);
 
   if (activeGoals.length === 0) {
-    return <div className="flex items-center justify-center h-full text-muted-foreground">No active goals</div>;
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-center p-4">
+        <Target className="w-8 h-8 text-muted-foreground/40 mb-2" />
+        <p className="text-sm font-medium text-foreground">No active goals</p>
+        <p className="text-xs text-muted-foreground mb-3">Track progress toward financial targets</p>
+        <Link href="/dashboard/goals">
+          <Button size="sm" variant="outline" className="text-xs cursor-pointer">
+            Open Goals Suite <ArrowUpRight size={13} className="ml-1" />
+          </Button>
+        </Link>
+      </div>
+    );
   }
 
   return (
-    <div className="w-full h-full overflow-y-auto hide-scrollbar space-y-4">
-      {activeGoals.map((goal, i) => {
-        const percent = goal.targetAmount > 0 ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100) : 0;
-        return (
-          <div key={i}>
-            <div className="flex justify-between items-center mb-1.5">
-              <span className="text-sm font-medium">{goal.name}</span>
-              <span className="text-xs font-numbers text-muted-foreground">
-                ${(goal.currentAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})} / ${(goal.targetAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})}
-              </span>
-            </div>
-            <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden">
-              <div className="h-full bg-primary rounded-full transition-all duration-1000" style={{ width: `${percent}%` }} />
-            </div>
-          </div>
-        );
-      })}
+    <div className="w-full h-full flex flex-col justify-between">
+      <div className="w-full space-y-3.5 flex-1 overflow-y-auto hide-scrollbar">
+        {activeGoals.map((goal, i) => {
+          const percent = goal.targetAmount > 0 ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100) : 0;
+          return (
+            <Link 
+              key={goal.id || i}
+              href="/dashboard/goals"
+              className="block p-2 -mx-2 rounded-xl hover:bg-accent/40 transition-colors group cursor-pointer"
+              title="Open in Goals Suite"
+            >
+              <div className="flex justify-between items-center mb-1.5">
+                <span className="text-sm font-medium group-hover:text-primary transition-colors flex items-center gap-1">
+                  {goal.name}
+                  <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                </span>
+                <span className="text-xs font-numbers text-muted-foreground">
+                  ${(goal.currentAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})} / ${(goal.targetAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})}
+                </span>
+              </div>
+              <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden">
+                <div className="h-full bg-primary rounded-full transition-all duration-1000" style={{ width: `${percent}%` }} />
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className="pt-2 border-t border-border/40 mt-3 text-center">
+        <Link href="/dashboard/goals" className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1">
+          Open Goals Suite <ArrowUpRight size={12} />
+        </Link>
+      </div>
     </div>
   );
 }

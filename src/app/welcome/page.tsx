@@ -5,9 +5,9 @@ export default async function WelcomePage() {
   const user = await getCurrentUser();
 
   if (!user) {
-    redirect('/login?next=%2Fdashboard%3Ftour%3Dtrue');
+    redirect('/login?next=%2Fdashboard');
   }
 
-  redirect('/dashboard?tour=true');
+  redirect('/dashboard');
 }
 

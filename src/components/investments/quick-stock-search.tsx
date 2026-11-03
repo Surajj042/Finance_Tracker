@@ -47,7 +47,7 @@ export function QuickStockSearch({ stocks, trigger }: QuickStockSearchProps) {
         )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl p-0 overflow-hidden border-border bg-card/95 backdrop-blur-xl">
-        <DialogHeader className="p-4 pb-2 border-b border-border/60">
+        <DialogHeader className="p-4 pb-2 border-b border-border/60 pr-10">
           <div className="flex items-center gap-3">
             <Search className="h-4 w-4 text-muted-foreground shrink-0" />
             <Input

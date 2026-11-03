@@ -24,8 +24,7 @@ import {
   Link as LinkIcon,
   HelpCircle,
   LogOut,
-  Tag,
-  Sparkles
+  Tag
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -79,38 +78,37 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
         <DropdownMenuGroup>
           <DropdownMenuItem render={<Link href="/profile" />}>
             <User className="mr-2 h-4 w-4" />
-            <span>Profile Overview</span>
+            <span>Profile</span>
           </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/profile/personal-information" />}>
+          <DropdownMenuItem render={<Link href="/settings" />}>
             <Settings className="mr-2 h-4 w-4" />
-            <span>Edit Profile</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/profile/appearance" />}>
-            <Palette className="mr-2 h-4 w-4" />
-            <span>Personalization</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/profile/financial-preferences" />}>
-            <CreditCard className="mr-2 h-4 w-4" />
-            <span>Financial Preferences</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/profile/categories" />}>
-            <Tag className="mr-2 h-4 w-4" />
-            <span>Categories</span>
+            <span>Settings</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
-        
         <DropdownMenuSeparator />
         
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href="/profile/privacy-security" />}>
+          <DropdownMenuItem render={<Link href="/settings/appearance" />}>
+            <Palette className="mr-2 h-4 w-4" />
+            <span>Appearance & Theme</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/settings/financial-preferences" />}>
+            <CreditCard className="mr-2 h-4 w-4" />
+            <span>Financial Preferences</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/settings/categories" />}>
+            <Tag className="mr-2 h-4 w-4" />
+            <span>Categories</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/settings/privacy-security" />}>
             <Shield className="mr-2 h-4 w-4" />
             <span>Privacy & Security</span>
           </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/profile/notifications" />}>
+          <DropdownMenuItem render={<Link href="/settings/notifications" />}>
             <Bell className="mr-2 h-4 w-4" />
             <span>Notifications</span>
           </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/profile/connected-accounts" />}>
+          <DropdownMenuItem render={<Link href="/settings/connected-accounts" />}>
             <LinkIcon className="mr-2 h-4 w-4" />
             <span>Connected Accounts</span>
           </DropdownMenuItem>
@@ -118,23 +116,6 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
         
         <DropdownMenuSeparator />
         
-        <DropdownMenuItem 
-          render={
-            <Link 
-              href="/dashboard?tour=true" 
-              onClick={(e) => {
-                if (pathname === "/dashboard") {
-                  e.preventDefault();
-                  window.dispatchEvent(new CustomEvent("finspace_open_tour"));
-                }
-              }}
-            />
-          }
-        >
-          <Sparkles className="mr-2 h-4 w-4 text-primary" />
-          <span>App Tour & Tutorial</span>
-        </DropdownMenuItem>
-
         <DropdownMenuItem render={<Link href="/help" />}>
           <HelpCircle className="mr-2 h-4 w-4" />
           <span>Help & Support</span>

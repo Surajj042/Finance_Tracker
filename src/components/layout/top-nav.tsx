@@ -262,8 +262,8 @@ export function TopNav({ user }: TopNavProps) {
                     </button>
                   </div>
 
-                  {/* Profile Summary in Drawer */}
-                  <div className="mt-auto pt-4 border-t border-border/70">
+                  {/* Profile & Settings Summary in Drawer */}
+                  <div className="mt-auto pt-4 border-t border-border/70 space-y-1">
                     <Link 
                       href="/profile" 
                       onClick={() => setMobileOpen(false)}
@@ -279,7 +279,14 @@ export function TopNav({ user }: TopNavProps) {
                         <p className="text-xs font-semibold truncate text-foreground">{displayName}</p>
                         <p className="text-[11px] text-muted-foreground truncate">{email}</p>
                       </div>
-                      <Settings size={16} className="text-muted-foreground" />
+                    </Link>
+                    <Link
+                      href="/settings"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 p-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
+                    >
+                      <Settings size={16} />
+                      <span>Workspace Settings</span>
                     </Link>
                   </div>
                 </div>

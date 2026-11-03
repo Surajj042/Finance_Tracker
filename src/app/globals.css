@@ -246,7 +246,13 @@ html[data-reduced-motion="true"] *::after {
 
 html[data-density="compact"] {
   --table-padding-y: 0.35rem;
-  --card-padding: 1rem;
+  --card-padding: 0.85rem;
+}
+
+html[data-density="compact"] table th,
+html[data-density="compact"] table td {
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
 }
 
 html[data-density="compact"] .p-6 {
@@ -258,10 +264,15 @@ html[data-density="compact"] .p-5 {
 }
 
 html[data-density="compact"] .py-4 {
-  padding-top: 0.5rem !important;
-  padding-bottom: 0.5rem !important;
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
 }
 
 html[data-density="compact"] .gap-4 {
   gap: 0.65rem !important;
+}
+
+html[data-density="compact"] [data-slot="card-content"] {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
 }

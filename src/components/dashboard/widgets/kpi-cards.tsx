@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import Link from "next/link";
+import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight, ChevronRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
 interface KpiCardsWidgetProps {
-  widget: WidgetConfig;
+  widget?: WidgetConfig;
   accounts: any[];
   transactions: any[];
   allTransactions?: any[];
@@ -52,6 +53,34 @@ export function useKpiCalculations(
       .reduce((acc, a) => acc + (a.balance || 0), 0);
     return totalCents / 100;
   }, [accounts]);
+
+  // Target month boundary for baseline check (start of current target month in UTC)
+  const startOfTargetMonth = useMemo(() => {
+    return new Date(Date.UTC(currentYear, currentMonth, 1, 0, 0, 0, 0));
+  }, [currentYear, currentMonth]);
+
+  // Check if any non-archived account existed before the target month
+  const hasPriorAccount = useMemo(() => {
+    return (accounts || []).some((a) => {
+      if (a.isArchived) return false;
+      if (!a.createdAt) return false;
+      const created = new Date(a.createdAt);
+      return !isNaN(created.getTime()) && created < startOfTargetMonth;
+    });
+  }, [accounts, startOfTargetMonth]);
+
+  // Check if any transaction exists prior to the target month
+  const hasPriorTx = useMemo(() => {
+    return (fullTxList || []).some((t) => {
+      if (!t.date) return false;
+      const d = new Date(t.date);
+      return !isNaN(d.getTime()) && d < startOfTargetMonth;
+    });
+  }, [fullTxList, startOfTargetMonth]);
+
+  // If all accounts were created this month and there are no prior transactions,
+  // there is no true historical baseline for "vs last month".
+  const hasPriorData = hasPriorAccount || hasPriorTx;
 
   // 2. Aggregate Income & Expense for Target Month and Previous Month
   const {
@@ -107,7 +136,11 @@ export function useKpiCalculations(
   }, [fullTxList, transactions, currentMonth, currentYear, prevMonth, prevYear]);
 
   // 3. Balance Trend (vs start of month / end of last month)
-  const { balanceTrend, isBalanceUp } = useMemo(() => {
+  const { balanceTrend, isBalanceUp, hasPriorBalanceData } = useMemo(() => {
+    if (!hasPriorData) {
+      return { balanceTrend: "—", isBalanceUp: true, hasPriorBalanceData: false };
+    }
+
     // Net cash flow this month = income - expenses
     const netCurrentMonth = currInc - currExp;
     const prevMonthEndBalance = totalBalance - netCurrentMonth;
@@ -125,11 +158,15 @@ export function useKpiCalculations(
 
     const isUp = pct >= 0;
     const formatted = `${isUp ? "+" : "-"}${Math.abs(pct).toFixed(1)}%`;
-    return { balanceTrend: formatted, isBalanceUp: isUp };
-  }, [totalBalance, currInc, currExp]);
+    return { balanceTrend: formatted, isBalanceUp: isUp, hasPriorBalanceData: true };
+  }, [hasPriorData, totalBalance, currInc, currExp]);
 
   // 4. Monthly Spending Trend
-  const { currentExpense, expenseTrend, isExpenseDown } = useMemo(() => {
+  const { currentExpense, expenseTrend, isExpenseDown, hasPriorExpenseData } = useMemo(() => {
+    if (!hasPriorData) {
+      return { currentExpense: currExp, expenseTrend: "—", isExpenseDown: true, hasPriorExpenseData: false };
+    }
+
     let pct = 0;
     if (prevExp > 0) {
       pct = ((currExp - prevExp) / prevExp) * 100;
@@ -142,17 +179,28 @@ export function useKpiCalculations(
     // Lower expense than last month is a positive (down) trend
     const isDown = pct <= 0;
     const formatted = `${pct <= 0 ? "-" : "+"}${Math.abs(pct).toFixed(1)}%`;
-    return { currentExpense: currExp, expenseTrend: formatted, isExpenseDown: isDown };
-  }, [currExp, prevExp]);
+    return { currentExpense: currExp, expenseTrend: formatted, isExpenseDown: isDown, hasPriorExpenseData: true };
+  }, [hasPriorData, currExp, prevExp]);
 
   // 5. Monthly Income & Investments Trend
-  const { investmentValue, investmentLabel, investmentTrend, isInvestmentUp } = useMemo(() => {
+  const { investmentValue, investmentLabel, investmentTrend, isInvestmentUp, hasPriorInvestmentData } = useMemo(() => {
     const investmentAccounts = accounts.filter(
       (a) => !a.isArchived && (a.type === "investment" || a.type === "savings")
     );
 
     if (investmentAccounts.length > 0) {
       const totalInvCents = investmentAccounts.reduce((acc, a) => acc + (a.balance || 0), 0);
+
+      if (!hasPriorData) {
+        return {
+          investmentValue: totalInvCents / 100,
+          investmentLabel: "Investments",
+          investmentTrend: "—",
+          isInvestmentUp: true,
+          hasPriorInvestmentData: false,
+        };
+      }
+
       let netInvChangeCents = 0;
       if (fullTxList) {
         for (const t of fullTxList) {
@@ -182,6 +230,17 @@ export function useKpiCalculations(
         investmentLabel: "Investments",
         investmentTrend: `${isUp ? "+" : "-"}${Math.abs(pct).toFixed(1)}%`,
         isInvestmentUp: isUp,
+        hasPriorInvestmentData: true,
+      };
+    }
+
+    if (!hasPriorData) {
+      return {
+        investmentValue: currInc,
+        investmentLabel: "Monthly Income",
+        investmentTrend: "—",
+        isInvestmentUp: true,
+        hasPriorInvestmentData: false,
       };
     }
 
@@ -200,20 +259,25 @@ export function useKpiCalculations(
       investmentLabel: "Monthly Income",
       investmentTrend: `${isUp ? "+" : "-"}${Math.abs(pct).toFixed(1)}%`,
       isInvestmentUp: isUp,
+      hasPriorInvestmentData: true,
     };
-  }, [accounts, fullTxList, currentMonth, currentYear, currInc, prevInc]);
+  }, [accounts, hasPriorData, fullTxList, currentMonth, currentYear, currInc, prevInc]);
 
   return {
     totalBalance,
     balanceTrend,
     isBalanceUp,
+    hasPriorBalanceData,
     currentExpense,
     expenseTrend,
     isExpenseDown,
+    hasPriorExpenseData,
     investmentValue,
     investmentLabel,
     investmentTrend,
     isInvestmentUp,
+    hasPriorInvestmentData,
+    hasPriorData,
   };
 }
 
@@ -240,13 +304,16 @@ export function SingleKpiWidget({
     totalBalance,
     balanceTrend,
     isBalanceUp,
+    hasPriorBalanceData,
     currentExpense,
     expenseTrend,
     isExpenseDown,
+    hasPriorExpenseData,
     investmentValue,
     investmentLabel,
     investmentTrend,
     isInvestmentUp,
+    hasPriorInvestmentData,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod);
 
   const { formatCurrency } = usePreferences();
@@ -255,61 +322,100 @@ export function SingleKpiWidget({
   let formattedValue = "$0.00";
   let trend = "+0.0%";
   let isUp = true;
+  let hasPrior = true;
   let trendColor = "text-emerald-500";
   let Icon = Wallet;
+  let targetHref = "/dashboard/accounts";
+  let targetLabel = "Accounts";
 
   if (type === "balance") {
     label = widget.title || "Total Balance";
     formattedValue = formatCurrency(Math.round(totalBalance * 100));
     trend = balanceTrend;
     isUp = isBalanceUp;
+    hasPrior = hasPriorBalanceData;
     trendColor = isBalanceUp ? "text-emerald-500" : "text-rose-500";
     Icon = Wallet;
+    targetHref = "/dashboard/accounts";
+    targetLabel = "Accounts";
   } else if (type === "spending") {
     label = widget.title || "Monthly Spending";
     formattedValue = formatCurrency(Math.round(currentExpense * 100));
     trend = expenseTrend;
     isUp = !isExpenseDown;
+    hasPrior = hasPriorExpenseData;
     trendColor = isExpenseDown ? "text-emerald-500" : "text-rose-500";
     Icon = CreditCard;
+    targetHref = "/dashboard/transactions";
+    targetLabel = "Transactions";
   } else if (type === "income") {
     label = widget.title || investmentLabel || "Monthly Income";
     formattedValue = formatCurrency(Math.round(investmentValue * 100));
     trend = investmentTrend;
     isUp = isInvestmentUp;
+    hasPrior = hasPriorInvestmentData;
     trendColor = isInvestmentUp ? "text-emerald-500" : "text-rose-500";
     Icon = Activity;
+    targetHref = "/dashboard/reports";
+    targetLabel = "Reports";
   }
 
-  return (
+  const cardContent = (
     <div
       className={cn(
         "flex flex-col justify-between h-full w-full",
-        !isEditing && "bg-card border border-border rounded-xl p-6 shadow-sm hover:border-border/80 transition-colors group"
+        !isEditing && "bg-card border border-border rounded-xl p-6 shadow-sm hover:border-primary/50 hover:shadow-md transition-all group cursor-pointer"
       )}
     >
       <div className="flex justify-between items-start">
         <div className="space-y-2">
-          <p className="text-sm font-medium text-muted-foreground">{label}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">{label}</p>
+            {!isEditing && (
+              <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+            )}
+          </div>
           <p className="text-3xl font-medium tracking-tight font-numbers">{formattedValue}</p>
         </div>
-        <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary transition-colors">
+        <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
           <Icon className="w-5 h-5" />
         </div>
       </div>
-      <div className="mt-6 flex items-center gap-2 text-sm">
-        <span className={`flex items-center font-medium ${trendColor}`}>
-          {isUp ? (
-            <ArrowUpRight className="w-4 h-4 mr-1" />
+      <div className="mt-6 flex items-center justify-between text-sm">
+        <div className="flex items-center gap-2">
+          {hasPrior ? (
+            <>
+              <span className={`flex items-center font-medium ${trendColor}`}>
+                {isUp ? (
+                  <ArrowUpRight className="w-4 h-4 mr-1" />
+                ) : (
+                  <ArrowDownRight className="w-4 h-4 mr-1" />
+                )}
+                {trend}
+              </span>
+              <span className="text-muted-foreground text-xs">vs last month</span>
+            </>
           ) : (
-            <ArrowDownRight className="w-4 h-4 mr-1" />
+            <span className="text-muted-foreground text-xs flex items-center gap-1.5 font-medium">
+              <span className="text-muted-foreground/50">—</span> No prior data
+            </span>
           )}
-          {trend}
-        </span>
-        <span className="text-muted-foreground text-xs">vs last month</span>
+        </div>
+        {!isEditing && (
+          <span className="text-xs font-medium text-muted-foreground group-hover:text-primary flex items-center gap-0.5 transition-colors">
+            <span className="hidden sm:inline">{targetLabel}</span>
+            <ChevronRight size={13} />
+          </span>
+        )}
       </div>
     </div>
   );
+
+  if (!isEditing) {
+    return <Link href={targetHref} className="block h-full w-full">{cardContent}</Link>;
+  }
+
+  return cardContent;
 }
 
 export function KpiCardsWidget({ accounts, transactions, allTransactions, selectedPeriod }: KpiCardsWidgetProps) {
@@ -318,13 +424,16 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     totalBalance,
     balanceTrend,
     isBalanceUp,
+    hasPriorBalanceData,
     currentExpense,
     expenseTrend,
     isExpenseDown,
+    hasPriorExpenseData,
     investmentValue,
     investmentLabel,
     investmentTrend,
     isInvestmentUp,
+    hasPriorInvestmentData,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod);
 
   const cards = [
@@ -332,25 +441,34 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
       label: "Total Balance",
       value: formatCurrency(Math.round(totalBalance * 100)),
       trend: balanceTrend,
+      hasPrior: hasPriorBalanceData,
       isUp: isBalanceUp,
       icon: Wallet,
       trendColor: isBalanceUp ? "text-emerald-500" : "text-rose-500",
+      href: "/dashboard/accounts",
+      actionLabel: "Accounts",
     },
     {
       label: "Monthly Spending",
       value: formatCurrency(Math.round(currentExpense * 100)),
       trend: expenseTrend,
+      hasPrior: hasPriorExpenseData,
       isUp: !isExpenseDown,
       icon: CreditCard,
       trendColor: isExpenseDown ? "text-emerald-500" : "text-rose-500",
+      href: "/dashboard/transactions",
+      actionLabel: "Transactions",
     },
     {
       label: investmentLabel,
       value: formatCurrency(Math.round(investmentValue * 100)),
       trend: investmentTrend,
+      hasPrior: hasPriorInvestmentData,
       isUp: isInvestmentUp,
       icon: Activity,
       trendColor: isInvestmentUp ? "text-emerald-500" : "text-rose-500",
+      href: investmentLabel.toLowerCase().includes("invest") ? "/dashboard/investments" : "/dashboard/reports",
+      actionLabel: investmentLabel.toLowerCase().includes("invest") ? "Investments" : "Reports",
     },
   ];
 
@@ -360,31 +478,49 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
         {cards.map((card, i) => {
           const Icon = card.icon;
           return (
-            <div
+            <Link
               key={i}
-              className="bg-card border border-border rounded-xl p-6 shadow-sm hover:border-border/80 transition-colors group flex flex-col justify-between"
+              href={card.href}
+              className="bg-card border border-border rounded-xl p-6 shadow-sm hover:border-primary/50 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer"
             >
               <div className="flex justify-between items-start">
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-muted-foreground">{card.label}</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">{card.label}</p>
+                    <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                  </div>
                   <p className="text-3xl font-medium tracking-tight font-numbers">{card.value}</p>
                 </div>
-                <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary transition-colors">
+                <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
                   <Icon className="w-5 h-5" />
                 </div>
               </div>
-              <div className="mt-6 flex items-center gap-2 text-sm">
-                <span className={`flex items-center font-medium ${card.trendColor}`}>
-                  {card.isUp ? (
-                    <ArrowUpRight className="w-4 h-4 mr-1" />
+              <div className="mt-6 flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2">
+                  {card.hasPrior ? (
+                    <>
+                      <span className={`flex items-center font-medium ${card.trendColor}`}>
+                        {card.isUp ? (
+                          <ArrowUpRight className="w-4 h-4 mr-1" />
+                        ) : (
+                          <ArrowDownRight className="w-4 h-4 mr-1" />
+                        )}
+                        {card.trend}
+                      </span>
+                      <span className="text-muted-foreground text-xs">vs last month</span>
+                    </>
                   ) : (
-                    <ArrowDownRight className="w-4 h-4 mr-1" />
+                    <span className="text-muted-foreground text-xs flex items-center gap-1.5 font-medium">
+                      <span className="text-muted-foreground/50">—</span> No prior data
+                    </span>
                   )}
-                  {card.trend}
+                </div>
+                <span className="text-xs font-medium text-muted-foreground group-hover:text-primary flex items-center gap-0.5 transition-colors">
+                  <span className="hidden sm:inline">{card.actionLabel}</span>
+                  <ChevronRight size={13} />
                 </span>
-                <span className="text-muted-foreground text-xs">vs last month</span>
               </div>
-            </div>
+            </Link>
           );
         })}
       </div>

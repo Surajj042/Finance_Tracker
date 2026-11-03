@@ -34,10 +34,10 @@ export default async function HelpPage() {
           <div>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link
-                href="/dashboard?tour=true"
+                href="/dashboard"
                 className="inline-flex items-center justify-center px-5 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs font-semibold hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20 w-full sm:w-auto"
               >
-                Launch App Tour & Tutorial →
+                Back to Dashboard →
               </Link>
               <a
                 href="mailto:support@finspace.com"

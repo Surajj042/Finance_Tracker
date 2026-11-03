@@ -8,7 +8,7 @@ import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
   PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
-  TrendingUp
+  TrendingUp, Settings
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
@@ -139,6 +139,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={isItemActive("/dashboard/goals")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/reports" icon={<FileText size={18} />} label="Reports" isActive={isItemActive("/dashboard/reports")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={isItemActive("/dashboard/accounts")} isCollapsed={isCollapsed} />
+        <NavButton href="/settings" icon={<Settings size={18} />} label="Settings" isActive={isItemActive("/settings")} isCollapsed={isCollapsed} />
 
         {/* Quick Action: Add Transaction */}
         <div className="mt-auto pt-3 border-t border-border/50">
@@ -187,7 +188,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-lg hover:bg-accent/50 transition-colors">
-            <Link href="/profile" className="flex items-center gap-2.5 flex-1 min-w-0 group" title="Account settings">
+            <Link href="/profile" className="flex items-center gap-2.5 flex-1 min-w-0 group" title="View Profile">
               <Avatar className="h-8 w-8 border border-border group-hover:border-primary/50 transition-colors shrink-0">
                 <AvatarImage src={user?.user_metadata?.avatar_url} />
                 <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">

@@ -2,7 +2,7 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import PlanningClient from './planning-client'
 import { db } from '@/db'
-import { budgets, savingsGoals, categories, transactions } from '@/db/schema'
+import { budgets, categories, transactions } from '@/db/schema'
 import { eq, and, gte, lte } from 'drizzle-orm'
 import { getUTCMonthRange } from '@/lib/financial'
 
@@ -15,11 +15,10 @@ export default async function PlanningPage() {
   const now = new Date()
   const { start: startOfMonth, end: endOfMonth } = getUTCMonthRange(now.getUTCFullYear(), now.getUTCMonth())
 
-  // Fetch all planning data concurrently in a single round-trip
-  const [userBudgets, userGoals, userCategories, currentMonthTransactions] =
+  // Fetch all budget data concurrently in a single round-trip
+  const [userBudgets, userCategories, currentMonthTransactions] =
     await Promise.all([
       db.select().from(budgets).where(eq(budgets.userId, user.id)),
-      db.select().from(savingsGoals).where(eq(savingsGoals.userId, user.id)),
       db.select().from(categories).where(eq(categories.userId, user.id)),
       db
         .select()
@@ -49,7 +48,6 @@ export default async function PlanningPage() {
   return (
     <PlanningClient
       budgets={budgetsWithSpent}
-      goals={userGoals}
       categories={userCategories}
       user={user}
     />
