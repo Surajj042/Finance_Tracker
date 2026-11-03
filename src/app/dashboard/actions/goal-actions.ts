@@ -6,7 +6,7 @@ import { savingsGoals, categories } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
 import { GoalSchema } from '@/lib/schemas'
-import { toMinorUnits } from '@/lib/financial'
+import { toMinorUnits, parseUserAmount } from '@/lib/financial'
 
 export async function saveGoal(formData: FormData) {
   const supabase = await createClient()
@@ -24,8 +24,8 @@ export async function saveGoal(formData: FormData) {
   const validatedFields = GoalSchema.parse({
     id: id || undefined,
     name,
-    targetAmount: parseFloat(targetAmountStr || '0'),
-    currentAmount: currentAmountStr ? parseFloat(currentAmountStr) : 0,
+    targetAmount: parseUserAmount(targetAmountStr),
+    currentAmount: currentAmountStr ? parseUserAmount(currentAmountStr) : 0,
     deadline: deadlineStr || undefined,
     description: description || undefined,
     categoryId: categoryId || undefined,
@@ -89,7 +89,7 @@ export async function updateGoalProgress(formData: FormData) {
 
   if (!existing) throw new Error("Goal not found")
 
-  const addAmount = parseFloat(addAmountStr)
+  const addAmount = parseUserAmount(addAmountStr)
   if (!Number.isFinite(addAmount) || addAmount <= 0) {
     throw new Error("Contribution must be a positive number")
   }

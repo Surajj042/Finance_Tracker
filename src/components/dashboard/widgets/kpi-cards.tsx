@@ -47,9 +47,10 @@ export function useKpiCalculations(
   // 1. Total Balance Calculation
   const totalBalance = useMemo(() => {
     if (!accounts || accounts.length === 0) return 0;
-    return accounts
+    const totalCents = accounts
       .filter((a) => !a.isArchived)
-      .reduce((acc, a) => acc + a.balance / 100, 0);
+      .reduce((acc, a) => acc + (a.balance || 0), 0);
+    return totalCents / 100;
   }, [accounts]);
 
   // 2. Aggregate Income & Expense for Target Month and Previous Month
@@ -59,45 +60,50 @@ export function useKpiCalculations(
     currInc,
     prevInc,
   } = useMemo(() => {
-    let ce = 0;
-    let pe = 0;
-    let ci = 0;
-    let pi = 0;
+    let ceCents = 0;
+    let peCents = 0;
+    let ciCents = 0;
+    let piCents = 0;
 
     if (fullTxList && fullTxList.length > 0) {
       for (const t of fullTxList) {
-        if (!t.date || t.type === "transfer") continue;
+        if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId)) continue;
         const d = new Date(t.date);
-        const m = d.getMonth();
-        const y = d.getFullYear();
-        const amt = Math.abs(t.amount) / 100;
+        const m = d.getUTCMonth();
+        const y = d.getUTCFullYear();
+        const amtCents = Math.abs(t.amount);
 
         if (m === currentMonth && y === currentYear) {
-          if (t.type === "expense") ce += amt;
-          if (t.type === "income") ci += amt;
+          if (t.type === "expense") ceCents += amtCents;
+          if (t.type === "income") ciCents += amtCents;
         } else if (m === prevMonth && y === prevYear) {
-          if (t.type === "expense") pe += amt;
-          if (t.type === "income") pi += amt;
+          if (t.type === "expense") peCents += amtCents;
+          if (t.type === "income") piCents += amtCents;
         }
       }
     }
 
     // Ensure current month values capture filtered transactions if passed
-    if (ce === 0 && transactions && transactions.length > 0) {
-      const expInFiltered = transactions
-        .filter((t: any) => t.type === "expense")
-        .reduce((sum: number, t: any) => sum + Math.abs(t.amount) / 100, 0);
-      if (expInFiltered > 0) ce = expInFiltered;
+    if (ceCents === 0 && transactions && transactions.length > 0) {
+      const expInFilteredCents = transactions
+        .filter((t: any) => t.type === "expense" && !t.transferGroupId)
+        .reduce((sum: number, t: any) => sum + Math.abs(t.amount), 0);
+      if (expInFilteredCents > 0) ceCents = expInFilteredCents;
     }
 
-    if (ci === 0 && transactions && transactions.length > 0) {
-      const incInFiltered = transactions
-        .filter((t: any) => t.type === "income")
-        .reduce((sum: number, t: any) => sum + Math.abs(t.amount) / 100, 0);
-      if (incInFiltered > 0) ci = incInFiltered;
+    if (ciCents === 0 && transactions && transactions.length > 0) {
+      const incInFilteredCents = transactions
+        .filter((t: any) => t.type === "income" && !t.transferGroupId)
+        .reduce((sum: number, t: any) => sum + Math.abs(t.amount), 0);
+      if (incInFilteredCents > 0) ciCents = incInFilteredCents;
     }
 
-    return { currExp: ce, prevExp: pe, currInc: ci, prevInc: pi };
+    return { 
+      currExp: ceCents / 100, 
+      prevExp: peCents / 100, 
+      currInc: ciCents / 100, 
+      prevInc: piCents / 100 
+    };
   }, [fullTxList, transactions, currentMonth, currentYear, prevMonth, prevYear]);
 
   // 3. Balance Trend (vs start of month / end of last month)
@@ -146,32 +152,33 @@ export function useKpiCalculations(
     );
 
     if (investmentAccounts.length > 0) {
-      const totalInv = investmentAccounts.reduce((acc, a) => acc + a.balance / 100, 0);
-      let netInvChange = 0;
+      const totalInvCents = investmentAccounts.reduce((acc, a) => acc + (a.balance || 0), 0);
+      let netInvChangeCents = 0;
       if (fullTxList) {
         for (const t of fullTxList) {
+          if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId)) continue;
           const d = new Date(t.date);
-          if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+          if (d.getUTCMonth() === currentMonth && d.getUTCFullYear() === currentYear) {
             const acc = accounts.find((a) => a.id === t.accountId);
             if (acc && (acc.type === "investment" || acc.type === "savings")) {
-              const amt = Math.abs(t.amount) / 100;
-              if (t.type === "income") netInvChange += amt;
-              if (t.type === "expense") netInvChange -= amt;
+              const amtCents = Math.abs(t.amount);
+              if (t.type === "income") netInvChangeCents += amtCents;
+              if (t.type === "expense") netInvChangeCents -= amtCents;
             }
           }
         }
       }
-      const prevInv = totalInv - netInvChange;
+      const prevInvCents = totalInvCents - netInvChangeCents;
       let pct = 0;
-      if (prevInv > 0) {
-        pct = ((totalInv - prevInv) / prevInv) * 100;
-      } else if (prevInv === 0 && totalInv > 0) {
+      if (prevInvCents > 0) {
+        pct = ((totalInvCents - prevInvCents) / prevInvCents) * 100;
+      } else if (prevInvCents === 0 && totalInvCents > 0) {
         pct = 100;
       }
 
       const isUp = pct >= 0;
       return {
-        investmentValue: totalInv,
+        investmentValue: totalInvCents / 100,
         investmentLabel: "Investments",
         investmentTrend: `${isUp ? "+" : "-"}${Math.abs(pct).toFixed(1)}%`,
         isInvestmentUp: isUp,

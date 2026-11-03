@@ -73,14 +73,14 @@ export function GoalCardItem({
             <RechartsPie>
               <Pie
                 data={[
-                  { value: goal.saved, color: goal.computedStatus === 'Completed' ? "#10b981" : "#2563FF" },
-                  { value: goal.remaining, color: "rgba(255,255,255,0.05)" }
+                  { value: goal.saved, color: goal.computedStatus === 'Completed' ? "#10B981" : "var(--primary, #5B8CFF)" },
+                  { value: goal.remaining, color: "var(--border)" }
                 ]}
                 cx="50%" cy="50%" innerRadius={45} outerRadius={55}
                 startAngle={90} endAngle={-270} dataKey="value" stroke="none"
               >
                 {([0, 1]).map((_, idx) => (
-                  <Cell key={`cell-${idx}`} fill={idx === 0 ? (goal.computedStatus === 'Completed' ? "#10b981" : "#2563FF") : "rgba(255,255,255,0.05)"} />
+                  <Cell key={`cell-${idx}`} fill={idx === 0 ? (goal.computedStatus === 'Completed' ? "#10B981" : "var(--primary, #5B8CFF)") : "var(--border)"} />
                 ))}
               </Pie>
             </RechartsPie>

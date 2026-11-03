@@ -5,7 +5,7 @@ import { accounts, categories, transactions, recurringTransactions } from "@/db/
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 import { eq, and } from "drizzle-orm";
-import { calculateTransactionAmount } from "@/lib/financial";
+import { calculateTransactionAmount, parseUserAmount } from "@/lib/financial";
 
 export async function importTransactions(records: Array<{ accountId: string; categoryId?: string; amount: string; type: string; merchant?: string; date: string; notes?: string }>) {
   const supabase = await createClient();
@@ -49,7 +49,7 @@ export async function importTransactions(records: Array<{ accountId: string; cat
         continue; // Skip invalid or unauthorized account
       }
 
-      const parsedAmount = parseFloat(r.amount);
+      const parsedAmount = parseUserAmount(r.amount);
       if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
         continue; // Skip non-positive or invalid amounts
       }
@@ -139,7 +139,7 @@ export async function saveRecurringTransaction(data: any) {
       }
     }
 
-    const rawAmount = parseFloat(data.amount);
+    const rawAmount = parseUserAmount(data.amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
       return { success: false, error: "Amount must be a positive number" };
     }

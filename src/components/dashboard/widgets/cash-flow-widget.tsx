@@ -45,19 +45,19 @@ export function CashFlowWidget({
     const cutoffDate = new Date();
     cutoffDate.setMonth(cutoffDate.getMonth() - monthsToShow);
 
-    const relevant = [...transactions].filter(t => new Date(t.date) >= cutoffDate && t.type !== 'transfer');
+    const relevant = [...transactions].filter(t => new Date(t.date) >= cutoffDate && t.type !== 'transfer' && !t.transferGroupId);
 
     for (const t of relevant) {
       const d = new Date(t.date);
       const key = monthsToShow === 1 
-        ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-        : `${d.getFullYear()}-${d.getMonth()}`;
+        ? `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`
+        : `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
 
       let entry = entries.find(e => e.key === key);
       if (!entry) {
         const name = monthsToShow === 1 
-          ? `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`
-          : d.toLocaleString('default', { month: 'short' });
+          ? `${d.toLocaleString('default', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}`
+          : d.toLocaleString('default', { month: 'short', timeZone: 'UTC' });
         entry = { key, name, incomeCents: 0, expenseCents: 0 };
         entries.push(entry);
       }
@@ -73,10 +73,10 @@ export function CashFlowWidget({
     const result = entries.map(val => {
       const income = val.incomeCents / 100;
       const expense = val.expenseCents / 100;
-      const net = income - expense;
+      const net = (val.incomeCents - val.expenseCents) / 100;
       return {
         name: val.name,
-        total: Math.max(0, net),
+        total: net,
         income,
         expense
       };

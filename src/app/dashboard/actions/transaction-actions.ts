@@ -6,7 +6,7 @@ import { accounts, categories, transactions } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
 import { eq, and, ne } from 'drizzle-orm'
 import { TransactionSchema, TransferSchema } from '@/lib/schemas'
-import { calculateTransactionAmount, toMinorUnits } from '@/lib/financial'
+import { calculateTransactionAmount, toMinorUnits, parseUserAmount } from '@/lib/financial'
 
 export async function saveTransaction(formData: FormData) {
   const supabase = await createClient()
@@ -24,7 +24,7 @@ export async function saveTransaction(formData: FormData) {
 
   const validatedFields = TransactionSchema.parse({
     id: id || undefined,
-    amount: parseFloat(amountStr),
+    amount: parseUserAmount(amountStr),
     type,
     accountId,
     categoryId: categoryId || undefined,
@@ -204,7 +204,7 @@ export async function createTransfer(formData: FormData) {
   const notes = formData.get('notes') as string | null
 
   const validatedFields = TransferSchema.parse({
-    amount: parseFloat(amountStr),
+    amount: parseUserAmount(amountStr),
     sourceAccountId,
     destinationAccountId,
     date: dateStr,

@@ -20,6 +20,9 @@ export const TransferSchema = z.object({
   destinationAccountId: z.string().uuid("Invalid destination account"),
   date: z.string().min(1, "Date is required"),
   notes: z.string().max(1000).optional().nullable()
+}).refine(data => data.sourceAccountId !== data.destinationAccountId, {
+  message: "Source and destination accounts must be different",
+  path: ["destinationAccountId"]
 })
 
 export const AccountSchema = z.object({

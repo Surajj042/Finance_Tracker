@@ -18,10 +18,13 @@ export function SummaryWidget({
   let incomeCents = 0;
   let expenseCents = 0;
   for (const t of transactions) {
+    if (t.type === 'transfer' || Boolean(t.transferGroupId)) continue;
     if (t.type === 'income') incomeCents += t.amount;
     else if (t.type === 'expense') expenseCents += Math.abs(t.amount);
   }
-  const savingsRate = incomeCents > 0 ? ((incomeCents - expenseCents) / incomeCents) * 100 : 0;
+  const savingsRate = incomeCents > 0 
+    ? Math.max(0, Math.min(100, ((incomeCents - expenseCents) / incomeCents) * 100)) 
+    : 0;
 
   return (
     <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 w-full h-full">

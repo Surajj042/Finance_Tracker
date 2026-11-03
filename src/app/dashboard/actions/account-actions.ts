@@ -6,7 +6,7 @@ import { accounts } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
 import { AccountSchema } from '@/lib/schemas'
-import { toMinorUnits } from '@/lib/financial'
+import { toMinorUnits, parseUserAmount } from '@/lib/financial'
 
 export async function saveAccount(formData: FormData) {
   const supabase = await createClient()
@@ -23,7 +23,7 @@ export async function saveAccount(formData: FormData) {
     id: id || undefined,
     name,
     type,
-    balance: parseFloat(balanceStr || "0"),
+    balance: parseUserAmount(balanceStr),
     institution: institution || undefined
   })
 

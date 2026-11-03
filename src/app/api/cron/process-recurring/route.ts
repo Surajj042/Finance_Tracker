@@ -2,25 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { accounts, transactions, recurringTransactions, recurringExecutions } from '@/db/schema';
 import { eq, lte, and } from 'drizzle-orm';
-
-function calculateNextDate(currentDate: Date, frequency: string): Date {
-  const next = new Date(currentDate);
-  if (frequency === 'daily') {
-    next.setDate(next.getDate() + 1);
-  } else if (frequency === 'weekly') {
-    next.setDate(next.getDate() + 7);
-  } else if (frequency === 'monthly') {
-    const originalDay = next.getDate();
-    next.setMonth(next.getMonth() + 1);
-    // Adjust for shorter months (e.g. Jan 31 -> Feb 28/29 instead of Mar 3)
-    if (next.getDate() !== originalDay) {
-      next.setDate(0);
-    }
-  } else if (frequency === 'yearly') {
-    next.setFullYear(next.getFullYear() + 1);
-  }
-  return next;
-}
+import { calculateNextRecurringDate } from '@/lib/financial';
 
 export async function POST(request: Request) {
   try {
@@ -84,7 +66,7 @@ export async function POST(request: Request) {
           }
 
           // 3. Calculate next date
-          const next = calculateNextDate(rt.nextDate, rt.frequency);
+          const next = calculateNextRecurringDate(rt.nextDate, rt.frequency, rt.startDate);
 
           // 4. Update recurring record
           await tx.update(recurringTransactions)

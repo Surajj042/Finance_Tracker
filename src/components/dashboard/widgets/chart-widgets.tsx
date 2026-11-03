@@ -16,19 +16,23 @@ export function BarChartWidget({
 }) {
   const { currencySymbol } = usePreferences();
   const data = React.useMemo(() => {
-    const dataMap = new Map<string, { income: number; expense: number }>();
+    const dataMap = new Map<string, { incomeCents: number; expenseCents: number }>();
     const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
     for (const t of sorted) {
-      if (t.type === 'transfer') continue;
+      if (t.type === 'transfer' || Boolean(t.transferGroupId)) continue;
       const d = new Date(t.date);
-      const key = `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`;
-      if (!dataMap.has(key)) dataMap.set(key, { income: 0, expense: 0 });
+      const key = `${d.toLocaleString('default', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}`;
+      if (!dataMap.has(key)) dataMap.set(key, { incomeCents: 0, expenseCents: 0 });
       const entry = dataMap.get(key)!;
-      if (t.type === 'income') entry.income += t.amount / 100;
-      else if (t.type === 'expense') entry.expense += Math.abs(t.amount) / 100;
+      if (t.type === 'income') entry.incomeCents += Math.abs(t.amount);
+      else if (t.type === 'expense') entry.expenseCents += Math.abs(t.amount);
     }
-    return Array.from(dataMap.entries()).map(([date, data]) => ({ date, ...data }));
+    return Array.from(dataMap.entries()).map(([date, d]) => ({ 
+      date, 
+      income: d.incomeCents / 100, 
+      expense: d.expenseCents / 100 
+    }));
   }, [transactions]);
 
   return (
@@ -44,8 +48,8 @@ export function BarChartWidget({
             cursor={{ fill: 'var(--accent)' }}
           />
           <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-          <Bar dataKey="income" name="Income" fill="#2563FF" radius={[4, 4, 0, 0]} maxBarSize={40} />
-          <Bar dataKey="expense" name="Expense" fill="hsl(var(--muted-foreground))" opacity={0.5} radius={[4, 4, 0, 0]} maxBarSize={40} />
+          <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+          <Bar dataKey="expense" name="Expense" fill="var(--muted-foreground)" opacity={0.5} radius={[4, 4, 0, 0]} maxBarSize={40} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -61,21 +65,29 @@ export function PieChartWidget({
   categories: any[];
 }) {
   const data = React.useMemo(() => {
-    const catMap = new Map<string, { value: number; color: string; name: string }>();
-    let total = 0;
+    const catMap = new Map<string, { valueCents: number; color: string; name: string }>();
+    let totalCents = 0;
     for (const t of transactions) {
-      if (t.type !== 'expense' || !t.categoryId) continue;
+      if (t.type !== 'expense' || !t.categoryId || Boolean(t.transferGroupId)) continue;
       const category = categories.find(c => c.id === t.categoryId);
       if (!category) continue;
       if (!catMap.has(category.id)) {
-        catMap.set(category.id, { name: category.name, value: 0, color: category.color || "#A0AEC0" });
+        catMap.set(category.id, { name: category.name, valueCents: 0, color: category.color || "#A0AEC0" });
       }
-      catMap.get(category.id)!.value += Math.abs(t.amount) / 100;
-      total += Math.abs(t.amount) / 100;
+      const amtCents = Math.abs(t.amount);
+      catMap.get(category.id)!.valueCents += amtCents;
+      totalCents += amtCents;
     }
     return { 
-      items: Array.from(catMap.values()).sort((a, b) => b.value - a.value).slice(0, 6),
-      total 
+      items: Array.from(catMap.values())
+        .sort((a, b) => b.valueCents - a.valueCents)
+        .slice(0, 6)
+        .map(item => ({
+          name: item.name,
+          color: item.color,
+          value: item.valueCents / 100
+        })),
+      total: totalCents / 100 
     };
   }, [transactions, categories]);
 

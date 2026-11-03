@@ -14,6 +14,7 @@ import {
   calculateHoldingAfterSell, 
   calculateTotalTransactionFeesPaisa 
 } from "@/lib/nepse-wac";
+import { parseUserAmount } from "@/lib/financial";
 import { getStockBySymbol } from "@/lib/services/sharehub-service";
 
 /**
@@ -134,8 +135,9 @@ export async function recordStockTransaction(formData: FormData) {
   const symbol = (formData.get("symbol") as string || "").trim().toUpperCase();
   const type = (formData.get("type") as string || "buy").toLowerCase() as 'buy' | 'sell';
   const quantity = parseInt(formData.get("quantity") as string, 10);
-  const priceRupees = parseFloat(formData.get("price") as string);
-  const customFeesRupees = formData.get("fees") ? parseFloat(formData.get("fees") as string) : null;
+  const priceRupees = parseUserAmount(formData.get("price") as string);
+  const rawFees = formData.get("fees") as string | null;
+  const customFeesRupees = rawFees && rawFees.trim().length > 0 ? parseUserAmount(rawFees) : null;
   const broker = formData.get("broker") as string | null;
   const notes = formData.get("notes") as string | null;
 

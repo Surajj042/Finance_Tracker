@@ -39,9 +39,9 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
   const [isProgressOpen, setIsProgressOpen] = useState(false);
   const [progressGoal, setProgressGoal] = useState<any>(null);
 
-  const totalBudget = budgets.reduce((acc, b) => acc + (b.amount / 100), 0);
-  const totalSpent = budgets.reduce((acc, b) => acc + (b.spent / 100), 0);
-  const percentSpent = totalBudget > 0 ? Math.min((totalSpent / totalBudget) * 100, 100) : 0;
+  const totalBudgetCents = budgets.reduce((acc, b) => acc + (b.amount || 0), 0);
+  const totalSpentCents = budgets.reduce((acc, b) => acc + (b.spent || 0), 0);
+  const percentSpent = totalBudgetCents > 0 ? Math.min((totalSpentCents / totalBudgetCents) * 100, 100) : 0;
   const currentMonthFormatted = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
@@ -113,8 +113,8 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Overall Budget</p>
                   <div className="flex items-end gap-2 mb-2">
-                    <h1 className="text-5xl md:text-6xl font-medium tracking-tighter font-numbers">{formatCurrency(Math.round(totalSpent * 100))}</h1>
-                    <span className="text-2xl text-muted-foreground font-numbers mb-1.5">/ {formatCurrency(Math.round(totalBudget * 100))}</span>
+                    <h1 className="text-5xl md:text-6xl font-medium tracking-tighter font-numbers">{formatCurrency(totalSpentCents)}</h1>
+                    <span className="text-2xl text-muted-foreground font-numbers mb-1.5">/ {formatCurrency(totalBudgetCents)}</span>
                   </div>
                   <p className="text-sm text-foreground/80">You have spent {percentSpent.toFixed(0)}% of your monthly budget.</p>
                 </div>
@@ -122,12 +122,12 @@ export default function PlanningClient({ budgets, goals, categories, initialTab 
                 <div className="flex w-full xl:w-auto gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar">
                    <div className="min-w-[120px]">
                      <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Spent</p>
-                     <p className="text-3xl font-medium font-numbers">{formatCurrency(Math.round(totalSpent * 100))}</p>
+                     <p className="text-3xl font-medium font-numbers">{formatCurrency(totalSpentCents)}</p>
                    </div>
                    <div className="w-px bg-border shrink-0"></div>
                    <div className="min-w-[120px]">
                      <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Remaining</p>
-                     <p className="text-3xl font-medium font-numbers text-primary">{formatCurrency(Math.round(Math.max(0, totalBudget - totalSpent) * 100))}</p>
+                     <p className="text-3xl font-medium font-numbers text-primary">{formatCurrency(Math.max(0, totalBudgetCents - totalSpentCents))}</p>
                    </div>
                 </div>
               </div>

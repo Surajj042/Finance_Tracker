@@ -1,3 +1,9 @@
+/**
+ * Deterministic Financial Calculations & Minor-Unit Math Engine for FinSpace
+ * All monetary amounts are computed strictly in integer minor units (cents / paisa: 1.00 = 100).
+ * Prevents IEEE 754 floating-point drift (0.1 + 0.2 != 0.3) across the application.
+ */
+
 export function toMinorUnits(amount: number): number {
   if (!Number.isFinite(amount)) return 0;
   // Use Number.EPSILON to guarantee clean floating-point rounding (e.g. 1.005 * 100)
@@ -5,9 +11,58 @@ export function toMinorUnits(amount: number): number {
   return sign * Math.round((Math.abs(amount) + Number.EPSILON) * 100);
 }
 
-export function fromMinorUnits(amount: number): number {
-  if (!Number.isFinite(amount)) return 0;
-  return amount / 100;
+export function fromMinorUnits(cents: number): number {
+  if (!Number.isFinite(cents)) return 0;
+  return cents / 100;
+}
+
+/**
+ * Robustly parses user-entered monetary strings into finite numbers.
+ * Safely handles:
+ * - Thousands separators with commas ("1,234.56" -> 1234.56)
+ * - Indian / Nepali Lakh & Crore grouping ("12,34,567.89" -> 1234567.89)
+ * - European period-separated notation ("1.234,56" -> 1234.56)
+ * - Leading currency symbols ("$1,500.00", "Rs. 25,000", "€100")
+ * - Spaces ("1 234.56" -> 1234.56)
+ * - Empty string / null / undefined -> 0
+ */
+export function parseUserAmount(input: string | number | null | undefined): number {
+  if (input === null || input === undefined) return 0;
+  if (typeof input === 'number') {
+    return Number.isFinite(input) ? input : 0;
+  }
+  let clean = String(input).trim();
+  if (!clean) return 0;
+
+  // Strip leading currency symbols ($ , Rs. , Rs , €, £, ¥, ₹, CA$, A$)
+  clean = clean.replace(/^(Rs\.?|CA\$|A\$|[$€£¥₹])\s*/i, '').trim();
+
+  // Handle European format where '.' is thousands and ',' is decimal (e.g. "1.234,56")
+  if (clean.includes(',') && clean.includes('.')) {
+    if (clean.lastIndexOf(',') > clean.lastIndexOf('.')) {
+      // European: dots are thousands, comma is decimal: "1.234,56" -> "1234.56"
+      clean = clean.replace(/\./g, '').replace(',', '.');
+    } else {
+      // Standard: commas are thousands: "1,234.56" -> "1234.56"
+      clean = clean.replace(/,/g, '');
+    }
+  } else if (clean.includes(',') && !clean.includes('.')) {
+    // Only commas present. Check if it's a decimal comma (e.g., "12,5" or "1234,56") or thousand separators ("1,234,567")
+    const parts = clean.split(',');
+    if (parts.length === 2 && parts[1].length <= 2) {
+      // Decimal comma: "123,45" -> "123.45"
+      clean = parts[0] + '.' + parts[1];
+    } else {
+      // Thousand separators: "1,234" or "12,34,567"
+      clean = clean.replace(/,/g, '');
+    }
+  } else {
+    // Standard format, strip spaces
+    clean = clean.replace(/\s/g, '');
+  }
+
+  const parsed = Number(clean);
+  return Number.isFinite(parsed) ? parsed : NaN;
 }
 
 export function calculateTransactionAmount(amount: number, type: 'income' | 'expense' | 'transfer'): number {
@@ -23,4 +78,101 @@ export function calculateTransactionAmount(amount: number, type: 'income' | 'exp
 export function calculateTransferAmount(amount: number, leg: 'source' | 'destination'): number {
   const minorUnits = toMinorUnits(amount);
   return leg === 'source' ? -Math.abs(minorUnits) : Math.abs(minorUnits);
+}
+
+/**
+ * Calculates savings rate percentage from income and expense in minor units.
+ * Handles division by zero, negative cash flow, and NaN protection.
+ */
+export function calculateSavingsRate(incomeCents: number, expenseCents: number, clamp = true): number {
+  if (incomeCents <= 0) return 0;
+  const rawRate = ((incomeCents - expenseCents) / incomeCents) * 100;
+  if (!Number.isFinite(rawRate)) return 0;
+  const rounded = Math.round(rawRate * 10) / 10;
+  return clamp ? Math.max(0, Math.min(100, rounded)) : rounded;
+}
+
+/**
+ * Computes remaining budget and spending percentage in integer cents.
+ */
+export function calculateBudgetRemaining(budgetCents: number, spentCents: number): {
+  remainingCents: number;
+  percentSpent: number;
+  isOverBudget: boolean;
+} {
+  const safeBudget = Math.max(0, budgetCents);
+  const safeSpent = Math.max(0, spentCents);
+  const remainingCents = Math.max(0, safeBudget - safeSpent);
+  const percentSpent = safeBudget > 0 ? Math.min(100, Math.round((safeSpent / safeBudget) * 100)) : 0;
+  const isOverBudget = safeSpent > safeBudget;
+
+  return {
+    remainingCents,
+    percentSpent,
+    isOverBudget
+  };
+}
+
+/**
+ * Computes savings goal progress and completion state in integer cents.
+ */
+export function calculateGoalProgress(targetAmountCents: number, currentAmountCents: number): {
+  percent: number;
+  remainingCents: number;
+  isCompleted: boolean;
+} {
+  const target = Math.max(0, targetAmountCents);
+  const saved = Math.max(0, currentAmountCents);
+  const remainingCents = Math.max(0, target - saved);
+  const percent = target > 0 ? Math.min(100, Math.round((saved / target) * 100)) : 0;
+  const isCompleted = saved >= target && target > 0;
+
+  return {
+    percent,
+    remainingCents,
+    isCompleted
+  };
+}
+
+/**
+ * Next date advance calculation for recurring transactions.
+ * Preserves anchor date across month end boundaries (e.g. Jan 31 -> Feb 28 -> Mar 31).
+ * Accurately handles leap years for Feb 29.
+ */
+export function calculateNextRecurringDate(currentDate: Date, frequency: string, startDate?: Date): Date {
+  const next = new Date(currentDate);
+  const anchor = startDate ? new Date(startDate) : currentDate;
+  const targetDay = anchor.getUTCDate();
+
+  if (frequency === 'daily') {
+    next.setUTCDate(next.getUTCDate() + 1);
+  } else if (frequency === 'weekly') {
+    next.setUTCDate(next.getUTCDate() + 7);
+  } else if (frequency === 'monthly') {
+    const curYear = next.getUTCFullYear();
+    const curMonth = next.getUTCMonth();
+    const nextMonth = curMonth + 1;
+    const targetYear = curYear + Math.floor(nextMonth / 12);
+    const normalizedNextMonth = nextMonth % 12;
+    // Days in the target month:
+    const daysInNextMonth = new Date(Date.UTC(targetYear, normalizedNextMonth + 1, 0)).getUTCDate();
+    const day = Math.min(targetDay, daysInNextMonth);
+    return new Date(Date.UTC(targetYear, normalizedNextMonth, day, anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
+  } else if (frequency === 'yearly') {
+    const targetYear = next.getUTCFullYear() + 1;
+    const targetMonth = anchor.getUTCMonth();
+    const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+    const day = Math.min(targetDay, daysInTargetMonth);
+    return new Date(Date.UTC(targetYear, targetMonth, day, anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
+  }
+  return next;
+}
+
+/**
+ * Produces timezone-safe UTC month boundary timestamps for database queries.
+ */
+export function getUTCMonthRange(year: number, month: number): { start: Date; end: Date } {
+  const start = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
+  return { start, end };
 }

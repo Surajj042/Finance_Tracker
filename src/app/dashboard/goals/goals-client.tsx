@@ -71,9 +71,12 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
     return result;
   }, [goals, categories, searchQuery, filterCategory, filterStatus, sortBy]);
 
-  const totalTarget = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.targetAmount / 100), 0);
-  const totalSaved = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.currentAmount / 100), 0);
-  const remaining = Math.max(0, totalTarget - totalSaved);
+  const totalTargetCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.targetAmount || 0), 0);
+  const totalSavedCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.currentAmount || 0), 0);
+  const remainingCents = Math.max(0, totalTargetCents - totalSavedCents);
+  const totalTarget = totalTargetCents / 100;
+  const totalSaved = totalSavedCents / 100;
+  const remaining = remainingCents / 100;
   const completedCount = goals.filter(g => getComputedStatus(g) === "Completed").length;
 
   return (

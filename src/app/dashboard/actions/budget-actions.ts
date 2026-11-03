@@ -6,7 +6,7 @@ import { budgets, categories } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
 import { BudgetSchema } from '@/lib/schemas'
-import { toMinorUnits } from '@/lib/financial'
+import { toMinorUnits, parseUserAmount } from '@/lib/financial'
 
 export async function saveBudget(formData: FormData) {
   const supabase = await createClient()
@@ -21,7 +21,7 @@ export async function saveBudget(formData: FormData) {
   const validatedFields = BudgetSchema.parse({
     id: id || undefined,
     categoryId,
-    amount: parseFloat(amountStr || '0'),
+    amount: parseUserAmount(amountStr),
     period
   })
 
@@ -54,6 +54,7 @@ export async function saveBudget(formData: FormData) {
   }
 
   revalidatePath('/dashboard/budgets')
+  revalidatePath('/dashboard')
 }
 
 export async function deleteBudget(id: string) {
@@ -63,4 +64,5 @@ export async function deleteBudget(id: string) {
 
   await db.delete(budgets).where(and(eq(budgets.id, id), eq(budgets.userId, user.id)))
   revalidatePath('/dashboard/budgets')
+  revalidatePath('/dashboard')
 }

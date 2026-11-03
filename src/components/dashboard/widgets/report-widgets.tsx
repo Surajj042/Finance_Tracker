@@ -7,6 +7,7 @@ import {
 } from "recharts";
 import { Zap, TrendingDown, TrendingUp, Layers } from "lucide-react";
 import { WidgetConfig } from "../types";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 /**
  * 1. Net Worth History Widget (Image 1 Bottom-Left)
@@ -19,8 +20,9 @@ export function NetWorthWidget({
   accounts: any[]; 
   transactions: any[]; 
 }) {
-  const currentNetWorth = React.useMemo(() => {
-    return accounts.filter(a => !a.isArchived).reduce((acc, a) => acc + (a.balance / 100), 0);
+  const { formatCurrency, currencySymbol } = usePreferences();
+  const currentNetWorthCents = React.useMemo(() => {
+    return accounts.filter(a => !a.isArchived).reduce((acc, a) => acc + (a.balance || 0), 0);
   }, [accounts]);
 
   const yearlyData = React.useMemo(() => {
@@ -28,11 +30,13 @@ export function NetWorthWidget({
     const now = new Date();
 
     for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
       months.push({
-        year: d.getFullYear(),
-        month: d.getMonth(),
-        monthName: d.toLocaleString("default", { month: "short" }),
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth(),
+        monthName: d.toLocaleString("default", { month: "short", timeZone: "UTC" }),
+        incomeCents: 0,
+        expenseCents: 0,
         income: 0,
         expense: 0,
         netWorth: 0
@@ -40,30 +44,35 @@ export function NetWorthWidget({
     }
 
     transactions.forEach(t => {
-      if (t.type === "transfer") return;
+      if (t.type === "transfer" || Boolean(t.transferGroupId)) return;
       const d = new Date(t.date);
-      const m = months.find(item => item.year === d.getFullYear() && item.month === d.getMonth());
+      const m = months.find(item => item.year === d.getUTCFullYear() && item.month === d.getUTCMonth());
       if (m) {
-        if (t.type === "income" || t.amount > 0) m.income += Math.abs(t.amount) / 100;
-        else m.expense += Math.abs(t.amount) / 100;
+        if (t.type === "income") {
+          m.incomeCents += Math.abs(t.amount);
+          m.income = m.incomeCents / 100;
+        } else if (t.type === "expense") {
+          m.expenseCents += Math.abs(t.amount);
+          m.expense = m.expenseCents / 100;
+        }
       }
     });
 
-    let runningNW = currentNetWorth;
+    let runningNWCents = currentNetWorthCents;
     for (let i = 11; i >= 0; i--) {
       const m = months[i];
-      m.netWorth = runningNW;
-      runningNW -= (m.income - m.expense);
+      m.netWorth = runningNWCents / 100;
+      runningNWCents -= (m.incomeCents - m.expenseCents);
     }
 
     return months;
-  }, [transactions, currentNetWorth]);
+  }, [transactions, currentNetWorthCents]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
       <div className="pb-2">
         <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground">
-          ${currentNetWorth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {formatCurrency(currentNetWorthCents)}
         </p>
         <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium">
           Current Net Worth
@@ -91,12 +100,12 @@ export function NetWorthWidget({
               axisLine={false} 
               tickLine={false} 
               tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
-              tickFormatter={(val) => `$${Math.round(val / 1000)}k`} 
+              tickFormatter={(val) => `${currencySymbol}${Math.round(val / 1000)}k`} 
             />
             <RechartsTooltip 
               contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
               itemStyle={{ color: "var(--foreground)" }}
-              formatter={(value: any) => [`$${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, "Net Worth"]}
+              formatter={(value: any) => [formatCurrency(Math.round(Number(value) * 100)), "Net Worth"]}
             />
             <Area 
               type="monotone" 
@@ -210,26 +219,28 @@ export function CategoryBreakdownBarsWidget({
   transactions: any[]; 
   categories: any[]; 
 }) {
+  const { formatCurrency } = usePreferences();
   const breakdown = React.useMemo(() => {
     const map = new Map<string, number>();
-    let total = 0;
+    let totalCents = 0;
 
     transactions.forEach(t => {
-      if (t.type !== "expense" && t.amount >= 0) return;
+      if (t.type === "transfer" || Boolean(t.transferGroupId) || t.type !== "expense") return;
       const cat = categories.find(c => c.id === t.categoryId);
       const name = cat?.name || "General";
-      const val = Math.abs(t.amount) / 100;
-      map.set(name, (map.get(name) || 0) + val);
-      total += val;
+      const valCents = Math.abs(t.amount);
+      map.set(name, (map.get(name) || 0) + valCents);
+      totalCents += valCents;
     });
 
     return Array.from(map.entries())
-      .map(([name, amount]) => ({
+      .map(([name, amountCents]) => ({
         name,
-        amount,
-        percentage: total > 0 ? (amount / total) * 100 : 0
+        amount: amountCents / 100,
+        amountCents,
+        percentage: totalCents > 0 ? (amountCents / totalCents) * 100 : 0
       }))
-      .sort((a, b) => b.amount - a.amount)
+      .sort((a, b) => b.amountCents - a.amountCents)
       .slice(0, 5);
   }, [transactions, categories]);
 
@@ -251,7 +262,7 @@ export function CategoryBreakdownBarsWidget({
               <span className="font-medium text-foreground">{item.name}</span>
               <div className="flex items-center gap-2 font-numbers">
                 <span className="font-semibold text-foreground">
-                  ${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatCurrency(item.amountCents)}
                 </span>
                 <span className="text-xs text-muted-foreground w-9 text-right">
                   {item.percentage.toFixed(0)}%
@@ -280,28 +291,36 @@ export function IncomeVsExpenseWidget({
   widget: WidgetConfig; 
   transactions: any[]; 
 }) {
+  const { formatCurrency, currencySymbol } = usePreferences();
   const data = React.useMemo(() => {
     const months: any[] = [];
     const now = new Date();
 
     for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
       months.push({
-        year: d.getFullYear(),
-        month: d.getMonth(),
-        monthName: d.toLocaleString("default", { month: "short" }),
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth(),
+        monthName: d.toLocaleString("default", { month: "short", timeZone: "UTC" }),
+        incomeCents: 0,
+        expenseCents: 0,
         income: 0,
         expense: 0
       });
     }
 
     transactions.forEach(t => {
-      if (t.type === "transfer") return;
+      if (t.type === "transfer" || Boolean(t.transferGroupId)) return;
       const d = new Date(t.date);
-      const m = months.find(item => item.year === d.getFullYear() && item.month === d.getMonth());
+      const m = months.find(item => item.year === d.getUTCFullYear() && item.month === d.getUTCMonth());
       if (m) {
-        if (t.type === "income" || t.amount > 0) m.income += Math.abs(t.amount) / 100;
-        else m.expense += Math.abs(t.amount) / 100;
+        if (t.type === "income") {
+          m.incomeCents += Math.abs(t.amount);
+          m.income = m.incomeCents / 100;
+        } else if (t.type === "expense") {
+          m.expenseCents += Math.abs(t.amount);
+          m.expense = m.expenseCents / 100;
+        }
       }
     });
 
@@ -325,14 +344,15 @@ export function IncomeVsExpenseWidget({
               axisLine={false} 
               tickLine={false} 
               tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
-              tickFormatter={(val) => `$${Math.round(val / 1000)}k`} 
+              tickFormatter={(val) => `${currencySymbol}${Math.round(val / 1000)}k`} 
             />
             <RechartsTooltip 
               contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
               itemStyle={{ color: "var(--foreground)" }}
+              formatter={(value: any, name: any) => [formatCurrency(Math.round(Number(value) * 100)), name === 'income' ? 'Income' : 'Expense']}
             />
-            <Bar dataKey="income" name="Income" fill="#2563FF" radius={[3, 3, 0, 0]} maxBarSize={30} />
-            <Bar dataKey="expense" name="Expense" fill="hsl(var(--muted-foreground))" opacity={0.45} radius={[3, 3, 0, 0]} maxBarSize={30} />
+            <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[3, 3, 0, 0]} maxBarSize={30} />
+            <Bar dataKey="expense" name="Expense" fill="var(--muted-foreground)" opacity={0.45} radius={[3, 3, 0, 0]} maxBarSize={30} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -350,15 +370,17 @@ export function InsightsWidget({
   transactions: any[]; 
   categories?: any[]; 
 }) {
+  const { formatCurrency } = usePreferences();
   const insights = React.useMemo(() => {
-    let income = 0;
-    let expense = 0;
+    let incomeCents = 0;
+    let expenseCents = 0;
     transactions.forEach(t => {
-      if (t.type === "income" || t.amount > 0) income += Math.abs(t.amount) / 100;
-      else if (t.type === "expense" || t.amount < 0) expense += Math.abs(t.amount) / 100;
+      if (t.type === "transfer" || Boolean(t.transferGroupId)) return;
+      if (t.type === "income") incomeCents += Math.abs(t.amount);
+      else if (t.type === "expense") expenseCents += Math.abs(t.amount);
     });
 
-    const savingsRate = income > 0 ? ((income - expense) / income) * 100 : 0;
+    const savingsRate = incomeCents > 0 ? ((incomeCents - expenseCents) / incomeCents) * 100 : 0;
 
     return [
       {
@@ -368,13 +390,13 @@ export function InsightsWidget({
           : `Savings rate is currently ${savingsRate.toFixed(1)}%. Aim for 20%+ to build wealth faster.`
       },
       {
-        positive: income > expense,
-        text: income > expense
-          ? `Positive cash flow: income exceeds spending by $${(income - expense).toLocaleString(undefined, { maximumFractionDigits: 0 })}.`
-          : `Expenses exceed income by $${(expense - income).toLocaleString(undefined, { maximumFractionDigits: 0 })}. Review discretionary budget.`
+        positive: incomeCents > expenseCents,
+        text: incomeCents > expenseCents
+          ? `Positive cash flow: income exceeds spending by ${formatCurrency(incomeCents - expenseCents)}.`
+          : `Expenses exceed income by ${formatCurrency(expenseCents - incomeCents)}. Review discretionary budget.`
       }
     ];
-  }, [transactions]);
+  }, [transactions, formatCurrency]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between space-y-3">

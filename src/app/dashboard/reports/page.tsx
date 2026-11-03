@@ -22,8 +22,10 @@ export default async function ReportsPage() {
       .orderBy(desc(transactions.date)),
   ])
 
-  // Current Net Worth in minor units (integer cents)
-  const currentNetWorthCents = userAccounts.reduce((acc, a) => acc + a.balance, 0)
+  // Current Net Worth in minor units (integer cents), excluding archived accounts
+  const currentNetWorthCents = userAccounts
+    .filter(a => !a.isArchived)
+    .reduce((acc, a) => acc + a.balance, 0)
 
   // Group transactions by month for the last 12 months using integer cents to avoid float drift
   interface MonthBucket {
@@ -42,11 +44,11 @@ export default async function ReportsPage() {
   const now = new Date()
   
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))
     months.push({
-      year: d.getFullYear(),
-      month: d.getMonth(),
-      monthName: d.toLocaleString('default', { month: 'short' }),
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth(),
+      monthName: d.toLocaleString('default', { month: 'short', timeZone: 'UTC' }),
       incomeCents: 0,
       expenseCents: 0,
       income: 0,
@@ -58,10 +60,10 @@ export default async function ReportsPage() {
 
   // Assign transactions to months using integer cents
   userTransactions.forEach(t => {
-    if (t.type === 'transfer') return
+    if (t.type === 'transfer' || Boolean(t.transferGroupId)) return
     
     const d = new Date(t.date)
-    const monthData = months.find(m => m.year === d.getFullYear() && m.month === d.getMonth())
+    const monthData = months.find(m => m.year === d.getUTCFullYear() && m.month === d.getUTCMonth())
     if (monthData) {
       if (t.type === 'income') monthData.incomeCents += t.amount
       else if (t.type === 'expense') monthData.expenseCents += Math.abs(t.amount)
@@ -80,13 +82,15 @@ export default async function ReportsPage() {
     const cashFlowCents = m.incomeCents - m.expenseCents
     runningNWCents -= cashFlowCents
     
-    m.savingsRate = m.incomeCents > 0 ? ((m.incomeCents - m.expenseCents) / m.incomeCents) * 100 : 0
+    m.savingsRate = m.incomeCents > 0 
+      ? Math.max(0, Math.min(100, Math.round(((m.incomeCents - m.expenseCents) / m.incomeCents) * 1000) / 10))
+      : 0
   }
 
   // Category Rankings in minor units for the 12-month period (excluding future-dated transactions)
   const categoryMap = new Map<string, number>()
   let totalExpenseCents = 0
-  const reportStartDate = new Date(now.getFullYear(), now.getMonth() - 11, 1)
+  const reportStartDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1))
   
   userTransactions.forEach(t => {
     if (t.type !== 'expense' || !t.categoryId) return
@@ -114,15 +118,19 @@ export default async function ReportsPage() {
   const currentMonth = months[11]
   const lastMonth = months[10] || { income: 0, expense: 0, netWorth: 0, savingsRate: 0 }
   
-  const netIncome = currentMonth.income - currentMonth.expense
-  const lastNetIncome = lastMonth.income - lastMonth.expense
-  const netIncomeTrend = lastNetIncome !== 0 ? ((netIncome - lastNetIncome) / Math.abs(lastNetIncome)) * 100 : 0
+  const netIncomeCents = currentMonth.incomeCents - currentMonth.expenseCents
+  const lastNetIncomeCents = (lastMonth.incomeCents || 0) - (lastMonth.expenseCents || 0)
+  const netIncome = netIncomeCents / 100
+  const netIncomeTrend = lastNetIncomeCents !== 0 ? ((netIncomeCents - lastNetIncomeCents) / Math.abs(lastNetIncomeCents)) * 100 : 0
 
-  const expenseTrend = lastMonth.expense !== 0 ? ((currentMonth.expense - lastMonth.expense) / lastMonth.expense) * 100 : 0
+  const expenseTrend = (lastMonth.expenseCents || 0) !== 0 
+    ? ((currentMonth.expenseCents - lastMonth.expenseCents) / lastMonth.expenseCents) * 100 
+    : 0
   const savingsRateTrend = currentMonth.savingsRate - lastMonth.savingsRate
 
-  const avgSpending = months.reduce((acc, m) => acc + m.expense, 0) / 12
-  const avgSpendingTrend = avgSpending > 0 ? ((currentMonth.expense - avgSpending) / avgSpending) * 100 : 0
+  const avgSpendingCents = Math.round(months.reduce((acc, m) => acc + m.expenseCents, 0) / 12)
+  const avgSpending = avgSpendingCents / 100
+  const avgSpendingTrend = avgSpendingCents > 0 ? ((currentMonth.expenseCents - avgSpendingCents) / avgSpendingCents) * 100 : 0
 
   const nwChange = currentMonth.netWorth - lastMonth.netWorth
   const nwTrend = lastMonth.netWorth !== 0 ? (nwChange / Math.abs(lastMonth.netWorth)) * 100 : 0

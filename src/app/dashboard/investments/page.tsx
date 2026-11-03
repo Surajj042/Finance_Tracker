@@ -21,6 +21,10 @@ export default async function InvestmentsMarketPage() {
 
   const isMarketGain = marketStatus.percentageChange >= 0;
   const turnoverCrore = (summary.turnover / 10000000).toFixed(2); // 1 Crore = 10 Million
+  const totalBreadth = summary.advancers + summary.decliners + summary.unchanged;
+  const advancersPct = totalBreadth > 0 ? (summary.advancers / totalBreadth) * 100 : 0;
+  const unchangedPct = totalBreadth > 0 ? (summary.unchanged / totalBreadth) * 100 : 0;
+  const declinersPct = totalBreadth > 0 ? (summary.decliners / totalBreadth) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -124,15 +128,15 @@ export default async function InvestmentsMarketPage() {
               <div className="h-2 w-full rounded-full overflow-hidden flex bg-muted">
                 <div 
                   className="bg-emerald-500 h-full" 
-                  style={{ width: `${(summary.advancers / (summary.advancers + summary.decliners + summary.unchanged)) * 100}%` }} 
+                  style={{ width: `${advancersPct}%` }} 
                 />
                 <div 
                   className="bg-muted-foreground/40 h-full" 
-                  style={{ width: `${(summary.unchanged / (summary.advancers + summary.decliners + summary.unchanged)) * 100}%` }} 
+                  style={{ width: `${unchangedPct}%` }} 
                 />
                 <div 
                   className="bg-rose-500 h-full" 
-                  style={{ width: `${(summary.decliners / (summary.advancers + summary.decliners + summary.unchanged)) * 100}%` }} 
+                  style={{ width: `${declinersPct}%` }} 
                 />
               </div>
             </div>

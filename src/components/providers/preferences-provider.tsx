@@ -29,7 +29,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   currency: 'USD',
   numberFormatting: 'comma',
   decimalPrecision: '2',
-  accentColor: '#2563eb',
+  accentColor: '#5B8CFF',
   compactDensity: false,
   reducedMotion: false,
   budgetWarningThreshold: 80,

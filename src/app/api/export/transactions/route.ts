@@ -53,7 +53,7 @@ export async function POST() {
         escapeCsvField(t.account?.name || 'Unknown'),
         escapeCsvField(t.category?.name || 'Uncategorized'),
         escapeCsvField(t.type),
-        amountMajor,
+        escapeCsvField(amountMajor),
         escapeCsvField(t.status),
         escapeCsvField(t.merchant || ''),
         escapeCsvField(t.notes || '')

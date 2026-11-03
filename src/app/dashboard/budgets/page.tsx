@@ -4,6 +4,7 @@ import PlanningClient from './planning-client'
 import { db } from '@/db'
 import { budgets, savingsGoals, categories, transactions } from '@/db/schema'
 import { eq, and, gte, lte } from 'drizzle-orm'
+import { getUTCMonthRange } from '@/lib/financial'
 
 export default async function PlanningPage() {
   const user = await getCurrentUser()
@@ -12,8 +13,7 @@ export default async function PlanningPage() {
   }
 
   const now = new Date()
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999)
+  const { start: startOfMonth, end: endOfMonth } = getUTCMonthRange(now.getUTCFullYear(), now.getUTCMonth())
 
   // Fetch all planning data concurrently in a single round-trip
   const [userBudgets, userGoals, userCategories, currentMonthTransactions] =

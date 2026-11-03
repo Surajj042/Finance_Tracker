@@ -44,12 +44,12 @@ export default async function AccountsPage() {
     }
   })
 
-  // Aggregate in integer cents before converting to dollars
+  // Aggregate active accounts in integer cents before converting to dollars
   const totalAssetsCents = dbAccounts
-    .filter(a => a.type !== 'credit' && a.type !== 'Credit Card')
+    .filter(a => !a.isArchived && a.type !== 'credit' && a.type !== 'Credit Card')
     .reduce((sum, a) => sum + a.balance, 0)
   const totalLiabilitiesCents = dbAccounts
-    .filter(a => a.type === 'credit' || a.type === 'Credit Card')
+    .filter(a => !a.isArchived && (a.type === 'credit' || a.type === 'Credit Card'))
     .reduce((sum, a) => sum + a.balance, 0)
 
   const totalAssets = totalAssetsCents / 100

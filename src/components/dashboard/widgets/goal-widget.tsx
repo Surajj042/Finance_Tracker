@@ -59,8 +59,8 @@ export function GoalCardWidget({
   const deadlineStr = goal.deadline ? new Date(goal.deadline).toLocaleDateString() : null;
 
   const chartData = [
-    { value: Math.max(0.001, saved), color: isCompleted ? "#10b981" : "#2563FF" },
-    { value: Math.max(0.001, remaining), color: "rgba(255, 255, 255, 0.08)" }
+    { value: Math.max(0.001, saved), color: isCompleted ? "#10B981" : "var(--primary, #5B8CFF)" },
+    { value: Math.max(0.001, remaining), color: "var(--border)" }
   ];
 
   return (
@@ -97,8 +97,8 @@ export function GoalCardWidget({
               dataKey="value"
               stroke="none"
             >
-              <Cell fill={isCompleted ? "#10b981" : "#2563FF"} />
-              <Cell fill="rgba(255, 255, 255, 0.08)" />
+              <Cell fill={isCompleted ? "#10B981" : "var(--primary, #5B8CFF)"} />
+              <Cell fill="var(--border)" />
             </Pie>
           </PieChart>
         </ResponsiveContainer>
