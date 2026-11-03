@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Briefcase, Bookmark, Sparkles, Plus } from "lucide-react";
+import { LayoutDashboard, Briefcase, Bookmark, Sparkles } from "lucide-react";
 import { QuickStockSearch } from "./quick-stock-search";
 import { StockPrice } from "@/types/nepse";
 

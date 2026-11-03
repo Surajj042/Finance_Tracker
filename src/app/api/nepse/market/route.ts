@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
-import { getNepseHomePageData, getAllStockPrices } from '@/lib/services/sharehub-service';
+import { getNepseHomePageData } from '@/lib/services/sharehub-service';
 
 export async function GET() {
   try {

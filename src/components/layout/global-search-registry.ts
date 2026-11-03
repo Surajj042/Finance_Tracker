@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, 
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
   Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles,
-  TrendingUp, Briefcase, Bookmark, Bot, Landmark, Zap
+  TrendingUp, Briefcase, Bookmark, Bot, Landmark
 } from "lucide-react";
 import { toast } from "sonner";
 import { setNavPlacementAction } from "@/app/profile/actions";

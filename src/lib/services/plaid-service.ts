@@ -1,7 +1,6 @@
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
-import { toMinorUnits } from "@/lib/financial";
 
 export interface PlaidAccountInfo {
   id: string;

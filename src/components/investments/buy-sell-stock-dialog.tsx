@@ -15,7 +15,7 @@ import {
 } from "@/lib/nepse-wac";
 import { StockPrice } from "@/types/nepse";
 import { toast } from "sonner";
-import { ArrowDownLeft, ArrowUpRight, Calculator, AlertCircle, TrendingUp, TrendingDown } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Calculator, TrendingUp, TrendingDown } from "lucide-react";
 import { CompanyLogo } from "./company-logo";
 
 interface PortfolioOption {
@@ -55,7 +55,13 @@ export function BuySellStockDialog({
   const [portfolioId, setPortfolioId] = useState(activePortfolioId || portfolios[0]?.id || "");
   const [symbol, setSymbol] = useState(defaultSymbol);
   const [quantity, setQuantity] = useState<number | "">(10);
-  const [price, setPrice] = useState<number | "">("");
+  const [price, setPrice] = useState<number | "">(() => {
+    if (defaultSymbol && stocks.length > 0) {
+      const match = stocks.find(s => s.symbol.toUpperCase() === defaultSymbol.toUpperCase());
+      if (match) return match.ltp;
+    }
+    return "";
+  });
   const [broker, setBroker] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,12 +72,24 @@ export function BuySellStockDialog({
     return stocks.find(s => s.symbol.toUpperCase() === symbol.toUpperCase()) || null;
   }, [stocks, symbol]);
 
-  // When stock changes, if price is empty set to stock.ltp
-  React.useEffect(() => {
-    if (activeStock && (price === "" || price === 0)) {
-      setPrice(activeStock.ltp);
+  const handleSymbolChange = (newSymbol: string) => {
+    setSymbol(newSymbol);
+    const matched = stocks.find(s => s.symbol.toUpperCase() === newSymbol.toUpperCase());
+    if (matched && (price === "" || price === 0)) {
+      setPrice(matched.ltp);
     }
-  }, [activeStock, price]);
+  };
+
+  const handleOpenChange = (isOpen: boolean) => {
+    setOpen(isOpen);
+    if (isOpen) {
+      const sym = symbol || defaultSymbol;
+      const matched = stocks.find(s => s.symbol.toUpperCase() === sym.toUpperCase());
+      if (matched && (price === "" || price === 0)) {
+        setPrice(matched.ltp);
+      }
+    }
+  };
 
   // Existing holding for this symbol in this portfolio
   const currentHolding = useMemo(() => {
@@ -148,7 +166,7 @@ export function BuySellStockDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         {trigger || (
           <Button className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs gap-2">
@@ -219,7 +237,7 @@ export function BuySellStockDialog({
               {symbol && <CompanyLogo symbol={symbol} size={36} />}
               <Input
                 value={symbol}
-                onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+                onChange={(e) => handleSymbolChange(e.target.value.toUpperCase())}
                 placeholder="e.g. NABIL, HDL, SHIVM"
                 required
                 className="h-9 text-xs font-semibold tracking-wider uppercase font-mono"

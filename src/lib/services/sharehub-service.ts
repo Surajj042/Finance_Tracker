@@ -1,13 +1,11 @@
 import { 
-  MarketStatus, MarketSummary, SubIndex, StockPrice, 
+  SubIndex, StockPrice, 
   StockFundamentals, DividendRecord, Announcement, 
   PublicOffering, OHLCVData, NepseHomePageData 
 } from "@/types/nepse";
 
 const COMMERCIAL_BASE_URL = process.env.SHAREHUB_BASE_URL || 'https://sharehubnepal.com/data/api/v1/nepse-data';
 const PUBLIC_HOME_URL = 'https://sharehubnepal.com/live/api/v2/nepselive/home-page-data';
-const PUBLIC_STATUS_URL = 'https://sharehubnepal.com/live/api/v1/nepselive/market-status';
-const PUBLIC_SCREENER_URL = 'https://sharehubnepal.com/data/api/v1/security/mini-screener';
 const ARTHAKENDRA_CDN = 'https://cdn.arthakendra.com/company-logos';
 
 // Simple in-memory cache
@@ -338,7 +336,7 @@ export async function getStockFundamentals(symbol: string): Promise<StockFundame
  * Fetch historical dividend distributions.
  */
 export async function getStockDividends(symbol: string): Promise<DividendRecord[]> {
-  const clean = symbol.trim().toUpperCase();
+  if (!symbol) return [];
   return [
     { fiscalYear: '2080/81', bonusPercent: 10.0, cashPercent: 4.5, totalPercent: 14.5, bookClosureDate: '2024-11-15' },
     { fiscalYear: '2079/80', bonusPercent: 8.5, cashPercent: 3.0, totalPercent: 11.5, bookClosureDate: '2023-11-20' },

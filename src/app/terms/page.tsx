@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/utils/supabase/server";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ArrowLeft, Scale, ShieldCheck, AlertCircle, FileCheck } from "lucide-react";
+import { ArrowLeft, Scale, ShieldCheck, AlertCircle } from "lucide-react";
 
 export default async function TermsOfServicePage() {
   const user = await getCurrentUser();
@@ -114,7 +114,7 @@ export default async function TermsOfServicePage() {
               6. Termination & Account Deletion
             </h2>
             <p>
-              You retain the absolute right to terminate your account at any time. Triggering "Delete Account" executes an instantaneous, atomic purge of your profile, ledger, portfolios, and widget configurations.
+              You retain the absolute right to terminate your account at any time. Triggering &quot;Delete Account&quot; executes an instantaneous, atomic purge of your profile, ledger, portfolios, and widget configurations.
             </p>
           </section>
         </div>

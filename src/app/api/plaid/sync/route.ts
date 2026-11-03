@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/utils/supabase/server';
 import { db } from '@/db';
-import { transactions, accounts } from '@/db/schema';
+import { transactions } from '@/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { 
   StagedTransaction, 

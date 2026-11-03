@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Sparkles, CheckCircle2, Clock, Check, AlertCircle, FileText } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { CheckCircle2, Clock } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { PublicOffering } from "@/types/nepse";
 import { toast } from "sonner";
 

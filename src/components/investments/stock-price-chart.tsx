@@ -6,7 +6,6 @@ import {
   Tooltip, BarChart, Bar 
 } from "recharts";
 import { OHLCVData } from "@/types/nepse";
-import { Button } from "@/components/ui/button";
 
 interface StockPriceChartProps {
   data: OHLCVData[];

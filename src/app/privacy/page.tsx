@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/utils/supabase/server";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ArrowLeft, Shield, Lock, FileText, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Shield, Lock, CheckCircle2 } from "lucide-react";
 
 export default async function PrivacyPolicyPage() {
   const user = await getCurrentUser();

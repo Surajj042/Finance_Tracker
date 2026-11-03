@@ -2,10 +2,9 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { Plus, Briefcase, TrendingUp, TrendingDown, Trash2, ArrowUpRight, ArrowDownLeft, Edit2 } from "lucide-react";
+import { Plus, Briefcase, Trash2, ArrowUpRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { BuySellStockDialog } from "@/components/investments/buy-sell-stock-dialog";
 import { PortfolioDonutCharts } from "@/components/investments/portfolio-donut-charts";
@@ -81,7 +80,8 @@ export function PortfoliosClient({
     let currentValuePaisa = 0;
     let dayPnlPaisa = 0;
 
-    const enrichedHoldings = activeHoldings.map((h) => {
+    const enrichedHoldings = [];
+    for (const h of activeHoldings) {
       const live = stockMap.get(h.symbol.toUpperCase());
       const currentLtp = live ? live.ltp : (h.avgBuyPrice / 100);
       const prevClose = live ? live.previousClose : currentLtp;
@@ -109,7 +109,7 @@ export function PortfoliosClient({
 
       dayPnlPaisa += hDayPnl;
 
-      return {
+      enrichedHoldings.push({
         ...h,
         liveLtp: currentLtp,
         holdingInvestedRupees: holdingInvestedPaisa / 100,
@@ -119,8 +119,8 @@ export function PortfoliosClient({
         dayPnlRupees: hDayPnl / 100,
         dayReturnPercentage,
         pointChange: live?.pointChange || 0,
-      };
-    });
+      });
+    }
 
     const overallPnlPaisa = currentValuePaisa - totalInvestedPaisa;
     const overallReturnPercent = totalInvestedPaisa > 0 

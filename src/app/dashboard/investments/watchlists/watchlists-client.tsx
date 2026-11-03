@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Plus, Bookmark, Trash2, ArrowUpRight, TrendingUp, TrendingDown, Search } from "lucide-react";
+import { Plus, Bookmark, Trash2, ArrowUpRight, Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

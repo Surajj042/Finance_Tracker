@@ -9,8 +9,7 @@ import { CompanyLogo } from "@/components/investments/company-logo";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
-  TrendingUp, TrendingDown, ArrowUpRight, BarChart2, 
-  Activity, Layers, ArrowRight, ShieldCheck 
+  TrendingUp, TrendingDown, ArrowUpRight, ArrowRight 
 } from "lucide-react";
 
 export default async function InvestmentsMarketPage() {

@@ -4,9 +4,9 @@ import { createClient } from "@/utils/supabase/server";
 import { db } from "@/db";
 import { 
   portfolios, portfolioHoldings, portfolioTransactions, 
-  portfolioSnapshots, watchlists, watchlistItems 
+  watchlists, watchlistItems 
 } from "@/db/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { 
   calculateNewWac, 

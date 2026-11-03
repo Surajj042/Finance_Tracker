@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, BookmarkCheck, Plus, TrendingUp, TrendingDown, Calendar, FileText, ExternalLink } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, Plus, TrendingUp, TrendingDown, Calendar, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -35,7 +35,7 @@ export function StockDetailClient({
   isBookmarked: initialIsBookmarked,
 }: StockDetailClientProps) {
   const [isBookmarked, setIsBookmarked] = useState(initialIsBookmarked);
-  const [chartData, setChartData] = useState<OHLCVData[]>(initialChartData);
+  const [chartData] = useState<OHLCVData[]>(initialChartData);
   const [timeframe, setTimeframe] = useState("1M");
   const [isWatchlistLoading, setIsWatchlistLoading] = useState(false);
 

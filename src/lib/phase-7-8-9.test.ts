@@ -144,11 +144,22 @@ describe('Phase 8: AI Financial Copilot (Gemini API)', () => {
     expect(budgetQuery.targetUrl).toBe('/dashboard/budgets');
 
     const csvQuery = parseNaturalLanguageQuery('download full data archive');
-    expect(budgetQuery.targetUrl).toBe('/dashboard/budgets');
+    expect(csvQuery.targetUrl).toBe('/profile/data-export');
   });
 });
 
 describe('Phase 9: Household Sharing & Split Settlement Math', () => {
+  it('splits expenses by percentage with exact remainder reconciliation', () => {
+    // 10000 paisa split 60% / 40%
+    const participants = [
+      { userId: 'u1', userName: 'Alice', paidAmountMinorUnits: 10000, percentage: 60 },
+      { userId: 'u2', userName: 'Bob', paidAmountMinorUnits: 0, percentage: 40 },
+    ];
+    const splits = calculatePercentageSplit(10000, participants);
+    expect(splits[0].owedAmountMinorUnits).toBe(6000);
+    expect(splits[1].owedAmountMinorUnits).toBe(4000);
+    expect(splits[0].owedAmountMinorUnits + splits[1].owedAmountMinorUnits).toBe(10000);
+  });
   it('splits expenses equally and distributes odd cents cleanly', () => {
     // Rs 100.01 = 10001 paisa split among 3 people
     // 10001 / 3 = 3333 with remainder 2

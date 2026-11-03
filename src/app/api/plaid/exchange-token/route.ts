@@ -3,7 +3,6 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { exchangePublicToken } from '@/lib/services/plaid-service';
 import { db } from '@/db';
 import { accounts } from '@/db/schema';
-import { eq, and } from 'drizzle-orm';
 
 export async function POST(request: Request) {
   try {
@@ -19,7 +18,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing publicToken parameter' }, { status: 400 });
     }
 
-    const { accessToken, itemId } = await exchangePublicToken(publicToken);
+    const { itemId } = await exchangePublicToken(publicToken);
 
     let savedCount = 0;
     if (Array.isArray(incomingAccounts) && incomingAccounts.length > 0) {
