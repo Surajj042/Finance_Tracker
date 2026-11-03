@@ -46,16 +46,16 @@ export function IpoClient({ offerings }: IpoClientProps) {
   return (
     <div className="space-y-6">
       {/* Filter Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+      <div className="bg-muted/60 p-1 rounded-xl border border-border/60 inline-flex items-center gap-1 overflow-x-auto hide-scrollbar">
         {["All", "Open", "Upcoming", "Closed", "Allotted"].map((tab) => (
           <button
             key={tab}
             type="button"
             onClick={() => setFilter(tab)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
               filter === tab
-                ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                ? "bg-background text-foreground shadow-xs border border-border/80 font-medium"
+                : "text-muted-foreground hover:text-foreground hover:bg-background/40"
             }`}
           >
             {tab}

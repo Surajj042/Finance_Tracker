@@ -195,16 +195,16 @@ export function PortfoliosClient({
     <div className="space-y-6">
       {/* Portfolio Tabs & Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
+        <div className="bg-muted/60 p-1 rounded-xl border border-border/60 inline-flex items-center gap-1 overflow-x-auto hide-scrollbar">
           {portfolios.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => setActivePortfolioId(p.id)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                 activePortfolioId === p.id
-                  ? "bg-card text-foreground border border-border shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                  ? "bg-background text-foreground shadow-xs border border-border/80 font-medium"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/40"
               }`}
             >
               <Briefcase size={13} className={activePortfolioId === p.id ? "text-primary" : ""} />
@@ -216,17 +216,20 @@ export function PortfoliosClient({
               )}
             </button>
           ))}
+        </div>
 
+        <div className="flex items-center gap-2">
           {/* New Portfolio Trigger */}
           <Dialog open={isNewPortfolioOpen} onOpenChange={setIsNewPortfolioOpen}>
             <DialogTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground border border-dashed border-border hover:border-border/80 transition-all cursor-pointer"
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs border-border hover:bg-accent cursor-pointer"
               >
-                <Plus size={13} />
+                <Plus size={14} />
                 <span>New Portfolio</span>
-              </button>
+              </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md p-6 bg-card border-border">
               <DialogHeader>

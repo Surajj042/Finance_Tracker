@@ -12,8 +12,18 @@ interface MarketStatusBadgeProps {
 export function MarketStatusBadge({ status, asOf, className }: MarketStatusBadgeProps) {
   const isOpen = status.toUpperCase() === 'OPEN';
 
+  let formattedAsOf = asOf;
+  if (asOf && asOf.includes("T")) {
+    try {
+      const d = new Date(asOf);
+      if (!isNaN(d.getTime())) {
+        formattedAsOf = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      }
+    } catch {}
+  }
+
   return (
-    <div className={cn("inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border backdrop-blur-sm", 
+    <div className={cn("inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border", 
       isOpen 
         ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" 
         : "bg-muted/40 text-muted-foreground border-border",
@@ -25,12 +35,12 @@ export function MarketStatusBadge({ status, asOf, className }: MarketStatusBadge
         )}
         <span className={cn("relative inline-flex rounded-full h-2 w-2", isOpen ? "bg-emerald-500" : "bg-muted-foreground/60")} />
       </span>
-      <span className="tracking-wide font-semibold">
+      <span className="tracking-wide font-medium">
         {isOpen ? "MARKET OPEN" : "MARKET CLOSED"}
       </span>
-      {asOf && (
+      {formattedAsOf && (
         <span className="text-[10px] text-muted-foreground/80 font-mono hidden sm:inline">
-          • {asOf}
+          • {formattedAsOf}
         </span>
       )}
     </div>

@@ -28,27 +28,25 @@ export function InvestmentNavHeader({ stocks = [], extraAction }: InvestmentNavH
   };
 
   return (
-    <div className="space-y-4 border-b border-border/60 pb-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="flex flex-col gap-6 mb-8 shrink-0 border-b border-border pb-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-primary bg-primary/10 px-2 py-0.5 rounded-md border border-primary/20">
-              NEPSE INTELLIGENCE
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-normal tracking-tight text-foreground mt-1">
-            Nepal Stock Exchange & Securities
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Nepal Stock Exchange &amp; Securities
           </h1>
+          <p className="text-muted-foreground text-sm">
+            Live NEPSE benchmark telemetry, equity portfolios, and SEBON valuation.
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {stocks.length > 0 && <QuickStockSearch stocks={stocks} />}
           {extraAction}
         </div>
       </div>
 
-      {/* Sub-Navigation Tabs */}
-      <div className="flex items-center gap-1 overflow-x-auto hide-scrollbar pt-1">
+      {/* Segmented Sub-Navigation Tabs matching Reports & Budgets */}
+      <div className="bg-muted/60 p-1 rounded-xl border border-border/60 inline-flex items-center gap-1 overflow-x-auto hide-scrollbar w-full sm:w-auto">
         {links.map((link) => {
           const active = isActive(link.href, link.exact);
           const Icon = link.icon;
@@ -56,13 +54,13 @@ export function InvestmentNavHeader({ stocks = [], extraAction }: InvestmentNavH
             <Link
               key={link.href}
               href={link.href}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap flex items-center gap-2 ${
                 active
-                  ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  ? "bg-background text-foreground shadow-xs border border-border/80 font-medium"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/40"
               }`}
             >
-              <Icon size={14} />
+              <Icon size={14} className={active ? "text-primary" : ""} />
               <span>{link.label}</span>
             </Link>
           );
@@ -71,4 +69,3 @@ export function InvestmentNavHeader({ stocks = [], extraAction }: InvestmentNavH
     </div>
   );
 }
-

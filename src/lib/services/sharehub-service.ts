@@ -202,9 +202,30 @@ function normalizeHomePageData(raw: any): NepseHomePageData {
   const pointChangeVal = parseFloat(raw.marketStatus?.pointChange || raw.indices?.[0]?.pointChange || 14.85);
   const perChangeVal = parseFloat(raw.marketStatus?.percentageChange || raw.indices?.[0]?.percentageChange || 0.56);
 
-  const gainers = (raw.gainers || raw.topGainers || []).slice(0, 6).map(mapStockItem);
-  const losers = (raw.losers || raw.topLosers || []).slice(0, 6).map(mapStockItem);
-  const allStocks = (raw.allStocks || raw.liveCompanyData || SEED_STOCKS).map(mapStockItem);
+  const gainers = (raw.topGainers || raw.gainers || []).slice(0, 6).map(mapStockItem);
+  const losers = (raw.topLosers || raw.losers || []).slice(0, 6).map(mapStockItem);
+  const allStocks = (raw.liveCompanyData || raw.allStocks || SEED_STOCKS).map(mapStockItem);
+
+  let turnoverVal = 5482390400;
+  let totalSharesVal = 13240500;
+  let totalTradesVal = 74210;
+
+  if (Array.isArray(raw.marketSummary)) {
+    for (const item of raw.marketSummary) {
+      const n = (item.name || '').toLowerCase();
+      if (n.includes('turnover')) turnoverVal = parseFloat(item.value) || turnoverVal;
+      else if (n.includes('traded shares')) totalSharesVal = parseInt(item.value, 10) || totalSharesVal;
+      else if (n.includes('transactions')) totalTradesVal = parseInt(item.value, 10) || totalTradesVal;
+    }
+  } else if (raw.summary) {
+    turnoverVal = parseFloat(raw.summary.turnover || turnoverVal);
+    totalSharesVal = parseInt(raw.summary.totalShares || raw.summary.tradedShares || totalSharesVal, 10);
+    totalTradesVal = parseInt(raw.summary.totalTransactions || totalTradesVal, 10);
+  }
+
+  const advancersVal = parseInt(raw.stockSummary?.advanced ?? raw.summary?.advancers ?? 148, 10);
+  const declinersVal = parseInt(raw.stockSummary?.declined ?? raw.summary?.decliners ?? 86, 10);
+  const unchangedVal = parseInt(raw.stockSummary?.unchanged ?? raw.summary?.unchanged ?? 12, 10);
 
   return {
     marketStatus: {
@@ -215,21 +236,26 @@ function normalizeHomePageData(raw: any): NepseHomePageData {
       percentageChange: perChangeVal,
     },
     summary: {
-      turnover: parseFloat(raw.summary?.turnover || 5482390400),
-      totalShares: parseInt(raw.summary?.totalShares || raw.summary?.tradedShares || 13240500, 10),
-      totalTransactions: parseInt(raw.summary?.totalTransactions || 74210, 10),
-      advancers: parseInt(raw.summary?.advancers || 148, 10),
-      decliners: parseInt(raw.summary?.decliners || 86, 10),
-      unchanged: parseInt(raw.summary?.unchanged || 12, 10),
+      turnover: turnoverVal,
+      totalShares: totalSharesVal,
+      totalTransactions: totalTradesVal,
+      advancers: advancersVal,
+      decliners: declinersVal,
+      unchanged: unchangedVal,
     },
-    subIndices: (raw.subIndices || SEED_SUB_INDICES).map((s: any) => ({
-      id: String(s.id || s.sectorId || Math.random()),
-      name: s.name || s.sector || 'Sub Index',
-      current: parseFloat(s.current || s.index || 0),
-      pointChange: parseFloat(s.pointChange || 0),
-      percentageChange: parseFloat(s.percentageChange || 0),
-      sparkline: s.sparkline || [s.current - 10, s.current - 5, s.current],
-    })),
+    subIndices: (raw.subIndices || SEED_SUB_INDICES).map((s: any) => {
+      const cur = parseFloat(s.currentValue ?? s.current ?? s.index ?? s.value ?? 0);
+      const ptChange = parseFloat(s.change ?? s.pointChange ?? s.point_change ?? 0);
+      const perChange = parseFloat(s.changePercent ?? s.percentageChange ?? s.percentChange ?? 0);
+      return {
+        id: String(s.id || s.symbol || s.sectorId || Math.random()),
+        name: s.name || s.sector || 'Sub Index',
+        current: cur > 0 ? cur : 1000,
+        pointChange: ptChange,
+        percentageChange: perChange,
+        sparkline: s.sparkline || [cur - 10, cur - 5, cur],
+      };
+    }),
     gainers: gainers.length > 0 ? gainers : SEED_STOCKS.slice(0, 5),
     losers: losers.length > 0 ? losers : SEED_STOCKS.slice(-5).reverse(),
     activeStocks: allStocks.slice(0, 6),
@@ -239,19 +265,30 @@ function normalizeHomePageData(raw: any): NepseHomePageData {
 
 function mapStockItem(s: any): StockPrice {
   const sym = s.symbol || s.ticker || '';
+  const ltpVal = parseFloat(s.lastTradedPrice ?? s.ltp ?? s.closingPrice ?? 0);
+  const ptChangeVal = parseFloat(s.change ?? s.pointChange ?? 0);
+  let perChangeVal = parseFloat(s.changePercent ?? s.percentageChange ?? s.percentChange ?? 0);
+  const prevCloseVal = parseFloat(s.previousClose ?? s.previousClosePrice ?? 0);
+
+  if (perChangeVal === 0 && prevCloseVal > 0 && ltpVal > 0 && ltpVal !== prevCloseVal) {
+    perChangeVal = Number((((ltpVal - prevCloseVal) / prevCloseVal) * 100).toFixed(2));
+  } else if (perChangeVal === 0 && ptChangeVal !== 0 && ltpVal > 0 && (ltpVal - ptChangeVal) > 0) {
+    perChangeVal = Number(((ptChangeVal / (ltpVal - ptChangeVal)) * 100).toFixed(2));
+  }
+
   return {
     symbol: sym,
-    companyName: s.companyName || s.securityName || sym,
-    ltp: parseFloat(s.ltp || s.closingPrice || s.lastTradedPrice || 0),
-    pointChange: parseFloat(s.pointChange || s.change || 0),
-    percentageChange: parseFloat(s.percentageChange || s.percentChange || 0),
-    open: parseFloat(s.open || s.openPrice || s.ltp || 0),
-    high: parseFloat(s.high || s.highPrice || s.ltp || 0),
-    low: parseFloat(s.low || s.lowPrice || s.ltp || 0),
-    previousClose: parseFloat(s.previousClose || s.previousClosePrice || s.ltp || 0),
-    volume: parseInt(s.volume || s.totalTradeQuantity || 0, 10),
-    turnover: parseFloat(s.turnover || s.totalTradeValue || 0),
-    transactions: parseInt(s.transactions || s.totalTrades || 0, 10),
+    companyName: s.name || s.companyName || s.securityName || sym,
+    ltp: ltpVal,
+    pointChange: ptChangeVal !== 0 ? ptChangeVal : (prevCloseVal > 0 ? ltpVal - prevCloseVal : 0),
+    percentageChange: perChangeVal,
+    open: parseFloat(s.openPrice ?? s.open ?? ltpVal),
+    high: parseFloat(s.highPrice ?? s.high ?? ltpVal),
+    low: parseFloat(s.lowPrice ?? s.low ?? ltpVal),
+    previousClose: prevCloseVal > 0 ? prevCloseVal : (ptChangeVal !== 0 ? ltpVal - ptChangeVal : ltpVal),
+    volume: parseInt(s.totalTradeQuantity ?? s.volume ?? s.tradedShares ?? 0, 10),
+    turnover: parseFloat(s.totalTradeValue ?? s.turnover ?? 0),
+    transactions: parseInt(s.totalTransactions ?? s.totalTrades ?? s.transactions ?? 0, 10),
     sector: s.sector || s.sectorName || 'General',
     logoUrl: getStockLogoUrl(sym),
   };

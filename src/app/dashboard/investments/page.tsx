@@ -27,18 +27,17 @@ export default async function InvestmentsMarketPage() {
   const declinersPct = totalBreadth > 0 ? (summary.decliners / totalBreadth) * 100 : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Shared Investment Navigation */}
       <InvestmentNavHeader stocks={allStocks} />
 
       {/* Hero Market Banner */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main NEPSE Index Card */}
-        <Card className="lg:col-span-2 border-border/80 bg-card/60 backdrop-blur-sm relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
+        <Card className="lg:col-span-2">
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
                 NEPAL STOCK EXCHANGE BENCHMARK
               </p>
               <CardTitle className="text-xl font-medium tracking-tight mt-0.5">
@@ -53,7 +52,7 @@ export default async function InvestmentsMarketPage() {
               <span className="text-4xl md:text-5xl font-numbers font-semibold tracking-tight text-foreground">
                 {marketStatus.nepseIndex.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
-              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-sm font-semibold font-numbers ${
+              <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-semibold font-numbers ${
                 isMarketGain ? "bg-emerald-500/10 text-emerald-500" : "bg-rose-500/10 text-rose-500"
               }`}>
                 {isMarketGain ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
@@ -64,7 +63,7 @@ export default async function InvestmentsMarketPage() {
 
             {/* Sub-Indices Horizontal Ribbon */}
             <div className="space-y-2 pt-2 border-t border-border/60">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Sector Sub-Indices Performance
               </p>
               <div className="flex items-center gap-3 overflow-x-auto hide-scrollbar pb-1">
@@ -73,7 +72,7 @@ export default async function InvestmentsMarketPage() {
                   return (
                     <div
                       key={sub.id}
-                      className="shrink-0 p-3 rounded-xl border border-border/70 bg-card/50 min-w-[140px] space-y-1 hover:border-border transition-colors"
+                      className="shrink-0 p-3 rounded-lg border border-border/70 bg-accent/20 min-w-[140px] space-y-1 hover:border-border transition-colors"
                     >
                       <p className="text-[11px] text-muted-foreground truncate font-medium">
                         {sub.name}
@@ -93,21 +92,21 @@ export default async function InvestmentsMarketPage() {
         </Card>
 
         {/* Market Breadth & Summary Card */}
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm space-y-4">
+        <Card className="space-y-4">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium">Daily Market Telemetry</CardTitle>
             <CardDescription className="text-xs">Turnover and order book breadth</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-card border border-border/60">
+              <div className="p-3 rounded-lg bg-accent/30 border border-border/60">
                 <span className="text-[10px] text-muted-foreground uppercase font-semibold">Turnover</span>
                 <p className="text-base font-numbers font-semibold text-foreground mt-0.5">
                   Rs. {turnoverCrore} <span className="text-xs font-normal text-muted-foreground">Cr</span>
                 </p>
               </div>
 
-              <div className="p-3 rounded-xl bg-card border border-border/60">
+              <div className="p-3 rounded-lg bg-accent/30 border border-border/60">
                 <span className="text-[10px] text-muted-foreground uppercase font-semibold">Traded Shares</span>
                 <p className="text-base font-numbers font-semibold text-foreground mt-0.5">
                   {(summary.totalShares / 1000000).toFixed(2)} <span className="text-xs font-normal text-muted-foreground">M</span>
@@ -127,15 +126,15 @@ export default async function InvestmentsMarketPage() {
               </div>
               <div className="h-2 w-full rounded-full overflow-hidden flex bg-muted">
                 <div 
-                  className="bg-emerald-500 h-full" 
+                  className="bg-emerald-500 h-full transition-all" 
                   style={{ width: `${advancersPct}%` }} 
                 />
                 <div 
-                  className="bg-muted-foreground/40 h-full" 
+                  className="bg-muted-foreground/40 h-full transition-all" 
                   style={{ width: `${unchangedPct}%` }} 
                 />
                 <div 
-                  className="bg-rose-500 h-full" 
+                  className="bg-rose-500 h-full transition-all" 
                   style={{ width: `${declinersPct}%` }} 
                 />
               </div>
@@ -154,7 +153,7 @@ export default async function InvestmentsMarketPage() {
       {/* Top Gainers & Top Losers Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Top Gainers */}
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card>
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500">
@@ -169,7 +168,7 @@ export default async function InvestmentsMarketPage() {
               <Link
                 key={stock.symbol}
                 href={`/dashboard/investments/stocks/${stock.symbol}`}
-                className="flex items-center justify-between py-3 hover:bg-muted/30 transition-colors rounded-lg px-2 group"
+                className="flex items-center justify-between py-3 hover:bg-accent/30 transition-colors rounded-lg px-2 group"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <CompanyLogo symbol={stock.symbol} name={stock.companyName} size={32} />
@@ -197,7 +196,7 @@ export default async function InvestmentsMarketPage() {
         </Card>
 
         {/* Top Losers */}
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card>
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-500">
@@ -212,7 +211,7 @@ export default async function InvestmentsMarketPage() {
               <Link
                 key={stock.symbol}
                 href={`/dashboard/investments/stocks/${stock.symbol}`}
-                className="flex items-center justify-between py-3 hover:bg-muted/30 transition-colors rounded-lg px-2 group"
+                className="flex items-center justify-between py-3 hover:bg-accent/30 transition-colors rounded-lg px-2 group"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <CompanyLogo symbol={stock.symbol} name={stock.companyName} size={32} />
@@ -241,7 +240,7 @@ export default async function InvestmentsMarketPage() {
       </div>
 
       {/* Listed Securities Mini-Screener */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+      <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="text-base font-medium">NEPSE Listed Securities Screener</CardTitle>
@@ -258,7 +257,7 @@ export default async function InvestmentsMarketPage() {
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-muted/40 text-muted-foreground font-medium uppercase tracking-wider border-b border-border/60">
+              <thead className="bg-accent/40 text-muted-foreground font-medium text-[11px] uppercase tracking-wider border-b border-border">
                 <tr>
                   <th className="py-3 px-4">Symbol / Company</th>
                   <th className="py-3 px-4">Sector</th>
@@ -273,7 +272,7 @@ export default async function InvestmentsMarketPage() {
                 {allStocks.map((stock) => {
                   const isPositive = stock.percentageChange >= 0;
                   return (
-                    <tr key={stock.symbol} className="hover:bg-muted/20 transition-colors group">
+                    <tr key={stock.symbol} className="hover:bg-accent/20 transition-colors group">
                       <td className="py-3 px-4">
                         <Link 
                           href={`/dashboard/investments/stocks/${stock.symbol}`}
@@ -291,7 +290,7 @@ export default async function InvestmentsMarketPage() {
                         </Link>
                       </td>
                       <td className="py-3 px-4 font-sans text-muted-foreground">
-                        <Badge variant="outline" className="text-[10px] font-normal border-border/60">
+                        <Badge variant="outline" className="text-[10px] font-normal border-border">
                           {stock.sector}
                         </Badge>
                       </td>
@@ -326,4 +325,3 @@ export default async function InvestmentsMarketPage() {
     </div>
   );
 }
-

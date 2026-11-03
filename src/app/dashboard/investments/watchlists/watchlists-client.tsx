@@ -126,16 +126,16 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
     <div className="space-y-6">
       {/* Watchlist Tabs Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
+        <div className="bg-muted/60 p-1 rounded-xl border border-border/60 inline-flex items-center gap-1 overflow-x-auto hide-scrollbar">
           {watchlists.map((w) => (
             <button
               key={w.id}
               type="button"
               onClick={() => setActiveWatchlistId(w.id)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                 activeWatchlistId === w.id
-                  ? "bg-card text-foreground border border-border shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                  ? "bg-background text-foreground shadow-xs border border-border/80 font-medium"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/40"
               }`}
             >
               <Bookmark size={13} className={activeWatchlistId === w.id ? "text-primary" : ""} />
@@ -145,17 +145,20 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
               </span>
             </button>
           ))}
+        </div>
 
+        <div className="flex items-center gap-2">
           {/* New Watchlist Trigger */}
           <Dialog open={isNewWlOpen} onOpenChange={setIsNewWlOpen}>
             <DialogTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground border border-dashed border-border hover:border-border/80 transition-all cursor-pointer"
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs border-border hover:bg-accent cursor-pointer"
               >
-                <Plus size={13} />
+                <Plus size={14} />
                 <span>New Watchlist</span>
-              </button>
+              </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md p-6 bg-card border-border">
               <DialogHeader>

@@ -40,12 +40,9 @@ export function QuickStockSearch({ stocks, trigger }: QuickStockSearchProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger || (
-          <Button variant="outline" className="relative h-9 w-full justify-start rounded-xl bg-card/40 text-xs text-muted-foreground sm:w-64 border-border/80 hover:bg-card/80">
+          <Button variant="outline" className="relative h-9 w-full justify-start rounded-lg text-xs text-muted-foreground sm:w-64 border-border hover:bg-accent hover:text-foreground">
             <Search className="mr-2 h-3.5 w-3.5" />
             <span>Search NEPSE stocks...</span>
-            <kbd className="pointer-events-none absolute right-2 top-2 hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
-              ⌘K
-            </kbd>
           </Button>
         )}
       </DialogTrigger>

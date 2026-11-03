@@ -52,6 +52,11 @@
 | 17 | `src/app/dashboard/actions/budget-actions.ts:56, 65` | `saveBudget` and `deleteBudget` only revalidated `/dashboard/budgets`, leaving dashboard overview budget widgets stale until cache flush. | Added `revalidatePath('/dashboard')` to both actions. | `67e90e1` |
 | 18 | `src/lib/schemas.ts:17` | `TransferSchema` lacked schema validation preventing source and destination accounts from being identical. | Added `.refine(data => data.sourceAccountId !== data.destinationAccountId)` with descriptive error message. | `67e90e1` |
 | 19 | `src/components/dashboard/widgets/chart-widgets.tsx:52` & `report-widgets.tsx:355` | Expense bar used `fill="hsl(var(--muted-foreground))"`. Because `--muted-foreground` in `globals.css` is defined as a hex string (`#646875`), wrapping it in `hsl()` generated invalid CSS `hsl(#646875)`. | Replaced with `fill="var(--muted-foreground)"`. | `67e90e1` |
+| 20 | `src/components/investments/investment-nav-header.tsx:39` | `font-serif` forced browser default serif font (Times New Roman / Georgia) on the header title while all other pages use Inter sans-serif (`font-semibold tracking-tight text-foreground`). | Replaced with standard Inter sans-serif typography (`font-semibold tracking-tight text-foreground`). Removed loud `NEPSE INTELLIGENCE` badge. | Current |
+| 21 | `src/app/dashboard/investments/layout.tsx` | All 5 investment routes lacked the standard dashboard header bar (`header className="h-16 border-b ..."` with `GlobalSearch`, `NotificationDropdown`, `ProfileDropdown`) and lacked outer responsive container padding. | Created `InvestmentsLayout` and `InvestmentsShell` wrapping all investment pages in the unified FinSpace shell and standard responsive container. | Current |
+| 22 | `src/lib/services/sharehub-service.ts:195-255` | ShareHub live data mapping bug: endpoint returned `currentValue`, `change`, `changePercent` for sub-indices, `lastTradedPrice`, `change`, `changePercent` for gainers/losers, and `marketSummary` array + `stockSummary` object for telemetry. Code looked for `current`, `pointChange`, `percentageChange`, causing all sub-indices and gainers/losers to show `0` and `+0.00%`. | Updated `normalizeHomePageData` and `mapStockItem` to correctly parse all actual ShareHub fields and compute accurate percentage changes. | Current |
+| 23 | `src/components/investments/market-status-badge.tsx:31` | Displayed raw unformatted ISO timestamp `• 2026-11-03T11:34:48.741Z` in the market status badge. | Formatted timestamp to clean human-readable date. | Current |
+| 24 | `src/components/investments/investment-nav-header.tsx:59`, `ipo-client.tsx:55`, `portfolios-client.tsx:204`, `watchlists-client.tsx:135` | Sub-navigation and filter tabs used solid electric blue button blocks (`bg-primary text-primary-foreground shadow-sm shadow-primary/20`), completely out of sync with segmented tabs on `Reports` and `Budgets`. | Converted all sub-tabs to FinSpace segmented pill design tokens (`bg-muted/60 p-1 rounded-xl border border-border/60` with `bg-background text-foreground shadow-xs border border-border/80`). | Current |
 
 ---
 
@@ -138,6 +143,21 @@
 - **Before**: Cash flow widget clamped negative monthly balances to 0.
 - **After**: Displays authentic net balance trajectory below the baseline with proper tabular numbers (`.font-numbers`).
 
+### 4.3 Investment Suite Layout & Typography Alignment
+- **Before**:
+  - The `/dashboard/investments` suite used a serif font (`font-serif font-normal`), rendering Georgia/Times New Roman headers in the middle of an Inter sans-serif UI.
+  - Lacked the standard sticky dashboard header (`h-16 border-b border-border`) with `GlobalSearch`, `NotificationDropdown`, and `ProfileDropdown`.
+  - Lacked the standard responsive outer container (`max-w-7xl 2xl:max-w-[1600px] px-4 sm:px-6 lg:px-8 py-6 md:py-8`), causing layout and margin misalignment.
+  - Sub-navigation tabs used solid electric blue buttons (`bg-primary text-primary-foreground shadow-sm shadow-primary/20`) with rounded-xl, clashing with the segmented pill tabs used across `Reports` and `Budgets`.
+  - Sub-indices and top gainers/losers showed `0` and `+0.00%` due to key mismatches with the ShareHub Nepal API.
+  - NEPSE Index card had an oversized blur glow orb not present anywhere else in FinSpace.
+- **After**:
+  - Unified typography: Inter sans-serif (`font-semibold tracking-tight text-foreground mb-1`) with clean subtitle.
+  - Wrapped all investment routes in `InvestmentsLayout` and `InvestmentsShell` with the standard sticky top header and responsive container.
+  - Standardized segmented pill tabs (`bg-muted/60 p-1 rounded-xl border border-border/60` with `bg-background text-foreground shadow-xs border border-border/80` active state).
+  - Cleaned card tokens to standard FinSpace `Card` components without non-standard blur effects.
+  - Live, accurate NEPSE data mapped from ShareHub for sub-indices, telemetry breadth, and stock movers.
+
 ---
 
 ## 5. Files Deleted, Moved, or Flagged
@@ -202,3 +222,4 @@ npm run start
 # 7. Start local development server
 npm run dev
 ```
+
