@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "apply_migration.js",
-    "create_dashboard.js",
     "scripts/**",
   ]),
   {
