@@ -13,3 +13,4 @@ export default async function InvestmentsLayout({
 
   return <InvestmentsShell user={user}>{children}</InvestmentsShell>;
 }
+

@@ -48,3 +48,4 @@ export function InvestmentsShell({ user, children }: InvestmentsShellProps) {
     </div>
   );
 }
+
