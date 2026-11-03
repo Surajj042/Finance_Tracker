@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveTransaction, deleteTransaction, createTransfer } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 
 interface TransactionFormSheetProps {
   open: boolean;
@@ -35,6 +36,7 @@ export function TransactionFormSheet({
   allTransactions = [],
 }: TransactionFormSheetProps) {
   const { currencySymbol } = usePreferences();
+  const [isDeleteTxOpen, setIsDeleteTxOpen] = useState(false);
 
   const partnerTx = selectedTx?.transferGroupId && allTransactions.length > 0
     ? allTransactions.find((t: any) => t.transferGroupId === selectedTx.transferGroupId && t.id !== selectedTx.id)
@@ -187,12 +189,7 @@ export function TransactionFormSheet({
                 type="button" 
                 variant="ghost" 
                 className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-                onClick={async () => {
-                  if (confirm("Are you sure you want to delete this transaction?")) {
-                    await deleteTransaction(selectedTx.id);
-                    onClose();
-                  }
-                }}
+                onClick={() => setIsDeleteTxOpen(true)}
               >
                 <Trash size={18} />
               </Button>
@@ -206,6 +203,22 @@ export function TransactionFormSheet({
           </div>
         </form>
       </SheetContent>
+
+      <ConfirmDialog
+        open={isDeleteTxOpen}
+        onOpenChange={setIsDeleteTxOpen}
+        title="Delete Transaction"
+        description="Are you sure you want to delete this transaction? This action cannot be undone."
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={async () => {
+          if (selectedTx?.id) {
+            await deleteTransaction(selectedTx.id);
+            setIsDeleteTxOpen(false);
+            onClose();
+          }
+        }}
+      />
     </Sheet>
   );
 }

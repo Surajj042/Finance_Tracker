@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Key, ShieldAlert, MonitorSmartphone, Trash2 } from "lucide-react";
 import { updatePassword, signOutOtherSessions, deleteAccount } from "../actions";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 
 export function PrivacySecurityForm({ 
   authProvider, 
@@ -18,6 +19,7 @@ export function PrivacySecurityForm({
 }) {
   const [isLoading, setIsLoading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
 
   async function handlePasswordSubmit(formData: FormData) {
     const newPassword = formData.get("newPassword") as string;
@@ -59,8 +61,6 @@ export function PrivacySecurityForm({
   }
 
   async function handleDeleteAccount() {
-    if (!confirm("Are you absolutely sure you want to delete your account? This action cannot be undone.")) return;
-    
     try {
       setIsDeleting(true);
       await deleteAccount();
@@ -161,8 +161,8 @@ export function PrivacySecurityForm({
           </p>
           <Button 
             variant="destructive" 
-            className="bg-red-500 hover:bg-red-600" 
-            onClick={handleDeleteAccount}
+            className="bg-red-500 hover:bg-red-600 cursor-pointer" 
+            onClick={() => setIsConfirmDeleteOpen(true)}
             disabled={isDeleting}
           >
             <Trash2 className="w-4 h-4 mr-2" />
@@ -170,6 +170,17 @@ export function PrivacySecurityForm({
           </Button>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={isConfirmDeleteOpen}
+        onOpenChange={setIsConfirmDeleteOpen}
+        title="Permanently Delete Account"
+        description="Are you absolutely sure you want to delete your account? All your financial data, accounts, goals, and portfolio telemetry will be permanently wiped. This action cannot be undone."
+        confirmLabel="Permanently Delete Account"
+        variant="destructive"
+        isLoading={isDeleting}
+        onConfirm={handleDeleteAccount}
+      />
     </div>
   );
 }

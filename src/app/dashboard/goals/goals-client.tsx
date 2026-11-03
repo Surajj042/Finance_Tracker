@@ -80,7 +80,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
   const completedCount = goals.filter(g => getComputedStatus(g) === "Completed").length;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0">
+    <>
       {navPlacement === 'side' && (
         <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
@@ -231,6 +231,6 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
         onOpenChange={setIsDeleteOpen}
         goalToDelete={goalToDelete}
       />
-    </div>
+    </>
   );
 }

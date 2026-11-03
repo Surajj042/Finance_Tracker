@@ -15,6 +15,7 @@ import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -38,6 +39,7 @@ export default function AccountsClient({
   const { formatCurrency, currencySymbol } = usePreferences();
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   
   const activeAssets = initialAccounts.filter(a => a.isAsset && !a.isArchived);
@@ -261,12 +263,7 @@ export default function AccountsClient({
                       type="button" 
                       variant="destructive" 
                       className="cursor-pointer"
-                      onClick={async () => {
-                        if (confirm(`Are you sure you want to permanently delete "${selectedAccount.name}"? Transactions associated with this account will also be deleted.`)) {
-                          await deleteAccount(selectedAccount.id as string);
-                          handleClose();
-                        }
-                      }}
+                      onClick={() => setIsDeleteAccountOpen(true)}
                     >
                       <Trash2 size={16} className="mr-1.5" /> Delete
                     </Button>
@@ -285,6 +282,26 @@ export default function AccountsClient({
             </form>
           </SheetContent>
         </Sheet>
+
+        <ConfirmDialog
+          open={isDeleteAccountOpen}
+          onOpenChange={setIsDeleteAccountOpen}
+          title="Delete Account"
+          description={
+            <span>
+              Are you sure you want to permanently delete <strong className="text-foreground">"{selectedAccount?.name}"</strong>? Transactions associated with this account will also be deleted.
+            </span>
+          }
+          confirmLabel="Delete Account"
+          variant="destructive"
+          onConfirm={async () => {
+            if (selectedAccount?.id) {
+              await deleteAccount(selectedAccount.id as string);
+              setIsDeleteAccountOpen(false);
+              handleClose();
+            }
+          }}
+        />
       </>
   );
 }

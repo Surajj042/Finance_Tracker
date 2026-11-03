@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,6 +83,11 @@ export function BuySellStockDialog({
   const handleOpenChange = (isOpen: boolean) => {
     setOpen(isOpen);
     if (isOpen) {
+      if (activePortfolioId) {
+        setPortfolioId(activePortfolioId);
+      } else if (!portfolioId && portfolios[0]?.id) {
+        setPortfolioId(portfolios[0].id);
+      }
       const sym = symbol || defaultSymbol;
       const matched = stocks.find(s => s.symbol.toUpperCase() === sym.toUpperCase());
       if (matched && (price === "" || price === 0)) {
@@ -90,6 +95,14 @@ export function BuySellStockDialog({
       }
     }
   };
+
+  useEffect(() => {
+    if (activePortfolioId) {
+      setPortfolioId(activePortfolioId);
+    } else if (!portfolioId && portfolios[0]?.id) {
+      setPortfolioId(portfolios[0].id);
+    }
+  }, [activePortfolioId, portfolios]);
 
   // Existing holding for this symbol in this portfolio
   const currentHolding = useMemo(() => {
@@ -220,11 +233,18 @@ export function BuySellStockDialog({
             <label className="text-xs font-medium text-foreground">Target Portfolio</label>
             <Select value={portfolioId} onValueChange={(val) => { if (val) setPortfolioId(val); }}>
               <SelectTrigger className="w-full h-9 text-xs">
-                <SelectValue placeholder="Select Portfolio" />
+                <SelectValue placeholder="Select Portfolio">
+                  {(val: any) => {
+                    const match = portfolios.find(p => p.id === val);
+                    return match ? match.name : (val ? val : "Select Portfolio");
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {portfolios.map(p => (
-                  <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>
+                  <SelectItem key={p.id} value={p.id} label={p.name} className="text-xs">
+                    {p.name}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>

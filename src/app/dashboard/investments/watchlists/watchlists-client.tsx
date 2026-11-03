@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { StockPrice } from "@/types/nepse";
 import { createWatchlist, addWatchlistItem, removeWatchlistItem, deleteWatchlist } from "../actions";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -104,14 +105,10 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
     }
   };
 
+  const [isDeleteWatchlistOpen, setIsDeleteWatchlistOpen] = useState(false);
+
   const handleDeleteWatchlist = async () => {
     if (!activeWatchlist) return;
-    if (watchlists.length <= 1) {
-      toast.error("You must have at least one watchlist.");
-      return;
-    }
-    if (!confirm(`Delete watchlist "${activeWatchlist.name}"?`)) return;
-
     try {
       await deleteWatchlist(activeWatchlist.id);
       const remaining = watchlists.filter(w => w.id !== activeWatchlist.id);
@@ -197,8 +194,8 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleDeleteWatchlist}
-              className="text-xs text-muted-foreground hover:text-destructive h-8 px-2"
+              onClick={() => setIsDeleteWatchlistOpen(true)}
+              className="text-xs text-muted-foreground hover:text-destructive h-8 px-2 cursor-pointer"
               title="Delete Active Watchlist"
             >
               <Trash2 size={14} />
@@ -357,6 +354,23 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={isDeleteWatchlistOpen}
+        onOpenChange={setIsDeleteWatchlistOpen}
+        title="Delete Watchlist"
+        description={
+          <span>
+            Are you sure you want to delete watchlist <strong className="text-foreground">"{activeWatchlist?.name}"</strong>?
+          </span>
+        }
+        confirmLabel="Delete Watchlist"
+        variant="destructive"
+        onConfirm={async () => {
+          await handleDeleteWatchlist();
+          setIsDeleteWatchlistOpen(false);
+        }}
+      />
     </div>
   );
 }

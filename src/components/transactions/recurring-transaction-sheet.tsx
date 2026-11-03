@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveRecurringTransaction, deleteRecurringTransaction } from "@/app/dashboard/import-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 
 interface RecurringTransactionSheetProps {
   open: boolean;
@@ -31,6 +32,7 @@ export function RecurringTransactionSheet({
   getLocalDateString,
 }: RecurringTransactionSheetProps) {
   const { currencySymbol } = usePreferences();
+  const [isDeleteRecurOpen, setIsDeleteRecurOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
@@ -185,12 +187,7 @@ export function RecurringTransactionSheet({
                 type="button" 
                 variant="ghost" 
                 className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-                onClick={async () => {
-                  if (confirm("Are you sure you want to delete this recurring transaction?")) {
-                    await deleteRecurringTransaction(selectedRecur.id);
-                    onClose();
-                  }
-                }}
+                onClick={() => setIsDeleteRecurOpen(true)}
               >
                 <Trash size={18} />
               </Button>
@@ -204,6 +201,22 @@ export function RecurringTransactionSheet({
           </div>
         </form>
       </SheetContent>
+
+      <ConfirmDialog
+        open={isDeleteRecurOpen}
+        onOpenChange={setIsDeleteRecurOpen}
+        title="Delete Recurring Transaction"
+        description="Are you sure you want to delete this recurring transaction? Future scheduled executions will be cancelled."
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={async () => {
+          if (selectedRecur?.id) {
+            await deleteRecurringTransaction(selectedRecur.id);
+            setIsDeleteRecurOpen(false);
+            onClose();
+          }
+        }}
+      />
     </Sheet>
   );
 }

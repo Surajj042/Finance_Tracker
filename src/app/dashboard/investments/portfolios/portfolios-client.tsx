@@ -11,6 +11,7 @@ import { PortfolioDonutCharts } from "@/components/investments/portfolio-donut-c
 import { StockPrice } from "@/types/nepse";
 import { calculateUnrealizedPnl, calculateDayPnl } from "@/lib/nepse-wac";
 import { deleteHolding, deletePortfolio, createPortfolio } from "./../actions";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -163,14 +164,11 @@ export function PortfoliosClient({
     }
   };
 
+  const [holdingToDelete, setHoldingToDelete] = useState<{ id: string; symbol: string } | null>(null);
+  const [isDeletePortfolioOpen, setIsDeletePortfolioOpen] = useState(false);
+
   const handleDeletePortfolio = async () => {
     if (!activePortfolio) return;
-    if (portfolios.length <= 1) {
-      toast.error("You must have at least one portfolio.");
-      return;
-    }
-    if (!confirm(`Are you sure you want to delete portfolio "${activePortfolio.name}"?`)) return;
-
     try {
       await deletePortfolio(activePortfolio.id);
       const remaining = portfolios.filter(p => p.id !== activePortfolio.id);
@@ -182,7 +180,6 @@ export function PortfoliosClient({
   };
 
   const handleDeleteHolding = async (holdingId: string, symbol: string) => {
-    if (!confirm(`Remove holding ${symbol} from this portfolio?`)) return;
     try {
       await deleteHolding(holdingId);
       toast.success(`Removed ${symbol}`);
@@ -268,8 +265,8 @@ export function PortfoliosClient({
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleDeletePortfolio}
-              className="text-xs text-muted-foreground hover:text-destructive h-8 px-2"
+              onClick={() => setIsDeletePortfolioOpen(true)}
+              className="text-xs text-muted-foreground hover:text-destructive h-8 px-2 cursor-pointer"
               title="Delete Active Portfolio"
             >
               <Trash2 size={14} />
@@ -485,8 +482,8 @@ export function PortfoliosClient({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => handleDeleteHolding(h.id, h.symbol)}
-                                className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => setHoldingToDelete({ id: h.id, symbol: h.symbol })}
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                 title="Remove Holding"
                               >
                                 <Trash2 size={13} />
@@ -503,6 +500,42 @@ export function PortfoliosClient({
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(holdingToDelete)}
+        onOpenChange={(open) => { if (!open) setHoldingToDelete(null); }}
+        title="Remove Holding"
+        description={
+          <span>
+            Are you sure you want to remove holding <strong className="text-foreground">{holdingToDelete?.symbol}</strong> from <em>{activePortfolio?.name}</em>? This will remove all associated trade telemetry for this stock from this portfolio.
+          </span>
+        }
+        confirmLabel="Remove Holding"
+        variant="destructive"
+        onConfirm={async () => {
+          if (holdingToDelete) {
+            await handleDeleteHolding(holdingToDelete.id, holdingToDelete.symbol);
+            setHoldingToDelete(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={isDeletePortfolioOpen}
+        onOpenChange={setIsDeletePortfolioOpen}
+        title="Delete Portfolio"
+        description={
+          <span>
+            Are you sure you want to delete portfolio <strong className="text-foreground">"{activePortfolio?.name}"</strong>? This will permanently delete all tracked holdings in this portfolio.
+          </span>
+        }
+        confirmLabel="Delete Portfolio"
+        variant="destructive"
+        onConfirm={async () => {
+          await handleDeletePortfolio();
+          setIsDeletePortfolioOpen(false);
+        }}
+      />
     </div>
   );
 }
