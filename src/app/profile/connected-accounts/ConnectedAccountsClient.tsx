@@ -72,6 +72,43 @@ export function ConnectedAccountsClient({
     }
   };
 
+  const handlePlaidInstantConnect = async () => {
+    setIsSubmitting(true);
+    try {
+      toast.loading("Initiating Open Banking handshake...");
+      const res = await fetch("/api/plaid/exchange-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          publicToken: `public-sandbox-${Date.now()}`,
+          institutionName: selectedInstitution,
+          accounts: [
+            {
+              name: `${selectedInstitution} Checking`,
+              type: "checking",
+              balance: 2450.0,
+            },
+          ],
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast.dismiss();
+        toast.success(`Successfully linked ${selectedInstitution} via Open Banking`);
+        router.refresh();
+        setIsBankDialogOpen(false);
+      } else {
+        toast.dismiss();
+        toast.error(json.error || "Failed to link bank");
+      }
+    } catch {
+      toast.dismiss();
+      toast.error("Failed to connect via Open Banking");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleDisconnectAccount = async (id: string, name: string) => {
     try {
       await archiveAccount(id);
@@ -262,17 +299,31 @@ export function ConnectedAccountsClient({
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-4 border-t border-border">
+                <div className="flex flex-col sm:flex-row justify-between items-center gap-2 pt-4 border-t border-border">
                   <Button
                     type="button"
-                    variant="outline"
-                    onClick={() => setIsBankDialogOpen(false)}
+                    variant="secondary"
+                    size="sm"
+                    className="w-full sm:w-auto text-xs gap-1.5"
+                    onClick={handlePlaidInstantConnect}
+                    disabled={isSubmitting}
                   >
-                    Cancel
+                    <Landmark size={14} className="text-primary" />
+                    Instant Open Banking Sync
                   </Button>
-                  <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? "Connecting..." : "Link Institution"}
-                  </Button>
+                  <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsBankDialogOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={isSubmitting}>
+                      {isSubmitting ? "Connecting..." : "Link Institution"}
+                    </Button>
+                  </div>
                 </div>
               </form>
             </DialogContent>

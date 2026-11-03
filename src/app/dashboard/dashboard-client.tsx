@@ -44,7 +44,9 @@ import {
   DividerWidget,
   SectionHeaderWidget,
   QuickLinksWidget,
-  MilestoneCountdownWidget
+  MilestoneCountdownWidget,
+  NepseTickerWidget,
+  PortfolioHoldingsWidget
 } from "@/components/dashboard/widgets";
 import { saveDashboardLayout } from "./layout-actions";
 import { toast } from "sonner";
@@ -271,6 +273,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
       case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
       case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
+      case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
       case 'text': return <TextWidget widget={widget} isEditing={isEditing} onEdit={() => setConfigWidget(widget)} />;
       case 'summary': return <SummaryWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} />;
       case 'cash-flow': return <CashFlowWidget widget={widget} transactions={filteredTransactions} />;
@@ -290,6 +293,9 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'section-header': return <SectionHeaderWidget widget={widget} />;
       case 'quick-links': return <QuickLinksWidget />;
       case 'milestone-countdown': return <MilestoneCountdownWidget widget={widget} />;
+      case 'nepse-ticker': return <NepseTickerWidget widget={widget} />;
+      case 'portfolio-top-holdings':
+      case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} />;
       default: return null;
     }
   };

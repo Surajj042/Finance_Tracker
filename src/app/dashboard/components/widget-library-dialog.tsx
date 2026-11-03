@@ -26,6 +26,7 @@ export function WidgetLibraryDialog({
 
   const filterCategories = [
     { id: 'all', label: 'All' },
+    { id: 'investments', label: 'NEPSE & Stocks' },
     { id: 'creative', label: 'Creative & Layout' },
     { id: 'goal', label: 'Goals' },
     { id: 'report', label: 'Reports' },
@@ -35,6 +36,25 @@ export function WidgetLibraryDialog({
   ];
 
   const libraryOptions = [
+    // NEPSE & Stocks
+    {
+      type: 'nepse-ticker',
+      category: 'investments',
+      title: 'Live NEPSE Index Ticker',
+      desc: 'Real-time Nepal Stock Exchange index, market status, and top daily movers',
+      size: 'medium' as const,
+      badge: 'NEPSE Live',
+      unique: true,
+    },
+    {
+      type: 'portfolio-holdings',
+      category: 'investments',
+      title: 'Portfolio Top Holdings',
+      desc: 'Visual breakdown of top equity holdings, share quantities, and daily returns',
+      size: 'medium' as const,
+      badge: 'Securities',
+      unique: true,
+    },
     // Creative & Layout
     {
       type: 'divider',
@@ -200,6 +220,16 @@ export function WidgetLibraryDialog({
       size: 'small' as const,
       badge: 'Metric',
       unique: true,
+    },
+    {
+      type: 'single-kpi',
+      category: 'metric',
+      title: 'Custom Single KPI Card',
+      desc: 'Configurable single KPI metric card (balance, spending, or income)',
+      size: 'small' as const,
+      badge: 'Metric',
+      unique: false,
+      settings: { metric: 'balance' },
     },
     {
       type: 'kpi-cards',

@@ -138,6 +138,103 @@ export const dashboardLayouts = pgTable("dashboard_layouts", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// NEPSE Investment Portfolio Suite Tables
+export const portfolios = pgTable("portfolios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  description: text("description"),
+  isDefault: boolean("is_default").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("portfolios_user_id_idx").on(table.userId),
+]);
+
+export const portfolioHoldings = pgTable("portfolio_holdings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: uuid("portfolio_id").notNull().references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  symbol: text("symbol").notNull(),
+  companyName: text("company_name").notNull(),
+  sector: text("sector"),
+  quantity: integer("quantity").default(0).notNull(), // whole shares in NEPSE
+  avgBuyPrice: integer("avg_buy_price").default(0).notNull(), // minor units (paisa)
+  totalInvested: integer("total_invested").default(0).notNull(), // minor units (paisa)
+  broker: text("broker"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("portfolio_holdings_user_id_idx").on(table.userId),
+  index("portfolio_holdings_portfolio_id_idx").on(table.portfolioId),
+  index("portfolio_holdings_user_symbol_idx").on(table.userId, table.symbol),
+]);
+
+export const portfolioTransactions = pgTable("portfolio_transactions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  holdingId: uuid("holding_id").references(() => portfolioHoldings.id, { onDelete: 'set null' }),
+  portfolioId: uuid("portfolio_id").notNull().references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  type: text("type").notNull(), // 'buy' or 'sell'
+  symbol: text("symbol").notNull(),
+  quantity: integer("quantity").notNull(),
+  price: integer("price").notNull(), // minor units (paisa per share)
+  fees: integer("fees").default(0).notNull(), // minor units (paisa)
+  totalAmount: integer("total_amount").notNull(), // minor units (paisa)
+  realizedPnl: integer("realized_pnl").default(0).notNull(), // minor units (paisa)
+  transactionDate: timestamp("transaction_date").defaultNow().notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("portfolio_transactions_user_id_idx").on(table.userId),
+  index("portfolio_transactions_portfolio_id_idx").on(table.portfolioId),
+  index("portfolio_transactions_holding_id_idx").on(table.holdingId),
+  index("portfolio_transactions_user_symbol_idx").on(table.userId, table.symbol),
+]);
+
+export const portfolioSnapshots = pgTable("portfolio_snapshots", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: uuid("portfolio_id").notNull().references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  date: timestamp("date").notNull(),
+  totalInvested: integer("total_invested").default(0).notNull(), // minor units
+  currentValue: integer("current_value").default(0).notNull(), // minor units
+  unrealizedPnl: integer("unrealized_pnl").default(0).notNull(), // minor units
+  realizedPnl: integer("realized_pnl").default(0).notNull(), // minor units
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("portfolio_snapshots_user_id_idx").on(table.userId),
+  index("portfolio_snapshots_portfolio_id_idx").on(table.portfolioId),
+]);
+
+export const watchlists = pgTable("watchlists", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("watchlists_user_id_idx").on(table.userId),
+]);
+
+export const watchlistItems = pgTable("watchlist_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  watchlistId: uuid("watchlist_id").notNull().references(() => watchlists.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  symbol: text("symbol").notNull(),
+  companyName: text("company_name"),
+  sector: text("sector"),
+  targetBuyPrice: integer("target_buy_price"), // minor units
+  targetSellPrice: integer("target_sell_price"), // minor units
+  addedAt: timestamp("added_at").defaultNow().notNull(),
+}, (table) => [
+  index("watchlist_items_user_id_idx").on(table.userId),
+  index("watchlist_items_watchlist_id_idx").on(table.watchlistId),
+  index("watchlist_items_user_symbol_idx").on(table.userId, table.symbol),
+]);
+
 import { relations } from 'drizzle-orm'
 
 export const transactionsRelations = relations(transactions, ({ one }) => ({
@@ -197,6 +294,73 @@ export const savingsGoalsRelations = relations(savingsGoals, ({ one }) => ({
   category: one(categories, {
     fields: [savingsGoals.categoryId],
     references: [categories.id]
+  })
+}))
+
+export const portfoliosRelations = relations(portfolios, ({ one, many }) => ({
+  user: one(profiles, {
+    fields: [portfolios.userId],
+    references: [profiles.id]
+  }),
+  holdings: many(portfolioHoldings),
+  transactions: many(portfolioTransactions),
+  snapshots: many(portfolioSnapshots)
+}))
+
+export const portfolioHoldingsRelations = relations(portfolioHoldings, ({ one, many }) => ({
+  portfolio: one(portfolios, {
+    fields: [portfolioHoldings.portfolioId],
+    references: [portfolios.id]
+  }),
+  user: one(profiles, {
+    fields: [portfolioHoldings.userId],
+    references: [profiles.id]
+  }),
+  transactions: many(portfolioTransactions)
+}))
+
+export const portfolioTransactionsRelations = relations(portfolioTransactions, ({ one }) => ({
+  holding: one(portfolioHoldings, {
+    fields: [portfolioTransactions.holdingId],
+    references: [portfolioHoldings.id]
+  }),
+  portfolio: one(portfolios, {
+    fields: [portfolioTransactions.portfolioId],
+    references: [portfolios.id]
+  }),
+  user: one(profiles, {
+    fields: [portfolioTransactions.userId],
+    references: [profiles.id]
+  })
+}))
+
+export const portfolioSnapshotsRelations = relations(portfolioSnapshots, ({ one }) => ({
+  portfolio: one(portfolios, {
+    fields: [portfolioSnapshots.portfolioId],
+    references: [portfolios.id]
+  }),
+  user: one(profiles, {
+    fields: [portfolioSnapshots.userId],
+    references: [profiles.id]
+  })
+}))
+
+export const watchlistsRelations = relations(watchlists, ({ one, many }) => ({
+  user: one(profiles, {
+    fields: [watchlists.userId],
+    references: [profiles.id]
+  }),
+  items: many(watchlistItems)
+}))
+
+export const watchlistItemsRelations = relations(watchlistItems, ({ one }) => ({
+  watchlist: one(watchlists, {
+    fields: [watchlistItems.watchlistId],
+    references: [watchlists.id]
+  }),
+  user: one(profiles, {
+    fields: [watchlistItems.userId],
+    references: [profiles.id]
   })
 }))
 

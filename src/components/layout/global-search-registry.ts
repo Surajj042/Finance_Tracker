@@ -2,7 +2,8 @@ import React from "react";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, 
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
-  Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles
+  Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles,
+  TrendingUp, Briefcase, Bookmark, Bot, Landmark, Zap
 } from "lucide-react";
 import { toast } from "sonner";
 import { setNavPlacementAction } from "@/app/profile/actions";
@@ -49,6 +50,42 @@ export function buildSearchItems({
       icon: LayoutDashboard,
       href: "/dashboard",
       keywords: ["dashboard", "home", "stats", "charts", "net worth", "kpi"],
+    },
+    {
+      id: "nav-investments",
+      title: "Investments & NEPSE",
+      description: "Live Nepal Stock Exchange market data, indices, and telemetry",
+      category: "Navigation",
+      icon: TrendingUp,
+      href: "/dashboard/investments",
+      keywords: ["nepse", "stocks", "market", "sharehub", "ltp", "shares", "investments"],
+    },
+    {
+      id: "nav-portfolios",
+      title: "Stock Portfolios",
+      description: "Manage equity portfolios, WAC cost basis, and holdings",
+      category: "Navigation",
+      icon: Briefcase,
+      href: "/dashboard/investments/portfolios",
+      keywords: ["portfolio", "holdings", "equity", "wac", "capital gains", "buy stock"],
+    },
+    {
+      id: "nav-watchlists",
+      title: "Stock Watchlists",
+      description: "Monitor favorite tickers, alerts, and live prices",
+      category: "Navigation",
+      icon: Bookmark,
+      href: "/dashboard/investments/watchlists",
+      keywords: ["watchlist", "favorites", "alerts", "tickers"],
+    },
+    {
+      id: "nav-ipo",
+      title: "IPO & Offerings Tracker",
+      description: "Upcoming and open IPO, FPO, and Right Shares in Nepal",
+      category: "Navigation",
+      icon: Sparkles,
+      href: "/dashboard/investments/ipo",
+      keywords: ["ipo", "fpo", "right share", "allotment", "debenture"],
     },
     {
       id: "nav-transactions",
@@ -150,6 +187,41 @@ export function buildSearchItems({
         toast.success(`Layout changed to ${nextPlacement === "top" ? "Top Navbar" : "Sidebar"}`);
       },
       keywords: ["navigation", "sidebar", "top bar", "layout", "menu"],
+    },
+    {
+      id: "act-ai-forecast",
+      title: "AI Copilot: Cash Flow Forecast",
+      description: "Generate 90-day predictive runway analysis and liquidity projection",
+      category: "Actions",
+      icon: Bot,
+      action: () => {
+        router.push("/dashboard/reports");
+        toast.info("Generating AI cash flow forecast...");
+        handleClose();
+      },
+      keywords: ["ai", "copilot", "forecast", "cash flow", "runway", "gemini", "predictive"],
+    },
+    {
+      id: "act-ai-anomalies",
+      title: "AI Copilot: Scan Spending Anomalies",
+      description: "Detect unusual price surges, spikes, and duplicate subscription charges",
+      category: "Actions",
+      icon: Sparkles,
+      action: () => {
+        router.push("/dashboard/reports");
+        toast.info("AI Copilot scanning ledger for spending anomalies...");
+        handleClose();
+      },
+      keywords: ["ai", "copilot", "anomalies", "surges", "spikes", "gemini", "fraud", "duplicates"],
+    },
+    {
+      id: "act-open-banking-sync",
+      title: "Open Banking: Connect Bank Accounts",
+      description: "Link institutional bank accounts via Plaid or Open Banking",
+      category: "Actions",
+      icon: Landmark,
+      href: "/profile/connected-accounts",
+      keywords: ["bank sync", "plaid", "open banking", "connect bank", "institution"],
     },
 
     // Settings

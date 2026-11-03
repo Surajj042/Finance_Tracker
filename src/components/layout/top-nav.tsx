@@ -9,7 +9,7 @@ import { NotificationDropdown } from "@/components/notifications/NotificationDro
 import { GlobalSearch } from "./global-search";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
-  Menu, ChevronDown, Plus, Settings
+  Menu, ChevronDown, Plus, Settings, TrendingUp
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -34,6 +34,7 @@ interface TopNavProps {
 
 export const primaryNavItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/investments", label: "Investments", icon: TrendingUp, exact: false },
   { href: "/dashboard/transactions", label: "Transactions", icon: ArrowRightLeft, exact: false },
   { href: "/dashboard/budgets", label: "Budgets", icon: PieChart, exact: false },
   { href: "/dashboard/goals", label: "Goals", icon: Target, exact: false },

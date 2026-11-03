@@ -19,3 +19,4 @@ export { CategorySpendingWidget } from "./category-spending-widget";
 export { RecentTransactionsWidget } from "./recent-transactions-widget";
 export { SummaryWidget } from "./summary-widget";
 export { BarChartWidget, PieChartWidget, DonutChartWidget } from "./chart-widgets";
+export { NepseTickerWidget, PortfolioHoldingsWidget } from "./investment-widgets";

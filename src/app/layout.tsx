@@ -11,9 +11,16 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "FinSpace - Premium Dashboard",
   description: "A premium, sophisticated personal finance tracker",
+  manifest: '/manifest.json',
   icons: {
     icon: '/brand/favicon.svg',
-  }
+    apple: '/brand/icon.svg',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'FinSpace',
+  },
 };
 
 import { ThemeProvider } from "@/components/theme-provider";
@@ -65,6 +72,17 @@ export default async function RootLayout({
             {children}
           </PreferencesProvider>
         </ThemeProvider>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js').catch(function() {});
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
   );

@@ -4,6 +4,7 @@ export type WidgetType =
   | 'kpi-balance'
   | 'kpi-spending'
   | 'kpi-income'
+  | 'single-kpi'
   | 'cash-flow'
   | 'recent-transactions'
   | 'category-spending'
@@ -21,7 +22,10 @@ export type WidgetType =
   | 'section-header'
   | 'quick-links'
   | 'milestone-countdown'
-  | 'text';
+  | 'text'
+  | 'nepse-ticker'
+  | 'portfolio-top-holdings'
+  | 'portfolio-holdings';
 
 export type CardSize = 'small' | 'medium' | 'large' | 'full';
 

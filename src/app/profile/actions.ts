@@ -2,7 +2,11 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { db } from "@/db";
-import { profiles, dashboardLayouts, accounts, categories, transactions, budgets, savingsGoals, recurringTransactions } from "@/db/schema";
+import { 
+  profiles, dashboardLayouts, accounts, categories, transactions, budgets, 
+  savingsGoals, recurringTransactions, portfolios, portfolioHoldings, 
+  portfolioTransactions, portfolioSnapshots, watchlists, watchlistItems 
+} from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -245,6 +249,12 @@ export async function deleteAccount() {
 
   // Explicitly delete user records to guarantee complete data erasure across all tables
   await db.transaction(async (tx) => {
+    await tx.delete(portfolioTransactions).where(eq(portfolioTransactions.userId, user.id));
+    await tx.delete(portfolioHoldings).where(eq(portfolioHoldings.userId, user.id));
+    await tx.delete(portfolioSnapshots).where(eq(portfolioSnapshots.userId, user.id));
+    await tx.delete(portfolios).where(eq(portfolios.userId, user.id));
+    await tx.delete(watchlistItems).where(eq(watchlistItems.userId, user.id));
+    await tx.delete(watchlists).where(eq(watchlists.userId, user.id));
     await tx.delete(transactions).where(eq(transactions.userId, user.id));
     await tx.delete(budgets).where(eq(budgets.userId, user.id));
     await tx.delete(savingsGoals).where(eq(savingsGoals.userId, user.id));

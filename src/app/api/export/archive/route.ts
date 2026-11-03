@@ -1,6 +1,9 @@
 import { createClient } from '@/utils/supabase/server';
 import { db } from "@/db";
-import { profiles, accounts, categories, transactions, savingsGoals, budgets } from "@/db/schema";
+import { 
+  profiles, accounts, categories, transactions, savingsGoals, budgets, 
+  portfolios, portfolioHoldings, watchlists 
+} from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function POST() {
@@ -18,6 +21,9 @@ export async function POST() {
     const userTransactions = await db.select().from(transactions).where(eq(transactions.userId, user.id));
     const userSavingsGoals = await db.select().from(savingsGoals).where(eq(savingsGoals.userId, user.id));
     const userBudgets = await db.select().from(budgets).where(eq(budgets.userId, user.id));
+    const userPortfolios = await db.select().from(portfolios).where(eq(portfolios.userId, user.id));
+    const userHoldings = await db.select().from(portfolioHoldings).where(eq(portfolioHoldings.userId, user.id));
+    const userWatchlists = await db.select().from(watchlists).where(eq(watchlists.userId, user.id));
 
     const archive = {
       generatedAt: new Date().toISOString(),
@@ -32,6 +38,9 @@ export async function POST() {
         transactions: userTransactions,
         savingsGoals: userSavingsGoals,
         budgets: userBudgets,
+        portfolios: userPortfolios,
+        holdings: userHoldings,
+        watchlists: userWatchlists,
       }
     };
 

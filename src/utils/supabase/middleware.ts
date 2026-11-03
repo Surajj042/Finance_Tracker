@@ -63,6 +63,8 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/auth/callback') ||
     pathname.startsWith('/design-system') ||
     pathname.startsWith('/help') ||
+    pathname.startsWith('/privacy') ||
+    pathname.startsWith('/terms') ||
     pathname.startsWith('/api/')
 
   if (!user && !isAuthRoute && !isPublicRoute) {

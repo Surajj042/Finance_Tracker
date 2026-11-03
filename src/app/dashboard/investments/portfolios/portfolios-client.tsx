@@ -1,0 +1,506 @@
+"use client";
+
+import React, { useState, useMemo } from "react";
+import Link from "next/link";
+import { Plus, Briefcase, TrendingUp, TrendingDown, Trash2, ArrowUpRight, ArrowDownLeft, Edit2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { CompanyLogo } from "@/components/investments/company-logo";
+import { BuySellStockDialog } from "@/components/investments/buy-sell-stock-dialog";
+import { PortfolioDonutCharts } from "@/components/investments/portfolio-donut-charts";
+import { StockPrice } from "@/types/nepse";
+import { calculateUnrealizedPnl, calculateDayPnl } from "@/lib/nepse-wac";
+import { deleteHolding, deletePortfolio, createPortfolio } from "./../actions";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+
+interface PortfolioItem {
+  id: string;
+  name: string;
+  description: string | null;
+  isDefault: boolean;
+}
+
+interface HoldingItem {
+  id: string;
+  portfolioId: string;
+  symbol: string;
+  companyName: string;
+  sector: string | null;
+  quantity: number;
+  avgBuyPrice: number; // in paisa
+  totalInvested: number; // in paisa
+  broker: string | null;
+  notes: string | null;
+}
+
+interface PortfoliosClientProps {
+  portfolios: PortfolioItem[];
+  holdings: HoldingItem[];
+  stocks: StockPrice[];
+  initialActiveId?: string;
+}
+
+export function PortfoliosClient({
+  portfolios,
+  holdings,
+  stocks,
+  initialActiveId,
+}: PortfoliosClientProps) {
+  const [activePortfolioId, setActivePortfolioId] = useState<string>(
+    initialActiveId || portfolios[0]?.id || ""
+  );
+  const [isNewPortfolioOpen, setIsNewPortfolioOpen] = useState(false);
+  const [newPortfolioName, setNewPortfolioName] = useState("");
+  const [newPortfolioDesc, setNewPortfolioDesc] = useState("");
+
+  const activePortfolio = portfolios.find(p => p.id === activePortfolioId) || portfolios[0];
+
+  // Map stocks by symbol for fast LTP lookup
+  const stockMap = useMemo(() => {
+    return new Map(stocks.map(s => [s.symbol.toUpperCase(), s]));
+  }, [stocks]);
+
+  // Holdings in this active portfolio
+  const activeHoldings = useMemo(() => {
+    if (!activePortfolio) return [];
+    return holdings.filter(h => h.portfolioId === activePortfolio.id);
+  }, [holdings, activePortfolio]);
+
+  // Valuation metrics calculations
+  const valuation = useMemo(() => {
+    let totalInvestedPaisa = 0;
+    let currentValuePaisa = 0;
+    let dayPnlPaisa = 0;
+
+    const enrichedHoldings = activeHoldings.map((h) => {
+      const live = stockMap.get(h.symbol.toUpperCase());
+      const currentLtp = live ? live.ltp : (h.avgBuyPrice / 100);
+      const prevClose = live ? live.previousClose : currentLtp;
+
+      const currentLtpPaisa = Math.round(currentLtp * 100);
+      const prevClosePaisa = Math.round(prevClose * 100);
+
+      const holdingInvestedPaisa = h.quantity * h.avgBuyPrice;
+      const holdingValuePaisa = h.quantity * currentLtpPaisa;
+
+      totalInvestedPaisa += holdingInvestedPaisa;
+      currentValuePaisa += holdingValuePaisa;
+
+      const { unrealizedPnlPaisa, returnPercentage } = calculateUnrealizedPnl(
+        h.quantity,
+        h.avgBuyPrice,
+        currentLtpPaisa
+      );
+
+      const { dayPnlPaisa: hDayPnl, dayReturnPercentage } = calculateDayPnl(
+        h.quantity,
+        currentLtpPaisa,
+        prevClosePaisa
+      );
+
+      dayPnlPaisa += hDayPnl;
+
+      return {
+        ...h,
+        liveLtp: currentLtp,
+        holdingInvestedRupees: holdingInvestedPaisa / 100,
+        holdingValueRupees: holdingValuePaisa / 100,
+        unrealizedPnlRupees: unrealizedPnlPaisa / 100,
+        returnPercentage,
+        dayPnlRupees: hDayPnl / 100,
+        dayReturnPercentage,
+        pointChange: live?.pointChange || 0,
+      };
+    });
+
+    const overallPnlPaisa = currentValuePaisa - totalInvestedPaisa;
+    const overallReturnPercent = totalInvestedPaisa > 0 
+      ? Number(((overallPnlPaisa / totalInvestedPaisa) * 100).toFixed(2)) 
+      : 0;
+
+    const dayReturnPercent = (currentValuePaisa - dayPnlPaisa) > 0
+      ? Number(((dayPnlPaisa / (currentValuePaisa - dayPnlPaisa)) * 100).toFixed(2))
+      : 0;
+
+    return {
+      totalInvestedRupees: totalInvestedPaisa / 100,
+      currentValueRupees: currentValuePaisa / 100,
+      overallPnlRupees: overallPnlPaisa / 100,
+      overallReturnPercent,
+      dayPnlRupees: dayPnlPaisa / 100,
+      dayReturnPercent,
+      enrichedHoldings,
+    };
+  }, [activeHoldings, stockMap]);
+
+  const handleCreatePortfolio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPortfolioName.trim()) return;
+
+    try {
+      const fd = new FormData();
+      fd.append("name", newPortfolioName);
+      if (newPortfolioDesc) fd.append("description", newPortfolioDesc);
+      const res = await createPortfolio(fd);
+      if (res.portfolio) {
+        setActivePortfolioId(res.portfolio.id);
+      }
+      setIsNewPortfolioOpen(false);
+      setNewPortfolioName("");
+      setNewPortfolioDesc("");
+      toast.success("Portfolio created successfully");
+    } catch {
+      toast.error("Failed to create portfolio");
+    }
+  };
+
+  const handleDeletePortfolio = async () => {
+    if (!activePortfolio) return;
+    if (portfolios.length <= 1) {
+      toast.error("You must have at least one portfolio.");
+      return;
+    }
+    if (!confirm(`Are you sure you want to delete portfolio "${activePortfolio.name}"?`)) return;
+
+    try {
+      await deletePortfolio(activePortfolio.id);
+      const remaining = portfolios.filter(p => p.id !== activePortfolio.id);
+      setActivePortfolioId(remaining[0]?.id || "");
+      toast.success("Portfolio deleted");
+    } catch {
+      toast.error("Failed to delete portfolio");
+    }
+  };
+
+  const handleDeleteHolding = async (holdingId: string, symbol: string) => {
+    if (!confirm(`Remove holding ${symbol} from this portfolio?`)) return;
+    try {
+      await deleteHolding(holdingId);
+      toast.success(`Removed ${symbol}`);
+    } catch {
+      toast.error("Failed to delete holding");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Portfolio Tabs & Actions Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
+          {portfolios.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setActivePortfolioId(p.id)}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activePortfolioId === p.id
+                  ? "bg-card text-foreground border border-border shadow-sm"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
+              }`}
+            >
+              <Briefcase size={13} className={activePortfolioId === p.id ? "text-primary" : ""} />
+              <span>{p.name}</span>
+              {p.isDefault && (
+                <span className="text-[9px] uppercase px-1 rounded bg-muted text-muted-foreground font-mono">
+                  Default
+                </span>
+              )}
+            </button>
+          ))}
+
+          {/* New Portfolio Trigger */}
+          <Dialog open={isNewPortfolioOpen} onOpenChange={setIsNewPortfolioOpen}>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground border border-dashed border-border hover:border-border/80 transition-all cursor-pointer"
+              >
+                <Plus size={13} />
+                <span>New Portfolio</span>
+              </button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md p-6 bg-card border-border">
+              <DialogHeader>
+                <DialogTitle>Create Investment Portfolio</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleCreatePortfolio} className="space-y-4 mt-2">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium">Portfolio Name</label>
+                  <Input
+                    value={newPortfolioName}
+                    onChange={(e) => setNewPortfolioName(e.target.value)}
+                    placeholder="e.g. SIP Growth, Long Term, Speculative"
+                    required
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium">Description (Optional)</label>
+                  <Input
+                    value={newPortfolioDesc}
+                    onChange={(e) => setNewPortfolioDesc(e.target.value)}
+                    placeholder="Strategy notes or investment horizon"
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <Button type="submit" className="w-full text-xs font-semibold rounded-xl">
+                  Create Portfolio
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          {portfolios.length > 1 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDeletePortfolio}
+              className="text-xs text-muted-foreground hover:text-destructive h-8 px-2"
+              title="Delete Active Portfolio"
+            >
+              <Trash2 size={14} />
+            </Button>
+          )}
+
+          <BuySellStockDialog
+            portfolios={portfolios}
+            activePortfolioId={activePortfolioId}
+            stocks={stocks}
+            existingHoldings={activeHoldings.map(h => ({
+              symbol: h.symbol,
+              quantity: h.quantity,
+              avgBuyPrice: h.avgBuyPrice,
+            }))}
+            trigger={
+              <Button size="sm" className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs gap-1.5 h-8">
+                <Plus size={14} />
+                <span>Buy / Sell Stock</span>
+              </Button>
+            }
+          />
+        </div>
+      </div>
+
+      {/* Valuation Metrics 4-Tile Card */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+          <CardHeader className="pb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Total Invested Capital
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xl sm:text-2xl font-numbers font-semibold text-foreground">
+              Rs. {valuation.totalInvestedRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Cost basis across {activeHoldings.length} holdings
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+          <CardHeader className="pb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Current Market Value
+            </span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xl sm:text-2xl font-numbers font-semibold text-foreground">
+              Rs. {valuation.currentValueRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Live NEPSE mark-to-market
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+          <CardHeader className="pb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Overall Return (Unrealized)
+            </span>
+          </CardHeader>
+          <CardContent>
+            <div className={`flex items-baseline gap-2 font-numbers ${valuation.overallPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              <span className="text-xl sm:text-2xl font-semibold">
+                {valuation.overallPnlRupees >= 0 ? '+' : ''}
+                Rs. {valuation.overallPnlRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.overallPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              {valuation.overallReturnPercent >= 0 ? '+' : ''}{valuation.overallReturnPercent}%
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+          <CardHeader className="pb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Today&apos;s Gain / Loss
+            </span>
+          </CardHeader>
+          <CardContent>
+            <div className={`flex items-baseline gap-2 font-numbers ${valuation.dayPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              <span className="text-xl sm:text-2xl font-semibold">
+                {valuation.dayPnlRupees >= 0 ? '+' : ''}
+                Rs. {valuation.dayPnlRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.dayPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              {valuation.dayReturnPercent >= 0 ? '+' : ''}{valuation.dayReturnPercent}% today
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Asset Allocation Donut Charts & Holdings Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Allocation Donut Chart */}
+        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-medium">Portfolio Diversification</CardTitle>
+            <CardDescription className="text-xs">Sector and stock asset allocation</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PortfolioDonutCharts
+              holdings={valuation.enrichedHoldings.map(h => ({
+                symbol: h.symbol,
+                companyName: h.companyName,
+                sector: h.sector || "Other",
+                currentValue: h.holdingValueRupees,
+              }))}
+            />
+          </CardContent>
+        </Card>
+
+        {/* Holdings Table */}
+        <Card className="lg:col-span-2 border-border/80 bg-card/60 backdrop-blur-sm">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="text-base font-medium">Equities & Holdings</CardTitle>
+              <CardDescription className="text-xs">
+                {activeHoldings.length} securities tracked in &quot;{activePortfolio?.name}&quot;
+              </CardDescription>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            {valuation.enrichedHoldings.length === 0 ? (
+              <div className="py-16 text-center space-y-3">
+                <Briefcase className="w-10 h-10 mx-auto text-muted-foreground/30" />
+                <p className="text-xs text-muted-foreground font-light">
+                  No stocks in this portfolio yet. Click &quot;Buy / Sell Stock&quot; to record your first trade.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/40 text-muted-foreground font-medium uppercase tracking-wider border-b border-border/60">
+                    <tr>
+                      <th className="py-3 px-4">Symbol</th>
+                      <th className="py-3 px-4 text-right">Qty</th>
+                      <th className="py-3 px-4 text-right">WAC Price</th>
+                      <th className="py-3 px-4 text-right">LTP (NPR)</th>
+                      <th className="py-3 px-4 text-right">Current Value</th>
+                      <th className="py-3 px-4 text-right">Day Delta</th>
+                      <th className="py-3 px-4 text-right">Total Return</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/40 font-numbers">
+                    {valuation.enrichedHoldings.map((h) => {
+                      const isGain = h.unrealizedPnlRupees >= 0;
+                      const isDayPositive = h.dayPnlRupees >= 0;
+                      return (
+                        <tr key={h.id} className="hover:bg-muted/20 transition-colors group">
+                          <td className="py-3 px-4">
+                            <Link 
+                              href={`/dashboard/investments/stocks/${h.symbol}`}
+                              className="flex items-center gap-2.5 group-hover:text-primary transition-colors"
+                            >
+                              <CompanyLogo symbol={h.symbol} name={h.companyName} size={28} />
+                              <div>
+                                <span className="font-semibold text-foreground tracking-tight block">
+                                  {h.symbol}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground truncate max-w-[120px] block font-sans">
+                                  {h.companyName}
+                                </span>
+                              </div>
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4 text-right font-semibold text-foreground">
+                            {h.quantity.toLocaleString()}
+                          </td>
+                          <td className="py-3 px-4 text-right text-muted-foreground">
+                            Rs. {(h.avgBuyPrice / 100).toFixed(2)}
+                          </td>
+                          <td className="py-3 px-4 text-right font-medium text-foreground">
+                            Rs. {h.liveLtp.toFixed(2)}
+                          </td>
+                          <td className="py-3 px-4 text-right font-semibold text-foreground">
+                            Rs. {h.holdingValueRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className={`py-3 px-4 text-right font-medium ${isDayPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
+                            {isDayPositive ? '+' : ''}{h.dayReturnPercentage.toFixed(2)}%
+                          </td>
+                          <td className={`py-3 px-4 text-right font-semibold ${isGain ? 'text-emerald-500' : 'text-rose-500'}`}>
+                            <div>{isGain ? '+' : ''}Rs. {h.unrealizedPnlRupees.toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
+                            <div className="text-[10px]">{isGain ? '+' : ''}{h.returnPercentage.toFixed(2)}%</div>
+                          </td>
+                          <td className="py-3 px-4 text-right font-sans">
+                            <div className="flex items-center justify-end gap-1">
+                              <BuySellStockDialog
+                                portfolios={portfolios}
+                                activePortfolioId={activePortfolioId}
+                                defaultSymbol={h.symbol}
+                                stocks={stocks}
+                                existingHoldings={activeHoldings.map(x => ({
+                                  symbol: x.symbol,
+                                  quantity: x.quantity,
+                                  avgBuyPrice: x.avgBuyPrice,
+                                }))}
+                                initialType="sell"
+                                trigger={
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" title="Sell Shares">
+                                    <ArrowUpRight size={13} />
+                                  </Button>
+                                }
+                              />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteHolding(h.id, h.symbol)}
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                title="Remove Holding"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+

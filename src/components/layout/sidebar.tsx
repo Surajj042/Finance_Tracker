@@ -7,7 +7,8 @@ import { usePathname } from "next/navigation";
 import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
-  PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen
+  PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
+  TrendingUp
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
@@ -132,6 +133,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         )}
 
         <NavButton href="/dashboard" icon={<LayoutDashboard size={18} />} label="Overview" isActive={isItemActive("/dashboard", true)} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/investments" icon={<TrendingUp size={18} />} label="Investments" isActive={isItemActive("/dashboard/investments")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={18} />} label="Transactions" isActive={isItemActive("/dashboard/transactions")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/budgets" icon={<PieChart size={18} />} label="Budgets" isActive={isItemActive("/dashboard/budgets")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={isItemActive("/dashboard/goals")} isCollapsed={isCollapsed} />
