@@ -2,9 +2,10 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import PlanningClient from './planning-client'
 import { db } from '@/db'
-import { budgets, categories, transactions } from '@/db/schema'
+import { budgets, transactions } from '@/db/schema'
 import { eq, and, gte, lte } from 'drizzle-orm'
 import { getUTCMonthRange } from '@/lib/financial'
+import { getCachedCategories } from '@/lib/data/cached-queries'
 
 export default async function PlanningPage() {
   const user = await getCurrentUser()
@@ -15,13 +16,16 @@ export default async function PlanningPage() {
   const now = new Date()
   const { start: startOfMonth, end: endOfMonth } = getUTCMonthRange(now.getUTCFullYear(), now.getUTCMonth())
 
-  // Fetch all budget data concurrently in a single round-trip
+  // Fetch budget data concurrently, using cached categories
   const [userBudgets, userCategories, currentMonthTransactions] =
     await Promise.all([
       db.select().from(budgets).where(eq(budgets.userId, user.id)),
-      db.select().from(categories).where(eq(categories.userId, user.id)),
+      getCachedCategories(user.id),
       db
-        .select()
+        .select({
+          amount: transactions.amount,
+          categoryId: transactions.categoryId,
+        })
         .from(transactions)
         .where(
           and(

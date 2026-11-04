@@ -5,6 +5,7 @@ import { db } from '@/db'
 import { categories } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
+import { invalidateCategoryCache } from '@/lib/data/cached-queries'
 
 export async function saveCategory(formData: FormData) {
   const supabase = await createClient()
@@ -33,6 +34,7 @@ export async function saveCategory(formData: FormData) {
     })
   }
 
+  invalidateCategoryCache(user.id)
   revalidatePath('/settings/categories')
   revalidatePath('/profile/categories')
   revalidatePath('/dashboard')
@@ -46,6 +48,7 @@ export async function deleteCategory(id: string) {
   await db.delete(categories)
     .where(and(eq(categories.id, id), eq(categories.userId, user.id)))
 
+  invalidateCategoryCache(user.id)
   revalidatePath('/settings/categories')
   revalidatePath('/profile/categories')
   revalidatePath('/dashboard')

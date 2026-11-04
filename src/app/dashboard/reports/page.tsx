@@ -2,8 +2,9 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import ReportsClient from './reports-client'
 import { db } from '@/db'
-import { accounts, categories, transactions } from '@/db/schema'
-import { eq, desc } from 'drizzle-orm'
+import { transactions } from '@/db/schema'
+import { eq, desc, and, gte } from 'drizzle-orm'
+import { getCachedAccounts, getCachedCategories } from '@/lib/data/cached-queries'
 
 export default async function ReportsPage() {
   const user = await getCurrentUser()
@@ -11,14 +12,29 @@ export default async function ReportsPage() {
     redirect('/login')
   }
 
-  // Fetch accounts, categories, and transactions concurrently in a single round-trip
+  const now = new Date()
+  const reportStartDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1))
+
+  // Fetch cached accounts, cached categories, and filtered 12-month transactions concurrently
   const [userAccounts, userCategories, userTransactions] = await Promise.all([
-    db.select().from(accounts).where(eq(accounts.userId, user.id)),
-    db.select().from(categories).where(eq(categories.userId, user.id)),
+    getCachedAccounts(user.id),
+    getCachedCategories(user.id),
     db
-      .select()
+      .select({
+        id: transactions.id,
+        amount: transactions.amount,
+        type: transactions.type,
+        date: transactions.date,
+        categoryId: transactions.categoryId,
+        transferGroupId: transactions.transferGroupId,
+      })
       .from(transactions)
-      .where(eq(transactions.userId, user.id))
+      .where(
+        and(
+          eq(transactions.userId, user.id),
+          gte(transactions.date, reportStartDate)
+        )
+      )
       .orderBy(desc(transactions.date)),
   ])
 
@@ -41,7 +57,6 @@ export default async function ReportsPage() {
   }
 
   const months: MonthBucket[] = []
-  const now = new Date()
   
   for (let i = 11; i >= 0; i--) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))
@@ -90,7 +105,6 @@ export default async function ReportsPage() {
   // Category Rankings in minor units for the 12-month period (excluding future-dated transactions)
   const categoryMap = new Map<string, number>()
   let totalExpenseCents = 0
-  const reportStartDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1))
   
   userTransactions.forEach(t => {
     if (t.type !== 'expense' || !t.categoryId) return

@@ -60,7 +60,7 @@ export function TransactionTable({
                     <motion.tr 
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.03, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ delay: Math.min(i, 8) * 0.02, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                       key={tx.id} 
                       onClick={() => onSelectTransaction(tx)}
                       className="border-b border-border/50 hover:bg-accent/40 transition-colors group/tx cursor-pointer"
@@ -118,7 +118,7 @@ export function TransactionTable({
               <motion.div
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ delay: Math.min(i, 8) * 0.02, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                 key={tx.id}
                 onClick={() => onSelectTransaction(tx)}
                 className="bg-card/30 border border-border rounded-xl p-4 flex items-center justify-between active:scale-[0.98] transition-transform cursor-pointer"

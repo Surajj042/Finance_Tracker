@@ -2,10 +2,16 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import DashboardClient from './dashboard-client'
 import { db } from '@/db'
-import { accounts, categories, transactions, savingsGoals, profiles } from '@/db/schema'
+import { transactions } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
 import { getDashboardLayout } from './layout-actions'
 import { ensureDefaultCategories } from '@/lib/default-categories'
+import { 
+  getCachedAccounts, 
+  getCachedCategories, 
+  getCachedSavingsGoals, 
+  getCachedProfile 
+} from '@/lib/data/cached-queries'
 
 export default async function DashboardPage() {
   const user = await getCurrentUser()
@@ -13,7 +19,7 @@ export default async function DashboardPage() {
     redirect('/login')
   }
 
-  // Fetch all dashboard data concurrently in a single round-trip instead of 6 sequential round-trips
+  // Fetch cached semi-static records and dynamic transactions concurrently
   const [
     userAccounts,
     initialCategories,
@@ -22,17 +28,16 @@ export default async function DashboardPage() {
     userProfile,
     savedLayout,
   ] = await Promise.all([
-    db.select().from(accounts).where(eq(accounts.userId, user.id)),
-    db.select().from(categories).where(eq(categories.userId, user.id)),
+    getCachedAccounts(user.id),
+    getCachedCategories(user.id),
     db
       .select()
       .from(transactions)
       .where(eq(transactions.userId, user.id))
-      .orderBy(desc(transactions.date)),
-    db.select().from(savingsGoals).where(eq(savingsGoals.userId, user.id)),
-    db.query.profiles.findFirst({
-      where: eq(profiles.id, user.id),
-    }),
+      .orderBy(desc(transactions.date))
+      .limit(150),
+    getCachedSavingsGoals(user.id),
+    getCachedProfile(user.id),
     getDashboardLayout(),
   ])
 

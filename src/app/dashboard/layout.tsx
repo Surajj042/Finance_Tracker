@@ -3,8 +3,13 @@ import { NavShell } from "@/components/layout/nav-shell";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { db } from '@/db';
-import { profiles, accounts, categories } from '@/db/schema';
+import { profiles } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+import { 
+  getCachedAccounts, 
+  getCachedCategories, 
+  getCachedProfile 
+} from '@/lib/data/cached-queries';
 
 export default async function DashboardLayout({
   children,
@@ -20,11 +25,9 @@ export default async function DashboardLayout({
 
   if (user) {
     const [userProfile, accs, cats] = await Promise.all([
-      db.query.profiles.findFirst({
-        where: eq(profiles.id, user.id)
-      }),
-      db.select().from(accounts).where(eq(accounts.userId, user.id)),
-      db.select().from(categories).where(eq(categories.userId, user.id)),
+      getCachedProfile(user.id),
+      getCachedAccounts(user.id),
+      getCachedCategories(user.id),
     ]);
 
     dbAccounts = accs;

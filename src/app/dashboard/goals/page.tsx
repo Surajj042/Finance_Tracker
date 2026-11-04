@@ -1,9 +1,7 @@
 import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import GoalsClient from './goals-client'
-import { db } from '@/db'
-import { savingsGoals, categories } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import { getCachedSavingsGoals, getCachedCategories } from '@/lib/data/cached-queries'
 
 export default async function GoalsPage() {
   const user = await getCurrentUser()
@@ -11,10 +9,10 @@ export default async function GoalsPage() {
     redirect('/login')
   }
 
-  // Fetch goals and categories concurrently in a single round-trip
+  // Fetch cached goals and categories concurrently
   const [userGoals, userCategories] = await Promise.all([
-    db.select().from(savingsGoals).where(eq(savingsGoals.userId, user.id)),
-    db.select().from(categories).where(eq(categories.userId, user.id)),
+    getCachedSavingsGoals(user.id),
+    getCachedCategories(user.id),
   ])
 
   return <GoalsClient goals={userGoals} categories={userCategories} user={user} />

@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
 import { GoalSchema } from '@/lib/schemas'
 import { toMinorUnits, parseUserAmount } from '@/lib/financial'
+import { invalidateGoalCache } from '@/lib/data/cached-queries'
 
 export async function saveGoal(formData: FormData) {
   const supabase = await createClient()
@@ -68,6 +69,7 @@ export async function saveGoal(formData: FormData) {
     })
   }
 
+  invalidateGoalCache(user.id)
   revalidatePath('/dashboard/goals')
   revalidatePath('/dashboard/budgets')
   revalidatePath('/dashboard')
@@ -106,6 +108,7 @@ export async function updateGoalProgress(formData: FormData) {
     })
     .where(and(eq(savingsGoals.id, id), eq(savingsGoals.userId, user.id)))
 
+  invalidateGoalCache(user.id)
   revalidatePath('/dashboard/goals')
   revalidatePath('/dashboard/budgets')
   revalidatePath('/dashboard')
@@ -117,6 +120,7 @@ export async function deleteGoal(id: string) {
   if (!user) throw new Error("Unauthorized")
 
   await db.delete(savingsGoals).where(and(eq(savingsGoals.id, id), eq(savingsGoals.userId, user.id)))
+  invalidateGoalCache(user.id)
   revalidatePath('/dashboard/goals')
   revalidatePath('/dashboard/budgets')
   revalidatePath('/dashboard')
@@ -136,6 +140,7 @@ export async function changeGoalStatus(id: string, status: string) {
     .set({ status, updatedAt: new Date() })
     .where(and(eq(savingsGoals.id, id), eq(savingsGoals.userId, user.id)))
   
+  invalidateGoalCache(user.id)
   revalidatePath('/dashboard/goals')
   revalidatePath('/dashboard/budgets')
   revalidatePath('/dashboard')

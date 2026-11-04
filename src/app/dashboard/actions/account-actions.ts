@@ -7,6 +7,7 @@ import { createClient } from '@/utils/supabase/server'
 import { eq, and } from 'drizzle-orm'
 import { AccountSchema } from '@/lib/schemas'
 import { toMinorUnits, parseUserAmount } from '@/lib/financial'
+import { invalidateAccountCache } from '@/lib/data/cached-queries'
 
 export async function saveAccount(formData: FormData) {
   const supabase = await createClient()
@@ -42,13 +43,14 @@ export async function saveAccount(formData: FormData) {
   } else {
     await db.insert(accounts).values({
       userId: user.id,
-      name,
+      name: validatedFields.name,
       type: validatedFields.type,
       balance: balanceInCents,
       institution: validatedFields.institution
     })
   }
 
+  invalidateAccountCache(user.id)
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
   revalidatePath('/settings/connected-accounts')
@@ -61,6 +63,7 @@ export async function archiveAccount(id: string) {
   if (!user) throw new Error("Unauthorized")
 
   await db.update(accounts).set({ isArchived: true, updatedAt: new Date() }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
+  invalidateAccountCache(user.id)
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
   revalidatePath('/settings/connected-accounts')
@@ -73,6 +76,7 @@ export async function unarchiveAccount(id: string) {
   if (!user) throw new Error("Unauthorized")
 
   await db.update(accounts).set({ isArchived: false, updatedAt: new Date() }).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
+  invalidateAccountCache(user.id)
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard')
   revalidatePath('/settings/connected-accounts')
@@ -93,6 +97,7 @@ export async function deleteAccount(id: string) {
 
   await db.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.userId, user.id)))
 
+  invalidateAccountCache(user.id)
   revalidatePath('/dashboard/accounts')
   revalidatePath('/dashboard/transactions')
   revalidatePath('/dashboard/reports')

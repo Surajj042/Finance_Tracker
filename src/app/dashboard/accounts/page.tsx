@@ -1,10 +1,8 @@
-import { db } from '@/db'
-import { accounts } from '@/db/schema'
-import { eq, desc } from 'drizzle-orm'
 import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import AccountsClient from './accounts-client'
 import { Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone } from "lucide-react"
+import { getCachedAccounts } from '@/lib/data/cached-queries'
 
 export default async function AccountsPage() {
   const user = await getCurrentUser()
@@ -13,10 +11,7 @@ export default async function AccountsPage() {
     redirect('/login')
   }
 
-  const dbAccounts = await db.query.accounts.findMany({
-    where: eq(accounts.userId, user.id),
-    orderBy: [desc(accounts.updatedAt)]
-  })
+  const dbAccounts = await getCachedAccounts(user.id)
 
   // Format accounts for the client
   const formattedAccounts = dbAccounts.map(acc => {
@@ -39,7 +34,7 @@ export default async function AccountsPage() {
       balance: acc.balance / 100,
       isAsset,
       isArchived: acc.isArchived,
-      lastUpdated: acc.updatedAt.toLocaleDateString(),
+      lastUpdated: acc.updatedAt ? new Date(acc.updatedAt).toLocaleDateString() : 'N/A',
       iconName: icon.name
     }
   })
