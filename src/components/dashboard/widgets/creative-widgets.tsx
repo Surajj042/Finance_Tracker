@@ -14,6 +14,13 @@ import { WidgetConfig } from "../types";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
 
+/** Parses a date-only setting as a local calendar date, not UTC midnight. */
+function parseMilestoneDate(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return new Date(value);
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
 /**
  * 1. Horizontal Line / Divider Widget
  * Gives users the ability to separate sections with customizable line styles
@@ -191,7 +198,7 @@ export function MilestoneCountdownWidget({
     }
 
     const now = new Date();
-    const target = new Date(targetDateStr);
+    const target = parseMilestoneDate(targetDateStr);
     const diff = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     return {
       daysRemaining: Math.abs(diff),

@@ -109,6 +109,7 @@ export function TopNav({ user }: TopNavProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 className={`relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-all duration-200 select-none ${
                   active
                     ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/20"
@@ -131,6 +132,7 @@ export function TopNav({ user }: TopNavProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 select-none ${
                   active
                     ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/20"
@@ -164,7 +166,7 @@ export function TopNav({ user }: TopNavProps) {
                 return (
                   <DropdownMenuItem
                     key={item.href}
-                    render={<Link href={item.href} />}
+                    render={<Link href={item.href} prefetch={true} />}
                     className={`flex items-center gap-2 px-2.5 py-2 text-xs rounded-md ${
                       active ? "bg-primary/10 text-primary font-semibold" : ""
                     }`}
@@ -233,6 +235,7 @@ export function TopNav({ user }: TopNavProps) {
                         <Link
                           key={item.href}
                           href={item.href}
+                          prefetch={true}
                           onClick={() => setMobileOpen(false)}
                           className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                             active

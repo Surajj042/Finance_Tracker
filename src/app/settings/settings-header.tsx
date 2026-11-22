@@ -2,13 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { 
-  Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download, SlidersHorizontal, User, ChevronRight, Sparkles
+  Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download, SlidersHorizontal
 } from "lucide-react";
 
 export interface SettingsTabItem {
@@ -29,15 +30,15 @@ export const SETTINGS_CATEGORIES = [
 export const settingsTabs: SettingsTabItem[] = [
   { 
     href: "/settings", 
-    label: "Settings Overview", 
+    label: "Overview", 
     shortLabel: "Overview", 
-    description: "System hub & workspace configuration index", 
+    description: "Workspace configuration index & system status", 
     category: "workspace", 
     icon: SlidersHorizontal 
   },
   { 
     href: "/settings/appearance", 
-    label: "Appearance & Interface", 
+    label: "Appearance", 
     shortLabel: "Appearance", 
     description: "Themes, accent palettes, compact density, & nav mode", 
     category: "workspace", 
@@ -45,7 +46,7 @@ export const settingsTabs: SettingsTabItem[] = [
   },
   { 
     href: "/settings/dashboard-preferences", 
-    label: "Dashboard Customization", 
+    label: "Dashboard", 
     shortLabel: "Dashboard", 
     description: "Default landing views, date ranges, & widget order", 
     category: "workspace", 
@@ -61,7 +62,7 @@ export const settingsTabs: SettingsTabItem[] = [
   },
   { 
     href: "/settings/categories", 
-    label: "Categories Management", 
+    label: "Categories", 
     shortLabel: "Categories", 
     description: "Custom budget envelopes, color tags, & income streams", 
     category: "financial", 
@@ -77,7 +78,7 @@ export const settingsTabs: SettingsTabItem[] = [
   },
   { 
     href: "/settings/notifications", 
-    label: "Notifications & Alerts", 
+    label: "Notifications", 
     shortLabel: "Notifications", 
     description: "In-app alerts, threshold warnings, bills, & quiet hours", 
     category: "security", 
@@ -109,34 +110,33 @@ export function SettingsHeader({ user }: { user?: any }) {
 
   return (
     <>
-      {/* Sidebar Layout: Display standard top header bar with breadcrumbs */}
+      {/* Sidebar Layout: Standard top header bar */}
       {navPlacement === "side" && (
-        <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border/80 bg-background/85 backdrop-blur-md z-10 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link 
-              href="/settings"
-              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
-            >
-              <Sparkles size={14} className="text-primary" />
-              <span>Settings</span>
-            </Link>
-            <ChevronRight size={14} className="text-muted-foreground/40 shrink-0" />
-            <div className="flex items-center gap-2 truncate">
-              <span className="text-sm font-semibold text-foreground truncate">{currentTab.label}</span>
-              <span className="hidden lg:inline text-xs text-muted-foreground truncate border-l border-border/60 pl-2">
-                {currentTab.description}
-              </span>
+        <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border bg-background/80 backdrop-blur-md z-10 shrink-0">
+          <div className="flex items-center gap-4">
+            <div className="md:hidden">
+              <Image 
+                src="/brand/icon.svg" 
+                alt="FinSpace Logo" 
+                width={32} 
+                height={32} 
+                className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" 
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Link href="/settings" className="text-lg font-medium text-foreground hover:text-primary transition-colors">
+                Settings
+              </Link>
+              {currentTab.href !== "/settings" && (
+                <>
+                  <span className="text-muted-foreground/60 hidden sm:inline">•</span>
+                  <span className="text-xs text-muted-foreground hidden sm:inline">{currentTab.label}</span>
+                </>
+              )}
             </div>
           </div>
           
-          <div className="flex items-center gap-2.5">
-            <Link 
-              href="/profile" 
-              className="text-xs font-medium text-muted-foreground hover:text-foreground hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/70 hover:border-primary/40 bg-card/50 hover:bg-card shadow-2xs transition-all mr-1"
-            >
-              <User size={13} className="text-primary" />
-              <span>User Profile</span>
-            </Link>
+          <div className="flex items-center gap-2">
             <GlobalSearch />
             <NotificationDropdown />
             <ProfileDropdown user={user} />
@@ -145,7 +145,7 @@ export function SettingsHeader({ user }: { user?: any }) {
       )}
 
       {/* Mobile Settings Navigation Bar (visible on < md) */}
-      <div className="md:hidden border-b border-border/80 bg-card/60 backdrop-blur-md px-3 py-2.5 overflow-x-auto hide-scrollbar shrink-0">
+      <div className="md:hidden border-b border-border bg-card/40 backdrop-blur-md px-4 py-2.5 overflow-x-auto hide-scrollbar shrink-0">
         <div className="flex items-center gap-1.5 w-max">
           {settingsTabs.map((tab) => {
             const Icon = tab.icon;
@@ -154,13 +154,14 @@ export function SettingsHeader({ user }: { user?: any }) {
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                prefetch={true}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                   isActive
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs shadow-primary/25"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                 }`}
               >
-                <Icon size={13} />
+                <Icon size={14} />
                 <span>{tab.shortLabel}</span>
               </Link>
             );

@@ -7,97 +7,37 @@ import {
 } from "recharts";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { buildDailySeries, buildMonthlySeries } from "./widget-utils";
+import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
 
 export function CashFlowWidget({ 
-  transactions 
+  transactions,
+  aggregates,
 }: { 
   widget?: WidgetConfig; 
   transactions: any[]; 
+  aggregates?: DashboardAggregates | null;
 }) {
   const { currencySymbol, formatCurrency } = usePreferences();
   const [timeframe, setTimeframe] = useState<'1M' | '6M' | '1Y'>('6M');
 
   const data = React.useMemo(() => {
-    const now = new Date();
-    let monthsToShow = 6;
-    if (timeframe === '1M') monthsToShow = 1;
-    if (timeframe === '1Y') monthsToShow = 12;
+    const buckets = timeframe === '1M'
+      ? buildDailySeries(transactions, aggregates, 30)
+      : buildMonthlySeries(transactions, aggregates, timeframe === '1Y' ? 12 : 6, new Date(), timeframe === '1Y')
+          .map((m) => ({ ...m, name: m.monthName }));
 
-    interface CashFlowEntry {
-      key: string;
-      name: string;
-      incomeCents: number;
-      expenseCents: number;
-    }
-
-    const entries: CashFlowEntry[] = [];
-
-    // Seed historical chronological buckets
-    if (monthsToShow > 1) {
-      for (let i = monthsToShow - 1; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const name = monthsToShow === 12 && d.getFullYear() !== now.getFullYear()
-          ? `${d.toLocaleString('default', { month: 'short' })} '${String(d.getFullYear()).slice(-2)}`
-          : d.toLocaleString('default', { month: 'short' });
-        const key = `${d.getFullYear()}-${d.getMonth()}`;
-        entries.push({ key, name, incomeCents: 0, expenseCents: 0 });
-      }
-    }
-
-    const cutoffDate = new Date();
-    cutoffDate.setMonth(cutoffDate.getMonth() - monthsToShow);
-
-    const relevant = [...transactions].filter(t => new Date(t.date) >= cutoffDate && t.type !== 'transfer' && !t.transferGroupId);
-
-    for (const t of relevant) {
-      const d = new Date(t.date);
-      const key = monthsToShow === 1 
-        ? `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`
-        : `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
-
-      let entry = entries.find(e => e.key === key);
-      if (!entry) {
-        const name = monthsToShow === 1 
-          ? `${d.toLocaleString('default', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}`
-          : d.toLocaleString('default', { month: 'short', timeZone: 'UTC' });
-        entry = { key, name, incomeCents: 0, expenseCents: 0 };
-        entries.push(entry);
-      }
-
-      const amtCents = Math.abs(t.amount);
-      if (t.type === 'income') {
-        entry.incomeCents += amtCents;
-      } else if (t.type === 'expense') {
-        entry.expenseCents += amtCents;
-      }
-    }
-
-    const result = entries.map(val => {
+    return buckets.map(val => {
       const income = val.incomeCents / 100;
       const expense = val.expenseCents / 100;
-      const net = (val.incomeCents - val.expenseCents) / 100;
       return {
         name: val.name,
-        total: net,
+        total: (val.incomeCents - val.expenseCents) / 100,
         income,
         expense
       };
     });
-
-    // If completely empty, show smooth placeholder progression like in design system preview
-    if (result.length === 0 || result.every(r => r.income === 0 && r.expense === 0)) {
-      return [
-        { name: "Jan", total: 1200, income: 1500, expense: 300 },
-        { name: "Feb", total: 2100, income: 2600, expense: 500 },
-        { name: "Mar", total: 1800, income: 2400, expense: 600 },
-        { name: "Apr", total: 2400, income: 3000, expense: 600 },
-        { name: "May", total: 2800, income: 3500, expense: 700 },
-        { name: "Jun", total: 3200, income: 4000, expense: 800 }
-      ];
-    }
-
-    return result;
-  }, [timeframe, transactions]);
+  }, [timeframe, transactions, aggregates]);
 
   return (
     <div className="flex flex-col h-full justify-between">
@@ -126,6 +66,12 @@ export function CashFlowWidget({
       </div>
 
       <div className="w-full flex-1 min-h-[160px] pt-3">
+        {data.every(d => d.income === 0 && d.expense === 0) ? (
+          <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground">
+            <p className="text-sm font-medium">No cash flow recorded</p>
+            <p className="text-xs mt-1">Income and expenses for this period will appear here.</p>
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
@@ -172,6 +118,7 @@ export function CashFlowWidget({
             />
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

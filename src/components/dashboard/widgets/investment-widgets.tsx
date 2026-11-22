@@ -21,19 +21,19 @@ export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
     fetch('/api/nepse/market')
       .then(res => res.json())
       .then(d => {
-        if (isMounted && d && d.marketStatus) {
-          setData(d);
-          setLoading(false);
-        }
+        if (isMounted && d && d.marketStatus) setData(d);
       })
       .catch(() => {
+        // Leave data null; the fallback state renders below.
+      })
+      .finally(() => {
         if (isMounted) setLoading(false);
       });
 
     return () => { isMounted = false; };
   }, []);
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div className="p-5 h-full flex flex-col justify-between space-y-3 animate-pulse">
         <div className="flex justify-between items-center">
@@ -46,6 +46,15 @@ export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
           <div className="h-10 bg-muted rounded" />
           <div className="h-10 bg-muted rounded" />
         </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="p-5 h-full flex flex-col items-center justify-center text-center text-muted-foreground">
+        <p className="text-sm font-medium">Market data unavailable</p>
+        <p className="text-xs mt-1">Check back when the exchange feed reconnects.</p>
       </div>
     );
   }
@@ -113,10 +122,11 @@ export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
 
 interface PortfolioHoldingsWidgetProps {
   widget: WidgetConfig;
+  holdings?: any[];
 }
 
-export function PortfolioHoldingsWidget({ widget }: PortfolioHoldingsWidgetProps) {
-  const [holdings, setHoldings] = useState<any[]>([]);
+export function PortfolioHoldingsWidget({ widget, holdings = [] }: PortfolioHoldingsWidgetProps) {
+  const [prices, setPrices] = useState<StockPrice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -124,26 +134,37 @@ export function PortfolioHoldingsWidget({ widget }: PortfolioHoldingsWidgetProps
     fetch('/api/nepse/market')
       .then(res => res.json())
       .then(data => {
-        if (isMounted) {
-          // Use sample / enriched top holdings for preview widget
-          const seedPreview = (data?.allStocks || []).slice(0, 4).map((s: StockPrice) => ({
-            symbol: s.symbol,
-            companyName: s.companyName,
-            quantity: 150,
-            ltp: s.ltp,
-            totalValue: 150 * s.ltp,
-            pctChange: s.percentageChange,
-          }));
-          setHoldings(seedPreview);
-          setLoading(false);
-        }
+        if (isMounted) setPrices(Array.isArray(data?.allStocks) ? data.allStocks : []);
       })
       .catch(() => {
+        // Prices unavailable; fall back to invested cost below.
+      })
+      .finally(() => {
         if (isMounted) setLoading(false);
       });
 
     return () => { isMounted = false; };
   }, []);
+
+  const rows = React.useMemo(() => {
+    const priceMap = new Map(prices.map(s => [s.symbol.toUpperCase(), s]));
+    return holdings
+      .map(h => {
+        const stock = priceMap.get(h.symbol.toUpperCase());
+        const ltp = stock?.ltp ?? h.avgBuyPrice / 100;
+        const cost = h.avgBuyPrice / 100;
+        const pctChange = cost > 0 ? ((ltp - cost) / cost) * 100 : 0;
+        return {
+          symbol: h.symbol,
+          companyName: stock?.companyName || h.symbol,
+          quantity: h.quantity,
+          totalValue: h.quantity * ltp,
+          pctChange,
+        };
+      })
+      .sort((a, b) => b.totalValue - a.totalValue)
+      .slice(0, 4);
+  }, [holdings, prices]);
 
   return (
     <div className="p-5 h-full flex flex-col justify-between space-y-3">
@@ -168,9 +189,14 @@ export function PortfolioHoldingsWidget({ widget }: PortfolioHoldingsWidgetProps
           <div className="h-9 bg-muted rounded-lg" />
           <div className="h-9 bg-muted rounded-lg" />
         </div>
+      ) : rows.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center text-muted-foreground py-6">
+          <p className="text-sm font-medium">No holdings yet</p>
+          <p className="text-xs mt-1">Add stocks to a portfolio to see them here.</p>
+        </div>
       ) : (
         <div className="divide-y divide-border/40">
-          {holdings.map((h) => {
+          {rows.map((h) => {
             const isPos = h.pctChange >= 0;
             return (
               <Link

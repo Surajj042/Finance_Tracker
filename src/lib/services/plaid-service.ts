@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { accounts, transactions } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
+import { parseDateInput } from "@/lib/financial";
 
 export interface PlaidAccountInfo {
   id: string;
@@ -36,31 +37,32 @@ const PLAID_URLS: Record<string, string> = {
 
 const BASE_URL = PLAID_URLS[PLAID_ENV] || PLAID_URLS.sandbox;
 
+function requirePlaidCredentials(): { clientId: string; secret: string } {
+  if (!PLAID_CLIENT_ID || !PLAID_SECRET) {
+    throw new Error('Open Banking is not configured. Set PLAID_CLIENT_ID and PLAID_SECRET.')
+  }
+  return { clientId: PLAID_CLIENT_ID, secret: PLAID_SECRET }
+}
+
 /**
  * Creates a Plaid Link Token for the client-side Plaid Link SDK.
  */
 export async function createLinkToken(userId: string): Promise<{ linkToken: string; expiration?: string }> {
-  if (!PLAID_CLIENT_ID || !PLAID_SECRET) {
-    // Return a mock / sandbox simulation token when credentials are not configured
-    return {
-      linkToken: `link-sandbox-simulation-${userId.slice(0, 8)}-${Date.now()}`,
-      expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-    };
-  }
+  const { clientId, secret } = requirePlaidCredentials()
 
   const res = await fetch(`${BASE_URL}/link/token/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      client_id: PLAID_CLIENT_ID,
-      secret: PLAID_SECRET,
+      client_id: clientId,
+      secret,
       client_name: 'FinSpace Wealth',
       country_codes: ['US', 'CA', 'GB'],
       language: 'en',
       user: { client_user_id: userId },
       products: ['transactions'],
     }),
-  });
+  })
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -78,23 +80,17 @@ export async function createLinkToken(userId: string): Promise<{ linkToken: stri
  * Exchanges a public token received from Plaid Link for a permanent access token and item ID.
  */
 export async function exchangePublicToken(publicToken: string): Promise<{ accessToken: string; itemId: string }> {
-  if (!PLAID_CLIENT_ID || !PLAID_SECRET) {
-    // Return mock access token for sandbox testing
-    return {
-      accessToken: `access-sandbox-${crypto.randomUUID()}`,
-      itemId: `item-sandbox-${crypto.randomUUID()}`,
-    };
-  }
+  const { clientId, secret } = requirePlaidCredentials()
 
   const res = await fetch(`${BASE_URL}/item/public_token/exchange`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      client_id: PLAID_CLIENT_ID,
-      secret: PLAID_SECRET,
+      client_id: clientId,
+      secret,
       public_token: publicToken,
     }),
-  });
+  })
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -105,6 +101,124 @@ export async function exchangePublicToken(publicToken: string): Promise<{ access
   return {
     accessToken: data.access_token,
     itemId: data.item_id,
+  };
+}
+
+export interface PlaidAccount {
+  account_id: string;
+  name: string;
+  official_name?: string | null;
+  mask?: string | null;
+  type: string;
+  subtype?: string | null;
+  balances?: { current?: number | null; available?: number | null };
+}
+
+/**
+ * Fetches the authoritative account list for an access token. Balances come
+ * from Plaid, never from the browser.
+ */
+export async function getAccounts(accessToken: string): Promise<PlaidAccount[]> {
+  const { clientId, secret } = requirePlaidCredentials()
+
+  const res = await fetch(`${BASE_URL}/accounts/get`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_id: clientId,
+      secret,
+      access_token: accessToken,
+    }),
+  })
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error_message || 'Failed to fetch Plaid accounts');
+  }
+
+  const data = await res.json();
+  return Array.isArray(data.accounts) ? data.accounts : [];
+}
+
+export function mapPlaidAccountType(type: string, subtype?: string | null): string {
+  if (type === 'depository') return subtype === 'savings' ? 'savings' : 'checking';
+  if (type === 'credit') return 'credit';
+  if (type === 'investment' || type === 'brokerage') return 'investment';
+  return 'cash';
+}
+
+export interface PlaidTransaction {
+  transaction_id: string;
+  account_id: string;
+  amount: number;
+  date: string;
+  name: string;
+  merchant_name?: string | null;
+  pending: boolean;
+}
+
+/**
+ * Converts a posted Plaid transaction into a ledger row. Plaid reports outflows
+ * as positive amounts; the ledger stores expenses negative.
+ */
+export function mapPlaidTransactionToLedger(
+  userId: string,
+  accountId: string,
+  tx: PlaidTransaction
+) {
+  const amount = -Math.round(tx.amount * 100);
+  return {
+    userId,
+    accountId,
+    amount,
+    type: amount < 0 ? 'expense' : 'income',
+    merchant: tx.merchant_name || tx.name || 'Plaid transaction',
+    date: parseDateInput(tx.date),
+    notes: 'Imported via Plaid',
+    status: 'completed',
+    plaidTransactionId: tx.transaction_id,
+  };
+}
+
+export interface PlaidSyncPage {
+  added: PlaidTransaction[];
+  modified: PlaidTransaction[];
+  removed: { transaction_id: string }[];
+  nextCursor: string;
+  hasMore: boolean;
+}
+
+/**
+ * Fetches one page of Plaid transaction changes since the stored cursor.
+ * Plaid positive amounts are outflows; callers negate them for the ledger.
+ */
+export async function syncTransactions(accessToken: string, cursor?: string | null): Promise<PlaidSyncPage> {
+  const { clientId, secret } = requirePlaidCredentials()
+
+  const res = await fetch(`${BASE_URL}/transactions/sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_id: clientId,
+      secret,
+      access_token: accessToken,
+      cursor: cursor || undefined,
+      count: 500,
+    }),
+  })
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error_message || 'Failed to sync Plaid transactions');
+  }
+
+  const data = await res.json();
+  return {
+    added: Array.isArray(data.added) ? data.added : [],
+    modified: Array.isArray(data.modified) ? data.modified : [],
+    removed: Array.isArray(data.removed) ? data.removed : [],
+    nextCursor: data.next_cursor,
+    hasMore: Boolean(data.has_more),
   };
 }
 
@@ -235,19 +349,14 @@ export async function reconcileStagedTransactions(
       balanceDeltas[item.accountId] = (balanceDeltas[item.accountId] || 0) + item.amountMinorUnits;
     }
 
-    // 4. Update balances on all affected accounts
+    // 4. Update balances on all affected accounts atomically
     for (const [accId, delta] of Object.entries(balanceDeltas)) {
-      const current = await tx.query.accounts.findFirst({
-        where: and(eq(accounts.id, accId), eq(accounts.userId, userId)),
-      });
-      if (current) {
-        await tx.update(accounts)
-          .set({
-            balance: current.balance + delta,
-            updatedAt: new Date(),
-          })
-          .where(eq(accounts.id, accId));
-      }
+      await tx.update(accounts)
+        .set({
+          balance: sql`${accounts.balance} + ${delta}`,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(accounts.id, accId), eq(accounts.userId, userId)));
     }
   });
 

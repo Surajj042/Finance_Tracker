@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, boolean, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, bigint, timestamp, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Users profile table extending Supabase Auth
 export const profiles = pgTable("profiles", {
@@ -22,19 +22,37 @@ export const profiles = pgTable("profiles", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const plaidItems = pgTable("plaid_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  itemId: text("item_id").notNull(),
+  institutionId: text("institution_id"),
+  institutionName: text("institution_name"),
+  accessTokenEncrypted: text("access_token_encrypted").notNull(),
+  transactionsCursor: text("transactions_cursor"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("plaid_items_user_item_key").on(table.userId, table.itemId),
+  index("plaid_items_user_id_idx").on(table.userId),
+]);
+
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   name: text("name").notNull(),
   type: text("type").notNull(), // checking, savings, credit, cash, investment
-  balance: integer("balance").notNull().default(0), // stored in minor units (e.g., cents)
+  balance: bigint("balance", { mode: 'number' }).notNull().default(0), // stored in minor units (e.g., cents)
   institution: text("institution"),
-  creditLimit: integer("credit_limit"),
+  creditLimit: bigint("credit_limit", { mode: 'number' }),
   isArchived: boolean("is_archived").default(false).notNull(),
+  plaidItemId: uuid("plaid_item_id").references(() => plaidItems.id, { onDelete: 'set null' }),
+  plaidAccountId: text("plaid_account_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
   index("accounts_user_id_idx").on(table.userId),
+  uniqueIndex("accounts_user_plaid_account_key").on(table.userId, table.plaidAccountId),
 ]);
 
 export const categories = pgTable("categories", {
@@ -54,7 +72,7 @@ export const transactions = pgTable("transactions", {
   userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   categoryId: uuid("category_id").references(() => categories.id, { onDelete: 'set null' }), // null for transfers
-  amount: integer("amount").notNull(), // minor units, negative for expense, positive for income
+  amount: bigint("amount", { mode: 'number' }).notNull(), // minor units, negative for expense, positive for income
   type: text("type").notNull(), // income, expense, transfer
   date: timestamp("date").notNull(),
   merchant: text("merchant"),
@@ -62,6 +80,7 @@ export const transactions = pgTable("transactions", {
   status: text("status").default("completed").notNull(), // pending, completed
   transferGroupId: uuid("transfer_group_id"), // links debit/credit pairs for transfers
   recurringId: uuid("recurring_id"), // null if one-time
+  plaidTransactionId: text("plaid_transaction_id"), // dedupes Plaid sync imports
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
@@ -69,13 +88,16 @@ export const transactions = pgTable("transactions", {
   index("transactions_user_date_idx").on(table.userId, table.date),
   index("transactions_account_id_idx").on(table.accountId),
   index("transactions_category_id_idx").on(table.categoryId),
+  index("transactions_transfer_group_id_idx").on(table.transferGroupId),
+  index("transactions_recurring_id_idx").on(table.recurringId),
+  uniqueIndex("transactions_user_plaid_transaction_key").on(table.userId, table.plaidTransactionId),
 ]);
 
 export const budgets = pgTable("budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   categoryId: uuid("category_id").notNull().references(() => categories.id, { onDelete: 'cascade' }),
-  amount: integer("amount").notNull(), // minor units
+  amount: bigint("amount", { mode: 'number' }).notNull(), // minor units
   period: text("period").default("monthly").notNull(), // monthly, weekly
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -90,8 +112,8 @@ export const savingsGoals = pgTable("savings_goals", {
   categoryId: uuid("category_id").references(() => categories.id, { onDelete: 'set null' }),
   name: text("name").notNull(),
   description: text("description"),
-  targetAmount: integer("target_amount").notNull(), // minor units
-  currentAmount: integer("current_amount").default(0).notNull(), // minor units
+  targetAmount: bigint("target_amount", { mode: 'number' }).notNull(), // minor units
+  currentAmount: bigint("current_amount", { mode: 'number' }).default(0).notNull(), // minor units
   deadline: timestamp("deadline"),
   status: text("status").default("active").notNull(), // active, paused, archived, completed
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -105,7 +127,7 @@ export const recurringTransactions = pgTable("recurring_transactions", {
   userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   categoryId: uuid("category_id").references(() => categories.id, { onDelete: 'set null' }),
-  amount: integer("amount").notNull(), // minor units
+  amount: bigint("amount", { mode: 'number' }).notNull(), // minor units
   type: text("type").notNull(), // income, expense, transfer
   frequency: text("frequency").notNull(), // daily, weekly, monthly, yearly
   startDate: timestamp("start_date").notNull(),
@@ -128,7 +150,11 @@ export const recurringExecutions = pgTable("recurring_executions", {
   errorMessage: text("error_message"),
   executedAt: timestamp("executed_at").defaultNow().notNull(),
   scheduledFor: timestamp("scheduled_for").notNull(),
-});
+}, (table) => [
+  index("recurring_executions_recurring_id_idx").on(table.recurringId),
+  index("recurring_executions_scheduled_for_idx").on(table.scheduledFor),
+  uniqueIndex("recurring_executions_recurring_scheduled_key").on(table.recurringId, table.scheduledFor),
+]);
 
 export const dashboardLayouts = pgTable("dashboard_layouts", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -159,8 +185,8 @@ export const portfolioHoldings = pgTable("portfolio_holdings", {
   companyName: text("company_name").notNull(),
   sector: text("sector"),
   quantity: integer("quantity").default(0).notNull(), // whole shares in NEPSE
-  avgBuyPrice: integer("avg_buy_price").default(0).notNull(), // minor units (paisa)
-  totalInvested: integer("total_invested").default(0).notNull(), // minor units (paisa)
+  avgBuyPrice: bigint("avg_buy_price", { mode: 'number' }).default(0).notNull(), // minor units (paisa)
+  totalInvested: bigint("total_invested", { mode: 'number' }).default(0).notNull(), // minor units (paisa)
   broker: text("broker"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -179,10 +205,10 @@ export const portfolioTransactions = pgTable("portfolio_transactions", {
   type: text("type").notNull(), // 'buy' or 'sell'
   symbol: text("symbol").notNull(),
   quantity: integer("quantity").notNull(),
-  price: integer("price").notNull(), // minor units (paisa per share)
-  fees: integer("fees").default(0).notNull(), // minor units (paisa)
-  totalAmount: integer("total_amount").notNull(), // minor units (paisa)
-  realizedPnl: integer("realized_pnl").default(0).notNull(), // minor units (paisa)
+  price: bigint("price", { mode: 'number' }).notNull(), // minor units (paisa per share)
+  fees: bigint("fees", { mode: 'number' }).default(0).notNull(), // minor units (paisa)
+  totalAmount: bigint("total_amount", { mode: 'number' }).notNull(), // minor units (paisa)
+  realizedPnl: bigint("realized_pnl", { mode: 'number' }).default(0).notNull(), // minor units (paisa)
   transactionDate: timestamp("transaction_date").defaultNow().notNull(),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -198,14 +224,16 @@ export const portfolioSnapshots = pgTable("portfolio_snapshots", {
   portfolioId: uuid("portfolio_id").notNull().references(() => portfolios.id, { onDelete: 'cascade' }),
   userId: uuid("user_id").notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   date: timestamp("date").notNull(),
-  totalInvested: integer("total_invested").default(0).notNull(), // minor units
-  currentValue: integer("current_value").default(0).notNull(), // minor units
-  unrealizedPnl: integer("unrealized_pnl").default(0).notNull(), // minor units
-  realizedPnl: integer("realized_pnl").default(0).notNull(), // minor units
+  totalInvested: bigint("total_invested", { mode: 'number' }).default(0).notNull(), // minor units
+  currentValue: bigint("current_value", { mode: 'number' }).default(0).notNull(), // minor units
+  unrealizedPnl: bigint("unrealized_pnl", { mode: 'number' }).default(0).notNull(), // minor units
+  realizedPnl: bigint("realized_pnl", { mode: 'number' }).default(0).notNull(), // minor units
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("portfolio_snapshots_user_id_idx").on(table.userId),
   index("portfolio_snapshots_portfolio_id_idx").on(table.portfolioId),
+  index("portfolio_snapshots_user_date_idx").on(table.userId, table.date),
+  uniqueIndex("portfolio_snapshots_portfolio_date_key").on(table.portfolioId, table.date),
 ]);
 
 export const watchlists = pgTable("watchlists", {
@@ -226,8 +254,8 @@ export const watchlistItems = pgTable("watchlist_items", {
   symbol: text("symbol").notNull(),
   companyName: text("company_name"),
   sector: text("sector"),
-  targetBuyPrice: integer("target_buy_price"), // minor units
-  targetSellPrice: integer("target_sell_price"), // minor units
+  targetBuyPrice: bigint("target_buy_price", { mode: 'number' }), // minor units
+  targetSellPrice: bigint("target_sell_price", { mode: 'number' }), // minor units
   addedAt: timestamp("added_at").defaultNow().notNull(),
 }, (table) => [
   index("watchlist_items_user_id_idx").on(table.userId),

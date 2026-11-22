@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { accounts, categories, transactions } from '@/db/schema'
 import { createClient } from '@/utils/supabase/server'
-import { eq, and, ne } from 'drizzle-orm'
+import { eq, and, ne, sql } from 'drizzle-orm'
 import { TransactionSchema, TransferSchema } from '@/lib/schemas'
 import { calculateTransactionAmount, toMinorUnits, parseUserAmount } from '@/lib/financial'
 
@@ -75,7 +75,7 @@ export async function saveTransaction(formData: FormData) {
           })
           if (partnerAcc) {
             await tx.update(accounts)
-              .set({ balance: partnerAcc.balance - leg.amount, updatedAt: new Date() })
+              .set({ balance: sql`${accounts.balance} - ${leg.amount}`, updatedAt: new Date() })
               .where(eq(accounts.id, partnerAcc.id))
           }
         }
@@ -90,7 +90,7 @@ export async function saveTransaction(formData: FormData) {
         // Same account: apply delta
         const diff = amount - existing.amount
         await tx.update(accounts)
-          .set({ balance: targetAccount.balance + diff, updatedAt: new Date() })
+          .set({ balance: sql`${accounts.balance} + ${diff}`, updatedAt: new Date() })
           .where(eq(accounts.id, targetAccount.id))
       } else {
         // Changed account: reverse old account, credit new account
@@ -99,11 +99,11 @@ export async function saveTransaction(formData: FormData) {
         })
         if (oldAccount) {
           await tx.update(accounts)
-            .set({ balance: oldAccount.balance - existing.amount, updatedAt: new Date() })
+            .set({ balance: sql`${accounts.balance} - ${existing.amount}`, updatedAt: new Date() })
             .where(eq(accounts.id, oldAccount.id))
         }
         await tx.update(accounts)
-          .set({ balance: targetAccount.balance + amount, updatedAt: new Date() })
+          .set({ balance: sql`${accounts.balance} + ${amount}`, updatedAt: new Date() })
           .where(eq(accounts.id, targetAccount.id))
       }
 
@@ -132,7 +132,7 @@ export async function saveTransaction(formData: FormData) {
       })
 
       await tx.update(accounts)
-        .set({ balance: targetAccount.balance + amount, updatedAt: new Date() })
+        .set({ balance: sql`${accounts.balance} + ${amount}`, updatedAt: new Date() })
         .where(eq(accounts.id, targetAccount.id))
     }
   })
@@ -165,7 +165,7 @@ export async function deleteTransaction(id: string) {
         })
         if (acc) {
           await tx.update(accounts)
-            .set({ balance: acc.balance - leg.amount, updatedAt: new Date() })
+            .set({ balance: sql`${accounts.balance} - ${leg.amount}`, updatedAt: new Date() })
             .where(eq(accounts.id, acc.id))
         }
       }
@@ -176,7 +176,7 @@ export async function deleteTransaction(id: string) {
       })
       if (acc) {
         await tx.update(accounts)
-          .set({ balance: acc.balance - existing.amount, updatedAt: new Date() })
+          .set({ balance: sql`${accounts.balance} - ${existing.amount}`, updatedAt: new Date() })
           .where(eq(accounts.id, acc.id))
       }
       await tx.delete(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, user.id)))
@@ -254,7 +254,7 @@ export async function createTransfer(formData: FormData) {
             })
             if (acc) {
               await tx.update(accounts)
-                .set({ balance: acc.balance - leg.amount, updatedAt: new Date() })
+                .set({ balance: sql`${accounts.balance} - ${leg.amount}`, updatedAt: new Date() })
                 .where(eq(accounts.id, acc.id))
             }
           }
@@ -266,7 +266,7 @@ export async function createTransfer(formData: FormData) {
           })
           if (oldAcc) {
             await tx.update(accounts)
-              .set({ balance: oldAcc.balance - existingTx.amount, updatedAt: new Date() })
+              .set({ balance: sql`${accounts.balance} - ${existingTx.amount}`, updatedAt: new Date() })
               .where(eq(accounts.id, oldAcc.id))
           }
           await tx.delete(transactions).where(and(eq(transactions.id, existingTx.id), eq(transactions.userId, user.id)))
@@ -300,7 +300,7 @@ export async function createTransfer(formData: FormData) {
     })
 
     await tx.update(accounts)
-      .set({ balance: currentSource.balance - amountInCents, updatedAt: new Date() })
+      .set({ balance: sql`${accounts.balance} - ${amountInCents}`, updatedAt: new Date() })
       .where(eq(accounts.id, currentSource.id))
 
     // 2. Credit destination account
@@ -317,7 +317,7 @@ export async function createTransfer(formData: FormData) {
     })
 
     await tx.update(accounts)
-      .set({ balance: currentDest.balance + amountInCents, updatedAt: new Date() })
+      .set({ balance: sql`${accounts.balance} + ${amountInCents}`, updatedAt: new Date() })
       .where(eq(accounts.id, currentDest.id))
   })
 

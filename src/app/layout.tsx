@@ -33,7 +33,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const uiPrefs = await getUiPreferencesFromCookies();
-  const accentColor = uiPrefs.accent || '#2563eb';
+  // Cookie values are user-controlled; only a plain hex color may reach the <style> tag.
+  const accentColor = /^#[0-9a-fA-F]{3,8}$/.test(uiPrefs.accent || '') ? uiPrefs.accent! : '#2563eb';
   const compactDensity = Boolean(uiPrefs.compact);
   const reducedMotion = Boolean(uiPrefs.reducedMotion);
   const currency = uiPrefs.currency || 'USD';

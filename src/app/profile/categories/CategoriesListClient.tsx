@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tag, Trash2, Search, Plus, Filter, TrendingDown, TrendingUp, CheckCircle2 } from "lucide-react";
+import { Tag, Trash2, Search, TrendingDown, TrendingUp } from "lucide-react";
 import { deleteCategory } from "@/app/dashboard/actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";

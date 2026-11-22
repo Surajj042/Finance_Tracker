@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, ShieldCheck, Zap, ArrowRight, Lock } from "lucide-react";
+import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, ShieldCheck, RefreshCw, Loader2 } from "lucide-react";
 import { signInWithProvider } from "@/app/auth/actions";
 import { saveAccount, archiveAccount } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -32,6 +32,18 @@ const POPULAR_INSTITUTIONS = [
   "Other Institution",
 ];
 
+function loadPlaidScript(): Promise<void> {
+  if ((window as any).Plaid) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load Plaid Link"));
+    document.body.appendChild(script);
+  });
+}
+
 export function ConnectedAccountsClient({
   user,
   identities,
@@ -42,6 +54,10 @@ export function ConnectedAccountsClient({
   const [isBankDialogOpen, setIsBankDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedInstitution, setSelectedInstitution] = useState("Chase Bank");
+  const [isPlaidLinking, setIsPlaidLinking] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const hasPlaidAccounts = userAccounts.some((account) => Boolean(account.plaidAccountId));
 
   const isConnected = (provider: string) => {
     return identities.some((identity) => identity.provider === provider);
@@ -73,43 +89,6 @@ export function ConnectedAccountsClient({
     }
   };
 
-  const handlePlaidInstantConnect = async () => {
-    setIsSubmitting(true);
-    try {
-      toast.loading("Initiating Open Banking handshake...");
-      const res = await fetch("/api/plaid/exchange-token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          publicToken: `public-sandbox-${Date.now()}`,
-          institutionName: selectedInstitution,
-          accounts: [
-            {
-              name: `${selectedInstitution} Checking`,
-              type: "checking",
-              balance: 2450.0,
-            },
-          ],
-        }),
-      });
-      const json = await res.json();
-      if (json.success) {
-        toast.dismiss();
-        toast.success(`Successfully linked ${selectedInstitution} via Open Banking`);
-        router.refresh();
-        setIsBankDialogOpen(false);
-      } else {
-        toast.dismiss();
-        toast.error(json.error || "Failed to link bank");
-      }
-    } catch {
-      toast.dismiss();
-      toast.error("Failed to connect via Open Banking");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleDisconnectAccount = async (id: string, name: string) => {
     try {
       await archiveAccount(id);
@@ -120,59 +99,118 @@ export function ConnectedAccountsClient({
     }
   };
 
+  const handlePlaidConnect = async () => {
+    setIsPlaidLinking(true);
+    try {
+      const tokenRes = await fetch("/api/plaid/link-token", { method: "POST" });
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok) throw new Error(tokenData.error || "Failed to start Plaid Link");
+
+      await loadPlaidScript();
+
+      const handler = (window as any).Plaid.create({
+        token: tokenData.linkToken,
+        onSuccess: async (publicToken: string, metadata: any) => {
+          try {
+            const exchangeRes = await fetch("/api/plaid/exchange-token", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                publicToken,
+                institutionName: metadata?.institution?.name,
+                institutionId: metadata?.institution?.institution_id,
+              }),
+            });
+            const exchangeData = await exchangeRes.json();
+            if (!exchangeRes.ok) throw new Error(exchangeData.error || "Failed to link accounts");
+            toast.success(`Connected ${exchangeData.accountsCreated} account(s)`);
+            router.refresh();
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to link accounts");
+          } finally {
+            setIsPlaidLinking(false);
+          }
+        },
+        onExit: () => setIsPlaidLinking(false),
+      });
+
+      handler.open();
+    } catch (error) {
+      setIsPlaidLinking(false);
+      toast.error(error instanceof Error ? error.message : "Failed to start Plaid Link");
+    }
+  };
+
+  const handlePlaidSync = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await fetch("/api/plaid/sync", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sync failed");
+      toast.success(
+        `Sync complete: ${data.imported} new, ${data.updated} updated, ${data.removed} removed`
+      );
+      if (data.errors?.length) toast.error(data.errors[0]);
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Sync failed");
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/60">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Landmark size={20} className="text-primary" />
-            <span>Connected Accounts & Integrations</span>
-          </h2>
-          <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
-            Manage your financial institution connections, Plaid Open Banking pipelines, and OAuth credentials.
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Connected Accounts & Integrations
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Manage your financial institution connections, bank pipelines, and OAuth credentials.
           </p>
         </div>
       </div>
 
       {/* Institutional Security Banner */}
-      <div className="p-4 rounded-xl border border-primary/25 bg-gradient-to-r from-primary/10 via-card to-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+      <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary border border-primary/30 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <span>Read-Only Institutional Link</span>
-              <Badge variant="outline" className="text-[10px] uppercase font-bold text-emerald-500 border-emerald-500/30 bg-emerald-500/10">
-                Plaid Verified
+            <p className="text-sm font-medium text-foreground flex items-center gap-2">
+              <span>Read-only Bank Connections</span>
+              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+                No withdrawals
               </Badge>
             </p>
-            <p className="text-xs text-muted-foreground">
-              FinSpace cannot move funds or initiate withdrawals. All connections operate in zero-trust read-only mode.
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Plaid connections can read balances and transactions but cannot move funds. Access tokens are encrypted at rest. Manual accounts are tracked without storing bank credentials.
             </p>
           </div>
         </div>
       </div>
 
       {/* Login & Identity Providers */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+      <Card className="border-border bg-card shadow-xs">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">Authentication Providers</CardTitle>
-          <CardDescription>Single sign-on accounts used to securely access your FinSpace ledger.</CardDescription>
+          <CardTitle className="text-base font-medium">Authentication Providers</CardTitle>
+          <CardDescription className="text-xs text-muted-foreground">Single sign-on accounts used to securely access your FinSpace ledger.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 pt-1">
           {/* Email Provider */}
-          <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background transition-colors">
+          <div className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
                 <Mail size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <p className="text-sm font-medium text-foreground flex items-center gap-2">
                   <span>Email & Password</span>
                   {isConnected("email") && (
-                    <Badge variant="outline" className="text-[10px] uppercase font-semibold bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
                       Primary
                     </Badge>
                   )}
@@ -180,22 +218,22 @@ export function ConnectedAccountsClient({
                 <p className="text-xs text-muted-foreground font-mono">{user?.email}</p>
               </div>
             </div>
-            <Badge variant="outline" className="text-xs border-border text-muted-foreground">
+            <Badge variant="secondary" className="text-xs border-border text-muted-foreground">
               Connected
             </Badge>
           </div>
 
           {/* Google OAuth */}
-          <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background transition-colors">
+          <div className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center font-bold text-sm">
+              <div className="w-9 h-9 rounded-xl bg-muted text-foreground border border-border flex items-center justify-center font-bold text-sm">
                 G
               </div>
               <div>
-                <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <p className="text-sm font-medium text-foreground flex items-center gap-2">
                   <span>Google Account</span>
                   {isConnected("google") && (
-                    <Badge variant="outline" className="text-[10px] uppercase font-semibold bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
                       Linked
                     </Badge>
                   )}
@@ -206,7 +244,7 @@ export function ConnectedAccountsClient({
             <Button
               variant={isConnected("google") ? "outline" : "default"}
               size="sm"
-              className="text-xs"
+              className="text-xs cursor-pointer"
               onClick={() => handleConnectProvider("google")}
               disabled={isConnected("google")}
             >
@@ -215,16 +253,16 @@ export function ConnectedAccountsClient({
           </div>
 
           {/* GitHub OAuth */}
-          <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background transition-colors">
+          <div className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-500 border border-purple-500/20 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-muted text-foreground border border-border flex items-center justify-center">
                 <Globe size={18} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <p className="text-sm font-medium text-foreground flex items-center gap-2">
                   <span>GitHub Account</span>
                   {isConnected("github") && (
-                    <Badge variant="outline" className="text-[10px] uppercase font-semibold bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
                       Linked
                     </Badge>
                   )}
@@ -235,7 +273,7 @@ export function ConnectedAccountsClient({
             <Button
               variant={isConnected("github") ? "outline" : "default"}
               size="sm"
-              className="text-xs"
+              className="text-xs cursor-pointer"
               onClick={() => handleConnectProvider("github")}
               disabled={isConnected("github")}
             >
@@ -246,12 +284,12 @@ export function ConnectedAccountsClient({
       </Card>
 
       {/* Connected Bank Accounts */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+      <Card className="border-border bg-card shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
             <div className="flex items-center gap-2">
               <Landmark size={18} className="text-primary" />
-              <CardTitle className="text-base font-semibold">Bank Accounts & Institution Feeds</CardTitle>
+              <CardTitle className="text-base font-medium">Bank Accounts & Institution Feeds</CardTitle>
             </div>
             <CardDescription>
               {userAccounts.length} financial account{userAccounts.length === 1 ? '' : 's'} linked to your ledger.
@@ -259,11 +297,34 @@ export function ConnectedAccountsClient({
           </div>
 
           <Dialog open={isBankDialogOpen} onOpenChange={setIsBankDialogOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="shadow-2xs text-xs gap-1.5">
-                <Plus size={14} /> Link Bank
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {hasPlaidAccounts && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-xs gap-1.5"
+                  onClick={handlePlaidSync}
+                  disabled={isSyncing}
+                >
+                  {isSyncing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                  {isSyncing ? "Syncing..." : "Sync now"}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                className="shadow-2xs text-xs gap-1.5"
+                onClick={handlePlaidConnect}
+                disabled={isPlaidLinking}
+              >
+                {isPlaidLinking ? <Loader2 size={14} className="animate-spin" /> : <Landmark size={14} />}
+                {isPlaidLinking ? "Opening..." : "Connect Bank"}
               </Button>
-            </DialogTrigger>
+              <DialogTrigger asChild>
+                <Button size="sm" variant="outline" className="text-xs gap-1.5">
+                  <Plus size={14} /> Add manually
+                </Button>
+              </DialogTrigger>
+            </div>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
@@ -351,18 +412,7 @@ export function ConnectedAccountsClient({
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row justify-between items-center gap-2 pt-4 border-t border-border">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="w-full sm:w-auto text-xs gap-1.5"
-                    onClick={handlePlaidInstantConnect}
-                    disabled={isSubmitting}
-                  >
-                    <Zap size={14} className="text-primary" />
-                    Instant Open Banking Sync
-                  </Button>
+                <div className="flex flex-col sm:flex-row justify-end items-center gap-2 pt-4 border-t border-border">
                   <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                     <Button
                       type="button"
@@ -400,7 +450,7 @@ export function ConnectedAccountsClient({
               {userAccounts.map((account) => (
                 <div
                   key={account.id}
-                  className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80 hover:bg-background hover:border-primary/40 transition-all shadow-2xs group"
+                  className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-card hover:border-primary/40 transition-all shadow-xs group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
@@ -412,6 +462,11 @@ export function ConnectedAccountsClient({
                         <Badge variant="outline" className="text-[10px] capitalize font-semibold border-border">
                           {account.type}
                         </Badge>
+                        {account.plaidAccountId && (
+                          <Badge variant="outline" className="text-[10px] font-semibold border-primary/25 bg-primary/10 text-primary">
+                            Plaid
+                          </Badge>
+                        )}
                         <Badge
                           variant="outline"
                           className="text-[9px] text-emerald-500 border-emerald-500/25 bg-emerald-500/10 flex items-center gap-1 font-semibold"

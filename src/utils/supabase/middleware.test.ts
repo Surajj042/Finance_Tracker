@@ -9,20 +9,29 @@ vi.mock('@supabase/ssr', () => ({
 import { createServerClient } from '@supabase/ssr'
 
 describe('updateSession auth & landing page routing', () => {
-  let mockGetUser: any
+  let mockGetClaims: any
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mockGetUser = vi.fn()
+    mockGetClaims = vi.fn()
     ;(createServerClient as any).mockReturnValue({
       auth: {
-        getUser: mockGetUser,
+        getClaims: mockGetClaims,
       },
     })
   })
 
+  const authenticated = () =>
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: 'user-123', email: 'user@example.com' } },
+      error: null,
+    })
+
+  const unauthenticated = () =>
+    mockGetClaims.mockResolvedValue({ data: null, error: null })
+
   it('redirects logged-in users from landing page (/) to /dashboard', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } })
+    authenticated()
     const request = new NextRequest('http://localhost:3000/')
 
     const response = await updateSession(request)
@@ -32,7 +41,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('redirects logged-in users from /login to /dashboard', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } })
+    authenticated()
     const request = new NextRequest('http://localhost:3000/login')
 
     const response = await updateSession(request)
@@ -42,7 +51,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('redirects logged-in users from /signup to /dashboard', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } })
+    authenticated()
     const request = new NextRequest('http://localhost:3000/signup')
 
     const response = await updateSession(request)
@@ -52,7 +61,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('redirects logged-in users from /forgot-password to /dashboard', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } })
+    authenticated()
     const request = new NextRequest('http://localhost:3000/forgot-password')
 
     const response = await updateSession(request)
@@ -62,7 +71,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('allows logged-in users on /dashboard', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } })
+    authenticated()
     const request = new NextRequest('http://localhost:3000/dashboard')
 
     const response = await updateSession(request)
@@ -72,7 +81,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('allows logged-in users on /update-password', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-123' } } })
+    authenticated()
     const request = new NextRequest('http://localhost:3000/update-password')
 
     const response = await updateSession(request)
@@ -82,7 +91,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('allows unauthenticated users on landing page (/)', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } })
+    unauthenticated()
     const request = new NextRequest('http://localhost:3000/')
 
     const response = await updateSession(request)
@@ -92,7 +101,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('allows unauthenticated users on /login', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } })
+    unauthenticated()
     const request = new NextRequest('http://localhost:3000/login')
 
     const response = await updateSession(request)
@@ -102,7 +111,7 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('redirects unauthenticated users from /dashboard to /login', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } })
+    unauthenticated()
     const request = new NextRequest('http://localhost:3000/dashboard')
 
     const response = await updateSession(request)
@@ -112,12 +121,43 @@ describe('updateSession auth & landing page routing', () => {
   })
 
   it('redirects unauthenticated users from /update-password to /login', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } })
+    unauthenticated()
     const request = new NextRequest('http://localhost:3000/update-password')
 
     const response = await updateSession(request)
 
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toBe('http://localhost:3000/login')
+  })
+
+  it('does not authenticate from a forged, unverified JWT cookie', async () => {
+    unauthenticated()
+    // Payload says "user-evil" with a future exp, but getClaims() rejects it.
+    const payload = Buffer.from(
+      JSON.stringify({ sub: 'user-evil', exp: Math.floor(Date.now() / 1000) + 3600 })
+    ).toString('base64url')
+    const request = new NextRequest('http://localhost:3000/dashboard', {
+      headers: {
+        cookie: `sb-project-auth-token=${encodeURIComponent(
+          JSON.stringify({ access_token: `header.${payload}.signature` })
+        )}`,
+        'x-user-id': 'user-evil',
+      },
+    })
+
+    const response = await updateSession(request)
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe('http://localhost:3000/login')
+  })
+
+  it('does not redirect API routes to /login when unauthenticated', async () => {
+    unauthenticated()
+    const request = new NextRequest('http://localhost:3000/api/plaid/sync')
+
+    const response = await updateSession(request)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('location')).toBeNull()
   })
 })

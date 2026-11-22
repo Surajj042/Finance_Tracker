@@ -12,14 +12,19 @@ export default async function WatchlistsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // Fetch watchlists
-  let userWatchlists = await db.query.watchlists.findMany({
-    where: eq(watchlists.userId, user.id),
-    with: {
-      items: true,
-    },
-    orderBy: (w, { desc }) => [desc(w.createdAt)],
-  });
+  // Fetch watchlists and stock prices concurrently
+  const [initialWatchlists, stocks] = await Promise.all([
+    db.query.watchlists.findMany({
+      where: eq(watchlists.userId, user.id),
+      with: {
+        items: true,
+      },
+      orderBy: (w, { desc }) => [desc(w.createdAt)],
+    }),
+    getAllStockPrices(),
+  ]);
+
+  let userWatchlists = initialWatchlists;
 
   // If user has no watchlists, create a starter one
   if (userWatchlists.length === 0) {
@@ -42,8 +47,6 @@ export default async function WatchlistsPage() {
       },
     });
   }
-
-  const stocks = await getAllStockPrices();
 
   return (
     <div className="space-y-6">

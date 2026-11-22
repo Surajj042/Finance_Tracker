@@ -1,11 +1,12 @@
 "use server";
 
 import { createClient } from '@/utils/supabase/server';
+import { createAdminClient } from '@/utils/supabase/admin';
 import { db } from "@/db";
 import { 
   profiles, dashboardLayouts, accounts, categories, transactions, budgets, 
   savingsGoals, recurringTransactions, portfolios, portfolioHoldings, 
-  portfolioTransactions, portfolioSnapshots, watchlists, watchlistItems 
+  portfolioTransactions, portfolioSnapshots, watchlists, watchlistItems, plaidItems
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from 'next/cache';
@@ -253,6 +254,14 @@ export async function deleteAccount() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
+  // Delete the auth user first. Without this the user can sign in again and
+  // the profile trigger recreates an empty account, so data erasure is incomplete.
+  const admin = createAdminClient();
+  const { error: authDeleteError } = await admin.auth.admin.deleteUser(user.id);
+  if (authDeleteError) {
+    throw new Error(`Failed to delete account: ${authDeleteError.message}`);
+  }
+
   // Explicitly delete user records to guarantee complete data erasure across all tables
   await db.transaction(async (tx) => {
     await tx.delete(portfolioTransactions).where(eq(portfolioTransactions.userId, user.id));
@@ -267,6 +276,7 @@ export async function deleteAccount() {
     await tx.delete(recurringTransactions).where(eq(recurringTransactions.userId, user.id));
     await tx.delete(categories).where(eq(categories.userId, user.id));
     await tx.delete(accounts).where(eq(accounts.userId, user.id));
+    await tx.delete(plaidItems).where(eq(plaidItems.userId, user.id));
     await tx.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
     await tx.delete(profiles).where(eq(profiles.id, user.id));
   });

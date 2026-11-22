@@ -9,7 +9,9 @@ import {
   calculateBudgetRemaining,
   calculateGoalProgress,
   calculateNextRecurringDate,
-  getUTCMonthRange
+  getUTCMonthRange,
+  dateOnlyToLocalNoonISO,
+  parseDateInput,
 } from './financial';
 import { TransactionSchema, TransferSchema, AccountSchema, BudgetSchema, GoalSchema } from './schemas';
 
@@ -318,5 +320,26 @@ describe('Validation Schemas & Boundary Protection', () => {
       type: 'checking',
       balance: 1000
     }).success).toBe(true);
+  });
+});
+
+
+describe('Date-only parsing', () => {
+  it('anchors calendar dates at local noon so the same day renders everywhere', () => {
+    const iso = dateOnlyToLocalNoonISO('2026-11-12');
+    const parsed = new Date(iso);
+    expect(parsed.getFullYear()).toBe(2026);
+    expect(parsed.getMonth()).toBe(10);
+    expect(parsed.getDate()).toBe(12);
+    expect(parsed.getHours()).toBe(12);
+  });
+
+  it('passes non-calendar strings through untouched', () => {
+    expect(dateOnlyToLocalNoonISO('2026-11-12T08:30:00.000Z')).toBe('2026-11-12T08:30:00.000Z');
+  });
+
+  it('parseDateInput still anchors server-side calendar strings at 12:00 UTC', () => {
+    expect(parseDateInput('2026-11-12').toISOString()).toBe('2026-11-12T12:00:00.000Z');
+    expect(parseDateInput('11/12/2026').toISOString()).toBe('2026-11-12T12:00:00.000Z');
   });
 });

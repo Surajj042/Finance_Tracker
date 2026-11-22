@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Key, ShieldAlert, MonitorSmartphone, Trash2, ShieldCheck, Lock, CheckCircle2, AlertOctagon } from "lucide-react";
+import { Key, MonitorSmartphone, Trash2, ShieldCheck, Lock, AlertOctagon } from "lucide-react";
 import { updatePassword, signOutOtherSessions, deleteAccount } from "../actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
@@ -73,19 +73,19 @@ export function PrivacySecurityForm({
   return (
     <div className="space-y-6">
       {/* Security Health Summary Banner */}
-      <div className="p-4 rounded-xl border border-primary/25 bg-gradient-to-r from-primary/10 via-card to-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+      <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary border border-primary/30 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <p className="text-sm font-medium text-foreground flex items-center gap-2">
               <span>Security Posture: Protected</span>
-              <Badge variant="outline" className="text-[10px] uppercase font-bold text-emerald-500 border-emerald-500/30 bg-emerald-500/10">
+              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
                 Active SSL / TLS
               </Badge>
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Encrypted session cookies with PKCE authentication and Row Level Security database isolation.
             </p>
           </div>
@@ -95,7 +95,7 @@ export function PrivacySecurityForm({
       {/* Password Management */}
       {isEmailAuth && (
         <form id="password-form" action={handlePasswordSubmit}>
-          <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+          <Card className="border-border bg-card shadow-xs">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <Lock size={16} className="text-primary" />
@@ -170,7 +170,7 @@ export function PrivacySecurityForm({
       )}
 
       {/* Active Sessions */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+      <Card className="border-border bg-card shadow-xs">
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <MonitorSmartphone size={16} className="text-primary" />

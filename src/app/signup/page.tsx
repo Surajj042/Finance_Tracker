@@ -4,7 +4,7 @@ import { AuthForm } from '@/components/auth/auth-form'
 import { SocialAuth } from '@/components/auth/social-auth'
 
 export default async function SignupPage(props: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }) {
   const searchParams = await props.searchParams
 
@@ -37,7 +37,7 @@ export default async function SignupPage(props: {
           </div>
         </div>
 
-        <SocialAuth />
+        <SocialAuth nextPath={searchParams?.next} />
       </div>
     </AuthSplitLayout>
   )

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,13 +96,6 @@ export function BuySellStockDialog({
     }
   };
 
-  useEffect(() => {
-    if (activePortfolioId) {
-      setPortfolioId(activePortfolioId);
-    } else if (!portfolioId && portfolios[0]?.id) {
-      setPortfolioId(portfolios[0].id);
-    }
-  }, [activePortfolioId, portfolios]);
 
   // Existing holding for this symbol in this portfolio
   const currentHolding = useMemo(() => {

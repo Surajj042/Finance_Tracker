@@ -13,10 +13,8 @@ export default async function PortfoliosPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // Ensure default portfolio exists
-  await ensureDefaultPortfolio(user.id);
-
-  const [userPortfolios, userHoldings, stocks] = await Promise.all([
+  // Fetch portfolios, holdings, and stock prices concurrently
+  const [initialPortfolios, userHoldings, stocks] = await Promise.all([
     db.query.portfolios.findMany({
       where: eq(portfolios.userId, user.id),
       orderBy: (p, { desc }) => [desc(p.isDefault), desc(p.createdAt)],
@@ -26,6 +24,14 @@ export default async function PortfoliosPage() {
     }),
     getAllStockPrices(),
   ]);
+
+  let userPortfolios = initialPortfolios;
+
+  // Lazy initialize default portfolio only if user has none
+  if (userPortfolios.length === 0) {
+    const defaultPortfolio = await ensureDefaultPortfolio(user.id);
+    userPortfolios = [defaultPortfolio];
+  }
 
   return (
     <div className="space-y-6">

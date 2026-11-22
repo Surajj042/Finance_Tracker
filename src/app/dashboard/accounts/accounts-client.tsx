@@ -289,7 +289,7 @@ export default function AccountsClient({
           title="Delete Account"
           description={
             <span>
-              Are you sure you want to permanently delete <strong className="text-foreground">"{selectedAccount?.name}"</strong>? Transactions associated with this account will also be deleted.
+              Are you sure you want to permanently delete <strong className="text-foreground">&ldquo;{selectedAccount?.name}&rdquo;</strong>? Transactions associated with this account will also be deleted.
             </span>
           }
           confirmLabel="Delete Account"

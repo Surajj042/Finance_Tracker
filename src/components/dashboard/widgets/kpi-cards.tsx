@@ -6,6 +6,7 @@ import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight, ChevronRigh
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
 
 interface KpiCardsWidgetProps {
   widget?: WidgetConfig;
@@ -13,6 +14,7 @@ interface KpiCardsWidgetProps {
   transactions: any[];
   allTransactions?: any[];
   selectedPeriod?: any;
+  aggregates?: DashboardAggregates | null;
   isEditing?: boolean;
 }
 
@@ -20,7 +22,8 @@ export function useKpiCalculations(
   accounts: any[],
   transactions: any[],
   allTransactions?: any[],
-  selectedPeriod?: any
+  selectedPeriod?: any,
+  aggregates?: DashboardAggregates | null
 ) {
   // Use allTransactions if provided so historical months are accessible
   const fullTxList = allTransactions && allTransactions.length > 0 ? allTransactions : transactions;
@@ -71,12 +74,17 @@ export function useKpiCalculations(
 
   // Check if any transaction exists prior to the target month
   const hasPriorTx = useMemo(() => {
+    if (aggregates) {
+      if (!aggregates.earliestTransactionDate) return false;
+      const d = new Date(aggregates.earliestTransactionDate);
+      return !isNaN(d.getTime()) && d < startOfTargetMonth;
+    }
     return (fullTxList || []).some((t) => {
       if (!t.date) return false;
       const d = new Date(t.date);
       return !isNaN(d.getTime()) && d < startOfTargetMonth;
     });
-  }, [fullTxList, startOfTargetMonth]);
+  }, [fullTxList, startOfTargetMonth, aggregates]);
 
   // If all accounts were created this month and there are no prior transactions,
   // there is no true historical baseline for "vs last month".
@@ -93,6 +101,17 @@ export function useKpiCalculations(
     let peCents = 0;
     let ciCents = 0;
     let piCents = 0;
+
+    if (aggregates) {
+      const current = aggregates.monthlyFlows.find((f) => f.year === currentYear && f.month === currentMonth);
+      const previous = aggregates.monthlyFlows.find((f) => f.year === prevYear && f.month === prevMonth);
+      return {
+        currExp: (current?.expenseCents || 0) / 100,
+        prevExp: (previous?.expenseCents || 0) / 100,
+        currInc: (current?.incomeCents || 0) / 100,
+        prevInc: (previous?.incomeCents || 0) / 100,
+      };
+    }
 
     if (fullTxList && fullTxList.length > 0) {
       for (const t of fullTxList) {
@@ -133,7 +152,7 @@ export function useKpiCalculations(
       currInc: ciCents / 100, 
       prevInc: piCents / 100 
     };
-  }, [fullTxList, transactions, currentMonth, currentYear, prevMonth, prevYear]);
+  }, [fullTxList, transactions, currentMonth, currentYear, prevMonth, prevYear, aggregates]);
 
   // 3. Balance Trend (vs start of month / end of last month)
   const { balanceTrend, isBalanceUp, hasPriorBalanceData } = useMemo(() => {
@@ -202,7 +221,12 @@ export function useKpiCalculations(
       }
 
       let netInvChangeCents = 0;
-      if (fullTxList) {
+      if (aggregates) {
+        const currentInv = aggregates.investmentFlows.find(
+          (f) => f.year === currentYear && f.month === currentMonth
+        );
+        netInvChangeCents = (currentInv?.incomeCents || 0) - (currentInv?.expenseCents || 0);
+      } else if (fullTxList) {
         for (const t of fullTxList) {
           if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId)) continue;
           const d = new Date(t.date);
@@ -261,7 +285,7 @@ export function useKpiCalculations(
       isInvestmentUp: isUp,
       hasPriorInvestmentData: true,
     };
-  }, [accounts, hasPriorData, fullTxList, currentMonth, currentYear, currInc, prevInc]);
+  }, [accounts, hasPriorData, fullTxList, currentMonth, currentYear, currInc, prevInc, aggregates]);
 
   return {
     totalBalance,
@@ -288,6 +312,7 @@ interface SingleKpiWidgetProps {
   transactions: any[];
   allTransactions?: any[];
   selectedPeriod?: any;
+  aggregates?: DashboardAggregates | null;
   isEditing?: boolean;
 }
 
@@ -298,6 +323,7 @@ export function SingleKpiWidget({
   transactions,
   allTransactions,
   selectedPeriod,
+  aggregates,
   isEditing,
 }: SingleKpiWidgetProps) {
   const {
@@ -314,7 +340,7 @@ export function SingleKpiWidget({
     investmentTrend,
     isInvestmentUp,
     hasPriorInvestmentData,
-  } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod);
+  } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod, aggregates);
 
   const { formatCurrency } = usePreferences();
 
@@ -418,7 +444,7 @@ export function SingleKpiWidget({
   return cardContent;
 }
 
-export function KpiCardsWidget({ accounts, transactions, allTransactions, selectedPeriod }: KpiCardsWidgetProps) {
+export function KpiCardsWidget({ accounts, transactions, allTransactions, selectedPeriod, aggregates }: KpiCardsWidgetProps) {
   const { formatCurrency } = usePreferences();
   const {
     totalBalance,
@@ -434,7 +460,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     investmentTrend,
     isInvestmentUp,
     hasPriorInvestmentData,
-  } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod);
+  } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod, aggregates);
 
   const cards = [
     {

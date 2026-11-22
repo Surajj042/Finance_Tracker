@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import { cookies, headers } from 'next/headers'
+import { cookies } from 'next/headers'
 import { cache } from 'react'
 import type { User } from '@supabase/supabase-js'
 
@@ -32,58 +32,35 @@ export async function createClient() {
 
 /**
  * Request-scoped memoized user getter.
- * Cryptographically verifies user authentication with Supabase auth.
- * Memoized across the request tree using React cache().
+ * Verifies the session JWT cryptographically (locally via JWKS when the project
+ * uses asymmetric signing keys, otherwise against Supabase Auth) before
+ * returning the user. Never trusts client-supplied headers or decoded payloads.
  */
 export const getCurrentUser = cache(async (): Promise<User | null> => {
-  const start = performance.now()
   try {
-    // Fast path: User was already verified by proxy/middleware at the edge.
-    // Reading request headers avoids an expensive remote HTTPS network round-trip to Supabase Auth.
-    const headerStore = await headers()
-    const verifiedUserId = headerStore.get('x-user-id')
-    if (verifiedUserId) {
-      const email = headerStore.get('x-user-email') || ''
-      const rawMeta = headerStore.get('x-user-metadata')
-      let userMetadata = {}
-      if (rawMeta) {
-        try {
-          userMetadata = JSON.parse(rawMeta)
-        } catch {}
-      }
-      if (process.env.DEBUG_PERF) {
-        const duration = (performance.now() - start).toFixed(1)
-        console.log(`[perf] server getCurrentUser (fast header path): ${duration}ms`)
-      }
-      return {
-        id: verifiedUserId,
-        email,
-        aud: 'authenticated',
-        role: 'authenticated',
-        user_metadata: userMetadata,
-        app_metadata: {},
-        created_at: '',
-      } as User
-    }
-
     const supabase = await createClient()
-    const { data: { user }, error } = await supabase.auth.getUser()
-    if (process.env.DEBUG_PERF) {
-      const duration = (performance.now() - start).toFixed(1)
-      console.log(`[perf] server getCurrentUser: ${duration}ms`)
-    }
-    if (error) {
-      // AuthSessionMissingError is expected for unauthenticated visitors
+    const { data, error } = await supabase.auth.getClaims()
+    if (error || !data?.claims?.sub) {
       const isMissingSession =
-        error.name === 'AuthSessionMissingError' ||
-        error.message?.toLowerCase().includes('auth session missing') ||
-        error.status === 400
-      if (!isMissingSession) {
+        error?.name === 'AuthSessionMissingError' ||
+        error?.message?.toLowerCase().includes('auth session missing') ||
+        error?.status === 400
+      if (error && !isMissingSession) {
         console.warn('[getCurrentUser] Auth error:', error.message)
       }
       return null
     }
-    return user
+
+    const claims = data.claims
+    return {
+      id: claims.sub,
+      email: typeof claims.email === 'string' ? claims.email : '',
+      aud: typeof claims.aud === 'string' ? claims.aud : 'authenticated',
+      role: typeof claims.role === 'string' ? claims.role : 'authenticated',
+      user_metadata: (claims.user_metadata as Record<string, any>) ?? {},
+      app_metadata: (claims.app_metadata as Record<string, any>) ?? {},
+      created_at: '',
+    } as User
   } catch (error: any) {
     if (error?.digest === 'DYNAMIC_SERVER_USAGE') {
       throw error

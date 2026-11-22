@@ -55,6 +55,7 @@ export function ProfileHeader({ user }: { user?: any }) {
               <Link
                 key={tab.href}
                 href={tab.href}
+                prefetch={true}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"

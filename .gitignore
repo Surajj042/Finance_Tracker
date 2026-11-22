@@ -43,4 +43,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-.env.local
+
+# local agent skills & outputs
+/.agents/
+/.claude/
+/agent/
+/.archify/
+skills-lock.json
+
+# IDE & Editor
+.vscode/
+.idea/
+
+# logs
+*.log

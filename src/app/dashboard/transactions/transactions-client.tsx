@@ -39,7 +39,13 @@ export default function TransactionsClient({
   const [isAddOpen, setIsAddOpen] = useState(() => searchParams.get("add") === "true");
 
   const getLocalDateString = (dateInput?: string | Date | null) => {
-    const d = dateInput ? new Date(dateInput) : new Date();
+    let d: Date;
+    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+      const [year, month, day] = dateInput.split('-').map(Number);
+      d = new Date(year, month - 1, day);
+    } else {
+      d = dateInput ? new Date(dateInput) : new Date();
+    }
     if (isNaN(d.getTime())) return '';
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -100,7 +106,8 @@ export default function TransactionsClient({
 
   const filteredTransactions = useMemo(() => {
     return initialTransactions.filter(tx => {
-      if (searchQuery && !tx.merchant.toLowerCase().includes(searchQuery.toLowerCase()) && !tx.category.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      const query = searchQuery.toLowerCase();
+      if (searchQuery && !tx.merchant?.toLowerCase().includes(query) && !tx.category?.toLowerCase().includes(query)) return false;
       if (accountFilter !== "all" && tx.accountId !== accountFilter) return false;
       if (categoryFilter !== "all" && tx.categoryId !== categoryFilter) return false;
       if (typeFilter !== "all") {
@@ -113,18 +120,24 @@ export default function TransactionsClient({
   }, [initialTransactions, searchQuery, accountFilter, categoryFilter, typeFilter]);
 
   const handleExport = () => {
+    const escapeCsv = (value: unknown) => {
+      let str = value === null || value === undefined ? '' : String(value);
+      // Neutralize CSV formula injection triggers (=, +, -, @, \t, \r)
+      if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+      return `"${str.replace(/"/g, '""')}"`;
+    };
     const csvHeader = "ID,Date,Time,Amount,Type,Category,Account,Merchant,Notes\n";
     const csvRows = filteredTransactions.map(tx => {
       return [
-        tx.id,
-        `"${tx.date}"`,
-        `"${tx.time}"`,
-        tx.amount,
-        tx.isTransfer ? "transfer" : tx.isIncome ? "income" : "expense",
-        `"${tx.category}"`,
-        `"${tx.account}"`,
-        `"${tx.merchant?.replace(/"/g, '""') || ''}"`,
-        `"${tx.notes?.replace(/"/g, '""') || ''}"`
+        escapeCsv(tx.id),
+        escapeCsv(tx.date),
+        escapeCsv(tx.time),
+        escapeCsv(tx.amount),
+        escapeCsv(tx.isTransfer ? "transfer" : tx.isIncome ? "income" : "expense"),
+        escapeCsv(tx.category),
+        escapeCsv(tx.account),
+        escapeCsv(tx.merchant),
+        escapeCsv(tx.notes)
       ].join(",");
     });
     const csvContent = csvHeader + csvRows.join("\n");

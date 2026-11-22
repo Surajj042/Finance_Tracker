@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -33,7 +32,6 @@ interface ProfileDropdownProps {
 }
 
 export function ProfileDropdown({ user }: ProfileDropdownProps) {
-  const pathname = usePathname();
   const getInitials = (email?: string, name?: string) => {
     if (name) {
       return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);

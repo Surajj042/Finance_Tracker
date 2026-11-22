@@ -18,20 +18,28 @@ export function BarChartWidget({
 }) {
   const { currencySymbol } = usePreferences();
   const data = React.useMemo(() => {
-    const dataMap = new Map<string, { incomeCents: number; expenseCents: number }>();
+    const dataMap = new Map<string, { label: string; incomeCents: number; expenseCents: number }>();
     const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
     for (const t of sorted) {
       if (t.type === 'transfer' || Boolean(t.transferGroupId)) continue;
       const d = new Date(t.date);
-      const key = `${d.toLocaleString('default', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}`;
-      if (!dataMap.has(key)) dataMap.set(key, { incomeCents: 0, expenseCents: 0 });
+      if (isNaN(d.getTime())) continue;
+      // Full ISO date keeps same-day transactions from different years apart.
+      const key = d.toISOString().slice(0, 10);
+      if (!dataMap.has(key)) {
+        dataMap.set(key, {
+          label: `${d.toLocaleString('default', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}`,
+          incomeCents: 0,
+          expenseCents: 0,
+        });
+      }
       const entry = dataMap.get(key)!;
       if (t.type === 'income') entry.incomeCents += Math.abs(t.amount);
       else if (t.type === 'expense') entry.expenseCents += Math.abs(t.amount);
     }
-    return Array.from(dataMap.entries()).map(([date, d]) => ({ 
-      date, 
+    return Array.from(dataMap.values()).map((d) => ({ 
+      date: d.label, 
       income: d.incomeCents / 100, 
       expense: d.expenseCents / 100 
     }));

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "next-themes";
-import { Monitor, Moon, Sun, CheckCircle2, Pipette, Sparkles } from "lucide-react";
+import { Monitor, Moon, Sun, CheckCircle2, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { updateAppearance } from "../actions";
 import { useNavPlacement } from "@/components/layout/nav-shell";
@@ -37,7 +37,7 @@ export function AppearanceForm({
   } 
 }) {
   const router = useRouter();
-  const { setTheme, theme: currentResolvedTheme } = useTheme();
+  const { setTheme } = useTheme();
   const { setNavPlacement, previewNavPlacement } = useNavPlacement();
   const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);

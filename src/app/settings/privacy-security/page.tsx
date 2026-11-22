@@ -12,13 +12,18 @@ export default async function SettingsPrivacySecurityPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Privacy & Security</h2>
-        <p className="text-muted-foreground text-sm">Manage your password, active sessions, and security protection.</p>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Privacy & Security
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Manage your password, active sessions, and security protection.
+          </p>
+        </div>
       </div>
 
       <PrivacySecurityForm authProvider={authProvider} isEmailAuth={isEmailAuth} />
     </div>
   );
 }
-

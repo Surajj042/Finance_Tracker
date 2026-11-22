@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { accounts, transactions, recurringTransactions, recurringExecutions } from '@/db/schema';
-import { eq, lte, and } from 'drizzle-orm';
+import { eq, lte, and, sql } from 'drizzle-orm';
 import { calculateNextRecurringDate } from '@/lib/financial';
 
-export async function POST(request: Request) {
+async function processRecurring(request: Request) {
   try {
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret) {
@@ -18,9 +18,12 @@ export async function POST(request: Request) {
     }
 
     const now = new Date();
-    
-    // Find due recurring transactions
-    const dueTransactions = await db.select().from(recurringTransactions)
+
+    // Candidate ids only. Each row is locked and re-checked inside its own
+    // transaction so overlapping cron runs cannot double-process it.
+    const due = await db
+      .select({ id: recurringTransactions.id, nextDate: recurringTransactions.nextDate })
+      .from(recurringTransactions)
       .where(
         and(
           eq(recurringTransactions.status, 'active'),
@@ -30,18 +33,32 @@ export async function POST(request: Request) {
 
     const results = [];
 
-    for (const rt of dueTransactions) {
-      if (rt.endDate && rt.endDate < now) {
-        // Expired, mark as paused/completed
-        await db.update(recurringTransactions)
-          .set({ status: 'paused', updatedAt: new Date() })
-          .where(eq(recurringTransactions.id, rt.id));
-        continue;
-      }
-
+    for (const dueRow of due) {
       try {
-        await db.transaction(async (tx) => {
-          // 1. Create transaction record
+        const result = await db.transaction(async (tx) => {
+          const [rt] = await tx
+            .select()
+            .from(recurringTransactions)
+            .where(
+              and(
+                eq(recurringTransactions.id, dueRow.id),
+                eq(recurringTransactions.status, 'active'),
+                lte(recurringTransactions.nextDate, now)
+              )
+            )
+            .for('update', { skipLocked: true });
+
+          // Another worker already claimed this row.
+          if (!rt) return { id: dueRow.id, status: 'skipped' as const };
+
+          if (rt.endDate && rt.endDate < now) {
+            await tx
+              .update(recurringTransactions)
+              .set({ status: 'paused', updatedAt: new Date() })
+              .where(eq(recurringTransactions.id, rt.id));
+            return { id: rt.id, status: 'expired' as const };
+          }
+
           await tx.insert(transactions).values({
             userId: rt.userId,
             accountId: rt.accountId,
@@ -55,44 +72,37 @@ export async function POST(request: Request) {
             status: 'completed'
           });
 
-          // 2. Synchronize account balance with transaction creation
-          const targetAccount = await tx.query.accounts.findFirst({
-            where: and(eq(accounts.id, rt.accountId), eq(accounts.userId, rt.userId))
-          });
-          if (targetAccount) {
-            await tx.update(accounts)
-              .set({ balance: targetAccount.balance + rt.amount, updatedAt: new Date() })
-              .where(eq(accounts.id, targetAccount.id));
-          }
+          await tx.update(accounts)
+            .set({ balance: sql`${accounts.balance} + ${rt.amount}`, updatedAt: new Date() })
+            .where(and(eq(accounts.id, rt.accountId), eq(accounts.userId, rt.userId)));
 
-          // 3. Calculate next date
           const next = calculateNextRecurringDate(rt.nextDate, rt.frequency, rt.startDate);
 
-          // 4. Update recurring record
           await tx.update(recurringTransactions)
             .set({ nextDate: next, updatedAt: new Date() })
             .where(eq(recurringTransactions.id, rt.id));
 
-          // 5. Log execution
           await tx.insert(recurringExecutions).values({
             recurringId: rt.id,
             status: 'success',
             scheduledFor: rt.nextDate,
             executedAt: new Date()
-          });
+          }).onConflictDoNothing();
+
+          return { id: rt.id, status: 'success' as const };
         });
 
-        results.push({ id: rt.id, status: 'success' });
+        results.push(result);
       } catch (err: any) {
-        // Log failure
+        // The failed run rolled back; log it outside the transaction.
         await db.insert(recurringExecutions).values({
-          recurringId: rt.id,
+          recurringId: dueRow.id,
           status: 'failed',
           errorMessage: err.message,
-          scheduledFor: rt.nextDate,
+          scheduledFor: dueRow.nextDate,
           executedAt: new Date()
-        });
-        results.push({ id: rt.id, status: 'failed', error: err.message });
+        }).onConflictDoNothing().catch(() => {});
+        results.push({ id: dueRow.id, status: 'failed', error: err.message });
       }
     }
 
@@ -102,3 +112,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Internal Server Error', details: error.message }, { status: 500 });
   }
 }
+
+// Vercel Cron sends GET; keep POST for manual invocation.
+export const GET = processRecurring;
+export const POST = processRecurring;

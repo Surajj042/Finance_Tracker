@@ -155,6 +155,37 @@ describe("useKpiCalculations & KPI Widgets", () => {
     expect(screen.queryByText("-0.4%")).not.toBeInTheDocument();
   });
 
+  it("uses SQL aggregates when the 150-row transaction fetch is incomplete", () => {
+    const accounts = [
+      {
+        id: "acc-1",
+        name: "Main Checking",
+        balance: 1000000,
+        isArchived: false,
+        createdAt: "2025-01-01T12:00:00.000Z",
+      },
+    ];
+
+    const aggregates = {
+      monthlyFlows: [
+        { year: 2026, month: 10, incomeCents: 100000, expenseCents: 40000 },
+        { year: 2026, month: 9, incomeCents: 80000, expenseCents: 20000 },
+      ],
+      investmentFlows: [],
+      dailyFlows: [],
+      earliestTransactionDate: "2025-01-01T12:00:00.000Z",
+    };
+
+    const { result } = renderHook(() =>
+      useKpiCalculations(accounts, [], [], currentPeriod, aggregates)
+    );
+
+    expect(result.current.hasPriorData).toBe(true);
+    expect(result.current.currentExpense).toBe(400);
+    expect(result.current.expenseTrend).toBe("+100.0%");
+    expect(result.current.isExpenseDown).toBe(false);
+  });
+
   it("renders 'No prior data' in KpiCardsWidget for newly created accounts", () => {
     const accounts = [
       {

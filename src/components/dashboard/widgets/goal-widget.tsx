@@ -7,6 +7,7 @@ import { Plus, Tag, Calendar as CalendarIcon, Target, ArrowUpRight } from "lucid
 import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
 import { useQuickActions } from "@/components/layout/nav-shell";
+import { usePreferences } from "@/components/providers/preferences-provider";
 
 export function GoalCardWidget({ 
   widget, 
@@ -18,6 +19,7 @@ export function GoalCardWidget({
   categories: any[]; 
 }) {
   const { openAddGoal } = useQuickActions();
+  const { formatCurrency } = usePreferences();
   const goal = React.useMemo(() => {
     if (goals.length === 0) return null;
     if (widget.settings?.goalId) {
@@ -116,14 +118,14 @@ export function GoalCardWidget({
       <div className="space-y-1 pt-1">
         <div className="flex justify-between items-baseline">
           <span className="text-lg font-semibold font-numbers text-primary">
-            ${saved.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatCurrency(goal.currentAmount || 0)}
           </span>
           <span className="text-xs text-muted-foreground font-numbers">
-            Target: ${target.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            Target: {formatCurrency(goal.targetAmount || 0)}
           </span>
         </div>
         <div className="flex justify-between text-xs text-muted-foreground font-numbers">
-          <span>Remaining: ${remaining.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <span>Remaining: {formatCurrency(Math.max(0, (goal.targetAmount || 0) - (goal.currentAmount || 0)))}</span>
           {isCompleted && <span className="text-emerald-500 font-medium">Goal Achieved!</span>}
         </div>
       </div>
@@ -141,6 +143,7 @@ export function GoalCardWidget({
 }
 
 export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: any[] }) {
+  const { formatCurrency } = usePreferences();
   const activeGoals = React.useMemo(() => {
     return goals.filter(g => g.status !== 'completed' && g.currentAmount < g.targetAmount).slice(0, widget.settings?.maxItems || 3);
   }, [goals, widget.settings?.maxItems]);
@@ -178,7 +181,7 @@ export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: an
                   <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                 </span>
                 <span className="text-xs font-numbers text-muted-foreground">
-                  ${(goal.currentAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})} / ${(goal.targetAmount / 100).toLocaleString(undefined, {maximumFractionDigits:0})}
+                  {formatCurrency(goal.currentAmount || 0)} / {formatCurrency(goal.targetAmount || 0)}
                 </span>
               </div>
               <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden">

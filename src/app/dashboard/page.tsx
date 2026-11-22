@@ -2,7 +2,7 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import DashboardClient from './dashboard-client'
 import { db } from '@/db'
-import { transactions } from '@/db/schema'
+import { transactions, portfolioHoldings } from '@/db/schema'
 import { eq, desc } from 'drizzle-orm'
 import { getDashboardLayout } from './layout-actions'
 import { ensureDefaultCategories } from '@/lib/default-categories'
@@ -12,6 +12,7 @@ import {
   getCachedSavingsGoals, 
   getCachedProfile 
 } from '@/lib/data/cached-queries'
+import { getDashboardAggregates } from '@/lib/data/dashboard-aggregates'
 
 export default async function DashboardPage() {
   const user = await getCurrentUser()
@@ -27,6 +28,8 @@ export default async function DashboardPage() {
     userGoals,
     userProfile,
     savedLayout,
+    userHoldings,
+    aggregates,
   ] = await Promise.all([
     getCachedAccounts(user.id),
     getCachedCategories(user.id),
@@ -39,6 +42,8 @@ export default async function DashboardPage() {
     getCachedSavingsGoals(user.id),
     getCachedProfile(user.id),
     getDashboardLayout(),
+    db.select().from(portfolioHoldings).where(eq(portfolioHoldings.userId, user.id)),
+    getDashboardAggregates(user.id),
   ])
 
   let userCategories = initialCategories
@@ -55,6 +60,8 @@ export default async function DashboardPage() {
       user={user}
       profile={userProfile}
       initialLayout={savedLayout}
+      holdings={userHoldings}
+      aggregates={aggregates}
     />
   )
 }

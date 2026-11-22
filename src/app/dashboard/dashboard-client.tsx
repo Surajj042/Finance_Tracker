@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,14 +49,13 @@ import {
 } from "@/components/dashboard/widgets";
 import { saveDashboardLayout } from "./layout-actions";
 import { toast } from "sonner";
-import { useNavPlacement, useQuickActions } from "@/components/layout/nav-shell";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 import { DashboardHeader } from "./components/dashboard-header";
 import { WidgetLibraryDialog } from "./components/widget-library-dialog";
 import { WidgetConfigDialog } from "./components/widget-config-dialog";
 
-export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout }: any) {
+export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout, holdings = [], aggregates = null }: any) {
   const { navPlacement } = useNavPlacement();
-  const { openAddTransaction, openAddGoal } = useQuickActions();
 
   const [isEditing, setIsEditing] = useState(false);
   const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
@@ -223,14 +222,14 @@ export default function DashboardClient({ accounts, categories, transactions, go
 
   const renderWidget = (widget: WidgetConfig) => {
     switch (widget.type) {
-      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
-      case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} isEditing={isEditing} />;
+      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
+      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
+      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
+      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
+      case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
       case 'text': return <TextWidget widget={widget} isEditing={isEditing} onEdit={() => setConfigWidget(widget)} />;
       case 'summary': return <SummaryWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} />;
-      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={filteredTransactions} />;
+      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
       case 'category-spending': return <CategorySpendingWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'recent-transactions': return <RecentTransactionsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'active-goals': return <GoalsWidget widget={widget} goals={goals} />;
@@ -238,10 +237,10 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'pie-chart': return <PieChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'donut-chart': return <DonutChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'goal-card': return <GoalCardWidget widget={widget} goals={goals} categories={categories} />;
-      case 'net-worth': return <NetWorthWidget widget={widget} accounts={filteredAccounts} transactions={transactions} />;
-      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} />;
+      case 'net-worth': return <NetWorthWidget widget={widget} accounts={filteredAccounts} transactions={transactions} aggregates={aggregates} />;
+      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
       case 'category-breakdown-bars': return <CategoryBreakdownBarsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={filteredTransactions} />;
+      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
       case 'insights': return <InsightsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'divider': return <DividerWidget widget={widget} isEditing={isEditing} />;
       case 'section-header': return <SectionHeaderWidget widget={widget} />;
@@ -249,7 +248,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'milestone-countdown': return <MilestoneCountdownWidget widget={widget} />;
       case 'nepse-ticker': return <NepseTickerWidget widget={widget} />;
       case 'portfolio-top-holdings':
-      case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} />;
+      case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} holdings={holdings} />;
       default: return null;
     }
   };

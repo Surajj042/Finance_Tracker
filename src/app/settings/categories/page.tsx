@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveCategory } from "@/app/dashboard/actions";
 import { CategoriesListClient } from "@/app/profile/categories/CategoriesListClient";
-import { Tag, Plus, Sparkles } from "lucide-react";
+import { Plus } from "lucide-react";
 
 export default async function SettingsCategoriesPage() {
   const user = await getCurrentUser();
@@ -26,25 +26,21 @@ export default async function SettingsCategoriesPage() {
 
   return (
     <div className="space-y-6 w-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border/60">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Tag size={20} className="text-primary" />
-            <span>Categories & Budget Envelopes</span>
-          </h2>
-          <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Categories Management
+          </h1>
+          <p className="text-muted-foreground text-sm">
             Organize transactions into custom income streams, expense envelopes, and budget allocation tags.
           </p>
         </div>
       </div>
 
-      {/* Modern Add Category Card */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+      {/* Add Category Card */}
+      <Card className="border-border bg-card shadow-xs">
         <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <Plus size={16} className="text-primary" />
-            <CardTitle className="text-sm font-semibold">Create Custom Category</CardTitle>
-          </div>
+          <CardTitle className="text-base font-medium">Create Custom Category</CardTitle>
           <CardDescription className="text-xs">
             Add a new envelope category to track specific spending habits or revenue streams.
           </CardDescription>
@@ -52,7 +48,7 @@ export default async function SettingsCategoriesPage() {
         <CardContent>
           <form action={saveCategory} className="flex flex-col sm:flex-row sm:items-end gap-3">
             <div className="flex-1 space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Category Name
               </label>
               <Input 
@@ -63,7 +59,7 @@ export default async function SettingsCategoriesPage() {
               />
             </div>
             <div className="w-full sm:w-44 space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Category Type
               </label>
               <Select name="type" defaultValue="expense" required>
@@ -76,7 +72,7 @@ export default async function SettingsCategoriesPage() {
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" className="w-full sm:w-auto shadow-xs">
+            <Button type="submit" className="w-full sm:w-auto shadow-xs cursor-pointer">
               <Plus size={14} className="mr-1.5" />
               Add Category
             </Button>
@@ -84,9 +80,9 @@ export default async function SettingsCategoriesPage() {
         </CardContent>
       </Card>
 
-      {/* Existing Categories List with Search & Metrics */}
+      {/* Existing Categories List */}
       <div className="space-y-3">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Existing Envelopes ({dbCategories.length})
         </h3>
         <CategoriesListClient categories={dbCategories} />

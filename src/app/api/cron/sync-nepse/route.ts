@@ -4,7 +4,7 @@ import { portfolios, portfolioHoldings, portfolioSnapshots } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { getAllStockPrices } from '@/lib/services/sharehub-service';
 
-export async function POST(request: Request) {
+async function syncNepse(request: Request) {
   try {
     const authHeader = request.headers.get('Authorization');
     const expectedSecret = process.env.CRON_SECRET;
@@ -18,11 +18,13 @@ export async function POST(request: Request) {
     const priceMap = new Map(stockPrices.map(s => [s.symbol.toUpperCase(), s.ltp * 100])); // in paisa
 
     const now = new Date();
+    // One snapshot per portfolio per UTC day.
+    const snapshotDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     let recordedCount = 0;
 
     for (const portfolio of allPortfolios) {
       const holdings = await db.select().from(portfolioHoldings).where(eq(portfolioHoldings.portfolioId, portfolio.id));
-      
+
       let totalInvested = 0;
       let currentValue = 0;
 
@@ -34,17 +36,17 @@ export async function POST(request: Request) {
 
       const unrealizedPnl = currentValue - totalInvested;
 
-      await db.insert(portfolioSnapshots).values({
+      const inserted = await db.insert(portfolioSnapshots).values({
         portfolioId: portfolio.id,
         userId: portfolio.userId,
-        date: now,
+        date: snapshotDate,
         totalInvested,
         currentValue,
         unrealizedPnl,
         realizedPnl: 0,
-      });
+      }).onConflictDoNothing().returning({ id: portfolioSnapshots.id });
 
-      recordedCount++;
+      if (inserted.length > 0) recordedCount++;
     }
 
     return NextResponse.json({ success: true, snapshotsRecorded: recordedCount });
@@ -54,3 +56,6 @@ export async function POST(request: Request) {
   }
 }
 
+// Vercel Cron sends GET; keep POST for manual invocation.
+export const GET = syncNepse;
+export const POST = syncNepse;

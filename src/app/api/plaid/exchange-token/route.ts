@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/utils/supabase/server';
-import { exchangePublicToken } from '@/lib/services/plaid-service';
+import { exchangePublicToken, getAccounts, mapPlaidAccountType } from '@/lib/services/plaid-service';
+import { encryptToken } from '@/lib/services/plaid-crypto';
 import { db } from '@/db';
-import { accounts } from '@/db/schema';
+import { accounts, plaidItems } from '@/db/schema';
 
 export async function POST(request: Request) {
   try {
@@ -12,30 +13,71 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { publicToken, institutionName, accounts: incomingAccounts } = body;
+    const { publicToken, institutionName, institutionId } = body;
 
     if (!publicToken) {
       return NextResponse.json({ error: 'Missing publicToken parameter' }, { status: 400 });
     }
 
-    const { itemId } = await exchangePublicToken(publicToken);
+    const { accessToken, itemId } = await exchangePublicToken(publicToken);
+
+    // Accounts and balances are read from Plaid, never trusted from the client.
+    const plaidAccounts = await getAccounts(accessToken);
+    const encryptedToken = encryptToken(accessToken);
 
     let savedCount = 0;
-    if (Array.isArray(incomingAccounts) && incomingAccounts.length > 0) {
-      for (const acc of incomingAccounts) {
-        const name = acc.name || `${institutionName || 'Connected'} Account`;
-        const balanceMinor = typeof acc.balance === 'number' ? Math.round(acc.balance * 100) : 0;
-        
-        await db.insert(accounts).values({
+    await db.transaction(async (tx) => {
+      const [item] = await tx
+        .insert(plaidItems)
+        .values({
           userId: user.id,
-          name,
-          type: acc.type || 'checking',
-          balance: balanceMinor,
-          institution: institutionName || 'Open Banking',
-        });
+          itemId,
+          institutionId: institutionId || null,
+          institutionName: institutionName || null,
+          accessTokenEncrypted: encryptedToken,
+        })
+        .onConflictDoUpdate({
+          target: [plaidItems.userId, plaidItems.itemId],
+          set: {
+            institutionId: institutionId || null,
+            institutionName: institutionName || null,
+            accessTokenEncrypted: encryptedToken,
+            updatedAt: new Date(),
+          },
+        })
+        .returning();
+
+      for (const acc of plaidAccounts) {
+        const name = acc.official_name || acc.name || `${institutionName || 'Connected'} Account`;
+        const rawBalance = acc.balances?.current ?? acc.balances?.available ?? 0;
+        const balanceMinor = Number.isFinite(rawBalance) ? Math.round(rawBalance * 100) : 0;
+
+        await tx
+          .insert(accounts)
+          .values({
+            userId: user.id,
+            name,
+            type: mapPlaidAccountType(acc.type, acc.subtype),
+            balance: balanceMinor,
+            institution: institutionName || 'Open Banking',
+            plaidItemId: item.id,
+            plaidAccountId: acc.account_id,
+          })
+          .onConflictDoUpdate({
+            target: [accounts.userId, accounts.plaidAccountId],
+            set: {
+              name,
+              type: mapPlaidAccountType(acc.type, acc.subtype),
+              balance: balanceMinor,
+              institution: institutionName || 'Open Banking',
+              plaidItemId: item.id,
+              isArchived: false,
+              updatedAt: new Date(),
+            },
+          });
         savedCount++;
       }
-    }
+    });
 
     return NextResponse.json({
       success: true,
@@ -48,4 +90,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
   }
 }
-

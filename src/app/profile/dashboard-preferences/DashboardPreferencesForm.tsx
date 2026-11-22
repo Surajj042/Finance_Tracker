@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Edit2, RefreshCw, LayoutDashboard, Calendar, Wallet, ArrowRight, Sparkles, CheckCircle2 } from "lucide-react";
+import { Edit2, RefreshCw, LayoutDashboard, Calendar, Wallet } from "lucide-react";
 import { updatePreferences, resetDashboardLayout } from "../actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
@@ -127,7 +127,7 @@ export function DashboardPreferencesForm({
 
       {/* Default Views & Filter Preferences */}
       <form onSubmit={handleSubmit}>
-        <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+        <Card className="border-border bg-card shadow-xs">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold">Initial Views & Filter Defaults</CardTitle>
             <CardDescription>

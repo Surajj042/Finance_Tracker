@@ -104,10 +104,13 @@ export const DEFAULT_CATEGORIES: DefaultCategoryTemplate[] = [
  * Ensures a user has default categories. If they currently have 0 categories,
  * seeds the standard set. Always safe and idempotent.
  */
-export async function ensureDefaultCategories(userId: string, email?: string) {
+export async function ensureDefaultCategories(userId: string, email?: string, metadata?: Record<string, any>) {
   if (!userId) return [];
 
   try {
+    const fullName = (metadata?.full_name || metadata?.name || null) as string | null;
+    const avatarUrl = (metadata?.avatar_url || metadata?.picture || null) as string | null;
+
     // 1. Ensure profile exists so foreign key references never fail
     const existingProfile = await db.query.profiles.findFirst({
       where: eq(profiles.id, userId),
@@ -119,9 +122,19 @@ export async function ensureDefaultCategories(userId: string, email?: string) {
         .values({
           id: userId,
           email,
+          fullName,
+          avatarUrl,
           currency: "USD",
         })
         .onConflictDoNothing();
+    } else if (existingProfile && (fullName || avatarUrl)) {
+      const updates: Record<string, any> = {};
+      if (!existingProfile.fullName && fullName) updates.fullName = fullName;
+      if (!existingProfile.avatarUrl && avatarUrl) updates.avatarUrl = avatarUrl;
+      if (Object.keys(updates).length > 0) {
+        updates.updatedAt = new Date();
+        await db.update(profiles).set(updates).where(eq(profiles.id, userId));
+      }
     }
 
     // 2. Check if user already has categories

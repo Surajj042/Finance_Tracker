@@ -35,13 +35,18 @@ export default async function SettingsNotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Notification Preferences</h2>
-        <p className="text-muted-foreground text-sm">Configure email digests, spending limit notifications, and alerts.</p>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Notification Preferences
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Configure email digests, spending limit alerts, and threshold warnings.
+          </p>
+        </div>
       </div>
 
       <NotificationsForm initialData={initialData} />
     </div>
   );
 }
-

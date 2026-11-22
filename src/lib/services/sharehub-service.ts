@@ -21,23 +21,23 @@ const cache = new Map<string, CacheEntry<any>>();
  * NEPSE operates Sunday through Thursday, 11:00 AM – 3:00 PM Nepal Time (UTC+5:45).
  */
 export function isNepseMarketOpen(): boolean {
-  const now = new Date();
-  // Convert current UTC time to Nepal Standard Time (UTC + 5 hours 45 minutes)
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  const nptOffset = (5 * 60 + 45) * 60000;
-  const nptDate = new Date(utc + nptOffset);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kathmandu',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
 
-  const day = nptDate.getDay(); // 0 is Sunday, 4 is Thursday, 5 is Friday, 6 is Saturday
-  const isTradingDay = day >= 0 && day <= 4; // Sunday to Thursday
+  const weekday = parts.find(p => p.type === 'weekday')?.value;
+  const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
+  const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
 
-  const hours = nptDate.getHours();
-  const minutes = nptDate.getMinutes();
-  const currentMinuteOfDay = hours * 60 + minutes;
+  // Sunday through Thursday
+  const isTradingDay = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(weekday || '');
+  const currentMinuteOfDay = hour * 60 + minute;
 
-  const marketOpenMinute = 11 * 60; // 11:00 AM
-  const marketCloseMinute = 15 * 60; // 3:00 PM
-
-  return isTradingDay && currentMinuteOfDay >= marketOpenMinute && currentMinuteOfDay < marketCloseMinute;
+  return isTradingDay && currentMinuteOfDay >= 11 * 60 && currentMinuteOfDay < 15 * 60;
 }
 
 /**

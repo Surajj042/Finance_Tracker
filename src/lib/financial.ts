@@ -17,6 +17,36 @@ export function fromMinorUnits(cents: number): number {
 }
 
 /**
+ * Parses a date input. Calendar-only strings (YYYY-MM-DD) are anchored at
+ * 12:00 UTC so local rendering does not slip to the previous day in
+ * negative-offset timezones.
+ * shortcut: date-only values are not timezone-aware beyond ±12h; upgrade if
+ * per-user timezone rendering is added.
+ */
+export function parseDateInput(value: string | Date): Date {
+  if (value instanceof Date) return value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T12:00:00.000Z`);
+  // Slash dates are calendar-only; anchor the parsed day at noon UTC so the
+  // stored instant does not slip to the previous day in negative offsets.
+  const slashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
+  if (slashDate) {
+    return new Date(Date.UTC(Number(slashDate[3]), Number(slashDate[1]) - 1, Number(slashDate[2]), 12));
+  }
+  return new Date(value);
+}
+
+/**
+ * Client-side companion to parseDateInput: turns a calendar date into a
+ * local-noon instant, so the stored timestamp renders as the same calendar
+ * day in the user's timezone.
+ */
+export function dateOnlyToLocalNoonISO(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day, 12, 0, 0, 0).toISOString();
+}
+
+/**
  * Robustly parses user-entered monetary strings into finite numbers.
  * Safely handles:
  * - Thousands separators with commas ("1,234.56" -> 1234.56)

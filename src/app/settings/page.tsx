@@ -8,34 +8,28 @@ import { eq } from "drizzle-orm";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
-  Palette, CreditCard, Tag, LayoutDashboard, Bell, Shield, Link as LinkIcon, Download, ArrowRight, User, Sparkles, CheckCircle2, ShieldCheck, Zap
+  Palette, CreditCard, Tag, LayoutDashboard, Bell, Shield, Link as LinkIcon, Download, ArrowRight, User, Sparkles, ShieldCheck
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
 const settingsGroups = [
   {
     category: "Workspace & Interface",
-    description: "Personalize visual aesthetics, layout ergonomics, and dashboard telemetry.",
+    description: "Personalize visual aesthetics, layout density, and dashboard telemetry.",
     items: [
       {
         href: "/settings/appearance",
         title: "Appearance & Interface",
-        description: "Configure dark/light themes, custom accent colors, compact density, and sidebar or top navbar navigation.",
+        description: "Configure dark/light themes, custom accent colors, compact density, and navigation mode.",
         icon: Palette,
-        badge: "Styling & Themes",
-        color: "text-blue-500",
-        bg: "bg-blue-500/10",
-        border: "border-blue-500/20",
+        badge: "Themes & Layout",
       },
       {
         href: "/settings/dashboard-preferences",
         title: "Dashboard Customization",
-        description: "Choose your default landing tab, initial date filters, and reset customized widget grid layouts.",
+        description: "Choose your default landing tab, initial date filters, and reset customized widget arrangements.",
         icon: LayoutDashboard,
         badge: "Widgets & Grid",
-        color: "text-indigo-500",
-        bg: "bg-indigo-500/10",
-        border: "border-indigo-500/20",
       },
     ]
   },
@@ -46,32 +40,23 @@ const settingsGroups = [
       {
         href: "/settings/financial-preferences",
         title: "Financial Preferences",
-        description: "Set your primary ledger currency (USD, NPR, EUR, INR), number formatting style, decimal precision, and fiscal year start.",
+        description: "Set your primary ledger currency (USD, NPR, EUR, INR), number formatting style, decimal precision, and fiscal year.",
         icon: CreditCard,
         badge: "Currencies & Formats",
-        color: "text-emerald-500",
-        bg: "bg-emerald-500/10",
-        border: "border-emerald-500/20",
       },
       {
         href: "/settings/categories",
         title: "Categories Management",
         description: "Organize custom income streams, expense envelopes, color tags, and transaction grouping.",
         icon: Tag,
-        badge: "Budgets & Tags",
-        color: "text-amber-500",
-        bg: "bg-amber-500/10",
-        border: "border-amber-500/20",
+        badge: "Envelopes & Tags",
       },
       {
         href: "/settings/connected-accounts",
         title: "Connected Accounts",
-        description: "Link Open Banking financial institutions via Plaid and manage OAuth social login credentials.",
+        description: "Link Open Banking financial institutions and manage OAuth social login credentials.",
         icon: LinkIcon,
         badge: "Bank & OAuth Sync",
-        color: "text-cyan-500",
-        bg: "bg-cyan-500/10",
-        border: "border-cyan-500/20",
       },
     ]
   },
@@ -85,9 +70,6 @@ const settingsGroups = [
         description: "Configure threshold warning triggers, bill due reminders, goal achievements, and quiet hours.",
         icon: Bell,
         badge: "Alerts & Digests",
-        color: "text-purple-500",
-        bg: "bg-purple-500/10",
-        border: "border-purple-500/20",
       },
       {
         href: "/settings/privacy-security",
@@ -95,19 +77,13 @@ const settingsGroups = [
         description: "Update authentication password, terminate active remote sessions, and manage account lifecycle.",
         icon: Shield,
         badge: "Auth & Access",
-        color: "text-rose-500",
-        bg: "bg-rose-500/10",
-        border: "border-rose-500/20",
       },
       {
         href: "/settings/data-export",
         title: "Data Vault & Export",
         description: "Download immutable ledger records in RFC-4180 CSV or download encrypted full-state JSON archives.",
         icon: Download,
-        badge: "Archives & Backups",
-        color: "text-teal-500",
-        bg: "bg-teal-500/10",
-        border: "border-teal-500/20",
+        badge: "Ledger Backups",
       },
     ]
   }
@@ -122,65 +98,65 @@ export default async function SettingsHubPage() {
   });
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
   const activeCurrency = preferences.currency || "USD";
-  const activeTheme = dbProfile?.themePreference || "System";
+  const activeTheme = dbProfile?.themePreference || "system";
 
   return (
     <div className="space-y-8">
-      {/* Luxury Hero Banner */}
-      <div className="relative rounded-2xl border border-primary/25 bg-gradient-to-br from-card/90 via-card/50 to-primary/5 p-6 sm:p-8 backdrop-blur-xl shadow-xs overflow-hidden">
-        <div className="absolute -right-12 -top-12 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -left-12 -bottom-12 w-48 h-48 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold">
-              <Sparkles size={12} />
-              <span>FinSpace Control Center</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Settings & Preferences
-            </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Fine-tune your workspace ergonomics, multi-currency ledger engines, active notification channels, and security credentials.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <Link 
-              href="/profile" 
-              className={buttonVariants({ variant: "outline", size: "sm", className: "gap-2 bg-background/80 hover:bg-background border-border shadow-2xs" })}
-            >
-              <User size={14} className="text-primary" />
-              <span>Go to User Profile</span>
-            </Link>
-          </div>
+      {/* Standard FinSpace Page Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Settings
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Configure workspace appearance, financial preferences, security, and data backups.
+          </p>
         </div>
 
-        {/* Live System Status Badges */}
-        <div className="relative z-10 mt-6 pt-5 border-t border-border/60 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5 font-medium">
-            <ShieldCheck size={14} className="text-emerald-500" />
-            <span>Vault: <span className="text-foreground">Encrypted & Healthy</span></span>
+        <div className="flex items-center gap-3">
+          <Link 
+            href="/profile" 
+            className={buttonVariants({ variant: "outline", size: "sm", className: "gap-2 cursor-pointer" })}
+          >
+            <User size={14} className="text-muted-foreground" />
+            <span>User Profile</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* System Status KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-5 rounded-xl bg-card border border-border flex flex-col justify-between hover-lift">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Sparkles size={15} className="text-primary" />
+            <span className="text-xs uppercase tracking-wider font-medium">Interface Theme</span>
           </div>
-          <span className="text-border hidden sm:inline">•</span>
-          <div className="flex items-center gap-1.5 font-medium">
-            <CreditCard size={14} className="text-primary" />
-            <span>Base Currency: <span className="text-foreground font-semibold">{activeCurrency}</span></span>
+          <p className="text-xl font-medium tracking-tight text-foreground mt-2 capitalize">{activeTheme}</p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-card border border-border flex flex-col justify-between hover-lift">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <CreditCard size={15} className="text-primary" />
+            <span className="text-xs uppercase tracking-wider font-medium">Base Currency</span>
           </div>
-          <span className="text-border hidden sm:inline">•</span>
-          <div className="flex items-center gap-1.5 font-medium">
-            <Zap size={14} className="text-amber-500" />
-            <span>Theme: <span className="text-foreground capitalize">{activeTheme}</span></span>
+          <p className="text-xl font-medium tracking-tight text-foreground mt-2">{activeCurrency}</p>
+        </div>
+
+        <div className="p-5 rounded-xl bg-card border border-border flex flex-col justify-between hover-lift">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <ShieldCheck size={15} className="text-emerald-500" />
+            <span className="text-xs uppercase tracking-wider font-medium">Security Vault</span>
           </div>
+          <p className="text-xl font-medium tracking-tight text-foreground mt-2">Active & Protected</p>
         </div>
       </div>
 
       {/* Categorized Settings Cards Grid */}
       <div className="space-y-8">
         {settingsGroups.map((group) => (
-          <div key={group.category} className="space-y-3">
+          <div key={group.category} className="space-y-4">
             <div>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {group.category}
               </h2>
               <p className="text-xs text-muted-foreground/80 mt-0.5">
@@ -188,7 +164,7 @@ export default async function SettingsHubPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {group.items.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -197,27 +173,27 @@ export default async function SettingsHubPage() {
                     href={item.href}
                     className="group block focus-visible:outline-none"
                   >
-                    <Card className="h-full bg-card/50 hover:bg-card border-border/80 hover:border-primary/50 transition-all duration-200 shadow-2xs hover:shadow-md hover:shadow-primary/5 flex flex-col justify-between">
+                    <Card className="h-full bg-card hover:bg-card/90 border-border hover:border-primary/50 transition-all hover-lift rounded-xl flex flex-col justify-between shadow-xs">
                       <CardHeader className="pb-3">
                         <div className="flex items-center justify-between mb-2">
-                          <div className={`p-2 rounded-xl ${item.bg} ${item.color} border ${item.border} group-hover:scale-105 transition-transform shadow-2xs`}>
+                          <div className="p-2.5 rounded-lg bg-primary/10 text-primary border border-primary/20 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                             <Icon size={18} />
                           </div>
-                          <Badge variant="outline" className="text-[10px] uppercase tracking-wider border-border/80 bg-accent/40 font-semibold text-muted-foreground">
+                          <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-muted-foreground">
                             {item.badge}
                           </Badge>
                         </div>
-                        <CardTitle className="text-base group-hover:text-primary transition-colors flex items-center justify-between">
+                        <CardTitle className="text-base font-medium group-hover:text-primary transition-colors flex items-center justify-between">
                           <span>{item.title}</span>
                           <ArrowRight size={15} className="opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-primary shrink-0" />
                         </CardTitle>
-                        <CardDescription className="text-xs leading-relaxed line-clamp-2">
+                        <CardDescription className="text-xs text-muted-foreground leading-relaxed line-clamp-2 mt-1">
                           {item.description}
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="pt-0 text-xs font-medium text-primary flex items-center gap-1 group-hover:underline">
-                        <span>Configure setting</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
+                        <span>Configure</span>
+                        <ArrowRight size={12} className="transition-transform group-hover:translate-x-0.5" />
                       </CardContent>
                     </Card>
                   </Link>

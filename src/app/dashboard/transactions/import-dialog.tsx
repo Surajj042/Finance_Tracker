@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { Upload, AlertCircle, CheckCircle2, FileText, ChevronRight } from "lucide-react";
 import { importTransactions } from "../import-actions";
+import { dateOnlyToLocalNoonISO } from "@/lib/financial";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, onOpenChange: (open: boolean) => void, accounts: any[], categories?: any[] }) {
@@ -149,7 +150,7 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
         }
 
         return {
-          date: rawDate,
+          date: dateOnlyToLocalNoonISO(rawDate),
           amount: rawAmount,
           merchant: rawMerchant,
           type: txType,

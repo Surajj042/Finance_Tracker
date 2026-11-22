@@ -37,12 +37,17 @@ export default async function SettingsAppearancePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Appearance & Interface</h2>
-        <p className="text-muted-foreground text-sm">Customize themes, accent colors, and viewport layout navigation.</p>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
+            Appearance & Interface
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Customize themes, accent colors, layout density, and navigation modes.
+          </p>
+        </div>
       </div>
       <AppearanceForm initialData={initialData} />
     </div>
   );
 }
-

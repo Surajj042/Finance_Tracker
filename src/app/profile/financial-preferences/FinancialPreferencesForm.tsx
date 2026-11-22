@@ -9,7 +9,7 @@ import { updateFinancialPreferences } from "../actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { formatMoney } from "@/lib/currency";
 import { toast } from "sonner";
-import { DollarSign, Sparkles, AlertTriangle, Calendar, TrendingDown, ArrowRight, Gauge } from "lucide-react";
+import { Sparkles, Calendar, TrendingDown, Gauge } from "lucide-react";
 
 const CURRENCIES = [
   { code: "USD", symbol: "$", name: "US Dollar", flag: "🇺🇸" },

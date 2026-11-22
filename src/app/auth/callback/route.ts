@@ -14,6 +14,12 @@ export async function GET(request: Request) {
     !rawNext.includes(':')
   const next = isSafeRelativeUrl ? rawNext : '/dashboard'
 
+  // Check if provider returned an OAuth error directly (e.g. user cancelled prompt)
+  const oauthError = searchParams.get('error_description') || searchParams.get('error')
+  if (oauthError) {
+    return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(oauthError)}`)
+  }
+
   if (code) {
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
@@ -22,10 +28,10 @@ export async function GET(request: Request) {
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
           const { ensureDefaultCategories } = await import('@/lib/default-categories')
-          await ensureDefaultCategories(user.id, user.email ?? '')
+          await ensureDefaultCategories(user.id, user.email ?? '', user.user_metadata)
         }
       } catch (e) {
-        console.error('Error seeding categories in auth callback:', e)
+        console.error('Error seeding profile and categories in auth callback:', e)
       }
 
       const forwardedHost = request.headers.get('x-forwarded-host')
@@ -37,6 +43,8 @@ export async function GET(request: Request) {
       } else {
         return NextResponse.redirect(`${origin}${next}`)
       }
+    } else {
+      return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(error.message)}`)
     }
   }
 

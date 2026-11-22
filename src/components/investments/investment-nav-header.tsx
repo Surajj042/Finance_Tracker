@@ -54,6 +54,7 @@ export function InvestmentNavHeader({ stocks = [], extraAction }: InvestmentNavH
             <Link
               key={link.href}
               href={link.href}
+              prefetch={true}
               className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap flex items-center gap-2 ${
                 active
                   ? "bg-background text-foreground shadow-xs border border-border/80 font-medium"

@@ -40,6 +40,7 @@ function MobileNavButton({ icon, label, href, isActive = false }: { icon: React.
   return (
     <Link 
       href={href}
+      prefetch={true}
       className={`flex flex-col items-center justify-center gap-1 w-16 h-full transition-all duration-300 ${
         isActive 
           ? "text-primary -translate-y-1" 

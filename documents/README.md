@@ -86,8 +86,6 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 Run database migrations to initialize tables and schemas:
 
 ```bash
-npx drizzle-kit migrate
-# or run the migration helper:
 npx tsx scripts/migrate-db.ts
 ```
 
@@ -152,7 +150,6 @@ http://localhost:3000
 │   │   ├── schemas.ts      # Zod validation schemas
 │   │   └── services/       # ShareHub Nepal live market data service
 │   └── utils/              # Supabase client helpers and middleware
-├── drizzle.config.ts       # Drizzle schema and migration configuration
 ├── eslint.config.mjs       # ESLint 9 flat configuration
 ├── package.json            # Project manifest and dependencies
 ├── tsconfig.json           # TypeScript configuration

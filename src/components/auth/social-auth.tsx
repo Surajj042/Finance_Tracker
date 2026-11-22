@@ -3,10 +3,10 @@
 import { Icons } from "@/components/icons"
 import { signInWithProvider } from "@/app/auth/actions"
 
-export function SocialAuth() {
+export function SocialAuth({ nextPath }: { nextPath?: string } = {}) {
   return (
     <div className="grid grid-cols-3 gap-3">
-      <form action={signInWithProvider.bind(null, 'google')} className="w-full">
+      <form action={signInWithProvider.bind(null, 'google', nextPath)} className="w-full">
         <button
           type="submit"
           aria-label="Continue with Google"
@@ -17,7 +17,7 @@ export function SocialAuth() {
         </button>
       </form>
 
-      <form action={signInWithProvider.bind(null, 'github')} className="w-full">
+      <form action={signInWithProvider.bind(null, 'github', nextPath)} className="w-full">
         <button
           type="submit"
           aria-label="Continue with GitHub"
@@ -28,7 +28,7 @@ export function SocialAuth() {
         </button>
       </form>
 
-      <form action={signInWithProvider.bind(null, 'facebook')} className="w-full">
+      <form action={signInWithProvider.bind(null, 'facebook', nextPath)} className="w-full">
         <button
           type="submit"
           aria-label="Continue with Facebook"

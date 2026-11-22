@@ -2,37 +2,32 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function updateSession(request: NextRequest) {
-  const startTotal = performance.now()
-  // Fast path: Never block router prefetch requests
-  const isPrefetch =
-    request.headers.get('next-router-prefetch') === '1' ||
-    request.headers.get('purpose') === 'prefetch' ||
-    request.headers.get('x-purpose') === 'prefetch'
-
-  if (isPrefetch) {
-    return NextResponse.next({ request })
-  }
-
   const { pathname } = request.nextUrl
 
-  // Fast path for strictly public routes that never redirect or require session hydration
+  // Identity headers are never trusted from the client. Any value supplied
+  // by the caller is stripped before the request reaches the app.
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.delete('x-user-id')
+  requestHeaders.delete('x-user-email')
+  requestHeaders.delete('x-user-metadata')
+
+  // Routes that never need a session and must not be redirected.
   const isStrictlyPublicRoute =
     pathname.startsWith('/welcome') ||
     pathname.startsWith('/auth/callback') ||
     pathname.startsWith('/design-system') ||
     pathname.startsWith('/help') ||
     pathname.startsWith('/privacy') ||
-    pathname.startsWith('/terms') ||
-    pathname.startsWith('/api/')
+    pathname.startsWith('/terms')
 
   if (isStrictlyPublicRoute) {
-    return NextResponse.next({ request })
+    return NextResponse.next({ request: { headers: requestHeaders } })
   }
 
   // Create an initial response
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   })
 
@@ -57,49 +52,29 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  let user = null
-  const startAuth = performance.now()
+  // getClaims() validates the JWT signature (JWKS locally when possible) and
+  // refreshes an expiring session. It never trusts an unverified payload.
+  let user: { id: string; email: string } | null = null
   try {
-    const { data } = await supabase.auth.getUser()
-    user = data?.user ?? null
+    const { data } = await supabase.auth.getClaims()
+    const claims = data?.claims
+    if (claims?.sub) {
+      user = {
+        id: claims.sub,
+        email: typeof claims.email === 'string' ? claims.email : '',
+      }
+    }
   } catch {
-    // Network or reachability failure - fallback safely to unauthenticated
     user = null
   }
-  if (process.env.DEBUG_PERF) {
-    const authMs = (performance.now() - startAuth).toFixed(1)
-    console.log(`[perf] middleware auth.getUser (${pathname}): ${authMs}ms`)
-  }
-
-  // Forward cryptographically verified auth claims to downstream Server Components
-  // This eliminates redundant network round-trips to Supabase in RSC while preserving strict security.
-  const requestHeaders = new Headers(request.headers)
-  if (user) {
-    requestHeaders.set('x-user-id', user.id)
-    requestHeaders.set('x-user-email', user.email || '')
-    requestHeaders.set('x-user-metadata', JSON.stringify(user.user_metadata || {}))
-  } else {
-    requestHeaders.delete('x-user-id')
-    requestHeaders.delete('x-user-email')
-    requestHeaders.delete('x-user-metadata')
-  }
-
-  const existingCookies = response.cookies.getAll()
-  response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  })
-  existingCookies.forEach((cookie) => {
-    response.cookies.set(cookie.name, cookie.value, cookie)
-  })
 
   const isAuthRoute =
     pathname.startsWith('/login') ||
     pathname.startsWith('/signup') ||
     pathname.startsWith('/forgot-password')
 
-  // Public routes that don't require auth
+  // Public routes that don't require auth. API routes are not redirected:
+  // they authenticate themselves and return 401 when there is no session.
   const isPublicRoute =
     pathname === '/' ||
     pathname.startsWith('/welcome') ||
@@ -131,9 +106,17 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse
   }
 
-  if (process.env.DEBUG_PERF) {
-    const totalMs = (performance.now() - startTotal).toFixed(1)
-    console.log(`[perf] middleware total (${pathname}): ${totalMs}ms`)
-  }
+  // Preserve any refreshed session cookies and drop client-supplied identity
+  // headers from the final forwarded request.
+  const existingCookies = response.cookies.getAll()
+  response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  })
+  existingCookies.forEach((cookie) => {
+    response.cookies.set(cookie.name, cookie.value, cookie)
+  })
+
   return response
 }

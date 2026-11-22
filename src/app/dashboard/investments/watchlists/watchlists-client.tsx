@@ -361,7 +361,7 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
         title="Delete Watchlist"
         description={
           <span>
-            Are you sure you want to delete watchlist <strong className="text-foreground">"{activeWatchlist?.name}"</strong>?
+            Are you sure you want to delete watchlist <strong className="text-foreground">&ldquo;{activeWatchlist?.name}&rdquo;</strong>?
           </span>
         }
         confirmLabel="Delete Watchlist"

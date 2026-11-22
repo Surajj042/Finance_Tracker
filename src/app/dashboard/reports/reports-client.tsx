@@ -27,26 +27,17 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   const { navPlacement } = useNavPlacement();
   const { formatCurrency, currencySymbol, preferences } = usePreferences();
   
-  const getInitialRange = () => {
+  const preferredRange = React.useMemo(() => {
     const pref = preferences.defaultReportingPeriod || preferences.reportingPeriod;
     if (pref === "month" || pref === "monthly" || pref === "30days") return "monthly";
     if (pref === "quarter" || pref === "quarterly") return "quarterly";
     if (pref === "year" || pref === "yearly") return "yearly";
     return "yearly";
-  };
-
-  const [range, setRange] = useState(getInitialRange);
-
-  React.useEffect(() => {
-    const pref = preferences.defaultReportingPeriod || preferences.reportingPeriod;
-    if (pref === "month" || pref === "monthly" || pref === "30days") {
-      setRange("monthly");
-    } else if (pref === "quarter" || pref === "quarterly") {
-      setRange("quarterly");
-    } else if (pref === "year" || pref === "yearly") {
-      setRange("yearly");
-    }
   }, [preferences.defaultReportingPeriod, preferences.reportingPeriod]);
+
+  const [selectedRange, setSelectedRange] = useState<string | null>(null);
+  const range = selectedRange ?? preferredRange;
+  const setRange = (newRange: string) => setSelectedRange(newRange);
 
   const displayData = React.useMemo(() => {
     if (range === 'monthly') {

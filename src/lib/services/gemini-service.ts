@@ -155,11 +155,11 @@ export function forecastCashFlow(
   const recent30Days = transactions.filter((t) => new Date(t.date) >= thirtyDaysAgo);
 
   const monthlyIncomeCents = recent30Days
-    .filter((t) => t.type === 'income' || t.amount > 0)
+    .filter((t) => (t as any).type !== 'transfer' && (t.type === 'income' || t.amount > 0))
     .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
   const monthlyExpenseCents = recent30Days
-    .filter((t) => t.type === 'expense' || t.amount < 0)
+    .filter((t) => (t as any).type !== 'transfer' && (t.type === 'expense' || t.amount < 0))
     .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
   const netSavingsCents = monthlyIncomeCents - monthlyExpenseCents;
@@ -199,7 +199,7 @@ export function detectSpendingAnomalies(
   transactions: { id?: string; merchant?: string | null; amount: number; date: Date | string; categoryId?: string | null }[]
 ): SpendingAnomaly[] {
   const anomalies: SpendingAnomaly[] = [];
-  const expenseTx = transactions.filter((t) => t.amount < 0 || (t.amount > 0 && t.merchant));
+  const expenseTx = transactions.filter((t) => (t as any).type !== 'transfer' && (t.amount < 0 || (t.amount > 0 && (t as any).type === 'expense')));
 
   // 1. Group by merchant to compute historical average and detect surges
   const merchantHistory = new Map<string, number[]>();

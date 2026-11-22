@@ -9,17 +9,21 @@ import {
 import { Zap, TrendingDown, TrendingUp, Layers, ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { buildMonthlySeries } from "./widget-utils";
+import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
 
 /**
  * 1. Net Worth History Widget (Image 1 Bottom-Left)
  */
 export function NetWorthWidget({ 
   accounts = [], 
-  transactions = [] 
+  transactions = [],
+  aggregates,
 }: { 
   widget: WidgetConfig; 
   accounts: any[]; 
   transactions: any[]; 
+  aggregates?: DashboardAggregates | null;
 }) {
   const { formatCurrency, currencySymbol } = usePreferences();
   const currentNetWorthCents = React.useMemo(() => {
@@ -27,47 +31,17 @@ export function NetWorthWidget({
   }, [accounts]);
 
   const yearlyData = React.useMemo(() => {
-    const months: any[] = [];
-    const now = new Date();
-
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-      months.push({
-        year: d.getUTCFullYear(),
-        month: d.getUTCMonth(),
-        monthName: d.toLocaleString("default", { month: "short", timeZone: "UTC" }),
-        incomeCents: 0,
-        expenseCents: 0,
-        income: 0,
-        expense: 0,
-        netWorth: 0
-      });
-    }
-
-    transactions.forEach(t => {
-      if (t.type === "transfer" || Boolean(t.transferGroupId)) return;
-      const d = new Date(t.date);
-      const m = months.find(item => item.year === d.getUTCFullYear() && item.month === d.getUTCMonth());
-      if (m) {
-        if (t.type === "income") {
-          m.incomeCents += Math.abs(t.amount);
-          m.income = m.incomeCents / 100;
-        } else if (t.type === "expense") {
-          m.expenseCents += Math.abs(t.amount);
-          m.expense = m.expenseCents / 100;
-        }
-      }
-    });
+    const months = buildMonthlySeries(transactions, aggregates, 12);
 
     let runningNWCents = currentNetWorthCents;
-    for (let i = 11; i >= 0; i--) {
+    for (let i = months.length - 1; i >= 0; i--) {
       const m = months[i];
       m.netWorth = runningNWCents / 100;
       runningNWCents -= (m.incomeCents - m.expenseCents);
     }
 
     return months;
-  }, [transactions, currentNetWorthCents]);
+  }, [transactions, aggregates, currentNetWorthCents]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
@@ -130,44 +104,28 @@ export function NetWorthWidget({
  * 2. Savings Rate Widget (Image 1 Top-Right)
  */
 export function SavingsRateWidget({ 
-  transactions = [] 
+  transactions = [],
+  aggregates,
 }: { 
   widget: WidgetConfig; 
   transactions: any[]; 
+  aggregates?: DashboardAggregates | null;
 }) {
   const { currentRate, yearlyData } = React.useMemo(() => {
-    const months: any[] = [];
-    const now = new Date();
-
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push({
-        year: d.getFullYear(),
-        month: d.getMonth(),
-        monthName: d.toLocaleString("default", { month: "short" }),
-        income: 0,
-        expense: 0,
-        savingsRate: 0
-      });
-    }
-
-    transactions.forEach(t => {
-      if (t.type === "transfer") return;
-      const d = new Date(t.date);
-      const m = months.find(item => item.year === d.getFullYear() && item.month === d.getMonth());
-      if (m) {
-        if (t.type === "income" || t.amount > 0) m.income += Math.abs(t.amount) / 100;
-        else m.expense += Math.abs(t.amount) / 100;
-      }
+    const months = buildMonthlySeries(transactions, aggregates, 12).map(m => {
+      const income = m.incomeCents / 100;
+      const expense = m.expenseCents / 100;
+      return {
+        ...m,
+        income,
+        expense,
+        savingsRate: income > 0 ? Math.max(0, Math.min(100, ((income - expense) / income) * 100)) : 0,
+      };
     });
 
-    months.forEach(m => {
-      m.savingsRate = m.income > 0 ? Math.max(0, Math.min(100, ((m.income - m.expense) / m.income) * 100)) : 0;
-    });
-
-    const latest = months[11]?.savingsRate || 0;
+    const latest = months[months.length - 1]?.savingsRate || 0;
     return { currentRate: latest, yearlyData: months };
-  }, [transactions]);
+  }, [transactions, aggregates]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
@@ -307,46 +265,21 @@ export function CategoryBreakdownBarsWidget({
  * 4. Income vs Expenses Comparison Bars Widget (Image 1 Top-Left)
  */
 export function IncomeVsExpenseWidget({ 
-  transactions = [] 
+  transactions = [],
+  aggregates,
 }: { 
   widget: WidgetConfig; 
   transactions: any[]; 
+  aggregates?: DashboardAggregates | null;
 }) {
   const { formatCurrency, currencySymbol } = usePreferences();
   const data = React.useMemo(() => {
-    const months: any[] = [];
-    const now = new Date();
-
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-      months.push({
-        year: d.getUTCFullYear(),
-        month: d.getUTCMonth(),
-        monthName: d.toLocaleString("default", { month: "short", timeZone: "UTC" }),
-        incomeCents: 0,
-        expenseCents: 0,
-        income: 0,
-        expense: 0
-      });
-    }
-
-    transactions.forEach(t => {
-      if (t.type === "transfer" || Boolean(t.transferGroupId)) return;
-      const d = new Date(t.date);
-      const m = months.find(item => item.year === d.getUTCFullYear() && item.month === d.getUTCMonth());
-      if (m) {
-        if (t.type === "income") {
-          m.incomeCents += Math.abs(t.amount);
-          m.income = m.incomeCents / 100;
-        } else if (t.type === "expense") {
-          m.expenseCents += Math.abs(t.amount);
-          m.expense = m.expenseCents / 100;
-        }
-      }
-    });
-
-    return months;
-  }, [transactions]);
+    return buildMonthlySeries(transactions, aggregates, 12).map(m => ({
+      ...m,
+      income: m.incomeCents / 100,
+      expense: m.expenseCents / 100,
+    }));
+  }, [transactions, aggregates]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
@@ -409,6 +342,8 @@ export function InsightsWidget({
 
     const savingsRate = incomeCents > 0 ? ((incomeCents - expenseCents) / incomeCents) * 100 : 0;
 
+    if (incomeCents === 0 && expenseCents === 0) return [];
+
     return [
       {
         positive: savingsRate >= 20,
@@ -436,7 +371,12 @@ export function InsightsWidget({
       </Link>
 
       <div className="space-y-3 flex-1 overflow-y-auto hide-scrollbar">
-        {insights.map((insight, i) => (
+        {insights.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground py-6">
+            <p className="text-sm font-medium">No insights yet</p>
+            <p className="text-xs mt-1">Add income and expenses to see financial intelligence.</p>
+          </div>
+        ) : insights.map((insight, i) => (
           <Link 
             key={i} 
             href="/dashboard/reports"
@@ -444,7 +384,7 @@ export function InsightsWidget({
             title="Explore full analytics in Reports"
           >
             <div className={`mt-0.5 shrink-0 ${insight.positive ? "text-emerald-500" : "text-amber-500"}`}>
-              {insight.positive ? <TrendingDown size={16} /> : <TrendingUp size={16} />}
+              {insight.positive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
             </div>
             <p className="text-xs text-foreground leading-relaxed font-medium flex-1">
               {insight.text}

@@ -526,7 +526,7 @@ export function PortfoliosClient({
         title="Delete Portfolio"
         description={
           <span>
-            Are you sure you want to delete portfolio <strong className="text-foreground">"{activePortfolio?.name}"</strong>? This will permanently delete all tracked holdings in this portfolio.
+            Are you sure you want to delete portfolio <strong className="text-foreground">&ldquo;{activePortfolio?.name}&rdquo;</strong>? This will permanently delete all tracked holdings in this portfolio.
           </span>
         }
         confirmLabel="Delete Portfolio"

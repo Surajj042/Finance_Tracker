@@ -236,6 +236,7 @@ function NavButton({
   return (
     <Link 
       href={href}
+      prefetch={true}
       onClick={onClick}
       title={isCollapsed ? label : undefined}
       className={cn(

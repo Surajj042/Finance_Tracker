@@ -4,8 +4,8 @@ import { db } from "@/db";
 import { accounts, categories, transactions, recurringTransactions } from "@/db/schema";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
-import { eq, and } from "drizzle-orm";
-import { calculateTransactionAmount, parseUserAmount } from "@/lib/financial";
+import { eq, and, sql } from "drizzle-orm";
+import { calculateTransactionAmount, parseUserAmount, parseDateInput } from "@/lib/financial";
 
 export async function importTransactions(records: Array<{ accountId: string; categoryId?: string; amount: string; type: string; merchant?: string; date: string; notes?: string }>) {
   const supabase = await createClient();
@@ -23,7 +23,6 @@ export async function importTransactions(records: Array<{ accountId: string; cat
     // 1. Fetch all user accounts to verify account ownership (prevents IDOR)
     const userAccounts = await db.select().from(accounts).where(eq(accounts.userId, user.id));
     const userAccountIds = new Set(userAccounts.map(a => a.id));
-    const userAccountMap = new Map(userAccounts.map(a => [a.id, a]));
 
     // 2. Fetch all user categories if categoryIds are supplied
     const userCategories = await db.select().from(categories).where(eq(categories.userId, user.id));
@@ -54,7 +53,7 @@ export async function importTransactions(records: Array<{ accountId: string; cat
         continue; // Skip non-positive or invalid amounts
       }
 
-      const parsedDate = new Date(r.date);
+      const parsedDate = parseDateInput(r.date);
       if (isNaN(parsedDate.getTime())) {
         continue; // Skip invalid dates
       }
@@ -87,15 +86,12 @@ export async function importTransactions(records: Array<{ accountId: string; cat
       await tx.insert(transactions).values(validRecords);
 
       for (const [accountId, delta] of Object.entries(accountDeltas)) {
-        const acc = userAccountMap.get(accountId);
-        if (acc) {
-          await tx.update(accounts)
-            .set({
-              balance: acc.balance + delta,
-              updatedAt: new Date(),
-            })
-            .where(eq(accounts.id, accountId));
-        }
+        await tx.update(accounts)
+          .set({
+            balance: sql`${accounts.balance} + ${delta}`,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(accounts.id, accountId), eq(accounts.userId, user.id)));
       }
     });
 
@@ -155,9 +151,9 @@ export async function saveRecurringTransaction(data: any) {
         type: txType,
         merchant: data.merchant,
         frequency: data.frequency,
-        startDate: new Date(data.startDate),
-        endDate: data.endDate ? new Date(data.endDate) : null,
-        nextDate: new Date(data.nextDate),
+        startDate: parseDateInput(data.startDate),
+        endDate: data.endDate ? parseDateInput(data.endDate) : null,
+        nextDate: parseDateInput(data.nextDate),
         notes: data.notes,
         status: data.status,
         updatedAt: new Date(),
@@ -171,9 +167,9 @@ export async function saveRecurringTransaction(data: any) {
         type: txType,
         merchant: data.merchant,
         frequency: data.frequency,
-        startDate: new Date(data.startDate),
-        endDate: data.endDate ? new Date(data.endDate) : null,
-        nextDate: new Date(data.nextDate),
+        startDate: parseDateInput(data.startDate),
+        endDate: data.endDate ? parseDateInput(data.endDate) : null,
+        nextDate: parseDateInput(data.nextDate),
         notes: data.notes || '',
         status: data.status || 'active',
       });

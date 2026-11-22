@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { updatePreferences } from "../actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { 
-  Bell, Mail, Smartphone, AlertTriangle, CreditCard, Calendar, Target, ShieldCheck, FileText, Sparkles, Moon, Clock, Check
+  Mail, Smartphone, AlertTriangle, CreditCard, Calendar, Target, ShieldCheck, FileText, Moon, Clock
 } from "lucide-react";
 
 interface ToggleRowProps {
