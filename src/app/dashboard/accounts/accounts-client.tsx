@@ -133,7 +133,7 @@ export default function AccountsClient({
                 <Wallet size={16} />
                 <span className="text-xs uppercase tracking-widest font-medium">Net Worth</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary truncate">{formatCurrency(Math.round((totalAssets + totalLiabilities) * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary truncate">{formatCurrency(Math.round((totalAssets - Math.abs(totalLiabilities)) * 100))}</p>
             </div>
           </motion.div>
 

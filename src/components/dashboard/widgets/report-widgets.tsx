@@ -27,7 +27,11 @@ export function NetWorthWidget({
 }) {
   const { formatCurrency, currencySymbol } = usePreferences();
   const currentNetWorthCents = React.useMemo(() => {
-    return accounts.filter(a => !a.isArchived).reduce((acc, a) => acc + (a.balance || 0), 0);
+    return accounts.filter(a => !a.isArchived).reduce((acc, a) => {
+      const t = a.type?.toLowerCase() || '';
+      const isLiability = t.includes('credit') || t.includes('loan') || t.includes('liab');
+      return acc + (isLiability ? -Math.abs(a.balance || 0) : (a.balance || 0));
+    }, 0);
   }, [accounts]);
 
   const yearlyData = React.useMemo(() => {

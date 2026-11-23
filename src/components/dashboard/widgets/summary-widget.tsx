@@ -14,14 +14,18 @@ export function SummaryWidget({
 }) {
   const { formatCurrency } = usePreferences();
   const totalBalanceCents = React.useMemo(() => {
-    return accounts.filter(a => !a.isArchived).reduce((acc, a) => acc + a.balance, 0);
+    return accounts.filter(a => !a.isArchived).reduce((acc, a) => {
+      const t = a.type?.toLowerCase() || '';
+      const isLiability = t.includes('credit') || t.includes('loan') || t.includes('liab');
+      return acc + (isLiability ? -Math.abs(a.balance || 0) : (a.balance || 0));
+    }, 0);
   }, [accounts]);
 
   let incomeCents = 0;
   let expenseCents = 0;
   for (const t of transactions) {
     if (t.type === 'transfer' || Boolean(t.transferGroupId)) continue;
-    if (t.type === 'income') incomeCents += t.amount;
+    if (t.type === 'income') incomeCents += Math.abs(t.amount);
     else if (t.type === 'expense') expenseCents += Math.abs(t.amount);
   }
   const savingsRate = incomeCents > 0 

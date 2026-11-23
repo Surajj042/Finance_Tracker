@@ -112,6 +112,7 @@ async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> di
         result = {"id": str(locked.id), "status": "success"}
 
     await _log_execution(session, locked.id, "success", None, locked.next_date)
+    app_cache.invalidate(f"accounts:{locked.user_id}")
     app_cache.invalidate(f"dashboard:{locked.user_id}")
     return result
 

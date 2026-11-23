@@ -346,6 +346,8 @@ async def sync_user_transactions(session: AsyncSession, user_id: UUID) -> dict:
                 if raw_balance is None:
                     raw_balance = (acc.get("balances") or {}).get("available") or 0
                 balance_minor = round(raw_balance * 100) if isinstance(raw_balance, (int, float)) else 0
+                if local.type == "credit":
+                    balance_minor = -abs(balance_minor)
                 await session.execute(
                     update(Account)
                     .where(Account.id == local.id, Account.user_id == user_id)
@@ -354,6 +356,7 @@ async def sync_user_transactions(session: AsyncSession, user_id: UUID) -> dict:
         except Exception as exc:
             errors.append(str(exc))
 
+    app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
 
     if errors and len(errors) == len(items):

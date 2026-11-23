@@ -94,10 +94,16 @@ export default function DashboardClient({ accounts, categories, transactions, go
   const filteredAccounts = useMemo(() => {
     if (!accounts || accounts.length === 0) return [];
     if (userAccountFilter === 'checking') {
-      return accounts.filter((a: any) => a.type?.toLowerCase() === 'checking');
+      return accounts.filter((a: any) => {
+        const t = a.type?.toLowerCase() || '';
+        return t.includes('bank') || t.includes('check') || t.includes('deposit') || t.includes('saving') || t === 'cash';
+      });
     }
     if (userAccountFilter === 'credit') {
-      return accounts.filter((a: any) => a.type?.toLowerCase() === 'credit' || a.type?.toLowerCase() === 'credit card');
+      return accounts.filter((a: any) => {
+        const t = a.type?.toLowerCase() || '';
+        return t.includes('credit') || t.includes('loan') || t.includes('liab');
+      });
     }
     return accounts;
   }, [accounts, userAccountFilter]);
@@ -294,7 +300,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'pie-chart': return <PieChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'donut-chart': return <DonutChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'goal-card': return <GoalCardWidget widget={widget} goals={goals} categories={categories} />;
-      case 'net-worth': return <NetWorthWidget widget={widget} accounts={filteredAccounts} transactions={transactions} aggregates={aggregates} />;
+      case 'net-worth': return <NetWorthWidget widget={widget} accounts={accounts} transactions={transactions} aggregates={aggregates} />;
       case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
       case 'category-breakdown-bars': return <CategoryBreakdownBarsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={transactions} aggregates={aggregates} />;

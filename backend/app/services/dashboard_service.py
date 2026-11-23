@@ -79,7 +79,7 @@ def _aggregate_tasks(user_id: UUID) -> list:
                         "COALESCE(SUM(CASE WHEN t.type = 'expense' THEN ABS(t.amount) "
                         "ELSE 0 END), 0)::bigint AS expense "
                         "FROM transactions t JOIN accounts a ON a.id = t.account_id "
-                        "WHERE t.user_id = :uid AND a.type IN ('investment', 'savings') "
+                        "WHERE t.user_id = :uid AND LOWER(a.type) IN ('investment', 'savings') "
                         "AND t.type <> 'transfer' AND t.transfer_group_id IS NULL "
                         "GROUP BY 1, 2 ORDER BY 1, 2"
                     ),

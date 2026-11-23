@@ -53,7 +53,11 @@ export function useKpiCalculations(
     if (!accounts || accounts.length === 0) return 0;
     const totalCents = accounts
       .filter((a) => !a.isArchived)
-      .reduce((acc, a) => acc + (a.balance || 0), 0);
+      .reduce((acc, a) => {
+        const t = a.type?.toLowerCase() || '';
+        const isLiability = t.includes('credit') || t.includes('loan') || t.includes('liab');
+        return acc + (isLiability ? -Math.abs(a.balance || 0) : (a.balance || 0));
+      }, 0);
     return totalCents / 100;
   }, [accounts]);
 
@@ -201,10 +205,39 @@ export function useKpiCalculations(
     return { currentExpense: currExp, expenseTrend: formatted, isExpenseDown: isDown, hasPriorExpenseData: true };
   }, [hasPriorData, currExp, prevExp]);
 
+  // 4b. Monthly Income Trend
+  const { currentIncome, incomeTrend, isIncomeUp, hasPriorIncomeData } = useMemo(() => {
+    if (!hasPriorData) {
+      return {
+        currentIncome: currInc,
+        incomeTrend: "—",
+        isIncomeUp: true,
+        hasPriorIncomeData: false,
+      };
+    }
+
+    let pct = 0;
+    if (prevInc > 0) {
+      pct = ((currInc - prevInc) / prevInc) * 100;
+    } else if (prevInc === 0 && currInc > 0) {
+      pct = 100;
+    } else {
+      pct = 0;
+    }
+
+    const isUp = pct >= 0;
+    return {
+      currentIncome: currInc,
+      incomeTrend: `${isUp ? "+" : "-"}${Math.abs(pct).toFixed(1)}%`,
+      isIncomeUp: isUp,
+      hasPriorIncomeData: true,
+    };
+  }, [hasPriorData, currInc, prevInc]);
+
   // 5. Monthly Income & Investments Trend
   const { investmentValue, investmentLabel, investmentTrend, isInvestmentUp, hasPriorInvestmentData } = useMemo(() => {
     const investmentAccounts = accounts.filter(
-      (a) => !a.isArchived && (a.type === "investment" || a.type === "savings")
+      (a) => !a.isArchived && (a.type?.toLowerCase() === "investment")
     );
 
     if (investmentAccounts.length > 0) {
@@ -296,6 +329,10 @@ export function useKpiCalculations(
     expenseTrend,
     isExpenseDown,
     hasPriorExpenseData,
+    currentIncome,
+    incomeTrend,
+    isIncomeUp,
+    hasPriorIncomeData,
     investmentValue,
     investmentLabel,
     investmentTrend,
@@ -335,6 +372,10 @@ export function SingleKpiWidget({
     expenseTrend,
     isExpenseDown,
     hasPriorExpenseData,
+    currentIncome,
+    incomeTrend,
+    isIncomeUp,
+    hasPriorIncomeData,
     investmentValue,
     investmentLabel,
     investmentTrend,
@@ -375,12 +416,12 @@ export function SingleKpiWidget({
     targetHref = "/dashboard/transactions";
     targetLabel = "Transactions";
   } else if (type === "income") {
-    label = widget.title || investmentLabel || "Monthly Income";
-    formattedValue = formatCurrency(Math.round(investmentValue * 100));
-    trend = investmentTrend;
-    isUp = isInvestmentUp;
-    hasPrior = hasPriorInvestmentData;
-    trendColor = isInvestmentUp ? "text-emerald-500" : "text-rose-500";
+    label = widget.title || "Monthly Income";
+    formattedValue = formatCurrency(Math.round(currentIncome * 100));
+    trend = incomeTrend;
+    isUp = isIncomeUp;
+    hasPrior = hasPriorIncomeData;
+    trendColor = isIncomeUp ? "text-emerald-500" : "text-rose-500";
     Icon = Activity;
     targetHref = "/dashboard/reports";
     targetLabel = "Reports";
@@ -455,6 +496,10 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     expenseTrend,
     isExpenseDown,
     hasPriorExpenseData,
+    currentIncome,
+    incomeTrend,
+    isIncomeUp,
+    hasPriorIncomeData,
     investmentValue,
     investmentLabel,
     investmentTrend,
@@ -462,6 +507,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     hasPriorInvestmentData,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod, aggregates);
 
+  const isInvestCard = investmentLabel === "Investments";
   const cards = [
     {
       label: "Total Balance",
@@ -486,15 +532,15 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
       actionLabel: "Transactions",
     },
     {
-      label: investmentLabel,
-      value: formatCurrency(Math.round(investmentValue * 100)),
-      trend: investmentTrend,
-      hasPrior: hasPriorInvestmentData,
-      isUp: isInvestmentUp,
+      label: isInvestCard ? "Investments" : "Monthly Income",
+      value: formatCurrency(Math.round((isInvestCard ? investmentValue : currentIncome) * 100)),
+      trend: isInvestCard ? investmentTrend : incomeTrend,
+      hasPrior: isInvestCard ? hasPriorInvestmentData : hasPriorIncomeData,
+      isUp: isInvestCard ? isInvestmentUp : isIncomeUp,
       icon: Activity,
-      trendColor: isInvestmentUp ? "text-emerald-500" : "text-rose-500",
-      href: investmentLabel.toLowerCase().includes("invest") ? "/dashboard/investments" : "/dashboard/reports",
-      actionLabel: investmentLabel.toLowerCase().includes("invest") ? "Investments" : "Reports",
+      trendColor: (isInvestCard ? isInvestmentUp : isIncomeUp) ? "text-emerald-500" : "text-rose-500",
+      href: isInvestCard ? "/dashboard/investments" : "/dashboard/reports",
+      actionLabel: isInvestCard ? "Investments" : "Reports",
     },
   ];
 

@@ -14,17 +14,22 @@ export default async function AccountsPage() {
 
   const dbAccounts = await apiGet<Account[]>('/accounts')
 
+  const isLiabilityAccount = (type?: string) => {
+    const t = type?.toLowerCase() || ''
+    return t.includes('credit') || t.includes('loan') || t.includes('liab')
+  }
+
   // Format accounts for the client
   const formattedAccounts = dbAccounts.map(acc => {
-    // Determine if it's an asset or liability based on type or balance
-    const isAsset = acc.type !== 'credit' && acc.type !== 'Credit Card'
+    const isAsset = !isLiabilityAccount(acc.type)
 
     let icon = Wallet
-    if (acc.type?.toLowerCase().includes('bank') || acc.type === 'checking') icon = Building
-    else if (acc.type?.toLowerCase().includes('savings')) icon = Landmark
-    else if (acc.type?.toLowerCase().includes('investment')) icon = Briefcase
-    else if (acc.type?.toLowerCase().includes('credit')) icon = CreditCard
-    else if (acc.type?.toLowerCase().includes('digital')) icon = Smartphone
+    const t = acc.type?.toLowerCase() || ''
+    if (t.includes('bank') || t.includes('check')) icon = Building
+    else if (t.includes('saving')) icon = Landmark
+    else if (t.includes('invest')) icon = Briefcase
+    else if (t.includes('credit') || t.includes('loan')) icon = CreditCard
+    else if (t.includes('digital') || t.includes('phone') || t.includes('wallet')) icon = Smartphone
 
     return {
       id: acc.id,
@@ -32,7 +37,7 @@ export default async function AccountsPage() {
       type: acc.type,
       institution: acc.institution || 'Personal',
       number: '••••', // Masked display
-      balance: acc.balance / 100,
+      balance: isAsset ? acc.balance / 100 : -Math.abs(acc.balance) / 100,
       isAsset,
       isArchived: acc.isArchived,
       lastUpdated: acc.updatedAt ? new Date(acc.updatedAt).toLocaleDateString() : 'N/A',
@@ -42,11 +47,11 @@ export default async function AccountsPage() {
 
   // Aggregate active accounts in integer cents before converting to dollars
   const totalAssetsCents = dbAccounts
-    .filter(a => !a.isArchived && a.type !== 'credit' && a.type !== 'Credit Card')
-    .reduce((sum, a) => sum + a.balance, 0)
+    .filter(a => !a.isArchived && !isLiabilityAccount(a.type))
+    .reduce((sum, a) => sum + (a.balance || 0), 0)
   const totalLiabilitiesCents = dbAccounts
-    .filter(a => !a.isArchived && (a.type === 'credit' || a.type === 'Credit Card'))
-    .reduce((sum, a) => sum + a.balance, 0)
+    .filter(a => !a.isArchived && isLiabilityAccount(a.type))
+    .reduce((sum, a) => sum + Math.abs(a.balance || 0), 0)
 
   const totalAssets = totalAssetsCents / 100
   const totalLiabilities = totalLiabilitiesCents / 100

@@ -134,6 +134,7 @@ async def save_transaction(
                 existing.transfer_group_id if data.type == "transfer" else None
             )
             existing.updated_at = utcnow()
+            app_cache.invalidate(f"accounts:{user_id}")
             app_cache.invalidate(f"dashboard:{user_id}")
             return existing
 
@@ -156,6 +157,7 @@ async def save_transaction(
             .where(Account.id == account.id)
             .values(balance=Account.balance + signed, updated_at=utcnow())
         )
+        app_cache.invalidate(f"accounts:{user_id}")
         app_cache.invalidate(f"dashboard:{user_id}")
         return txn
 
@@ -193,6 +195,7 @@ async def delete_transaction(session: AsyncSession, user_id: UUID, txn_id: UUID)
             await _reverse_account_balance(session, existing.account_id, existing.amount)
             await session.delete(existing)
 
+    app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
 
 
@@ -291,6 +294,7 @@ async def create_transfer(
             .values(balance=Account.balance + data.amount, updated_at=utcnow())
         )
 
+    app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
 
 
@@ -385,6 +389,7 @@ async def import_transactions(
                 .values(balance=Account.balance + delta, updated_at=utcnow())
             )
 
+    app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
     return {"success": True, "count": len(valid_rows), "error": None}
 

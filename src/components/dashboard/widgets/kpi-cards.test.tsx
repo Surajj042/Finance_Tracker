@@ -213,4 +213,41 @@ describe("useKpiCalculations & KPI Widgets", () => {
     expect(noPriorBadges.length).toBe(3);
     expect(screen.queryByText("vs last month")).not.toBeInTheDocument();
   });
+
+  it("SingleKpiWidget type='income' shows monthly income even when user has savings accounts", () => {
+    const accounts = [
+      { id: "acc-1", name: "Savings", type: "Savings", balance: 5000000, isArchived: false, createdAt: "2026-10-01T00:00:00.000Z" },
+    ];
+    const transactions = [
+      { id: "tx-inc", accountId: "acc-1", amount: 120000, type: "income", date: "2026-11-10T10:00:00.000Z" },
+    ];
+
+    render(
+      <SingleKpiWidget
+        type="income"
+        widget={{ id: "w-inc", type: "kpi-income", size: "small", title: "Monthly Income" }}
+        accounts={accounts}
+        transactions={transactions}
+        allTransactions={transactions}
+        selectedPeriod={currentPeriod}
+      />
+    );
+
+    expect(screen.getByText("Monthly Income")).toBeInTheDocument();
+    expect(screen.getByText("$1200.00")).toBeInTheDocument();
+  });
+
+  it("subtracts liabilities correctly from total balance", () => {
+    const accounts = [
+      { id: "acc-1", name: "Bank", type: "Bank Account", balance: 100000, isArchived: false, createdAt: "2026-10-01T00:00:00.000Z" },
+      { id: "acc-2", name: "Credit Card", type: "Credit Card", balance: 30000, isArchived: false, createdAt: "2026-10-01T00:00:00.000Z" },
+    ];
+
+    const { result } = renderHook(() =>
+      useKpiCalculations(accounts, [], [], currentPeriod)
+    );
+
+    // $1,000 asset - $300 liability = $700 net total balance
+    expect(result.current.totalBalance).toBe(700);
+  });
 });
