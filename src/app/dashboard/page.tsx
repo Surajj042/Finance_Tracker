@@ -1,18 +1,12 @@
 import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import DashboardClient from './dashboard-client'
-import { db } from '@/db'
-import { transactions, portfolioHoldings } from '@/db/schema'
-import { eq, desc } from 'drizzle-orm'
-import { getDashboardLayout } from './layout-actions'
-import { ensureDefaultCategories } from '@/lib/default-categories'
-import { 
-  getCachedAccounts, 
-  getCachedCategories, 
-  getCachedSavingsGoals, 
-  getCachedProfile 
-} from '@/lib/data/cached-queries'
-import { getDashboardAggregates } from '@/lib/data/dashboard-aggregates'
+import { getDashboardData, getDashboardDevice, apiGet } from '@/lib/api/server'
+import { getAnomalies } from './actions/ai-actions'
+import type { AiAnomaly } from './actions/ai-actions'
+import { DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE } from '@/components/dashboard/types'
+import type { DashboardLayout } from '@/components/dashboard/types'
+import type { NepseHomePageData } from '@/types/nepse'
 
 export default async function DashboardPage() {
   const user = await getCurrentUser()
@@ -20,48 +14,38 @@ export default async function DashboardPage() {
     redirect('/login')
   }
 
-  // Fetch cached semi-static records and dynamic transactions concurrently
-  const [
-    userAccounts,
-    initialCategories,
-    userTransactions,
-    userGoals,
-    userProfile,
-    savedLayout,
-    userHoldings,
-    aggregates,
-  ] = await Promise.all([
-    getCachedAccounts(user.id),
-    getCachedCategories(user.id),
-    db
-      .select()
-      .from(transactions)
-      .where(eq(transactions.userId, user.id))
-      .orderBy(desc(transactions.date))
-      .limit(150),
-    getCachedSavingsGoals(user.id),
-    getCachedProfile(user.id),
-    getDashboardLayout(),
-    db.select().from(portfolioHoldings).where(eq(portfolioHoldings.userId, user.id)),
-    getDashboardAggregates(user.id),
+  // Per-device layouts: phones and desktops save to separate buckets so
+  // customizations made on one never overwrite the other. The User-Agent
+  // decides which bucket this render reads.
+  const device = await getDashboardDevice()
+
+  // One FastAPI round trip (request-deduplicated via React cache) replaces the
+  // previous 8 parallel Postgres queries + layout fetch + seeding logic. AI
+  // anomaly alerts + NEPSE market data load alongside; both degrade gracefully.
+  const [data, anomalies, nepseMarket] = await Promise.all([
+    getDashboardData(),
+    getAnomalies().catch(() => ({ anomalies: [] as AiAnomaly[] })),
+    apiGet<NepseHomePageData>('/investments/market').catch(() => null),
   ])
 
-  let userCategories = initialCategories
-  if (userCategories.length === 0) {
-    userCategories = await ensureDefaultCategories(user.id, user.email ?? '')
-  }
+  const initialLayout: DashboardLayout =
+    device === 'mobile'
+      ? ((data.layoutMobile as DashboardLayout | null | undefined) ?? DEFAULT_LAYOUT_MOBILE)
+      : ((data.layout as DashboardLayout | null | undefined) ?? DEFAULT_LAYOUT)
 
   return (
     <DashboardClient
-      accounts={userAccounts}
-      categories={userCategories}
-      transactions={userTransactions}
-      goals={userGoals}
+      accounts={data.accounts}
+      categories={data.categories}
+      transactions={data.transactions}
+      goals={data.goals}
       user={user}
-      profile={userProfile}
-      initialLayout={savedLayout}
-      holdings={userHoldings}
-      aggregates={aggregates}
+      profile={data.profile}
+      initialLayout={initialLayout}
+      nepseMarket={nepseMarket}
+      holdings={data.holdings}
+      aggregates={data.aggregates}
+      anomalies={anomalies.anomalies}
     />
   )
 }

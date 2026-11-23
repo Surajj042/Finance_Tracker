@@ -1,10 +1,14 @@
-import { db } from '@/db'
-import { transactions, recurringTransactions } from '@/db/schema'
-import { eq, desc } from 'drizzle-orm'
+import { apiGet } from '@/lib/api/server'
 import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import TransactionsClient from './transactions-client'
-import { getCachedAccounts, getCachedCategories } from '@/lib/data/cached-queries'
+import { getAnomalies } from '@/app/dashboard/actions/ai-actions'
+import type {
+  Account,
+  Category,
+  RecurringTransaction,
+  Transaction,
+} from '@/types/finance'
 
 export default async function TransactionsPage() {
   const user = await getCurrentUser()
@@ -12,23 +16,14 @@ export default async function TransactionsPage() {
     redirect('/login')
   }
 
-  // Fetch cached semi-static records and transactions concurrently
-  const [dbTransactions, dbAccounts, dbCategories, dbRecurring] = await Promise.all([
-    db.query.transactions.findMany({
-      where: eq(transactions.userId, user.id),
-      orderBy: [desc(transactions.date)],
-      limit: 100, // Capped to avoid serializing unbounded records into RSC
-      with: {
-        account: true,
-        category: true,
-      },
-    }),
-    getCachedAccounts(user.id),
-    getCachedCategories(user.id),
-    db.query.recurringTransactions.findMany({
-      where: eq(recurringTransactions.userId, user.id),
-      orderBy: [desc(recurringTransactions.nextDate)],
-    }),
+  // Fetch ledger, cached reference data, recurring schedules, and open AI
+  // anomaly flags concurrently from the FastAPI backend.
+  const [dbTransactions, dbAccounts, dbCategories, dbRecurring, anomalies] = await Promise.all([
+    apiGet<Transaction[]>('/transactions?limit=100'),
+    apiGet<Account[]>('/accounts'),
+    apiGet<Category[]>('/categories'),
+    apiGet<RecurringTransaction[]>('/recurring'),
+    getAnomalies().catch(() => ({ anomalies: [] })),
   ])
 
   // Map to the format expected by the client UI
@@ -46,7 +41,7 @@ export default async function TransactionsPage() {
       dateStr: isValidDate ? txDate.toISOString() : '',
       account: tx.account?.name || 'Unknown Account',
       accountId: tx.accountId,
-      amount: tx.amount / 100, // convert minor units back to dollars
+      amount: tx.amount / 100, // convert minor units back to major
       type: tx.type,
       status: tx.status,
       notes: tx.notes || '',
@@ -58,12 +53,13 @@ export default async function TransactionsPage() {
   })
 
   return (
-    <TransactionsClient 
-      initialTransactions={formattedTransactions} 
+    <TransactionsClient
+      initialTransactions={formattedTransactions}
       accounts={dbAccounts}
       categories={dbCategories}
       recurringTransactions={dbRecurring}
       user={user}
+      flaggedIds={anomalies.anomalies.map(a => a.transactionId)}
     />
   )
 }

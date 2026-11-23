@@ -36,7 +36,7 @@ export function RecurringTransactionSheet({
 
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+      <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
           <SheetHeader>
             <SheetTitle>{selectedRecur ? 'Edit Recurring' : 'Add Recurring'}</SheetTitle>
@@ -145,8 +145,9 @@ function RecurringTransactionFormContent({
         await saveRecurringTransaction(data);
         onClose();
       }} 
-      className="flex-1 overflow-y-auto p-6 space-y-6"
+      className="flex flex-col flex-1 min-h-0"
     >
+      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
       <div className="space-y-4">
         <div className="space-y-2">
           <label className="text-sm font-medium">Type</label>
@@ -260,12 +261,13 @@ function RecurringTransactionFormContent({
           <Input name="notes" defaultValue={initialNotes} placeholder="Add a note..." />
         </div>
       </div>
-      
-      <div className="pt-4 flex items-center justify-between gap-3">
+      </div>
+
+      <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
         {selectedRecur && (
-          <Button 
-            type="button" 
-            variant="ghost" 
+          <Button
+            type="button"
+            variant="ghost"
             className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
             onClick={onOpenDelete}
           >

@@ -1,18 +1,15 @@
 import React from "react";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
-import { db } from "@/db";
-import { profiles, dashboardLayouts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { apiGet } from '@/lib/api/server';
+import type { Profile } from '@/types/finance';
 import { DashboardPreferencesForm } from "@/app/profile/dashboard-preferences/DashboardPreferencesForm";
 
 export default async function SettingsDashboardPreferencesPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const dbProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
+  const dbProfile = await apiGet<Profile | null>('/profile');
 
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
 
@@ -22,8 +19,8 @@ export default async function SettingsDashboardPreferencesPage() {
     defaultAccountFilter: preferences.defaultAccountFilter || "all",
   };
 
-  const layoutCount = await db.select().from(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
-  const hasCustomLayout = layoutCount.length > 0;
+  const savedLayout = await apiGet<unknown | null>('/dashboard/layout');
+  const hasCustomLayout = savedLayout !== null;
 
   return (
     <div className="space-y-6">

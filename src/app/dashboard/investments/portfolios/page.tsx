@@ -1,47 +1,59 @@
 import React from "react";
 import { getCurrentUser } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
-import { portfolios, portfolioHoldings } from "@/db/schema";
-import { eq } from "drizzle-orm";
-import { getAllStockPrices } from "@/lib/services/sharehub-service";
-import { ensureDefaultPortfolio } from "../actions";
+import { apiGet } from "@/lib/api/server";
+import type { NepseHomePageData } from "@/types/nepse";
 import { InvestmentNavHeader } from "@/components/investments/investment-nav-header";
 import { PortfoliosClient } from "./portfolios-client";
+
+interface PortfolioItem {
+  id: string;
+  name: string;
+  description: string | null;
+  isDefault: boolean;
+}
+
+interface HoldingItem {
+  id: string;
+  portfolioId: string;
+  symbol: string;
+  companyName: string;
+  sector: string | null;
+  quantity: number;
+  avgBuyPrice: number;
+  totalInvested: number;
+  broker: string | null;
+  notes: string | null;
+}
+
+interface PortfoliosPayload {
+  portfolios: PortfolioItem[];
+  holdings: HoldingItem[];
+}
 
 export default async function PortfoliosPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // Fetch portfolios, holdings, and stock prices concurrently
-  const [initialPortfolios, userHoldings, stocks] = await Promise.all([
-    db.query.portfolios.findMany({
-      where: eq(portfolios.userId, user.id),
-      orderBy: (p, { desc }) => [desc(p.isDefault), desc(p.createdAt)],
-    }),
-    db.query.portfolioHoldings.findMany({
-      where: eq(portfolioHoldings.userId, user.id),
-    }),
-    getAllStockPrices(),
+  // Portfolios + holdings (with lazy default creation) come from the backend;
+  // live LTPs come from the cached market endpoint.
+  const [payload, stocks] = await Promise.all([
+    apiGet<PortfoliosPayload>("/investments/portfolios"),
+    apiGet<NepseHomePageData>("/investments/market"),
   ]);
 
-  let userPortfolios = initialPortfolios;
-
-  // Lazy initialize default portfolio only if user has none
-  if (userPortfolios.length === 0) {
-    const defaultPortfolio = await ensureDefaultPortfolio(user.id);
-    userPortfolios = [defaultPortfolio];
-  }
+  const userPortfolios = payload.portfolios;
+  const userHoldings = payload.holdings;
+  const allStocks = stocks.allStocks;
 
   return (
     <div className="space-y-6">
-      <InvestmentNavHeader stocks={stocks} />
+      <InvestmentNavHeader stocks={allStocks} />
       <PortfoliosClient
         portfolios={userPortfolios}
         holdings={userHoldings}
-        stocks={stocks}
+        stocks={allStocks}
       />
     </div>
   );
 }
-

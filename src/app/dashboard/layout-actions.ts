@@ -1,44 +1,35 @@
 "use server";
 
-import { db } from "@/db";
-import { dashboardLayouts } from "@/db/schema";
-import { eq } from "drizzle-orm";
-import { createClient } from "@/utils/supabase/server";
-import { DashboardLayout } from "@/components/dashboard/types";
+/** Thin façade over FastAPI /dashboard/layout (logic: backend dashboard_service).
+ *  Layouts are stored per device ("desktop" | "mobile") so phone and desktop
+ *  customizations never overwrite each other. */
+
 import { revalidatePath } from "next/cache";
+import { DashboardLayout } from "@/components/dashboard/types";
+import { apiDelete, apiGet, apiPut } from "@/lib/api/server";
 
-export async function saveDashboardLayout(layout: DashboardLayout) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
+export type LayoutDevice = "desktop" | "mobile";
 
-  const layoutString = JSON.stringify(layout);
-
-  const existing = await db.select().from(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
-  
-  if (existing.length > 0) {
-    await db.update(dashboardLayouts)
-      .set({ layout: layoutString, updatedAt: new Date() })
-      .where(eq(dashboardLayouts.userId, user.id));
-  } else {
-    await db.insert(dashboardLayouts)
-      .values({ userId: user.id, layout: layoutString });
-  }
-  
+export async function saveDashboardLayout(layout: DashboardLayout, device: LayoutDevice = "desktop") {
+  await apiPut(`/dashboard/layout?device=${device}`, layout as unknown as Record<string, unknown>);
   revalidatePath("/dashboard");
 }
 
-export async function getDashboardLayout(): Promise<DashboardLayout | null> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const results = await db.select().from(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
-  if (results.length === 0) return null;
-
+export async function getDashboardLayout(device?: LayoutDevice): Promise<DashboardLayout | null> {
   try {
-    return JSON.parse(results[0].layout);
+    const layout = await apiGet<DashboardLayout | null>(
+      device ? `/dashboard/layout?device=${device}` : "/dashboard/layout"
+    );
+    return layout ?? null;
   } catch {
     return null;
   }
+}
+
+export async function resetDashboardLayoutAction() {
+  await apiDelete("/dashboard/layout");
+  revalidatePath("/dashboard");
+  revalidatePath("/settings/dashboard-preferences");
+  revalidatePath("/profile/dashboard-preferences");
+  return { success: true };
 }

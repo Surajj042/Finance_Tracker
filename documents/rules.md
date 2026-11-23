@@ -2,16 +2,19 @@
 
 ## FinSpace Codebase Standards
 
+> **Architecture note (Phase 1 migration)**: The backend is moving to FastAPI (`backend/`, Python). All database access, business logic, and integrations belong to FastAPI; Next.js is presentation-only and communicates over HTTP/JSON. These rules apply to both codebases during the transition; the frontend rules shrink to rendering + thin mutation forwarding as each domain migrates. See [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
+
 ---
 
 ### 1. Core Engineering Principles
 
-1. **Security by Default**: Every database mutation and query MUST verify user ownership. Never rely exclusively on client-side parameters.
-2. **Deterministic Arithmetic**: Never store floating-point currency in the database. Perform all financial math in integer minor units (cents / paisa).
-3. **Atomic State Mutations**: Multi-table updates (e.g., creating a transaction and adjusting account balance, or executing a stock sale) MUST execute within a database transaction (`db.transaction`).
-4. **Zero Client Secret Leaks**: Server secrets (`DATABASE_URL`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `SHAREHUB_API_KEY`, `GEMINI_API_KEY`, `PLAID_SECRET`) must never be prefixed with `NEXT_PUBLIC_` or imported into client components.
-5. **Strict TypeScript & Zod Validation**: All inputs across Server Actions and Route Handlers must be parsed and sanitized with Zod schemas.
-6. **No Breaking Placeholders**: Every feature, form, button, and navigation link must be functional, error-handled, and provide user feedback (toasts, loading spinners, optimistic UI).
+1. **Backend-Only Data Access**: The frontend (Next.js) MUST NOT connect to Postgres or call Supabase's Postgres API for data. All reads/writes go through FastAPI. Supabase client usage in Next.js is limited to Auth session handling (cookies, signup/login flows).
+2. **Security by Default**: Every database mutation and query MUST verify user ownership (`user_id` filter derived from a validated JWT). Never rely exclusively on client-side parameters. Because FastAPI connects as the `postgres` role (RLS owner bypass), the FastAPI service layer is the PRIMARY tenant-isolation boundary.
+3. **Deterministic Arithmetic**: Never store floating-point currency in the database. Perform all financial math in integer minor units (cents / paisa) — in Python, use `int` exclusively; never introduce `float` or `Decimal` for stored monetary values.
+4. **Atomic State Mutations**: Multi-table updates (e.g., creating a transaction and adjusting account balance, or executing a stock sale) MUST execute within a database transaction (SQLAlchemy `async with session.begin():` / `session.commit()` boundaries).
+5. **Zero Client Secret Leaks**: Server secrets (`DATABASE_URL`, `CRON_SECRET`, `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `SHAREHUB_API_KEY`, `GEMINI_API_KEY`, `PLAID_SECRET`) must never be prefixed with `NEXT_PUBLIC_` or shipped to the browser. They live exclusively in backend (FastAPI) env.
+6. **Strict Validation at the Boundary**: FastAPI validates every request with Pydantic v2 schemas (mirror of the former Zod schemas, same bounds e.g. `MAX_AMOUNT = 20_000_000`). The frontend may keep light Zod checks for form UX, but never as the only guard.
+7. **No Breaking Placeholders**: Every feature, form, button, and navigation link must be functional, error-handled, and provide user feedback (toasts, loading spinners, optimistic UI).
 
 ---
 
@@ -39,21 +42,15 @@
 - **Reason**: Next.js 16 type generator creates `.next/dev/types/validator.ts` referencing all directories under `src/app/`. An empty folder causes `Cannot find module .../page.js` errors, breaking `next build`.
 - If a route is reserved for legal or informational pages (e.g., `/privacy`, `/terms`), a complete server component `page.tsx` must be present.
 
-#### 2.3 Server Actions Architecture
+#### 2.3 Server Actions Architecture (Phase 1: thin mutation façades)
 - Server Actions must declare `'use server'` at the top of the file or function scope.
-- Always parse incoming `FormData` or arguments using the appropriate Zod schema from `@/lib/schemas`.
-- Handle revalidation cleanly: call `revalidatePath('/target-route')` after successful database mutations.
-- Throw explicit, sanitized error messages or return structured result objects `{ success: boolean, error?: string }`.
+- **Phase 1 role change**: Server Actions no longer contain business logic or DB access. They (1) obtain the user's Supabase access token from the session, (2) call the corresponding FastAPI endpoint, (3) call `revalidatePath('/target-route')` on success, and (4) surface structured results `{ success: boolean, error?: string }` to the caller. They exist because browsers cannot call `revalidatePath` directly; the UI may also call FastAPI directly for pure client-side mutations.
+- Input parsing with Zod may remain on the frontend for instant form feedback, but FastAPI re-validates everything with Pydantic — the backend is the source of truth.
 
-#### 2.4 React 19 `cache()` for Request Deduplication
-- Wrap authentication and user getters with React's `cache()` to eliminate duplicate calls across the Server Component render tree:
-  ```ts
-  import { cache } from 'react';
-  
-  export const getCurrentUser = cache(async (): Promise<User | null> => {
-    // Authenticates user once per request
-  });
-  ```
+#### 2.4 Server Components Data Fetching
+- RSC pages fetch from FastAPI using the shared server-side API client (`src/lib/api/`): attach the user's Supabase access token (from session cookies) as `Authorization: Bearer …`, plus `API_INTERNAL_KEY` when configured.
+- Prefer fetching sibling data concurrently (`Promise.all`) and keep widget-level fetching granular so slow widgets cannot block first paint.
+- React `cache()` still deduplicates repeated requests per render tree (e.g., profile/preferences fetched by layout + page).
 
 ---
 
@@ -119,42 +116,45 @@
 
 ---
 
-### 5. Database & ORM Rules (Drizzle ORM & PostgreSQL)
+### 5. Database & ORM Rules (SQLAlchemy 2.0 async — FastAPI backend)
 
 #### 5.1 IDOR Prevention (Mandatory Ownership Verification)
-- **Rule**: Every query or mutation modifying an entity MUST enforce `eq(table.userId, user.id)` or verify portfolio ownership.
-- Never rely on an entity ID alone:
-  ```ts
-  // CORRECT:
-  await db.update(portfolios)
-    .set({ name })
-    .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, user.id)));
+- **Rule**: Every query or mutation modifying an entity MUST enforce `Transaction.user_id == current_user_id` (or verify portfolio ownership). Never rely on an entity ID alone:
+  ```python
+  # CORRECT:
+  await session.execute(
+      update(Portfolio)
+      .where(Portfolio.id == portfolio_id, Portfolio.user_id == user_id)
+      .values(name=name)
+  )
 
-  // FORBIDDEN (Vulnerable to IDOR):
-  await db.update(portfolios).set({ name }).where(eq(portfolios.id, portfolioId));
+  # FORBIDDEN (Vulnerable to IDOR):
+  await session.execute(update(Portfolio).where(Portfolio.id == portfolio_id).values(name=name))
   ```
+- This applies to every ORM model that carries `user_id`; child rows without `user_id` (e.g., `recurring_executions`, `watchlist_items`) are reached only through their owned parent.
 
-#### 5.2 Supabase Connection Pooler Configuration
-- Supabase Transaction Pooler runs on port `6543`. Prepared statements are not supported in transaction pool mode.
-- Set `prepare: false` in the database client configuration:
-  ```ts
-  const queryClient = globalThis._postgresClient || postgres(process.env.DATABASE_URL!, {
-    prepare: false,
-    max: 10,
-    idle_timeout: 20,
-    connect_timeout: 10,
-  });
-
-  if (process.env.NODE_ENV !== 'production') {
-    globalThis._postgresClient = queryClient;
-  }
+#### 5.2 Supabase Connection Pooling (SQLAlchemy + asyncpg)
+- Prefer the **session pooler / direct connection (port 5432)** on the pooler hostname; asyncpg supports named prepared statements there.
+- If the transaction pooler (port 6543) must be used, disable statement caching: `create_async_engine(url, connect_args={"prepared_statement_cache_size": 0, "statement_cache_size": 0})`.
+- Engine is created once per process (module singleton), never per request:
+  ```python
+  engine = create_async_engine(
+      settings.database_url,
+      pool_size=10, max_overflow=20,
+      pool_pre_ping=True, pool_recycle=1800, pool_use_lifo=True,
+  )
   ```
+- `pool_pre_ping=True` is mandatory — Supabase idles out connections and stale sockets must be recycled transparently.
 
 #### 5.3 Database Transactions for Ledger Consistency
-- Operations modifying portfolio holdings and cash balances simultaneously must execute within `db.transaction(async (tx) => ...)`.
+- Operations modifying portfolio holdings and cash balances simultaneously must execute within a single SQLAlchemy transaction (`async with session.begin():`), matching the previous Drizzle `db.transaction` semantics.
 
-#### 5.4 Mandatory Row Level Security (RLS)
-- Every table created in PostgreSQL MUST have RLS enabled with explicit `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policies matching `auth.uid() = user_id`.
+#### 5.4 Row Level Security (RLS) — unchanged, with one critical caveat
+- Every table keeps its existing RLS policies (`auth.uid() = user_id`). Do not remove or weaken them.
+- **Caveat**: FastAPI connects as the `postgres` role, which owns the tables and bypasses RLS. RLS is therefore defense in depth; the mandatory §5.1 `user_id` filters are the primary isolation boundary in Phase 1.
+
+#### 5.5 No Schema Drift
+- Phase 1 introduces **zero** schema changes. SQLAlchemy models must map to the existing tables/columns exactly (same names, `bigint` minor-unit monetary columns, `uuid` PKs). Any future migration goes through `supabase/migrations/` only.
 
 ---
 
@@ -222,7 +222,38 @@ export interface WidgetConfig {
 
 ---
 
-### 9. All-Inclusive Goal Mode Execution Checklist & Verification Protocol
+### 9. FastAPI & Python Backend Rules
+
+#### 9.1 Project Layout (`backend/`)
+- Routers are thin: parse (Pydantic), authorize (dependency), delegate to a service, return a response schema. No SQL in routers.
+- Services own business rules and DB access; they receive an `AsyncSession` and the verified `user_id` — never the raw request.
+- One router per domain under `app/routers/`, registered in `app/main.py` under the `/api/v1` prefix. Version the API from day one.
+
+#### 9.2 Auth Dependency Pattern
+- A single `get_current_user` dependency validates the Supabase JWT (signature via `SUPABASE_JWT_SECRET`/JWKS, `exp`, `aud`) and returns `{user_id, email}`. Routers MUST NOT read identity from headers, query params, or request bodies.
+
+#### 9.3 Async Discipline
+- Every route is `async def`; never call blocking libraries (use `httpx.AsyncClient`, async DB driver). Independent DB queries run concurrently with `asyncio.gather`.
+- Sync-only libraries (if unavoidable) run in a threadpool via `run_in_executor` — never inline.
+
+#### 9.4 Financial Math Port Rules
+- Port `src/lib/financial.ts`, `currency.ts`, `nepse-wac.ts` semantics exactly: integer minor units, `MAX_AMOUNT = 20_000_000`, UTC month boundaries, anchor-day-preserving recurring dates, WAC + SEBON fee formulas. Every ported function carries over (or gains) unit tests in `backend/tests/`.
+- Python has true big integers — the 32-bit overflow guard still exists at the DB level (`bigint` columns) and must stay enforced in Pydantic bounds.
+
+#### 9.5 Error Handling & Observability
+- Raise domain errors (`HTTPException` with precise status codes: 401 unauthenticated, 403 not-owner, 404 missing, 422 validation). Never leak SQL or internals in messages.
+- Add an `X-Process-Time` response header middleware and per-endpoint timing logs — this is how we isolate Next.js vs FastAPI vs DB latency during the migration.
+
+#### 9.6 AI Readiness (upgraded 2026-11-22 to the AI Finance & Expense Intelligence tier)
+- AI services live in the dedicated package `backend/app/ai/` (`client.py`, `ocr.py`, `categorizer.py`, `anomaly.py`, `forecasting.py`, `reports.py`, `rag.py`, `chat.py`) behind the same service-layer pattern, invoked from dedicated routers (`app/routers/ai_*.py`) — never inline into finance routers.
+- `app/ai/client.py` is the ONLY module that talks to a provider: one OpenAI-compatible `AsyncOpenAI` client configured from `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` / `AI_VISION_MODEL` / `AI_EMBEDDING_MODEL`. Nothing else imports provider SDKs.
+- **LLMs never do raw math.** Totals, averages, z-scores, forecasts, savings rates, and report metrics are computed in PostgreSQL or Python. LLM prompts receive exact computed figures and are forbidden from deriving new ones; chat synthesis and narratives cite only the numbers in their grounding data.
+- **Structured outputs only**: every LLM response validates into a Pydantic v2 schema (strict `json_schema` → `json_object` fallback → one repair round). Malformed JSON raises `AIResponseError`, which callers convert to graceful degradation.
+- Every AI query/retrieval/report strictly filters by the JWT-verified `user_id`; heavy AI work (embeddings, anomaly checks, category learning) runs in FastAPI `BackgroundTasks` after the response — the core CRUD path never waits on an LLM.
+
+---
+
+### 10. All-Inclusive Goal Mode Execution Checklist & Verification Protocol
 
 When operating in autonomous `/goal` execution mode, the agent must systematically audit, test, and polish every corner of the platform:
 

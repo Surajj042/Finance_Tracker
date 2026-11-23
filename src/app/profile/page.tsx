@@ -8,21 +8,18 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck, Mail, Calendar, Edit2, Camera } from "lucide-react";
 import Link from "next/link";
-import { db } from "@/db";
-import { profiles } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { apiGet } from '@/lib/api/server';
+import type { Profile } from '@/types/finance';
 
 export default async function ProfileOverviewPage() {
   const user = await getCurrentUser();
-  
+
   if (!user) {
     redirect('/login');
   }
 
-  // Fetch from our DB for additional fields
-  const dbProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
+  // Fetch profile from the FastAPI backend
+  const dbProfile = await apiGet<Profile | null>('/profile');
 
   const displayName = dbProfile?.fullName || user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
   const email = user.email || '';
@@ -151,15 +148,15 @@ export default async function ProfileOverviewPage() {
                 <Badge variant="outline">Current</Badge>
               </div>
               <div className="space-y-2 pt-2">
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between gap-3 text-sm">
                   <span className="text-muted-foreground">Login Provider</span>
                   <span className="font-medium capitalize">{user.app_metadata?.provider || 'Email'}</span>
                 </div>
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between gap-3 text-sm">
                   <span className="text-muted-foreground">Default Currency</span>
                   <span className="font-medium">{dbProfile?.currency || 'USD'}</span>
                 </div>
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between gap-3 text-sm">
                   <span className="text-muted-foreground">Theme Preference</span>
                   <span className="font-medium capitalize">{dbProfile?.themePreference || 'System'}</span>
                 </div>

@@ -138,15 +138,15 @@ export function DashboardDateFilter({
   };
 
   return (
-    <div className={cn("hidden sm:flex items-center gap-1", className)}>
+    <div className={cn("flex items-center gap-1 min-w-0", className)}>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <div className="flex items-center rounded-full border border-border bg-accent/30 hover:bg-accent/60 transition-colors p-0.5">
-          {/* Quick previous month arrow */}
+          {/* Quick previous month arrow — hidden on very narrow screens to fit the header */}
           <button
             type="button"
             onClick={handlePrevMonth}
             title="Previous month"
-            className="p-1.5 rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="hidden min-[430px]:flex p-1.5 rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
             <ChevronLeft size={13} />
           </button>
@@ -155,16 +155,16 @@ export function DashboardDateFilter({
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2 px-2.5 py-1 text-sm font-medium text-foreground cursor-pointer outline-none select-none"
+              className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 text-sm font-medium text-foreground cursor-pointer outline-none select-none min-w-0"
             >
-              <Calendar size={14} className="text-primary" />
-              <span>{selectedPeriod.label}</span>
-              <ChevronDown 
-                size={13} 
+              <Calendar size={14} className="hidden min-[380px]:block text-primary shrink-0" />
+              <span className="truncate max-w-[72px] min-[380px]:max-w-[110px] sm:max-w-none">{selectedPeriod.label}</span>
+              <ChevronDown
+                size={13}
                 className={cn(
-                  "text-muted-foreground transition-transform duration-200", 
+                  "text-muted-foreground transition-transform duration-200 shrink-0",
                   isOpen && "rotate-180 text-foreground"
-                )} 
+                )}
               />
             </button>
           </PopoverTrigger>
@@ -174,7 +174,7 @@ export function DashboardDateFilter({
             type="button"
             onClick={handleNextMonth}
             title="Next month"
-            className="p-1.5 rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="hidden min-[430px]:flex p-1.5 rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
             <ChevronRight size={13} />
           </button>
@@ -184,7 +184,7 @@ export function DashboardDateFilter({
           align="start" 
           side="bottom"
           sideOffset={8}
-          className="w-[320px] p-4 shadow-2xl border-border bg-card/95 backdrop-blur-xl rounded-2xl"
+          className="w-[320px] p-4 shadow-2xl border-border bg-card rounded-2xl"
         >
           {/* Quick presets */}
           <div className="mb-4">

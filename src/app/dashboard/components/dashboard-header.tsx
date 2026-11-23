@@ -40,8 +40,8 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   if (navPlacement === 'side') {
     return (
-      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-20 sticky top-0 shrink-0">
-        <div className="flex items-center gap-4">
+      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-20 sticky top-0 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <div className="md:hidden">
             <Image src="/brand/icon.svg" alt="FinSpace" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
           </div>
@@ -53,11 +53,13 @@ export function DashboardHeader({
           />
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {isEditing ? (
-            <div className="flex items-center gap-1.5">
+            // Header edit controls are desktop-only — phones edit through the
+            // customize sheet, which carries its own Cancel / Default / Save.
+            <div className="hidden md:flex items-center gap-1.5">
               <Button variant="ghost" size="sm" onClick={onResetLayout} className="text-xs text-muted-foreground hover:text-foreground">
-                Reset
+                Default
               </Button>
               <Button variant="outline" size="sm" onClick={onCancelEditing} className="gap-1.5 text-xs border-border/80 hover:bg-accent cursor-pointer">
                 <X size={14} /> Cancel
@@ -67,21 +69,26 @@ export function DashboardHeader({
               </Button>
             </div>
           ) : (
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              onClick={onStartEditing} 
-              className="rounded-full hover:bg-accent hover:text-primary transition-colors cursor-pointer"
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={onStartEditing}
+              className="rounded-full border-border bg-accent/30 hover:bg-accent hover:text-primary transition-colors cursor-pointer shrink-0"
               title="Customize Dashboard"
               aria-label="Customize Dashboard"
             >
-              <Edit2 size={18} />
+              <Edit2 size={16} />
             </Button>
           )}
 
-          <GlobalSearch />
-          <NotificationDropdown transactions={transactions} goals={goals} />
-          <ProfileDropdown user={user} />
+          {/* While editing on desktop, search/notifications/profile hide — the
+              edit header only needs Default/Cancel/Save. Phones keep the normal
+              header: the customize sheet owns editing there. */}
+          <div className={`items-center gap-1 sm:gap-2 ${isEditing ? "hidden md:flex" : "flex"}`}>
+            <GlobalSearch />
+            <NotificationDropdown transactions={transactions} goals={goals} />
+            <ProfileDropdown user={user} />
+          </div>
         </div>
       </header>
     );
@@ -99,9 +106,10 @@ export function DashboardHeader({
           onPeriodChange={onPeriodChange} 
         />
         {isEditing ? (
-          <div className="flex items-center gap-1.5">
+          // Desktop-only: phones drive editing from the customize sheet
+          <div className="hidden md:flex items-center gap-1.5">
             <Button variant="ghost" size="sm" onClick={onResetLayout} className="text-xs text-muted-foreground hover:text-foreground">
-              Reset
+              Default
             </Button>
             <Button variant="outline" size="sm" onClick={onCancelEditing} className="gap-1.5 text-xs border-border/80 hover:bg-accent cursor-pointer">
               <X size={14} /> Cancel

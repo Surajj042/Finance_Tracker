@@ -2,6 +2,8 @@
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Wallet } from "lucide-react";
+import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -46,7 +48,7 @@ export function AddTransactionSheet({
 
   return (
     <Sheet open={open} onOpenChange={(val) => !val && handleClose()}>
-      <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+      <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
           <SheetHeader>
             <SheetTitle>Add Transaction</SheetTitle>
@@ -56,6 +58,29 @@ export function AddTransactionSheet({
           </SheetHeader>
         </div>
 
+        {accounts.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 gap-4">
+            <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center">
+              <Wallet className="w-7 h-7 text-primary" />
+            </div>
+            <div>
+              <p className="font-medium mb-1">Create an account first</p>
+              <p className="text-sm text-muted-foreground max-w-[280px]">
+                Transactions are recorded against an account. Add your first account to start
+                logging expenses.
+              </p>
+            </div>
+            <Button
+              onClick={() => {
+                handleClose();
+                router.push("/dashboard/accounts");
+              }}
+              className="bg-primary text-primary-foreground cursor-pointer"
+            >
+              <Wallet size={16} className="mr-2" /> Go to Accounts
+            </Button>
+          </div>
+        ) : (
         <form
           key={open ? "open" : "closed"}
           action={async (formData) => {
@@ -75,11 +100,13 @@ export function AddTransactionSheet({
                 handleClose();
               } catch (err) {
                 console.error("Failed to save transaction:", err);
+                toast.error("Could not save the transaction. Please try again.");
               }
             });
           }}
-          className="flex-1 overflow-y-auto p-6 space-y-6"
+          className="flex flex-col flex-1 min-h-0"
         >
+          <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
           <div className="space-y-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Type</label>
@@ -203,8 +230,9 @@ export function AddTransactionSheet({
               <Input name="notes" placeholder="Add a note..." />
             </div>
           </div>
+          </div>
 
-          <div className="pt-4 flex items-center justify-end gap-3">
+          <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3">
             <Button type="button" variant="outline" onClick={handleClose} disabled={isPending}>
               Cancel
             </Button>
@@ -213,6 +241,7 @@ export function AddTransactionSheet({
             </Button>
           </div>
         </form>
+        )}
       </SheetContent>
     </Sheet>
   );

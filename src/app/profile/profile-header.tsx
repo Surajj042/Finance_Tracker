@@ -24,7 +24,7 @@ export function ProfileHeader({ user }: { user?: any }) {
     <>
       {/* Sidebar Layout: Display standard top header bar */}
       {navPlacement === "side" && (
-        <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border bg-background/80 backdrop-blur-md z-10 shrink-0">
+        <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-medium text-foreground">Profile</h1>
             <span className="text-muted-foreground/60 hidden sm:inline">•</span>
@@ -46,7 +46,7 @@ export function ProfileHeader({ user }: { user?: any }) {
       )}
 
       {/* Mobile Profile Navigation Bar (visible on < md) */}
-      <div className="md:hidden border-b border-border bg-card/40 backdrop-blur-md px-4 py-2.5 overflow-x-auto hide-scrollbar shrink-0">
+      <div className="lg:hidden border-b border-border bg-card px-4 py-2.5 overflow-x-auto hide-scrollbar shrink-0">
         <div className="flex items-center gap-1.5 w-max">
           {profileTabs.map((tab) => {
             const Icon = tab.icon;

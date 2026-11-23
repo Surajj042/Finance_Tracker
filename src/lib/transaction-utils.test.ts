@@ -9,6 +9,20 @@ import {
 import { ArrowRightLeft, Car } from 'lucide-react';
 
 describe('Transaction Utilities', () => {
+  it('resolves category names from both string and embedded-object shapes', () => {
+    // FastAPI embeds the category relation as an object on raw transactions.
+    const rawApiTx = { amount: -2500, type: 'expense', categoryId: 'cat-1', category: { id: 'cat-1', name: 'Groceries & Food' } };
+    expect(getTransactionCategoryName(rawApiTx)).toBe('Groceries & Food');
+
+    // Mapped pages pass a plain string.
+    const mappedTx = { amount: -2500, type: 'expense', category: 'Groceries & Food' };
+    expect(getTransactionCategoryName(mappedTx)).toBe('Groceries & Food');
+
+    // Uncategorized/missing falls through to the generic labels.
+    expect(getTransactionCategoryName({ amount: -2500, type: 'expense', category: null })).toBe('General');
+    expect(getTransactionCategoryName({ amount: -2500, type: 'expense', category: { name: null } })).toBe('General');
+  });
+
   it('correctly resolves transfer deduction and transfer income', () => {
     // Transfer deduction (outgoing leg)
     expect(resolveTransactionKind({ amount: -100000, type: 'transfer' })).toBe('transfer-deduction');

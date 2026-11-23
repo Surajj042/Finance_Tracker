@@ -4,9 +4,8 @@ import { redirect } from 'next/navigation';
 import { NavShell } from "@/components/layout/nav-shell";
 import { ProfileLayoutShell } from "./profile-layout-shell";
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
-import { db } from '@/db';
-import { profiles } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { apiGet } from '@/lib/api/server';
+import type { Profile } from '@/types/finance';
 
 export default async function ProfileLayout({
   children,
@@ -14,21 +13,14 @@ export default async function ProfileLayout({
   children: React.ReactNode;
 }) {
   const user = await getCurrentUser();
-  
+
   if (!user) {
     redirect('/login');
   }
 
   let placement: 'side' | 'top' = 'side';
 
-  let userProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
-  if (!userProfile && user.email) {
-    userProfile = await db.query.profiles.findFirst({
-      where: eq(profiles.email, user.email)
-    });
-  }
+  const userProfile = await apiGet<Profile | null>('/profile');
   const prefs = (userProfile?.preferences as Record<string, any>) || {};
   if (prefs.navPlacement === 'top' || prefs.navPlacement === 'side') {
     placement = prefs.navPlacement;

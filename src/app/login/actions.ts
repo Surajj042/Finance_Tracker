@@ -27,19 +27,16 @@ export async function login(prevState: any, formData: FormData) {
     let targetPath = '/dashboard'
     if (authData?.user) {
       try {
-        const { ensureDefaultCategories } = await import('@/lib/default-categories')
-        await ensureDefaultCategories(authData.user.id, authData.user.email ?? email)
+        // Backend seeds the 12 defaults when the account has none.
+        const { apiPost } = await import('@/lib/api/server')
+        await apiPost('/categories/ensure-defaults')
       } catch (err) {
         console.error('Error ensuring default categories on login:', err)
       }
 
       try {
-        const { db } = await import('@/db')
-        const { profiles } = await import('@/db/schema')
-        const { eq } = await import('drizzle-orm')
-        const profile = await db.query.profiles.findFirst({
-          where: eq(profiles.id, authData.user.id),
-        })
+        const { apiGet } = await import('@/lib/api/server')
+        const profile = await apiGet<import('@/types/finance').Profile | null>('/profile')
         const prefs = profile?.preferences as any
         const landing = prefs?.defaultLandingPage
         if (landing === 'transactions') {

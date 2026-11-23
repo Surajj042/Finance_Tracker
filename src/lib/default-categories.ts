@@ -1,6 +1,9 @@
-import { db } from "@/db";
-import { categories, profiles } from "@/db/schema";
-import { eq } from "drizzle-orm";
+/**
+ * Default category template — presentation-side metadata only.
+ * The actual seeding logic lives in the FastAPI backend
+ * (backend/app/services/category_service.py: DEFAULT_CATEGORIES + ensure_default_categories),
+ * invoked via POST /api/v1/categories/ensure-defaults.
+ */
 
 export interface DefaultCategoryTemplate {
   name: string;
@@ -99,110 +102,3 @@ export const DEFAULT_CATEGORIES: DefaultCategoryTemplate[] = [
     description: "Medical, dental, pharmacy, gym memberships, wellbeing",
   },
 ];
-
-/**
- * Ensures a user has default categories. If they currently have 0 categories,
- * seeds the standard set. Always safe and idempotent.
- */
-export async function ensureDefaultCategories(userId: string, email?: string, metadata?: Record<string, any>) {
-  if (!userId) return [];
-
-  try {
-    const fullName = (metadata?.full_name || metadata?.name || null) as string | null;
-    const avatarUrl = (metadata?.avatar_url || metadata?.picture || null) as string | null;
-
-    // 1. Ensure profile exists so foreign key references never fail
-    const existingProfile = await db.query.profiles.findFirst({
-      where: eq(profiles.id, userId),
-    });
-
-    if (!existingProfile && email) {
-      await db
-        .insert(profiles)
-        .values({
-          id: userId,
-          email,
-          fullName,
-          avatarUrl,
-          currency: "USD",
-        })
-        .onConflictDoNothing();
-    } else if (existingProfile && (fullName || avatarUrl)) {
-      const updates: Record<string, any> = {};
-      if (!existingProfile.fullName && fullName) updates.fullName = fullName;
-      if (!existingProfile.avatarUrl && avatarUrl) updates.avatarUrl = avatarUrl;
-      if (Object.keys(updates).length > 0) {
-        updates.updatedAt = new Date();
-        await db.update(profiles).set(updates).where(eq(profiles.id, userId));
-      }
-    }
-
-    // 2. Check if user already has categories
-    const userCategories = await db
-      .select()
-      .from(categories)
-      .where(eq(categories.userId, userId));
-
-    if (userCategories.length > 0) {
-      return userCategories;
-    }
-
-    // 3. User has 0 categories -> seed default categories
-    const rowsToInsert = DEFAULT_CATEGORIES.map((cat) => ({
-      userId,
-      name: cat.name,
-      type: cat.type,
-      icon: cat.icon,
-      color: cat.color,
-    }));
-
-    await db.insert(categories).values(rowsToInsert);
-
-    // Return the newly seeded categories
-    return await db
-      .select()
-      .from(categories)
-      .where(eq(categories.userId, userId));
-  } catch (error) {
-    console.error("Failed to ensure default categories for user:", userId, error);
-    return [];
-  }
-}
-
-/**
- * Seeds a custom selected subset of categories during onboarding
- */
-export async function seedCategoriesForUser(
-  userId: string,
-  categoriesToSeed: { name: string; type: string; icon?: string; color?: string }[]
-) {
-  if (!userId || !categoriesToSeed || categoriesToSeed.length === 0) {
-    return ensureDefaultCategories(userId);
-  }
-
-  try {
-    const existing = await db
-      .select()
-      .from(categories)
-      .where(eq(categories.userId, userId));
-
-    if (existing.length === 0) {
-      const rows = categoriesToSeed.map((c) => ({
-        userId,
-        name: c.name,
-        type: c.type,
-        icon: c.icon || "Tag",
-        color: c.color || "#2563FF",
-      }));
-      await db.insert(categories).values(rows);
-    }
-
-    return await db
-      .select()
-      .from(categories)
-      .where(eq(categories.userId, userId));
-  } catch (err) {
-    console.error("Error seeding custom categories:", err);
-    return [];
-  }
-}

@@ -6,6 +6,7 @@ import * as catActions from './actions/category-actions'
 import * as budgetActions from './actions/budget-actions'
 import * as goalActions from './actions/goal-actions'
 import * as profActions from './actions/profile-actions'
+import * as plaidActions from './actions/plaid-actions'
 
 export async function saveTransaction(formData: FormData) {
   return txActions.saveTransaction(formData)
@@ -69,4 +70,20 @@ export async function changeGoalStatus(goalId: string, status: string) {
 
 export async function updateProfile(formData: FormData) {
   return profActions.updateProfile(formData)
+}
+
+export async function createPlaidLinkToken() {
+  return plaidActions.createPlaidLinkToken()
+}
+
+export async function exchangePlaidToken(
+  publicToken: string,
+  institutionName?: string,
+  institutionId?: string,
+) {
+  return plaidActions.exchangePlaidToken(publicToken, institutionName, institutionId)
+}
+
+export async function syncPlaidTransactions() {
+  return plaidActions.syncPlaidTransactions()
 }

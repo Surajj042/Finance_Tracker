@@ -1,0 +1,141 @@
+"""Minor-unit money math — parity port of src/lib/financial.ts.
+
+All monetary amounts are computed strictly in integer minor units
+(cents / paisa: 1.00 = 100). Python `int` only for stored values; float is
+confined to the input-parsing boundary and never persisted.
+
+Parity note: JavaScript Math.round(x) is floor(x + 0.5) (ties toward +infinity),
+NOT Python's banker's round(). Every port of a Math.round call goes through
+js_round from app.utils.jscompat so results match the TypeScript code exactly.
+"""
+
+import math
+import re
+
+from app.utils.jscompat import js_round
+
+# Max Rs/$ 20,000,000 in major units — prevents 32-bit overflow of minor-unit
+# bigint columns (mirrors MAX_AMOUNT in src/lib/schemas.ts).
+MAX_AMOUNT = 20_000_000
+
+# Number.EPSILON — identical IEEE 754 double epsilon in CPython.
+_EPSILON = 2.220446049250313e-16
+
+
+def to_minor_units(amount: float) -> int:
+    """Convert a major-unit float to integer minor units (JS toMinorUnits)."""
+    if not math.isfinite(amount):
+        return 0
+    sign = -1 if amount < 0 else 1
+    # (Math.abs(amount) + Number.EPSILON) * 100 then Math.round
+    return sign * js_round((abs(amount) + _EPSILON) * 100)
+
+
+def from_minor_units(minor: int) -> float:
+    """Convert integer minor units back to a major-unit float (presentation only)."""
+    return minor / 100
+
+
+def parse_user_amount(value: str | float | None) -> float:
+    """Robustly parse user-entered monetary strings into a finite float.
+
+    Handles thousands separators ("1,234.56"), Indian/Nepali lakh-crore grouping
+    ("12,34,567.89"), European decimals ("1.234,56"), currency prefixes
+    ("Rs. 25,000", "$1,500"), spaces, and empty input -> 0.
+    Returns float('nan') for unparsable input (mirrors the TS NaN contract).
+    """
+    if value is None:
+        return 0
+    if isinstance(value, (int, float)):
+        return value if math.isfinite(value) else 0
+
+    clean = str(value).strip()
+    if not clean:
+        return 0
+
+    # Strip leading currency symbols ($, Rs., Rs, €, £, ¥, ₹, CA$, A$)
+    clean = re.sub(r"^(Rs\.?|CA\$|A\$|[$€£¥₹])\s*", "", clean, flags=re.IGNORECASE).strip()
+
+    if "," in clean and "." in clean:
+        if clean.rfind(",") > clean.rfind("."):
+            # European: dots are thousands, comma is decimal: "1.234,56" -> "1234.56"
+            clean = clean.replace(".", "").replace(",", ".", 1)
+        else:
+            # Standard: commas are thousands: "1,234.56" -> "1234.56"
+            clean = clean.replace(",", "")
+    elif "," in clean and "." not in clean:
+        parts = clean.split(",")
+        if len(parts) == 2 and len(parts[1]) <= 2:
+            # Decimal comma: "123,45" -> "123.45"
+            clean = parts[0] + "." + parts[1]
+        else:
+            # Thousand separators: "1,234" or "12,34,567"
+            clean = clean.replace(",", "")
+    else:
+        clean = clean.replace(" ", "")
+
+    try:
+        parsed = float(clean)
+    except ValueError:
+        return float("nan")
+    return parsed if math.isfinite(parsed) else float("nan")
+
+
+def calculate_transaction_amount(amount: float, txn_type: str) -> int:
+    """Sign a transaction's minor units by type: expense negative, income positive."""
+    minor = to_minor_units(amount)
+    if txn_type == "expense":
+        return -abs(minor)
+    if txn_type == "income":
+        return abs(minor)
+    return minor
+
+
+def calculate_transfer_amount(amount: float, leg: str) -> int:
+    """Signed minor units for a transfer leg ('source' debit / 'destination' credit)."""
+    minor = to_minor_units(amount)
+    return -abs(minor) if leg == "source" else abs(minor)
+
+
+def calculate_savings_rate(income_minor: int, expense_minor: int, clamp: bool = True) -> float:
+    """Savings rate percentage from minor units; zero-income safe (JS parity)."""
+    if income_minor <= 0:
+        return 0
+    raw_rate = ((income_minor - expense_minor) / income_minor) * 100
+    if not math.isfinite(raw_rate):
+        return 0
+    rounded = js_round(raw_rate * 10) / 10
+    if clamp:
+        return max(0.0, min(100.0, rounded))
+    return rounded
+
+
+def calculate_budget_remaining(budget_minor: int, spent_minor: int) -> dict[str, int | bool]:
+    """Remaining budget + spent percentage in integer minor units.
+
+    Keys mirror the TS helper (calculateBudgetRemaining in financial.ts) so the
+    frontend types keep working unchanged after the migration.
+    """
+    safe_budget = max(0, budget_minor)
+    safe_spent = max(0, spent_minor)
+    remaining = max(0, safe_budget - safe_spent)
+    percent = min(100, js_round((safe_spent / safe_budget) * 100)) if safe_budget > 0 else 0
+    return {
+        "remainingCents": remaining,
+        "percentSpent": percent,
+        "isOverBudget": safe_spent > safe_budget,
+    }
+
+
+def calculate_goal_progress(target_minor: int, current_minor: int) -> dict[str, int | bool]:
+    """Savings-goal progress + completion state in integer minor units
+    (keys mirror the TS calculateGoalProgress helper)."""
+    target = max(0, target_minor)
+    saved = max(0, current_minor)
+    remaining = max(0, target - saved)
+    percent = min(100, js_round((saved / target) * 100)) if target > 0 else 0
+    return {
+        "percent": percent,
+        "remainingCents": remaining,
+        "isCompleted": saved >= target > 0,
+    }

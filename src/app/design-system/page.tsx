@@ -48,7 +48,7 @@ export default function DesignSystem() {
         <Toaster theme="dark" />
         
         {/* Navigation / Header */}
-        <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-50 w-full border-b border-border/40 max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-xl">
           <div className="container mx-auto px-6 h-16 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">

@@ -46,7 +46,7 @@ export default function PlanningClient({
   return (
     <>
       {navPlacement === 'side' && (
-        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
               <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
@@ -67,7 +67,7 @@ export default function PlanningClient({
       )}
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
             <div>
               <div className="flex items-center gap-3">
@@ -95,11 +95,11 @@ export default function PlanningClient({
 
           <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
             <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end mb-12 gap-8">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Overall Budget</p>
-                <div className="flex items-end gap-2 mb-2">
-                  <h1 className="text-5xl md:text-6xl font-medium tracking-tighter font-numbers">{formatCurrency(totalSpentCents)}</h1>
-                  <span className="text-2xl text-muted-foreground font-numbers mb-1.5">/ {formatCurrency(totalBudgetCents)}</span>
+                <div className="flex flex-wrap items-end gap-x-2 gap-y-1 mb-2">
+                  <h1 className="text-4xl sm:text-5xl md:text-6xl font-medium tracking-tighter font-numbers">{formatCurrency(totalSpentCents)}</h1>
+                  <span className="text-lg sm:text-2xl text-muted-foreground font-numbers mb-0.5 sm:mb-1.5">/ {formatCurrency(totalBudgetCents)}</span>
                 </div>
                 <p className="text-sm text-foreground/80">You have spent {percentSpent.toFixed(0)}% of your monthly budget.</p>
               </div>
@@ -176,7 +176,7 @@ export default function PlanningClient({
 
       {/* Budget Sheet */}
       <Sheet open={isBudgetOpen} onOpenChange={setIsBudgetOpen}>
-        <SheetContent className="bg-background border-border sm:max-w-md w-full p-0 flex flex-col">
+        <SheetContent variant="modal" className="bg-background border-border sm:max-w-md w-full p-0 flex flex-col">
           <div className="p-6 border-b border-border">
             <SheetHeader>
               <SheetTitle className="text-xl">{selectedBudget ? 'Edit Budget' : 'Create Budget'}</SheetTitle>

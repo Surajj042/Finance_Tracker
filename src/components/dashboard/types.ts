@@ -68,3 +68,20 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
   ]
 };
 
+/**
+ * Phone-optimized default: KPI trio pairs 2-up in the mobile grid, then
+ * full-width trend, activity, intelligence, and top categories — everything
+ * needed for a one-glance money check on a phone. Desktop keeps DEFAULT_LAYOUT.
+ */
+export const DEFAULT_LAYOUT_MOBILE: DashboardLayout = {
+  widgets: [
+    { id: 'kpi-balance-1', type: 'kpi-balance', size: 'small', title: 'Total Balance' },
+    { id: 'kpi-spending-1', type: 'kpi-spending', size: 'small', title: 'Monthly Spending' },
+    { id: 'kpi-income-1', type: 'kpi-income', size: 'small', title: 'Monthly Income' },
+    { id: 'cash-flow-1', type: 'cash-flow', size: 'full', title: 'Cash Flow', settings: { dateRange: '6M', chartType: 'area' } },
+    { id: 'recent-transactions-1', type: 'recent-transactions', size: 'full', title: 'Recent Activity', settings: { maxItems: 4 } },
+    { id: 'insights-1', type: 'insights', size: 'full', title: 'Financial Intelligence' },
+    { id: 'category-breakdown-1', type: 'category-breakdown-bars', size: 'full', title: 'Top Categories' },
+  ]
+};
+

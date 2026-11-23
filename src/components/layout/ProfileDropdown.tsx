@@ -48,7 +48,11 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
 
   return (
     <div className="flex items-center gap-1.5">
-      <ThemeToggle />
+      {/* Standalone moon hidden on very narrow phones — the profile menu's
+          "Appearance & Theme" entry covers it and tight headers need the room */}
+      <div className="hidden min-[380px]:flex">
+        <ThemeToggle />
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ml-1 cursor-pointer" aria-label="Open profile menu">

@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Trash } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Trash, Sparkles, Loader2, Wallet } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveTransaction, deleteTransaction, createTransfer } from "@/app/dashboard/actions";
+import { autoCategorize } from "@/app/dashboard/actions/ai-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 
@@ -39,7 +42,7 @@ export function TransactionFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+      <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
           <SheetHeader>
             <SheetTitle>{selectedTx ? 'Edit Transaction' : 'Add Transaction'}</SheetTitle>
@@ -109,6 +112,40 @@ function TransactionFormContent({
   allTransactions?: any[];
 }) {
   const { currencySymbol } = usePreferences();
+  const router = useRouter();
+
+  // Controlled category so the AI suggestion can fill it in place.
+  const [categoryId, setCategoryId] = useState<string | undefined>(selectedTx?.categoryId || categories[0]?.id);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const handleAutoCategorize = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const form = e.currentTarget.form;
+    if (!form) return;
+    const merchant = (form.elements.namedItem("merchant") as HTMLInputElement)?.value?.trim();
+    if (!merchant) {
+      toast.error("Enter a merchant first, then auto-categorize");
+      return;
+    }
+    const notes = (form.elements.namedItem("notes") as HTMLInputElement)?.value || null;
+    const amountStr = (form.elements.namedItem("amount") as HTMLInputElement)?.value;
+    const parsed = amountStr ? parseFloat(amountStr) : NaN;
+    const amount = Number.isFinite(parsed) ? Math.round(Math.abs(parsed) * 100) : null;
+
+    setAiLoading(true);
+    try {
+      const res = await autoCategorize({ merchant, description: notes, amount, type: txType });
+      if (res.categoryId) {
+        setCategoryId(res.categoryId);
+        toast.success(`${res.categoryName} (${Math.round(res.confidence * 100)}% — ${res.source})`);
+      } else {
+        toast.error(res.reasoning || "No confident category found");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Auto-categorize failed");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const partnerTx = selectedTx?.transferGroupId && allTransactions.length > 0
     ? allTransactions.find((t: any) => t.transferGroupId === selectedTx.transferGroupId && t.id !== selectedTx.id)
@@ -143,8 +180,37 @@ function TransactionFormContent({
     return selectedTx?.notes || "";
   }, [selectedTx]);
 
+  // Transactions must belong to an account — guide the user there instead of
+  // failing silently server-side when they have none yet. (Placed after all
+  // hooks so the hook order stays stable.)
+  if (accounts.length === 0) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-6 gap-4">
+        <div className="w-14 h-14 bg-primary/10 rounded-full flex items-center justify-center">
+          <Wallet className="w-7 h-7 text-primary" />
+        </div>
+        <div>
+          <p className="font-medium mb-1">Create an account first</p>
+          <p className="text-sm text-muted-foreground max-w-[280px]">
+            Transactions are recorded against an account. Add your first account to start logging
+            expenses.
+          </p>
+        </div>
+        <Button
+          onClick={() => {
+            onClose();
+            router.push("/dashboard/accounts");
+          }}
+          className="bg-primary text-primary-foreground cursor-pointer"
+        >
+          <Wallet size={16} className="mr-2" /> Go to Accounts
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <form 
+    <form
       action={async (formData) => {
         const datePart = (formData.get('datePart') as string) || initialDate;
         const timePart = (formData.get('timePart') as string) || initialTime;
@@ -157,15 +223,21 @@ function TransactionFormContent({
           if (selectedTx.transferGroupId) formData.append('transferGroupId', selectedTx.transferGroupId as string);
         }
 
-        if (txType === 'transfer') {
-          await createTransfer(formData);
-        } else {
-          await saveTransaction(formData);
+        try {
+          if (txType === 'transfer') {
+            await createTransfer(formData);
+          } else {
+            await saveTransaction(formData);
+          }
+          onClose();
+        } catch (err: unknown) {
+          console.error("Failed to save transaction:", err);
+          toast.error(err instanceof Error ? err.message : "Could not save the transaction. Please try again.");
         }
-        onClose();
-      }} 
-      className="flex-1 overflow-y-auto p-6 space-y-6"
+      }}
+      className="flex flex-col flex-1 min-h-0"
     >
+      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
       <div className="space-y-4">
         <div className="space-y-2">
           <label className="text-sm font-medium">Type</label>
@@ -263,8 +335,19 @@ function TransactionFormContent({
               </div>
               
               <div className="space-y-2">
-                <label className="text-sm font-medium">Category</label>
-                <Select name="categoryId" defaultValue={selectedTx?.categoryId || categories[0]?.id} required>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Category</label>
+                  <button
+                    type="button"
+                    onClick={handleAutoCategorize}
+                    disabled={aiLoading}
+                    className="text-xs text-primary hover:underline flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                  >
+                    {aiLoading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                    {aiLoading ? "Categorizing…" : "Auto-Categorize"}
+                  </button>
+                </div>
+                <Select name="categoryId" value={categoryId} onValueChange={(val) => setCategoryId(val as string)} required>
                   <SelectTrigger className="w-full"><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
                   <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
                 </Select>
@@ -282,12 +365,13 @@ function TransactionFormContent({
           />
         </div>
       </div>
-      
-      <div className="pt-4 flex items-center justify-between gap-3">
+      </div>
+
+      <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
         {selectedTx && (
-          <Button 
-            type="button" 
-            variant="ghost" 
+          <Button
+            type="button"
+            variant="ghost"
             className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
             onClick={onOpenDelete}
           >

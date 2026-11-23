@@ -223,3 +223,13 @@ npm run start
 npm run dev
 ```
 
+---
+
+## 9. Addendum — Phase 11 AI Layer Re-verification (2026-11-22)
+
+This report's findings remain historical record. Since execution, the platform migrated to the decoupled FastAPI architecture (Phase 1 migration complete) and shipped the **AI Finance & Expense Intelligence layer** (Phase 11). Re-verification at that point:
+
+- 88 → **107** frontend unit tests passing; **95** backend pytest passing; ESLint/TypeScript/Ruff clean; production build verified.
+- §7 risk 3 (migration sync) superseded: migrations now run through `scripts/migrate-db.ts` with a `_migrations` ledger; `0015_ai_intelligence.sql` (pgvector + 6 AI tables, all RLS'd) applied and live-verified.
+- New AI surfaces follow §4's unified tokens exactly (see [design.md §12](design.md)); no new colors, fonts, or components were introduced.
+- Live performance benchmarks re-run after the AI layer landed: core endpoint medians unchanged (transactions ~170ms, accounts/categories ~5ms cached) — AI work is off the hot path (BackgroundTasks).

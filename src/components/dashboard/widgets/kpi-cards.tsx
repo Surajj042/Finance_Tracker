@@ -6,7 +6,7 @@ import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight, ChevronRigh
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
+import type { DashboardAggregates } from "@/types/finance";
 
 interface KpiCardsWidgetProps {
   widget?: WidgetConfig;
@@ -390,7 +390,7 @@ export function SingleKpiWidget({
     <div
       className={cn(
         "flex flex-col justify-between h-full w-full",
-        !isEditing && "bg-card border border-border rounded-xl p-6 shadow-sm hover:border-primary/50 hover:shadow-md transition-all group cursor-pointer"
+        !isEditing && "bg-card border border-border rounded-xl p-4 sm:p-6 shadow-sm hover:border-primary/50 hover:shadow-md transition-all group cursor-pointer"
       )}
     >
       <div className="flex justify-between items-start">
@@ -401,13 +401,13 @@ export function SingleKpiWidget({
               <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
             )}
           </div>
-          <p className="text-3xl font-medium tracking-tight font-numbers">{formattedValue}</p>
+          <p className="text-2xl md:text-3xl font-medium tracking-tight font-numbers">{formattedValue}</p>
         </div>
-        <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
+        <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors hidden sm:block">
           <Icon className="w-5 h-5" />
         </div>
       </div>
-      <div className="mt-6 flex items-center justify-between text-sm">
+      <div className="mt-4 sm:mt-6 flex items-center justify-between text-sm">
         <div className="flex items-center gap-2">
           {hasPrior ? (
             <>
@@ -500,14 +500,14 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
 
   return (
     <div className="w-full space-y-3">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
         {cards.map((card, i) => {
           const Icon = card.icon;
           return (
             <Link
               key={i}
               href={card.href}
-              className="bg-card border border-border rounded-xl p-6 shadow-sm hover:border-primary/50 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer"
+              className="bg-card border border-border rounded-xl p-4 sm:p-6 shadow-sm hover:border-primary/50 hover:shadow-md transition-all group flex flex-col justify-between cursor-pointer"
             >
               <div className="flex justify-between items-start">
                 <div className="space-y-2">
@@ -521,7 +521,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
                   <Icon className="w-5 h-5" />
                 </div>
               </div>
-              <div className="mt-6 flex items-center justify-between text-sm">
+              <div className="mt-4 sm:mt-6 flex items-center justify-between text-sm">
                 <div className="flex items-center gap-2">
                   {card.hasPrior ? (
                     <>

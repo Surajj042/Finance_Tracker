@@ -253,7 +253,7 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
       </div>
 
       {/* Watchlist Table */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+      <Card className="border-border/80 bg-card">
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium">{activeWatchlist?.name}</CardTitle>
           <CardDescription className="text-xs">

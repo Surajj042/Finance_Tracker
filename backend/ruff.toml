@@ -1,0 +1,17 @@
+# Ruff configuration for the FinSpace FastAPI backend.
+target-version = "py312"
+line-length = 115
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "RUF"]
+
+[lint.flake8-bugbear]
+# FastAPI's documented dependency-injection pattern calls helpers in argument
+# defaults; these are treated as immutable by the framework.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query", "fastapi.Body", "fastapi.File"]
+
+[lint.per-file-ignores]
+# Seed-data tables intentionally carry long single-line stock records.
+"app/services/market/sharehub_service.py" = ["E501"]
+# Keyword rule tables mirror the TS source line-for-line.
+"app/services/ai_service.py" = ["E501"]

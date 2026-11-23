@@ -27,8 +27,8 @@ export async function GET(request: Request) {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
-          const { ensureDefaultCategories } = await import('@/lib/default-categories')
-          await ensureDefaultCategories(user.id, user.email ?? '', user.user_metadata)
+          const { apiPost } = await import('@/lib/api/server')
+          await apiPost('/categories/ensure-defaults')
         }
       } catch (e) {
         console.error('Error seeding profile and categories in auth callback:', e)

@@ -8,7 +8,7 @@
 
 **FinSpace** is an editorial-grade, privacy-first personal wealth, cash-flow intelligence, and multi-asset investment platform. Designed to bridge the gap between sterile spreadsheets and ad-riddled retail finance trackers, FinSpace blends high-end visual elegance ("Editorial Cinematic Luxury") with institutional-grade double-entry bookkeeping, multi-currency formatting, customizable drag-and-drop workspace widgets, automated recurring ledger execution, and a real-time **Nepal Stock Exchange (NEPSE) Investment Suite** powered by ShareHub Nepal data feeds.
 
-FinSpace equips discerning individuals, active wealth builders, and households with total mastery over their net worth, category envelopes, savings milestones, trailing liquidity, and securities portfolios—built on a hardened Next.js 16, React 19, and PostgreSQL foundation enforcing Row Level Security (RLS) across every layer.
+FinSpace equips discerning individuals, active wealth builders, and households with total mastery over their net worth, category envelopes, savings milestones, trailing liquidity, and securities portfolios—built on a decoupled foundation of a **Next.js 16 + React 19 frontend**, a **FastAPI (Python) backend** owning all data access and business logic, and **PostgreSQL (Supabase)** with Row Level Security across every layer.
 
 ---
 
@@ -229,6 +229,15 @@ The platform implements a resilient, dual-tier API service layer:
 - **Anomaly Detection**: Alerts on unexpected price hikes, subscription duplications, or uncharacteristic charges.
 - **Conversational Command Bar**: Natural language query engine embedded in Global Search (`Cmd+K`).
 
+#### 5.18 AI Finance & Expense Intelligence (Phase 11 — shipped 2026-11-22)
+- **Scan Bills & Receipts**: upload JPG/PNG/WEBP receipts or PDF bills (≤10 MB) → vision/LLM extraction to a *reviewable draft* (merchant, date, total, tax, currency, suggested category, line items, confidence) → one-click save; nothing enters the ledger without confirmation.
+- **Automatic Transaction Categorization**: cheapest-first pipeline (correction cache → merchant history → LLM constrained to the user's categories → keyword rules), bulk "auto-categorize uncategorized", and a background feedback loop that learns every manual category choice per merchant.
+- **Unusual Spending Alerts**: deterministic statistics (leave-one-out z-score > 2.5, IQR fences, category frequency spikes, 24h duplicate charges) persisted as dismissable alerts with grounded explanations; dashboard card + flags on affected transactions.
+- **Monthly Expense Forecasting**: 12-month history, least-squares trend blended with weighted moving average (graceful degradation below 6/3 months), current-month pace projection, budgets-at-risk, and an AI narrative over the exact figures.
+- **AI Financial Reports**: monthly/quarterly/custom executive reports over an exact SQL metrics table (income, expenses, net savings, savings rate, top categories/merchants, MoM), persisted for free re-reading, exported as Markdown or PDF.
+- **AI Finance Assistant**: hybrid chat over one's own history — deterministic SQL for quantitative questions, pgvector semantic retrieval for fuzzy ones, grounded synthesis citing real transactions, persisted sessions.
+- **Binding invariants**: LLMs never do math (all figures computed in SQL/Python); provider-agnostic client via `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_VISION_MODEL`/`AI_EMBEDDING_MODEL`; structured outputs validated by Pydantic v2; strict per-user isolation; zero regression on core latency. See [AI_TESTING_CHECKLIST.md](AI_TESTING_CHECKLIST.md).
+
 #### 5.17 Mobile Companion & Offline-First PWA
 - Progressive Web App (PWA) manifest and Service Worker caching for instant offline reading.
 - Biometric authentication lock (FaceID / TouchID).
@@ -240,10 +249,10 @@ The platform implements a resilient, dual-tier API service layer:
 
 | Dimension | Specification | Implementation Strategy |
 | :--- | :--- | :--- |
-| **Data Integrity** | Zero loss, exact accounting precision | Integer minor unit storage; database transactions wrapping all balance changes; foreign key cascades. |
-| **Performance** | Server-side render under 150ms; sub-50ms API responses | Parallel queries via `Promise.all`; React `cache()` request deduplication; connection pooling via Supabase Transaction Pooler (`prepare: false`). |
-| **Market Data Caching**| 25-30s cache during market open; 5-10m after close | In-memory server caching + Next.js fetch revalidation to avoid API rate limits. |
-| **Security** | Zero IDOR; zero formula injection; strict tenant isolation | PostgreSQL Row Level Security (RLS) on all tables; manual `userId` ownership verification in all Server Actions; CSV formula prefixing. |
+| **Data Integrity** | Zero loss, exact accounting precision | Integer minor unit storage; database transactions wrapping all balance changes (SQLAlchemy in FastAPI); foreign key cascades. |
+| **Performance** | Server-side render under 150ms; sub-50ms API responses | FastAPI async endpoints with pooled asyncpg connections; parallel queries via `asyncio.gather`; SQL-side aggregation; per-request `X-Process-Time` telemetry to isolate frontend vs backend vs DB latency. |
+| **Market Data Caching**| 25-30s cache during market open; 5-10m after close | FastAPI in-process TTL caching of ShareHub responses to avoid API rate limits. |
+| **Security** | Zero IDOR; zero formula injection; strict tenant isolation | PostgreSQL Row Level Security (RLS) on all tables (defense in depth); mandatory `user_id` ownership filters on every FastAPI query; JWT validation per request; CSV formula prefixing. |
 | **Accessibility** | WCAG 2.1 AA Compliance | Contrast ratios meeting 4.5:1; tabular numbers font for financial figures; keyboard navigation; complete reduced-motion mode. |
 | **Maintainability** | Clean modularity, strict typing | 100% TypeScript; strict Zod schema validation; shared utility modules; comprehensive Vitest test suite. |
 

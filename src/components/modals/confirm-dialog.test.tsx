@@ -42,7 +42,8 @@ describe("ConfirmDialog", () => {
       />
     );
 
-    fireEvent.click(screen.getByText("Cancel"));
+    const cancelButtons = screen.getAllByText("Cancel");
+    fireEvent.click(cancelButtons[cancelButtons.length - 1]);
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -63,7 +64,8 @@ describe("ConfirmDialog", () => {
     );
 
     await act(async () => {
-      fireEvent.click(screen.getByText("Confirm Delete"));
+      const confirmButtons = screen.getAllByText("Confirm Delete");
+      fireEvent.click(confirmButtons[confirmButtons.length - 1]);
     });
     expect(onConfirm).toHaveBeenCalled();
   });

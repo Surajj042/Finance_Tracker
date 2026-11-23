@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { CreditCard } from "lucide-react";
+import { AlertTriangle, CreditCard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { 
   formatTransactionAmount, 
@@ -18,6 +18,8 @@ interface TransactionTableProps {
   categories: any[];
   searchQuery: string;
   onSelectTransaction: (tx: any) => void;
+  /** Transaction ids the AI anomaly engine has flagged (Feature 3). */
+  flaggedIds?: string[];
 }
 
 export function TransactionTable({
@@ -25,7 +27,9 @@ export function TransactionTable({
   categories,
   searchQuery,
   onSelectTransaction,
+  flaggedIds = [],
 }: TransactionTableProps) {
+  const flagged = React.useMemo(() => new Set(flaggedIds), [flaggedIds]);
   const { preferences } = usePreferences();
   const formatOpts = {
     isMinorUnits: false,
@@ -39,13 +43,13 @@ export function TransactionTable({
       <div className="hidden md:block bg-card/20 border border-border rounded-xl flex-1 overflow-hidden">
         <div className="overflow-auto h-full">
           <table className="w-full text-sm text-left">
-            <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-card/50 sticky top-0 z-10 backdrop-blur-md">
+            <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-card sticky top-0 z-10">
               <tr>
-                <th className="px-6 py-4 font-medium border-b border-border font-sans">Transaction</th>
-                <th className="px-6 py-4 font-medium border-b border-border font-sans">Category</th>
-                <th className="px-6 py-4 font-medium border-b border-border font-sans">Account</th>
-                <th className="px-6 py-4 font-medium border-b border-border font-sans">Date</th>
-                <th className="px-6 py-4 font-medium border-b border-border text-right font-sans">Amount</th>
+                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Transaction</th>
+                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Category</th>
+                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Account</th>
+                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Date</th>
+                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border text-right font-sans">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -65,30 +69,39 @@ export function TransactionTable({
                       onClick={() => onSelectTransaction(tx)}
                       className="border-b border-border/50 hover:bg-accent/40 transition-colors group/tx cursor-pointer"
                     >
-                      <td className="px-6 py-4 font-medium flex items-center gap-4">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover/tx:scale-110 shrink-0 ${colors.iconBg}`}>
-                          <Icon size={16} />
-                        </div>
-                        <div>
-                          <p className="text-foreground">{tx.merchant}</p>
-                          {tx.notes && <p className="text-xs text-muted-foreground truncate max-w-[200px] mt-0.5">{tx.notes}</p>}
+                      <td className="px-4 lg:px-6 py-4 font-medium">
+                        <div className="flex items-center gap-4">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover/tx:scale-110 shrink-0 ${colors.iconBg}`}>
+                            <Icon size={16} />
+                          </div>
+                          <div>
+                            <p className="text-foreground flex items-center gap-1.5">
+                              {tx.merchant}
+                              {flagged.has(tx.id) && (
+                                <span title="Flagged as unusual by AI anomaly detection">
+                                  <AlertTriangle size={13} className="text-amber-500 shrink-0" />
+                                </span>
+                              )}
+                            </p>
+                            {tx.notes && <p className="text-xs text-muted-foreground truncate max-w-[200px] mt-0.5">{tx.notes}</p>}
+                          </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-muted-foreground">
+                      <td className="px-4 lg:px-6 py-4 text-muted-foreground">
                         <Badge variant="outline" className={`font-normal text-xs ${colors.badge}`}>
                           {categoryName}
                         </Badge>
                       </td>
-                      <td className="px-6 py-4 text-muted-foreground">
+                      <td className="px-4 lg:px-6 py-4 text-muted-foreground">
                         <div className="flex items-center gap-2">
                           <CreditCard size={14} /> {tx.account}
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-muted-foreground">
+                      <td className="px-4 lg:px-6 py-4 text-muted-foreground">
                         <p>{tx.date}</p>
                         <p className="text-xs opacity-70 mt-0.5">{tx.time}</p>
                       </td>
-                      <td className={`px-6 py-4 text-right font-medium font-numbers text-base ${colors.text}`}>
+                      <td className={`px-4 lg:px-6 py-4 text-right font-medium font-numbers text-base ${colors.text}`}>
                         {amountInfo.formatted}
                       </td>
                     </motion.tr>

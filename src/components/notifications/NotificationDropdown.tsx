@@ -273,7 +273,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
         align="end" 
         side="bottom"
         sideOffset={8}
-        className="w-[340px] sm:w-[400px] p-0 shadow-2xl border-border bg-card/95 backdrop-blur-xl overflow-hidden rounded-2xl"
+        className="w-[340px] sm:w-[400px] p-0 shadow-2xl border-border bg-card overflow-hidden rounded-2xl"
       >
         {/* Header */}
         <div className="p-4 pb-3 border-b border-border/60 bg-muted/20">

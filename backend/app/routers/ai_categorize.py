@@ -1,0 +1,51 @@
+"""Router: AI categorization (Feature 2) — single, bulk, correction feedback."""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai import categorizer
+from app.core.security import AuthUser
+from app.deps import get_current_user, get_db, get_read_db
+from app.schemas.ai import (
+    BulkCategorizeResult,
+    CategorizeRequest,
+    CategorizeResult,
+    CorrectionRequest,
+)
+
+router = APIRouter(prefix="/ai", dependencies=[Depends(get_current_user)])
+
+
+@router.post("/categorize", response_model=CategorizeResult)
+async def categorize(
+    data: CategorizeRequest,
+    session: AsyncSession = Depends(get_read_db),
+    user: AuthUser = Depends(get_current_user),
+):
+    return await categorizer.categorize_transaction(
+        session,
+        user.id,
+        merchant=data.merchant,
+        description=data.description,
+        amount=data.amount,
+        txn_type=data.type,
+    )
+
+
+@router.post("/categorize/bulk", response_model=BulkCategorizeResult)
+async def bulk_categorize(
+    session: AsyncSession = Depends(get_db),
+    user: AuthUser = Depends(get_current_user),
+):
+    return await categorizer.bulk_categorize_uncategorized(session, user.id)
+
+
+@router.post("/categorize/correction")
+async def correction(
+    data: CorrectionRequest,
+    session: AsyncSession = Depends(get_db),
+    user: AuthUser = Depends(get_current_user),
+):
+    await categorizer.record_correction(session, user.id, data.merchant, data.category_id)
+    await session.commit()
+    return {"success": True}

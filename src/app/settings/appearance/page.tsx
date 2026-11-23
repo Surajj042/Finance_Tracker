@@ -1,9 +1,8 @@
 import React from "react";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
-import { db } from "@/db";
-import { profiles } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { apiGet } from '@/lib/api/server';
+import type { Profile } from '@/types/finance';
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { AppearanceForm } from "@/app/profile/appearance/AppearanceForm";
 
@@ -11,9 +10,7 @@ export default async function SettingsAppearancePage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const dbProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
+  const dbProfile = await apiGet<Profile | null>('/profile');
 
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
 

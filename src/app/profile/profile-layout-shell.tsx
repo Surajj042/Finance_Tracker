@@ -13,7 +13,7 @@ export function ProfileLayoutShell({ children, user }: { children: React.ReactNo
   const pathname = usePathname();
 
   const renderSidebar = (extraClassName = "") => (
-    <aside className={cn("w-full md:w-56 lg:w-60 border-r border-border shrink-0 hidden md:block py-6", extraClassName)}>
+    <aside className={cn("w-full lg:w-60 border-r border-border shrink-0 hidden lg:block py-6", extraClassName)}>
       <div className="sticky top-6 flex flex-col h-full justify-between">
         <div>
           <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-3 mb-2">
@@ -66,7 +66,7 @@ export function ProfileLayoutShell({ children, user }: { children: React.ReactNo
           <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row min-h-full">
             {renderSidebar("pr-6 mr-2")}
             <main className="flex-1 min-w-0 py-6 px-0 md:px-8">
-              <div className="w-full pb-24 md:pb-12">
+              <div className="w-full pb-28 md:pb-12">
                 {children}
               </div>
             </main>
@@ -75,7 +75,7 @@ export function ProfileLayoutShell({ children, user }: { children: React.ReactNo
           <div className="w-full flex flex-col md:flex-row min-h-full">
             {renderSidebar("px-4")}
             <main className="flex-1 min-w-0 py-6 px-4 md:px-8">
-              <div className="w-full pb-24 md:pb-12">
+              <div className="w-full pb-28 md:pb-12">
                 {children}
               </div>
             </main>

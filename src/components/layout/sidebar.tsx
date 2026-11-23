@@ -9,7 +9,7 @@ import {
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
   PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
   TrendingUp, Settings
-} from "lucide-react";
+, Sparkles } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
@@ -17,6 +17,14 @@ import { useQuickActions } from "@/components/layout/nav-shell";
 function subscribeStorage(callback: () => void) {
   window.addEventListener("storage", callback);
   return () => window.removeEventListener("storage", callback);
+}
+
+// Tablets (md–lg) keep the rail collapsed by default — a full 256px sidebar
+// eats a third of a 768px screen and squeezes every page.
+function subscribeTablet(callback: () => void) {
+  const mq = window.matchMedia("(max-width: 1023px)");
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
 }
 
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
@@ -36,9 +44,14 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
     },
     () => false
   );
+  const isTablet = useSyncExternalStore(
+    subscribeTablet,
+    () => window.matchMedia("(max-width: 1023px)").matches,
+    () => false
+  );
   const userCollapsed = overrideCollapsed !== null ? overrideCollapsed : storedCollapsed;
 
-  const isCollapsed = isSettingsPage || userCollapsed;
+  const isCollapsed = isSettingsPage || isTablet || userCollapsed;
 
   const toggleCollapsed = () => {
     const next = !userCollapsed;
@@ -107,16 +120,18 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
           )}
         </Link>
 
-        {/* Toggle to hide / show letters */}
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer shrink-0"
-          title={isCollapsed ? "Show letters (Expand sidebar)" : "Hide letters (Collapse sidebar)"}
-          aria-label={isCollapsed ? "Show letters" : "Hide letters"}
-        >
-          {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-        </button>
+        {/* Toggle to hide / show letters — desktop only; tablets stay collapsed */}
+        {!isTablet && (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer shrink-0"
+            title={isCollapsed ? "Show letters (Expand sidebar)" : "Hide letters (Collapse sidebar)"}
+            aria-label={isCollapsed ? "Show letters" : "Hide letters"}
+          >
+            {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+        )}
       </div>
 
       {/* Navigation Links */}
@@ -138,6 +153,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/dashboard/budgets" icon={<PieChart size={18} />} label="Budgets" isActive={isItemActive("/dashboard/budgets")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={isItemActive("/dashboard/goals")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/reports" icon={<FileText size={18} />} label="Reports" isActive={isItemActive("/dashboard/reports")} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/assistant" icon={<Sparkles size={18} />} label="AI Assistant" isActive={isItemActive("/dashboard/assistant")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={isItemActive("/dashboard/accounts")} isCollapsed={isCollapsed} />
         <NavButton href="/settings" icon={<Settings size={18} />} label="Settings" isActive={isItemActive("/settings")} isCollapsed={isCollapsed} />
 

@@ -70,7 +70,7 @@ export function DashboardPreferencesForm({
   return (
     <div className="space-y-6">
       {/* Dashboard Layout Status Card */}
-      <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+      <Card className="border-border/80 bg-card shadow-2xs">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">

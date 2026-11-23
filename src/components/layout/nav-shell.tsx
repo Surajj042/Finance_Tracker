@@ -111,7 +111,7 @@ export function NavShell({
     <NavContext.Provider value={{ navPlacement, setNavPlacement, previewNavPlacement }}>
       <QuickActionsContext.Provider value={{ openAddTransaction, openAddGoal }}>
         {navPlacement === "top" ? (
-          <div className="flex flex-col h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
+          <div className="flex flex-col h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
             <TopNav user={user} />
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
               {children}
@@ -119,7 +119,7 @@ export function NavShell({
             <MobileNav />
           </div>
         ) : (
-          <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
+          <div className="flex h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
             <Sidebar user={user} />
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
               {children}

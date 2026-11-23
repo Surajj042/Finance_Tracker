@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Card } from "@/components/ui/card";
-import { MoreVertical, Settings, Trash, Copy, ArrowUpRight, ChevronRight } from "lucide-react";
+import { MoreVertical, Settings, Trash, Copy, ArrowUpRight, ChevronRight, GripVertical, MoveDiagonal } from "lucide-react";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -86,12 +86,22 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
     ...(widget.height ? { height: `${widget.height}px` } : {})
   };
 
-  // Map size to Tailwind classes for grid
+  // Map size to Tailwind classes for grid — three tiers:
+  //   phones (<md):    2-col grid; compact "small" widgets go half-width
+  //   tablets (md):    roomy 2-up grid (6/12) — full desktop spans squeeze cards
+  //   desktop (lg+):   the 12-col dashboard grid
+  const COMPACT_HALF_TYPES = new Set([
+    "kpi-balance", "kpi-spending", "kpi-income", "single-kpi",
+    "quick-links", "milestone-countdown", "text",
+  ]);
+  const halfOnMobile = widget.size === "small" && COMPACT_HALF_TYPES.has(widget.type);
   const sizeClasses = {
-    small: "col-span-1 md:col-span-4",
-    medium: "col-span-1 md:col-span-6",
-    large: "col-span-1 md:col-span-8",
-    full: "col-span-1 md:col-span-12",
+    small: halfOnMobile
+      ? "col-span-1 md:col-span-6 lg:col-span-4"
+      : "col-span-2 md:col-span-6 lg:col-span-4",
+    medium: "col-span-2 md:col-span-6 lg:col-span-6",
+    large: "col-span-2 md:col-span-12 lg:col-span-8",
+    full: "col-span-2 md:col-span-12 lg:col-span-12",
   };
 
   const isKpiGroup = widget.type === 'kpi-cards';
@@ -246,7 +256,10 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
             {...(isEditing ? attributes : {})}
             {...(isEditing ? listeners : {})}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {isEditing && (
+                <GripVertical size={14} className="text-muted-foreground/70 shrink-0 cursor-grab active:cursor-grabbing" aria-hidden />
+              )}
               {!isEditing && target ? (
                 <Link
                   href={target.href}
@@ -297,52 +310,25 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
           
           {/* Widget Content */}
           <div className={cn("flex-1 overflow-hidden flex flex-col relative", (isDivider || isSectionHeader) ? "p-3 pt-1 pb-3" : "p-4 pt-2")}>
-            {/* While editing, place a transparent overlay on the content to prevent clicks interfering with drag */}
+            {/* While editing, place a transparent overlay on the content to prevent clicks interfering with drag.
+                Desktop-only: on phones the customize sheet is the editor, and this overlay would block scrolling. */}
             {isEditing && !resizeDirection && (
-              <div className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing" {...attributes} {...listeners} />
-            )} 
+              <div className="hidden md:block absolute inset-0 z-10 cursor-grab active:cursor-grabbing" {...attributes} {...listeners} />
+            )}
             {children}
           </div>
 
-          {/* Invisible Laptop Window-Style Resize Hit Areas (All 8 Directions) */}
+          {/* Single visible corner resize handle (Grafana-style). All 8 invisible
+              edge strips are gone — grabbing anywhere else drags the card, so
+              left/top drags reorder instead of silently resizing. */}
           {isEditing && (
-            <>
-              {/* Edges */}
-              <div 
-                className="absolute top-2 bottom-2 right-0 w-2 z-30 cursor-ew-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'e', 'ew-resize')}
-              />
-              <div 
-                className="absolute top-2 bottom-2 left-0 w-2 z-30 cursor-ew-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'w', 'ew-resize')}
-              />
-              <div 
-                className="absolute left-2 right-2 top-0 h-2 z-30 cursor-ns-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'n', 'ns-resize')}
-              />
-              <div 
-                className="absolute left-2 right-2 bottom-0 h-2 z-30 cursor-ns-resize"
-                onPointerDown={(e) => handleResizeStart(e, 's', 'ns-resize')}
-              />
-
-              {/* Corners */}
-              <div 
-                className="absolute top-0 left-0 w-3.5 h-3.5 z-40 cursor-nwse-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'nw', 'nwse-resize')}
-              />
-              <div 
-                className="absolute top-0 right-0 w-3.5 h-3.5 z-40 cursor-nesw-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'ne', 'nesw-resize')}
-              />
-              <div 
-                className="absolute bottom-0 left-0 w-3.5 h-3.5 z-40 cursor-nesw-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'sw', 'nesw-resize')}
-              />
-              <div 
-                className="absolute bottom-0 right-0 w-3.5 h-3.5 z-40 cursor-nwse-resize"
-                onPointerDown={(e) => handleResizeStart(e, 'se', 'nwse-resize')}
-              />
-            </>
+            <div
+              className="absolute bottom-0 right-0 z-30 w-4 h-4 cursor-nwse-resize rounded-tl-lg bg-accent/70 hover:bg-accent text-muted-foreground hover:text-foreground flex items-end justify-end p-0.5 transition-colors"
+              onPointerDown={(e) => handleResizeStart(e, 'se', 'nwse-resize')}
+              title="Drag to resize"
+            >
+              <MoveDiagonal size={11} />
+            </div>
           )}
         </Card>
       )}

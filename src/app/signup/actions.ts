@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
-import { ensureDefaultCategories } from '@/lib/default-categories'
+import { apiPost } from '@/lib/api/server'
 
 export async function signup(prevState: any, formData: FormData) {
   let needsRedirect = false
@@ -42,7 +42,7 @@ export async function signup(prevState: any, formData: FormData) {
     // Seed default categories for the new user if user is present
     if (data?.user) {
       try {
-        await ensureDefaultCategories(data.user.id, data.user.email ?? email)
+        await apiPost('/categories/ensure-defaults')
       } catch (err) {
         console.error('Error ensuring default categories on signup:', err)
       }

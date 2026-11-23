@@ -1,79 +1,46 @@
-import { createClient } from '@/utils/supabase/server';
-import { db } from "@/db";
-import { transactions } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+/** Streams the FastAPI CSV ledger export to the browser with session auth.
+ * (Rebuilt post-migration: the browser can't send the Bearer token itself,
+ * so this proxy attaches the Supabase session and forwards the download.) */
 
-function escapeCsvField(val: string | number | null | undefined): string {
-  if (val === null || val === undefined) return '""';
-  let str = String(val);
-  // Neutralize CSV formula injection triggers (=, +, -, @, \t, \r)
-  if (/^[=+\-@\t\r]/.test(str)) {
-    str = "'" + str;
+import { NextResponse } from "next/server";
+import { apiUrl } from "@/lib/api/client";
+import { getApiToken } from "@/lib/api/server";
+
+export const dynamic = "force-dynamic";
+
+async function proxy() {
+  const token = await getApiToken();
+  if (!token) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return `"${str.replace(/"/g, '""')}"`;
+
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (process.env.API_INTERNAL_KEY) headers["X-Internal-Key"] = process.env.API_INTERNAL_KEY;
+
+  const res = await fetch(`${apiUrl}/api/v1/export/transactions`, {
+    headers,
+    cache: "no-store",
+  });
+
+  if (!res.ok || !res.body) {
+    const detail = await res.text().catch(() => "");
+    return new NextResponse(detail || "Export failed", { status: res.status || 502 });
+  }
+
+  return new NextResponse(res.body, {
+    status: res.status,
+    headers: {
+      "Content-Type": res.headers.get("Content-Type") ?? "text/csv",
+      "Content-Disposition":
+        res.headers.get("Content-Disposition") ?? 'attachment; filename="transactions_export.csv"',
+    },
+  });
+}
+
+export async function GET() {
+  return proxy();
 }
 
 export async function POST() {
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      return new Response("Unauthorized", { status: 401 });
-    }
-
-    const userTransactions = await db.query.transactions.findMany({
-      where: eq(transactions.userId, user.id),
-      orderBy: [desc(transactions.date)],
-      with: {
-        account: true,
-        category: true
-      }
-    });
-
-    // Generate CSV
-    const headers = ["Date", "Account", "Category", "Type", "Amount", "Status", "Merchant", "Notes"];
-    
-    if (userTransactions.length === 0) {
-      return new Response(headers.join(',') + '\n', {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/csv',
-          'Content-Disposition': `attachment; filename="transactions_export_${new Date().toISOString().split('T')[0]}.csv"`
-        }
-      });
-    }
-    
-    const rows = userTransactions.map(t => {
-      // Amount is in minor units (cents), convert to major
-      const amountMajor = (t.amount / 100).toFixed(2);
-      
-      return [
-        escapeCsvField(new Date(t.date).toISOString().split('T')[0]),
-        escapeCsvField(t.account?.name || 'Unknown'),
-        escapeCsvField(t.category?.name || 'Uncategorized'),
-        escapeCsvField(t.type),
-        escapeCsvField(amountMajor),
-        escapeCsvField(t.status),
-        escapeCsvField(t.merchant || ''),
-        escapeCsvField(t.notes || '')
-      ].join(',');
-    });
-
-    const csvContent = [headers.join(','), ...rows].join('\n');
-
-    return new Response(csvContent, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv',
-        'Content-Disposition': `attachment; filename="transactions_export_${new Date().toISOString().split('T')[0]}.csv"`
-      }
-    });
-
-  } catch (error) {
-    console.error("Export error:", error);
-    return new Response("Failed to export data", { status: 500 });
-  }
+  return proxy();
 }
-
-export const GET = POST;

@@ -10,7 +10,7 @@ import { GlobalSearch } from "./global-search";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
   Menu, ChevronDown, Plus, Settings, TrendingUp
-} from "lucide-react";
+, Sparkles } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ export const primaryNavItems = [
   { href: "/dashboard/budgets", label: "Budgets", icon: PieChart, exact: false },
   { href: "/dashboard/goals", label: "Goals", icon: Target, exact: false },
   { href: "/dashboard/reports", label: "Reports", icon: FileText, exact: false },
+  { href: "/dashboard/assistant", label: "AI Assistant", icon: Sparkles, exact: false },
   { href: "/dashboard/accounts", label: "Accounts", icon: Wallet, exact: false },
 ];
 
@@ -69,7 +70,7 @@ export function TopNav({ user }: TopNavProps) {
   const isSecondaryActive = secondaryItems.some((item) => isItemActive(item.href, item.exact));
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/85 backdrop-blur-xl supports-backdrop-filter:bg-background/70 shrink-0">
+    <header className="sticky top-0 z-40 w-full border-b border-border/80 max-md:bg-background max-md:backdrop-blur-none bg-background/85 backdrop-blur-xl supports-backdrop-filter:bg-background/70 shrink-0">
       <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-4">
         
         {/* Left Section: Brand Logo & Application Name */}
@@ -191,8 +192,8 @@ export function TopNav({ user }: TopNavProps) {
           {/* Profile Dropdown with Theme Toggle */}
           <ProfileDropdown user={user} />
 
-          {/* Mobile & Tablet Drawer Trigger (< lg) */}
-          <div className="lg:hidden">
+          {/* Mobile Drawer Trigger (< md) — md+ has the sidebar (side) or bottom nav (top) */}
+          <div className="md:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button

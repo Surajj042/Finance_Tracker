@@ -1,0 +1,99 @@
+"""SQLAlchemy models: accounts, categories, transactions (the core ledger)."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.database import Base
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False)  # checking|savings|credit|cash|investment
+    balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # minor units
+    institution: Mapped[str | None] = mapped_column(Text)
+    credit_limit: Mapped[int | None] = mapped_column(BigInteger)
+    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    plaid_item_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("plaid_items.id", ondelete="SET NULL")
+    )
+    plaid_account_id: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default="now()")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default="now()")
+
+    __table_args__ = (
+        Index("accounts_user_id_idx", "user_id"),
+        UniqueConstraint("user_id", "plaid_account_id", name="accounts_user_plaid_account_key"),
+    )
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False)  # income|expense
+    icon: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default="now()")
+
+    __table_args__ = (Index("categories_user_id_idx", "user_id"),)
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    account_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    category_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL")
+    )
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # signed minor units
+    type: Mapped[str] = mapped_column(Text, nullable=False)  # income|expense|transfer
+    date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    merchant: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="completed")
+    transfer_group_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    recurring_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    plaid_transaction_id: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default="now()")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default="now()")
+
+    account: Mapped["Account"] = relationship(lazy="joined")
+    category: Mapped["Category | None"] = relationship(lazy="joined")
+
+    __table_args__ = (
+        Index("transactions_user_id_idx", "user_id"),
+        Index("transactions_user_date_idx", "user_id", "date"),
+        Index("transactions_account_id_idx", "account_id"),
+        Index("transactions_category_id_idx", "category_id"),
+        Index("transactions_transfer_group_id_idx", "transfer_group_id"),
+        Index("transactions_recurring_id_idx", "recurring_id"),
+        UniqueConstraint(
+            "user_id", "plaid_transaction_id", name="transactions_user_plaid_transaction_key"
+        ),
+    )

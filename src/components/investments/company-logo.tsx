@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { getStockLogoUrl, getTickerInitials } from "@/lib/services/sharehub-service";
+import { getStockLogoUrl, getTickerInitials } from "@/lib/services/market-utils";
 import { cn } from "cn";
 
 interface CompanyLogoProps {

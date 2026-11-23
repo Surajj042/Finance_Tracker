@@ -1,11 +1,13 @@
 'use server'
 
+/** Onboarding actions. Supabase Auth flows (signUp/signIn) are unchanged;
+ * profile + category seeding go through FastAPI. */
+
 import { createClient } from '@/utils/supabase/server'
-import { db } from '@/db'
-import { profiles, categories } from '@/db/schema'
-import { eq } from 'drizzle-orm'
-import { ensureDefaultCategories, DEFAULT_CATEGORIES } from '@/lib/default-categories'
+import { apiGet, apiPatch, apiPost, getApiToken } from '@/lib/api/server'
+import { DEFAULT_CATEGORIES } from '@/lib/default-categories'
 import { revalidatePath } from 'next/cache'
+import type { Category, Profile } from '@/types/finance'
 
 export async function getTutorialInitialState() {
   const supabase = await createClient()
@@ -27,11 +29,11 @@ export async function getTutorialInitialState() {
     }
   }
 
-  // User is authenticated, ensure default categories exist
-  const userCats = await ensureDefaultCategories(user.id, user.email ?? '')
-  const profile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  })
+  // Backend seeds defaults if the user has none, and returns the profile.
+  const [userCats, profile] = await Promise.all([
+    apiPost<Category[]>('/categories/ensure-defaults'),
+    apiGet<Profile | null>('/profile'),
+  ])
 
   return {
     isAuthenticated: true,
@@ -81,26 +83,19 @@ export async function tutorialSignUp(formData: FormData) {
 
   const userId = data?.user?.id
   if (userId) {
-    // Ensure profile row exists
+    // Ensure profile row exists + seed default categories via the backend.
+    // Falls back gracefully when email confirmation is pending (no session yet);
+    // categories seed automatically on the first authenticated dashboard visit.
+    let categories: Category[] = DEFAULT_CATEGORIES.map(c => ({
+      id: c.name, name: c.name, type: c.type, icon: c.icon, color: c.color,
+      userId, createdAt: new Date().toISOString(),
+    }))
     try {
-      await db.insert(profiles).values({
-        id: userId,
-        email,
-        fullName: name || null,
-        currency: 'USD',
-      }).onConflictDoUpdate({
-        target: profiles.id,
-        set: {
-          fullName: name || undefined,
-          email
-        }
-      })
+      await apiPatch('/profile', { email, fullName: name || undefined })
+      categories = await apiPost<Category[]>('/categories/ensure-defaults')
     } catch (e) {
       console.error('Error creating profile in tutorialSignUp:', e)
     }
-
-    // Seed default categories
-    const seededCategories = await ensureDefaultCategories(userId, email)
 
     revalidatePath('/dashboard')
 
@@ -112,7 +107,7 @@ export async function tutorialSignUp(formData: FormData) {
         email,
         name: name || email.split('@')[0],
       },
-      categories: seededCategories
+      categories
     }
   }
 
@@ -140,10 +135,10 @@ export async function tutorialSignIn(formData: FormData) {
 
   const user = data.user
   if (user) {
-    const seededCategories = await ensureDefaultCategories(user.id, user.email ?? email)
-    const profile = await db.query.profiles.findFirst({
-      where: eq(profiles.id, user.id)
-    })
+    const [seededCategories, profile] = await Promise.all([
+      apiPost<Category[]>('/categories/ensure-defaults'),
+      apiGet<Profile | null>('/profile'),
+    ])
 
     revalidatePath('/', 'layout')
 
@@ -163,36 +158,21 @@ export async function tutorialSignIn(formData: FormData) {
 }
 
 export async function tutorialUpdatePreferences(data: { currency: string }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
+  const token = await getApiToken()
+  if (!token) return { error: 'Unauthorized' }
 
   try {
-    await db.update(profiles)
-      .set({
-        currency: data.currency || 'USD',
-        updatedAt: new Date()
-      })
-      .where(eq(profiles.id, user.id))
-
+    await apiPatch('/profile', { currency: data.currency || 'USD' })
     revalidatePath('/', 'layout')
     return { success: true }
   } catch (error: any) {
-    console.error('Error updating tutorial preferences:', error)
     return { error: error.message || 'Failed to update preferences' }
   }
 }
 
 export async function tutorialAddCategory(formData: FormData) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
+  const token = await getApiToken()
+  if (!token) return { error: 'Unauthorized' }
 
   const name = (formData.get('name') as string)?.trim()
   const type = (formData.get('type') as 'income' | 'expense') || 'expense'
@@ -204,83 +184,41 @@ export async function tutorialAddCategory(formData: FormData) {
   }
 
   try {
-    await db.insert(categories).values({
-      userId: user.id,
-      name,
-      type,
-      icon,
-      color
-    })
-
-    const updated = await db.select().from(categories).where(eq(categories.userId, user.id))
+    await apiPost('/categories', { name, type, icon, color })
+    const updated = await apiGet<Category[]>('/categories')
     revalidatePath('/', 'layout')
     return { success: true, categories: updated }
   } catch (error: any) {
-    console.error('Error adding category in tutorial:', error)
     return { error: error.message || 'Failed to add category' }
   }
 }
 
 export async function markWelcomeTourCompleted() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
+  const token = await getApiToken()
+  if (!token) return { error: 'Unauthorized' }
 
   try {
-    const currentProfile = await db.query.profiles.findFirst({
-      where: eq(profiles.id, user.id)
+    await apiPatch('/profile/preferences', {
+      preferences: { hasSeenWelcomeTour: true },
     })
-
-    const preferences = (currentProfile?.preferences as Record<string, any>) || {}
-
-    await db.update(profiles)
-      .set({
-        preferences: {
-          ...preferences,
-          hasSeenWelcomeTour: true
-        },
-        updatedAt: new Date()
-      })
-      .where(eq(profiles.id, user.id))
-
     revalidatePath('/dashboard')
     return { success: true }
   } catch (error: any) {
-    console.error('Error marking welcome tour completed:', error)
     return { error: error.message || 'Failed to update preferences' }
   }
 }
 
 export async function resetWelcomeTour() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return { error: 'Unauthorized' }
+  const token = await getApiToken()
+  if (!token) return { error: 'Unauthorized' }
 
   try {
-    const currentProfile = await db.query.profiles.findFirst({
-      where: eq(profiles.id, user.id)
+    await apiPatch('/profile/preferences', {
+      preferences: { hasSeenWelcomeTour: false },
     })
-
-    const preferences = (currentProfile?.preferences as Record<string, any>) || {}
-
-    await db.update(profiles)
-      .set({
-        preferences: {
-          ...preferences,
-          hasSeenWelcomeTour: false
-        },
-        updatedAt: new Date()
-      })
-      .where(eq(profiles.id, user.id))
-
     revalidatePath('/dashboard')
     return { success: true }
   } catch (error: any) {
     return { error: error.message || 'Failed to reset tour' }
   }
 }
-

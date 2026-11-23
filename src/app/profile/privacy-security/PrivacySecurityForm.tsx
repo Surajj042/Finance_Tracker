@@ -142,7 +142,7 @@ export function PrivacySecurityForm({
       )}
 
       {!isEmailAuth && (
-        <Card className="border-border/80 bg-card/60 backdrop-blur-md shadow-2xs">
+        <Card className="border-border/80 bg-card shadow-2xs">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Key size={16} className="text-primary" />

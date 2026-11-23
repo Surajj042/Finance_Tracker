@@ -70,7 +70,7 @@ export function IpoClient({ offerings }: IpoClientProps) {
           const isOpen = offering.status === "Open";
 
           return (
-            <Card key={offering.id} className="border-border/80 bg-card/60 backdrop-blur-sm space-y-3">
+            <Card key={offering.id} className="border-border/80 bg-card space-y-3">
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div>

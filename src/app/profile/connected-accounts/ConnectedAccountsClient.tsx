@@ -10,7 +10,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, ShieldCheck, RefreshCw, Loader2 } from "lucide-react";
 import { signInWithProvider } from "@/app/auth/actions";
-import { saveAccount, archiveAccount } from "@/app/dashboard/actions";
+import {
+  saveAccount,
+  archiveAccount,
+  createPlaidLinkToken,
+  exchangePlaidToken,
+  syncPlaidTransactions,
+} from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
 
@@ -102,28 +108,23 @@ export function ConnectedAccountsClient({
   const handlePlaidConnect = async () => {
     setIsPlaidLinking(true);
     try {
-      const tokenRes = await fetch("/api/plaid/link-token", { method: "POST" });
-      const tokenData = await tokenRes.json();
-      if (!tokenRes.ok) throw new Error(tokenData.error || "Failed to start Plaid Link");
+      const tokenRes = await createPlaidLinkToken();
+      if (!tokenRes.success) throw new Error(tokenRes.error);
+      const linkToken = tokenRes.data.linkToken;
 
       await loadPlaidScript();
 
       const handler = (window as any).Plaid.create({
-        token: tokenData.linkToken,
+        token: linkToken,
         onSuccess: async (publicToken: string, metadata: any) => {
           try {
-            const exchangeRes = await fetch("/api/plaid/exchange-token", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                publicToken,
-                institutionName: metadata?.institution?.name,
-                institutionId: metadata?.institution?.institution_id,
-              }),
-            });
-            const exchangeData = await exchangeRes.json();
-            if (!exchangeRes.ok) throw new Error(exchangeData.error || "Failed to link accounts");
-            toast.success(`Connected ${exchangeData.accountsCreated} account(s)`);
+            const exchangeRes = await exchangePlaidToken(
+              publicToken,
+              metadata?.institution?.name,
+              metadata?.institution?.institution_id,
+            );
+            if (!exchangeRes.success) throw new Error(exchangeRes.error);
+            toast.success(`Connected ${exchangeRes.data.accountsCreated} account(s)`);
             router.refresh();
           } catch (error) {
             toast.error(error instanceof Error ? error.message : "Failed to link accounts");
@@ -144,9 +145,9 @@ export function ConnectedAccountsClient({
   const handlePlaidSync = async () => {
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/plaid/sync", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Sync failed");
+      const res = await syncPlaidTransactions();
+      if (!res.success) throw new Error(res.error);
+      const data = res.data;
       toast.success(
         `Sync complete: ${data.imported} new, ${data.updated} updated, ${data.removed} removed`
       );

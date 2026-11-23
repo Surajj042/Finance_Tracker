@@ -182,7 +182,7 @@ export function BuySellStockDialog({
         )}
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-md p-6 border-border bg-card/95 backdrop-blur-xl">
+      <DialogContent className="sm:max-w-md p-6 border-border bg-card">
         <DialogHeader className="space-y-1">
           <DialogTitle className="text-xl font-medium tracking-tight">
             Record NEPSE Transaction

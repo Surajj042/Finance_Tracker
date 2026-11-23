@@ -103,3 +103,15 @@ export interface NepseHomePageData {
   allStocks: StockPrice[];
 }
 
+/** GET /api/v1/investments/stocks/{symbol} payload */
+export interface StockDetailPayload {
+  stock: StockPrice | null;
+  fundamentals: StockFundamentals;
+  dividends: DividendRecord[];
+  announcements: Announcement[];
+  chart: OHLCVData[];
+  userPortfolios: { id: string; name: string }[];
+  userWatchlists: { id: string; name: string }[];
+  isBookmarked: boolean;
+}
+

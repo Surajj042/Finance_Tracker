@@ -82,7 +82,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
   return (
     <>
       {navPlacement === 'side' && (
-        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
               <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
@@ -99,7 +99,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
       )}
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
             <div>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Savings Goals</h1>

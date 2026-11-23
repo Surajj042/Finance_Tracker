@@ -1,9 +1,8 @@
 import React from "react";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
-import { db } from '@/db';
-import { categories } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { apiGet, apiPost } from '@/lib/api/server';
+import type { Category } from '@/types/finance';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,12 +15,10 @@ export default async function SettingsCategoriesPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const { ensureDefaultCategories } = await import('@/lib/default-categories');
-  let dbCategories = await db.query.categories.findMany({
-    where: eq(categories.userId, user.id)
-  });
+  // Backend seeds the 12 defaults when the user has none.
+  let dbCategories = await apiPost<Category[]>('/categories/ensure-defaults');
   if (dbCategories.length === 0) {
-    dbCategories = await ensureDefaultCategories(user.id, user.email ?? '');
+    dbCategories = await apiGet<Category[]>('/categories');
   }
 
   return (

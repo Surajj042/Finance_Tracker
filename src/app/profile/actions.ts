@@ -1,16 +1,14 @@
 "use server";
 
+/** Profile & settings actions. DB writes go through FastAPI /profile;
+ * GoTrue metadata/session operations stay on Supabase Auth (unchanged UX). */
+
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
-import { db } from "@/db";
-import { 
-  profiles, dashboardLayouts, accounts, categories, transactions, budgets, 
-  savingsGoals, recurringTransactions, portfolios, portfolioHoldings, 
-  portfolioTransactions, portfolioSnapshots, watchlists, watchlistItems, plaidItems
-} from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { apiDelete, apiPatch, getApiToken } from '@/lib/api/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { setUiPreferencesCookie } from '@/lib/ui-preferences';
 
 // Update Personal Information
 export async function updatePersonalInfo(formData: FormData) {
@@ -24,29 +22,24 @@ export async function updatePersonalInfo(formData: FormData) {
   const bio = formData.get("bio") as string;
   const avatarUrl = formData.get("avatarUrl") as string | null;
 
-  // Update in auth if needed, but primarily our profile table.
-  // Never save base64 data URLs in auth.users user_metadata because GoTrue serializes
-  // user_metadata into JWTs and crashes with 500 Internal Server Error when metadata exceeds payload limits.
+  // Never save base64 data URLs in auth.users user_metadata (GoTrue JWT bloat, HTTP 500).
   if (fullName || avatarUrl !== null) {
     const isBase64 = avatarUrl?.startsWith("data:");
     await supabase.auth.updateUser({
-      data: { 
+      data: {
         ...(fullName ? { full_name: fullName } : {}),
         avatar_url: (!isBase64 && avatarUrl) ? avatarUrl : null,
       }
     });
   }
 
-  await db.update(profiles)
-    .set({
-      fullName,
-      phone,
-      country,
-      bio,
-      ...(avatarUrl !== null ? { avatarUrl } : {}),
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, user.id));
+  await apiPatch('/profile', {
+    fullName,
+    phone,
+    country,
+    bio,
+    avatarUrl: avatarUrl !== null ? avatarUrl : undefined,
+  });
 
   revalidatePath('/profile/personal-information');
   revalidatePath('/profile');
@@ -55,19 +48,16 @@ export async function updatePersonalInfo(formData: FormData) {
   return { success: true };
 }
 
-import { setUiPreferencesCookie } from '@/lib/ui-preferences';
-
 // Update Theme and Appearance
 export async function updateAppearance(
-  themePreference: string, 
-  accentColor: string, 
-  compactDensity: boolean, 
+  themePreference: string,
+  accentColor: string,
+  compactDensity: boolean,
   reducedMotion: boolean,
   navPlacement: 'side' | 'top' = 'side'
 ) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
+  const token = await getApiToken();
+  if (!token) throw new Error("Unauthorized");
 
   await setUiPreferencesCookie({
     nav: navPlacement,
@@ -76,25 +66,15 @@ export async function updateAppearance(
     reducedMotion: reducedMotion,
   });
 
-  const currentProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
-
-  const preferences = (currentProfile?.preferences as Record<string, any>) || {};
-
-  await db.update(profiles)
-    .set({
+  await apiPatch('/profile/preferences', {
+    preferences: {
+      accentColor,
+      compactDensity,
+      reducedMotion,
+      navPlacement,
       themePreference,
-      preferences: {
-        ...preferences,
-        accentColor,
-        compactDensity,
-        reducedMotion,
-        navPlacement,
-      },
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, user.id));
+    },
+  });
 
   revalidatePath('/', 'layout');
   return { success: true };
@@ -102,25 +82,14 @@ export async function updateAppearance(
 
 // Instant Navigation Placement update
 export async function setNavPlacementAction(placement: 'side' | 'top') {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const token = await getApiToken();
 
   await setUiPreferencesCookie({ nav: placement });
 
-  if (user) {
-    const currentProfile = await db.query.profiles.findFirst({
-      where: eq(profiles.id, user.id)
+  if (token) {
+    await apiPatch('/profile/preferences', {
+      preferences: { navPlacement: placement },
     });
-    const preferences = (currentProfile?.preferences as Record<string, any>) || {};
-    await db.update(profiles)
-      .set({
-        preferences: {
-          ...preferences,
-          navPlacement: placement,
-        },
-        updatedAt: new Date(),
-      })
-      .where(eq(profiles.id, user.id));
   }
 
   revalidatePath('/', 'layout');
@@ -129,16 +98,15 @@ export async function setNavPlacementAction(placement: 'side' | 'top') {
 
 // Update Financial Preferences
 export async function updateFinancialPreferences(
-  currency: string, 
-  numberFormatting: string, 
-  decimalPrecision: string, 
-  fiscalYearStart: string, 
-  defaultReportingPeriod: string, 
+  currency: string,
+  numberFormatting: string,
+  decimalPrecision: string,
+  fiscalYearStart: string,
+  defaultReportingPeriod: string,
   budgetWarningThreshold: number
 ) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
+  const token = await getApiToken();
+  if (!token) throw new Error("Unauthorized");
 
   await setUiPreferencesCookie({
     currency,
@@ -148,26 +116,16 @@ export async function updateFinancialPreferences(
     defaultReportingPeriod,
   });
 
-  const currentProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
+  await apiPatch('/profile/preferences', {
+    preferences: {
+      numberFormatting,
+      decimalPrecision,
+      fiscalYearStart,
+      defaultReportingPeriod,
+      budgetWarningThreshold,
+    },
   });
-
-  const preferences = (currentProfile?.preferences as Record<string, any>) || {};
-
-  await db.update(profiles)
-    .set({
-      currency,
-      preferences: {
-        ...preferences,
-        numberFormatting,
-        decimalPrecision,
-        fiscalYearStart,
-        defaultReportingPeriod,
-        budgetWarningThreshold,
-      },
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, user.id));
+  await apiPatch('/profile', { currency });
 
   revalidatePath('/', 'layout');
   revalidatePath('/settings/financial-preferences');
@@ -179,25 +137,10 @@ export async function updateFinancialPreferences(
 
 // Update generic preferences (useful for other settings pages)
 export async function updatePreferences(newPreferences: Record<string, any>) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
+  const token = await getApiToken();
+  if (!token) throw new Error("Unauthorized");
 
-  const currentProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
-
-  const preferences = (currentProfile?.preferences as Record<string, any>) || {};
-
-  await db.update(profiles)
-    .set({
-      preferences: {
-        ...preferences,
-        ...newPreferences
-      },
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, user.id));
+  await apiPatch('/profile/preferences', { preferences: newPreferences });
 
   revalidatePath('/settings');
   revalidatePath('/profile');
@@ -211,34 +154,28 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
 
 // Reset Dashboard Layout
 export async function resetDashboardLayout() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
+  const token = await getApiToken();
+  if (!token) throw new Error("Unauthorized");
 
-  await db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
-  
+  await apiDelete('/dashboard/layout');
+
   revalidatePath('/dashboard');
   revalidatePath('/settings/dashboard-preferences');
   revalidatePath('/profile/dashboard-preferences');
   return { success: true };
 }
 
-// Update Password
+// Update Password (Supabase Auth — unchanged)
 export async function updatePassword(password: string) {
   const supabase = await createClient();
-  
-  const { error } = await supabase.auth.updateUser({
-    password
-  });
-
+  const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     throw new Error(error.message);
   }
-
   return { success: true };
 }
 
-// Sign out other sessions using Supabase Auth scope
+// Sign out other sessions using Supabase Auth scope (unchanged)
 export async function signOutOtherSessions() {
   const supabase = await createClient();
   const { error } = await supabase.auth.signOut({ scope: 'others' });
@@ -248,11 +185,14 @@ export async function signOutOtherSessions() {
   return { success: true, message: "Successfully signed out of all other sessions." };
 }
 
-// Delete Account
+// Delete Account: FastAPI erases DB rows; GoTrue admin deletion + sign-out stay here
 export async function deleteAccount() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
+
+  // Erase all application data (one backend transaction).
+  await apiDelete('/profile/data');
 
   // Delete the auth user first. Without this the user can sign in again and
   // the profile trigger recreates an empty account, so data erasure is incomplete.
@@ -262,27 +202,8 @@ export async function deleteAccount() {
     throw new Error(`Failed to delete account: ${authDeleteError.message}`);
   }
 
-  // Explicitly delete user records to guarantee complete data erasure across all tables
-  await db.transaction(async (tx) => {
-    await tx.delete(portfolioTransactions).where(eq(portfolioTransactions.userId, user.id));
-    await tx.delete(portfolioHoldings).where(eq(portfolioHoldings.userId, user.id));
-    await tx.delete(portfolioSnapshots).where(eq(portfolioSnapshots.userId, user.id));
-    await tx.delete(portfolios).where(eq(portfolios.userId, user.id));
-    await tx.delete(watchlistItems).where(eq(watchlistItems.userId, user.id));
-    await tx.delete(watchlists).where(eq(watchlists.userId, user.id));
-    await tx.delete(transactions).where(eq(transactions.userId, user.id));
-    await tx.delete(budgets).where(eq(budgets.userId, user.id));
-    await tx.delete(savingsGoals).where(eq(savingsGoals.userId, user.id));
-    await tx.delete(recurringTransactions).where(eq(recurringTransactions.userId, user.id));
-    await tx.delete(categories).where(eq(categories.userId, user.id));
-    await tx.delete(accounts).where(eq(accounts.userId, user.id));
-    await tx.delete(plaidItems).where(eq(plaidItems.userId, user.id));
-    await tx.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, user.id));
-    await tx.delete(profiles).where(eq(profiles.id, user.id));
-  });
-
   // Sign out user session
   await supabase.auth.signOut();
-  
+
   redirect('/login');
 }

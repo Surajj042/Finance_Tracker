@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useTransition } from "react";
 import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Plus, Download, Upload } from "lucide-react";
+import { Plus, Download, Upload, ScanLine, Sparkles, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
@@ -15,19 +16,23 @@ import { TransactionTable } from "@/components/transactions/transaction-table";
 import { RecurringTransactionsGrid } from "@/components/transactions/recurring-transactions-grid";
 import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { RecurringTransactionSheet } from "@/components/transactions/recurring-transaction-sheet";
+import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
+import { autoCategorizeUncategorized } from "@/app/dashboard/actions/ai-actions";
 
-export default function TransactionsClient({ 
+export default function TransactionsClient({
   initialTransactions,
   accounts,
   categories,
   recurringTransactions = [],
-  user
-}: { 
+  user,
+  flaggedIds = []
+}: {
   initialTransactions: any[];
   accounts: any[];
   categories: any[];
   recurringTransactions?: any[];
-  user?: any
+  user?: any;
+  flaggedIds?: string[];
 }) {
   const { navPlacement } = useNavPlacement();
   const [activeTab, setActiveTab] = useState("history");
@@ -73,6 +78,36 @@ export default function TransactionsClient({
   const [recurType, setRecurType] = useState<string>("expense");
 
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isScanOpen, setIsScanOpen] = useState(false);
+  const [bulkLoading, startBulk] = useTransition();
+
+  // Deep link from the mobile "More" sheet quick action (Scan Receipt)
+  useEffect(() => {
+    if (searchParams.get("scan") === "true") {
+      setIsScanOpen(true);
+      router.replace("/dashboard/transactions", { scroll: false });
+    }
+  }, [searchParams, router, setIsScanOpen]);
+
+  const uncategorizedCount = useMemo(
+    () => initialTransactions.filter(tx => !tx.categoryId && !tx.isTransfer).length,
+    [initialTransactions]
+  );
+
+  const handleBulkCategorize = () => {
+    startBulk(async () => {
+      try {
+        const res = await autoCategorizeUncategorized();
+        if (res.updated > 0) {
+          toast.success(`Auto-categorized ${res.updated} transaction${res.updated === 1 ? "" : "s"}`);
+        } else {
+          toast.info(res.remaining > 0 ? "No confident match found for the remaining transactions" : "Nothing to categorize");
+        }
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Bulk auto-categorize failed");
+      }
+    });
+  };
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -91,6 +126,27 @@ export default function TransactionsClient({
     setSelectedTx(null);
     setTxType("expense");
   };
+
+  // Deep links: ?tx=<id> opens the flagged transaction's edit sheet (dashboard
+  // anomaly alerts); ?q=<merchant> prefills search as a fallback when the
+  // transaction is outside the recently-fetched window.
+  const txParam = searchParams.get("tx");
+  const qParam = searchParams.get("q");
+  useEffect(() => {
+    if (!txParam && !qParam) return;
+    if (txParam) {
+      const found = initialTransactions.find((t: any) => t.id === txParam);
+      if (found) {
+        openEdit(found);
+      } else if (qParam) {
+        setSearchQuery(qParam);
+      }
+    } else if (qParam) {
+      setSearchQuery(qParam);
+    }
+    router.replace("/dashboard/transactions", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [txParam, qParam]);
 
   const openRecurEdit = (tx: Record<string, any>) => {
     setSelectedRecur(tx);
@@ -154,7 +210,7 @@ export default function TransactionsClient({
   return (
     <>
       {navPlacement === 'side' && (
-        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
               <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
@@ -171,13 +227,24 @@ export default function TransactionsClient({
       )}
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0">
             <div>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Transactions</h1>
               <p className="text-muted-foreground text-sm">Track where your money goes across all your accounts.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+              {activeTab === "history" && (
+                <Button onClick={() => setIsScanOpen(true)} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
+                  <ScanLine size={16} className="mr-2" /> Scan Bill
+                </Button>
+              )}
+              {uncategorizedCount > 0 && (
+                <Button onClick={handleBulkCategorize} disabled={bulkLoading} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
+                  {bulkLoading ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Sparkles size={16} className="mr-2" />}
+                  Auto-Categorize ({uncategorizedCount})
+                </Button>
+              )}
               <Button onClick={() => setIsImportOpen(true)} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
                 <Upload size={16} className="mr-2" /> Import
               </Button>
@@ -247,6 +314,7 @@ export default function TransactionsClient({
                 categories={categories}
                 searchQuery={searchQuery}
                 onSelectTransaction={openEdit}
+                flaggedIds={flaggedIds}
               />
             </>
           )}
@@ -286,6 +354,8 @@ export default function TransactionsClient({
       />
       
       <ImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} accounts={accounts} categories={categories} />
+
+      <ScanReceiptDialog open={isScanOpen} onClose={() => setIsScanOpen(false)} accounts={accounts} categories={categories} />
     </>
   );
 }

@@ -59,7 +59,7 @@ export default function AccountsClient({
   return (
     <>
       {navPlacement === 'side' && (
-        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
               <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
@@ -76,7 +76,7 @@ export default function AccountsClient({
       )}
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-10 shrink-0 border-b border-border pb-8">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Accounts</h1>
@@ -111,29 +111,29 @@ export default function AccountsClient({
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12"
           >
-            <div className="p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between h-32">
+            <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <ArrowUpRight size={16} className="text-emerald-500" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Assets</span>
               </div>
-              <p className="text-3xl lg:text-4xl font-medium font-numbers">{formatCurrency(Math.round(totalAssets * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">{formatCurrency(Math.round(totalAssets * 100))}</p>
             </div>
-            
-            <div className="p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between h-32">
+
+            <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <ArrowDownRight size={16} className="text-destructive" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Liabilities</span>
               </div>
-              <p className="text-3xl lg:text-4xl font-medium font-numbers">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</p>
             </div>
-            
-            <div className="p-6 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col justify-between h-32 relative overflow-hidden">
+
+            <div className="p-4 sm:p-6 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col justify-between min-h-32 relative overflow-hidden">
               <div className="absolute right-0 top-0 w-32 h-32 bg-primary/20 blur-3xl rounded-full pointer-events-none" />
               <div className="flex items-center gap-2 text-primary relative z-10">
                 <Wallet size={16} />
                 <span className="text-xs uppercase tracking-widest font-medium">Net Worth</span>
               </div>
-              <p className="text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary">{formatCurrency(Math.round((totalAssets + totalLiabilities) * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary truncate">{formatCurrency(Math.round((totalAssets + totalLiabilities) * 100))}</p>
             </div>
           </motion.div>
 
@@ -185,7 +185,7 @@ export default function AccountsClient({
       </div>
 
         <Sheet open={isAddOpen} onOpenChange={(open) => !open && handleClose()}>
-          <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+          <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
             <div className="p-6 border-b border-border">
               <SheetHeader>
                 <SheetTitle>{selectedAccount ? (selectedAccount.isArchived ? 'Archived Account' : 'Edit Account') : 'Add Account'}</SheetTitle>

@@ -192,3 +192,19 @@ Two-column layout featuring `ProfileSidebar` on the left and full-width form pan
 #### 11.5 Buy / Sell Modal Dialog
 - Dynamic Outlay Calculator: Automatically computes subtotal, estimated SEBON fee (0.015%), broker commission, and DP fee (Rs. 25).
 - For Sell orders: Previews estimated Capital Gains Tax (CGT 5% or 7.5%) and net receivable amount.
+
+---
+
+### 12. AI Intelligence Surfaces UI/UX (Phase 11, 2026-11-22)
+
+All AI surfaces reuse the existing token system — no new components or palettes were introduced:
+
+| Surface | Location | Pattern |
+| :--- | :--- | :--- |
+| **Unusual Spending Alerts card** | Dashboard, fixed banner above the widget grid | Rounded-xl card with amber tint (`border-amber-500/30 bg-amber-500/[0.06]`); severity-tinted rows (`destructive/40`, `amber-500/40`, `border` for low); lucide `AlertTriangle`/`Copy`/`TrendingUp` icons; inline `X` dismiss with optimistic state; `animate-in fade-in` entrance. |
+| **Flagged transaction indicator** | Transactions table rows | Small `AlertTriangle` (13px, `text-amber-500`) beside the merchant name, `title` tooltip, desktop + mobile lists. |
+| **Scan Bill / Receipt dialog** | Transactions header → Dialog | Mirrors `ImportDialog`: dashed dropzone (`border-2 border-dashed border-border rounded-xl bg-card/10`), image preview, `Loader2` spinner during extraction, editable draft form (merchant/amount/date/account/category/notes) with a confidence `Badge`, primary CTA shadow glow. |
+| **Auto-Categorize button** | Transaction form sheet, Category field header | Inline text button (`text-xs text-primary hover:underline`) with `Sparkles`/`Loader2` icon; result announced via Sonner toast (`category (confidence% — source)`); category Select is controlled so the suggestion fills in place. |
+| **Forecast section** | `/dashboard/reports`, between classic charts and AI reports | `bg-card/20 border-border rounded-2xl` section with primary blur orb; Recharts BarChart (actual `#2563FF` vs forecast `#7c5cff`), tabular `font-numbers` stat cards, trend icons (up=red, down=emerald, flat=muted), budget-alert chips in amber. |
+| **AI Reports section** | `/dashboard/reports` | Generate controls (Select + custom date Inputs), saved-report list rows with MD/PDF export ghost buttons, reading view in a Dialog with a dependency-free markdown renderer (headings, bullets, pipe tables, `**bold**`). |
+| **AI Finance Assistant** | `/dashboard/assistant` (sidebar + top-nav entry) | Two-column layout (sessions aside `h-[560px]` + chat panel); user bubbles `bg-primary text-primary-foreground rounded-2xl rounded-br-sm`; assistant bubbles `bg-background/70 border-border` with whitespace-pre-wrap and source chips (`text-[11px] rounded-full border-border`); starter prompt grid on empty state; disabled-send loading state. |

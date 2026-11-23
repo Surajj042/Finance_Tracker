@@ -1,14 +1,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { 
-  AreaChart, Area, XAxis, YAxis, ResponsiveContainer, 
+import {
+  AreaChart, Area, XAxis, YAxis, ResponsiveContainer,
   Tooltip as RechartsTooltip, CartesianGrid
 } from "recharts";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buildDailySeries, buildMonthlySeries } from "./widget-utils";
-import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
+import type { DashboardAggregates } from "@/types/finance";
 
 export function CashFlowWidget({ 
   transactions,
@@ -41,21 +40,20 @@ export function CashFlowWidget({
 
   return (
     <div className="flex flex-col h-full justify-between">
+      {/* No internal title — WidgetWrapper already renders the widget title
+          (it was duplicated before). Subtitle + timeframe toggle remain. */}
       <div className="flex items-center justify-between pb-2 border-b border-border/50">
-        <Link href="/dashboard/reports" className="group/cf cursor-pointer" title="View in Financial Reports">
-          <h4 className="text-sm font-semibold tracking-tight text-foreground group-hover/cf:text-primary transition-colors flex items-center gap-1">
-            Cash Flow <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover/cf:text-primary group-hover/cf:translate-x-0.5 group-hover/cf:-translate-y-0.5 transition-all" />
-          </h4>
-          <p className="text-xs text-muted-foreground">Net cash generated over time</p>
+        <Link href="/dashboard/reports" className="group/cf cursor-pointer min-w-0" title="View in Financial Reports">
+          <p className="text-xs text-muted-foreground truncate">Net cash generated over time</p>
         </Link>
-        <div className="flex items-center gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40">
+        <div className="flex items-center gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40 shrink-0">
           {(['1M', '6M', '1Y'] as const).map(tf => (
             <button
               key={tf}
               onClick={() => setTimeframe(tf)}
               className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors ${
-                timeframe === tf 
-                  ? 'bg-background text-foreground shadow-xs font-semibold' 
+                timeframe === tf
+                  ? 'bg-background text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

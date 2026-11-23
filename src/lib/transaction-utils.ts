@@ -31,7 +31,8 @@ export interface BaseTransaction {
   type?: string;
   merchant?: string | null;
   categoryId?: string | null;
-  category?: string | null;
+  /** Display category: string from mapped pages, or the raw embedded category object from the API. */
+  category?: string | { name?: string | null } | null;
   icon?: string | null;
   date?: string | Date;
   isIncome?: boolean;
@@ -208,8 +209,12 @@ export function getTransactionCategoryName(
     if (matched?.name) return matched.name;
   }
 
-  if (tx.category && tx.category !== 'Uncategorized') {
-    return tx.category;
+  if (tx.category) {
+    // Backend JSON embeds the category relation as an object; mapped pages pass a string.
+    const categoryName = typeof tx.category === 'string' ? tx.category : tx.category.name;
+    if (categoryName && categoryName !== 'Uncategorized') {
+      return categoryName;
+    }
   }
 
   const kind = resolveTransactionKind(tx);

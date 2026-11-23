@@ -121,7 +121,7 @@ export function StockPriceChart({
                 if (!active || !payload?.length) return null;
                 const d = payload[0].payload as OHLCVData;
                 return (
-                  <div className="p-3 bg-card/95 border border-border shadow-xl rounded-xl text-xs space-y-1.5 backdrop-blur-md">
+                  <div className="p-3 bg-card/95 border border-border shadow-xl rounded-xl text-xs space-y-1.5">
                     <p className="font-semibold text-foreground">{d.time}</p>
                     <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-numbers">
                       <span className="text-muted-foreground">Close:</span>

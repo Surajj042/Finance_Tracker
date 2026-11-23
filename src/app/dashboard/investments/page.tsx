@@ -2,7 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
-import { getNepseHomePageData } from "@/lib/services/sharehub-service";
+import { apiGet } from "@/lib/api/server";
+import type { NepseHomePageData } from "@/types/nepse";
 import { InvestmentNavHeader } from "@/components/investments/investment-nav-header";
 import { MarketStatusBadge } from "@/components/investments/market-status-badge";
 import { CompanyLogo } from "@/components/investments/company-logo";
@@ -14,7 +15,9 @@ export default async function InvestmentsMarketPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const homeData = await getNepseHomePageData();
+  // Market data is fetched and TTL-cached by the FastAPI backend (dual-tier
+  // ShareHub integration moved server-side).
+  const homeData = await apiGet<NepseHomePageData>("/investments/market");
   const { marketStatus, summary, subIndices, gainers, losers, allStocks } = homeData;
 
   const isMarketGain = marketStatus.percentageChange >= 0;
@@ -47,7 +50,7 @@ export default async function InvestmentsMarketPage() {
 
           <CardContent className="space-y-6">
             <div className="flex flex-wrap items-baseline gap-4">
-              <span className="text-4xl md:text-5xl font-numbers font-semibold tracking-tight text-foreground">
+              <span className="text-3xl sm:text-4xl md:text-5xl font-numbers font-semibold tracking-tight text-foreground">
                 {marketStatus.nepseIndex.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
               <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-semibold font-numbers ${
@@ -123,17 +126,17 @@ export default async function InvestmentsMarketPage() {
                 </span>
               </div>
               <div className="h-2 w-full rounded-full overflow-hidden flex bg-muted">
-                <div 
-                  className="bg-emerald-500 h-full transition-all" 
-                  style={{ width: `${advancersPct}%` }} 
+                <div
+                  className="bg-emerald-500 h-full transition-all"
+                  style={{ width: `${advancersPct}%` }}
                 />
-                <div 
-                  className="bg-muted-foreground/40 h-full transition-all" 
-                  style={{ width: `${unchangedPct}%` }} 
+                <div
+                  className="bg-muted-foreground/40 h-full transition-all"
+                  style={{ width: `${unchangedPct}%` }}
                 />
-                <div 
-                  className="bg-rose-500 h-full transition-all" 
-                  style={{ width: `${declinersPct}%` }} 
+                <div
+                  className="bg-rose-500 h-full transition-all"
+                  style={{ width: `${declinersPct}%` }}
                 />
               </div>
             </div>

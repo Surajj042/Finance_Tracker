@@ -138,7 +138,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
             onClick={handleOpen}
             aria-label="Search navigation and actions"
             className={cn(
-              "hidden md:flex items-center gap-2.5 px-3 py-1.5 text-xs text-muted-foreground bg-accent/40 hover:bg-accent/70 hover:text-foreground border border-border/80 rounded-lg transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none",
+              "hidden lg:flex items-center gap-2.5 px-3 py-1.5 text-xs text-muted-foreground bg-accent/40 hover:bg-accent/70 hover:text-foreground border border-border/80 rounded-lg transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none",
               className
             )}
           >
@@ -153,7 +153,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
             type="button"
             onClick={handleOpen}
             aria-label="Search navigation and actions"
-            className="md:hidden flex items-center justify-center w-9 h-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none"
+            className="lg:hidden flex items-center justify-center w-9 h-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none"
           >
             <Search size={17} />
           </button>
@@ -164,7 +164,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent 
           showCloseButton={false}
-          className="p-0 overflow-hidden max-w-xl border-border bg-card/95 backdrop-blur-xl shadow-2xl rounded-2xl top-[20%] translate-y-0"
+          className="p-0 overflow-hidden max-w-xl border-border bg-card shadow-2xl rounded-2xl top-[20%] translate-y-0"
         >
           <DialogTitle className="sr-only">Quick Search</DialogTitle>
           <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border/70 bg-muted/20">

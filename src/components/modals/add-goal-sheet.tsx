@@ -34,7 +34,7 @@ export function AddGoalSheet({
 
   return (
     <Sheet open={open} onOpenChange={(val) => !val && handleClose()}>
-      <SheetContent className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
+      <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
           <SheetHeader>
             <SheetTitle>Create Savings Goal</SheetTitle>
@@ -58,8 +58,9 @@ export function AddGoalSheet({
               }
             });
           }}
-          className="flex-1 overflow-y-auto p-6 space-y-6"
+          className="flex flex-col flex-1 min-h-0"
         >
+          <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
           <div className="space-y-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Goal Name <span className="text-rose-500">*</span></label>
@@ -113,8 +114,9 @@ export function AddGoalSheet({
               <Input name="description" placeholder="Brief note about this goal..." />
             </div>
           </div>
+          </div>
 
-          <div className="pt-4 flex items-center justify-end gap-3 border-t border-border/50">
+          <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3">
             <Button type="button" variant="outline" onClick={handleClose} disabled={isPending}>
               Cancel
             </Button>

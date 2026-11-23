@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildDailySeries, buildMonthlySeries } from "./widget-utils";
-import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
+import type { DashboardAggregates } from "@/types/finance";
 
 const now = new Date(Date.UTC(2026, 10, 15, 12)); // Nov 15, 2026
 

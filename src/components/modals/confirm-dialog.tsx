@@ -52,7 +52,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-6 border-border bg-card/95 backdrop-blur-xl">
+      <DialogContent className="sm:max-w-md p-6 border-border bg-card">
         <DialogHeader className="space-y-3">
           <div className="flex items-center gap-3">
             <div

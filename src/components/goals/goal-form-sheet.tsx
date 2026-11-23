@@ -22,7 +22,7 @@ export function GoalFormSheet({
 }: GoalFormSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="bg-background border-border sm:max-w-md w-full p-0 flex flex-col">
+      <SheetContent variant="modal" className="bg-background border-border sm:max-w-md w-full p-0 flex flex-col">
         <div className="p-6 border-b border-border">
           <SheetHeader>
             <SheetTitle className="text-xl">{selectedGoal ? 'Edit Goal' : 'Create Goal'}</SheetTitle>

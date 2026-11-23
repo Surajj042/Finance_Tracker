@@ -2,14 +2,7 @@ import React from "react";
 import { NavShell } from "@/components/layout/nav-shell";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
-import { db } from '@/db';
-import { profiles } from '@/db/schema';
-import { eq } from 'drizzle-orm';
-import { 
-  getCachedAccounts, 
-  getCachedCategories, 
-  getCachedProfile 
-} from '@/lib/data/cached-queries';
+import { getDashboardData } from '@/lib/api/server';
 
 export default async function DashboardLayout({
   children,
@@ -17,29 +10,19 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const user = await getCurrentUser();
-  
+
   let placement: 'side' | 'top' = 'side';
   let dbAccounts: any[] = [];
   let dbCategories: any[] = [];
   let enrichedUser: any = null;
 
   if (user) {
-    const [userProfile, accs, cats] = await Promise.all([
-      getCachedProfile(user.id),
-      getCachedAccounts(user.id),
-      getCachedCategories(user.id),
-    ]);
+    // Shared (cached) backend call — layout + page render one request.
+    const data = await getDashboardData();
+    dbAccounts = data.accounts;
+    dbCategories = data.categories;
 
-    dbAccounts = accs;
-    dbCategories = cats;
-
-    let profile = userProfile;
-    if (!profile && user.email) {
-      profile = await db.query.profiles.findFirst({
-        where: eq(profiles.email, user.email)
-      });
-    }
-
+    const profile = data.profile;
     enrichedUser = {
       ...user,
       user_metadata: {
@@ -66,10 +49,10 @@ export default async function DashboardLayout({
   }
 
   return (
-    <NavShell 
-      initialPlacement={placement} 
-      user={enrichedUser} 
-      accounts={dbAccounts} 
+    <NavShell
+      initialPlacement={placement}
+      user={enrichedUser}
+      accounts={dbAccounts}
       categories={dbCategories}
     >
       {children}

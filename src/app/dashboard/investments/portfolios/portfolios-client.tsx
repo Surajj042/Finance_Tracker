@@ -294,7 +294,7 @@ export function PortfoliosClient({
 
       {/* Valuation Metrics 4-Tile Card */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card className="border-border/80 bg-card">
           <CardHeader className="pb-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Total Invested Capital
@@ -310,7 +310,7 @@ export function PortfoliosClient({
           </CardContent>
         </Card>
 
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card className="border-border/80 bg-card">
           <CardHeader className="pb-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Current Market Value
@@ -326,7 +326,7 @@ export function PortfoliosClient({
           </CardContent>
         </Card>
 
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card className="border-border/80 bg-card">
           <CardHeader className="pb-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Overall Return (Unrealized)
@@ -345,7 +345,7 @@ export function PortfoliosClient({
           </CardContent>
         </Card>
 
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card className="border-border/80 bg-card">
           <CardHeader className="pb-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Today&apos;s Gain / Loss
@@ -368,7 +368,7 @@ export function PortfoliosClient({
       {/* Asset Allocation Donut Charts & Holdings Table */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Allocation Donut Chart */}
-        <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card className="border-border/80 bg-card">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium">Portfolio Diversification</CardTitle>
             <CardDescription className="text-xs">Sector and stock asset allocation</CardDescription>
@@ -386,7 +386,7 @@ export function PortfoliosClient({
         </Card>
 
         {/* Holdings Table */}
-        <Card className="lg:col-span-2 border-border/80 bg-card/60 backdrop-blur-sm">
+        <Card className="lg:col-span-2 border-border/80 bg-card">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base font-medium">Equities & Holdings</CardTitle>

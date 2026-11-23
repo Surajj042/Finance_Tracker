@@ -2,9 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
-import { db } from "@/db";
-import { profiles } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { apiGet } from '@/lib/api/server';
+import type { Profile } from '@/types/finance';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
@@ -93,9 +92,7 @@ export default async function SettingsHubPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const dbProfile = await db.query.profiles.findFirst({
-    where: eq(profiles.id, user.id)
-  });
+  const dbProfile = await apiGet<Profile | null>('/profile');
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
   const activeCurrency = preferences.currency || "USD";
   const activeTheme = dbProfile?.themePreference || "system";

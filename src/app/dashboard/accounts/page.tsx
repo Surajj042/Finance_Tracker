@@ -2,7 +2,8 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import AccountsClient from './accounts-client'
 import { Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone } from "lucide-react"
-import { getCachedAccounts } from '@/lib/data/cached-queries'
+import { apiGet } from '@/lib/api/server'
+import type { Account } from '@/types/finance'
 
 export default async function AccountsPage() {
   const user = await getCurrentUser()
@@ -11,13 +12,13 @@ export default async function AccountsPage() {
     redirect('/login')
   }
 
-  const dbAccounts = await getCachedAccounts(user.id)
+  const dbAccounts = await apiGet<Account[]>('/accounts')
 
   // Format accounts for the client
   const formattedAccounts = dbAccounts.map(acc => {
     // Determine if it's an asset or liability based on type or balance
     const isAsset = acc.type !== 'credit' && acc.type !== 'Credit Card'
-    
+
     let icon = Wallet
     if (acc.type?.toLowerCase().includes('bank') || acc.type === 'checking') icon = Building
     else if (acc.type?.toLowerCase().includes('savings')) icon = Landmark
@@ -51,7 +52,7 @@ export default async function AccountsPage() {
   const totalLiabilities = totalLiabilitiesCents / 100
 
   return (
-    <AccountsClient 
+    <AccountsClient
       initialAccounts={formattedAccounts}
       totalAssets={totalAssets}
       totalLiabilities={totalLiabilities}

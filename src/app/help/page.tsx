@@ -23,7 +23,7 @@ export default async function HelpPage() {
       </div>
 
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-center space-y-5 max-w-md p-8 rounded-2xl border border-border/80 bg-card/40 backdrop-blur-sm">
+        <div className="text-center space-y-5 max-w-md p-8 rounded-2xl border border-border/80 bg-card">
           <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
             <LifeBuoy className="w-6 h-6" />
           </div>

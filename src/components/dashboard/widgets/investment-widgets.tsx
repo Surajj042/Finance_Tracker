@@ -1,56 +1,22 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import { TrendingUp, TrendingDown, ArrowUpRight, Briefcase, Activity } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { MarketStatusBadge } from "@/components/investments/market-status-badge";
-import { NepseHomePageData, StockPrice } from "@/types/nepse";
+import { NepseHomePageData } from "@/types/nepse";
 
 interface NepseTickerWidgetProps {
   widget: WidgetConfig;
+  /** Server-fetched market payload (page.tsx). The old client fetch hit the
+   *  removed /api/nepse/market route and always rendered "unavailable". */
+  marketData?: NepseHomePageData | null;
 }
 
-export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
-  const [data, setData] = useState<NepseHomePageData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let isMounted = true;
-    fetch('/api/nepse/market')
-      .then(res => res.json())
-      .then(d => {
-        if (isMounted && d && d.marketStatus) setData(d);
-      })
-      .catch(() => {
-        // Leave data null; the fallback state renders below.
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => { isMounted = false; };
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="p-5 h-full flex flex-col justify-between space-y-3 animate-pulse">
-        <div className="flex justify-between items-center">
-          <div className="h-4 w-28 bg-muted rounded" />
-          <div className="h-4 w-20 bg-muted rounded" />
-        </div>
-        <div className="h-8 w-36 bg-muted rounded" />
-        <div className="grid grid-cols-3 gap-2">
-          <div className="h-10 bg-muted rounded" />
-          <div className="h-10 bg-muted rounded" />
-          <div className="h-10 bg-muted rounded" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!data) {
+export function NepseTickerWidget({ widget, marketData = null }: NepseTickerWidgetProps) {
+  if (!marketData || !marketData.marketStatus) {
     return (
       <div className="p-5 h-full flex flex-col items-center justify-center text-center text-muted-foreground">
         <p className="text-sm font-medium">Market data unavailable</p>
@@ -59,24 +25,24 @@ export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
     );
   }
 
-  const { marketStatus, gainers } = data;
+  const { marketStatus, gainers } = marketData;
   const isPositive = marketStatus.percentageChange >= 0;
 
   return (
     <div className="p-5 h-full flex flex-col justify-between space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Activity size={16} className="text-primary" />
-          <span className="text-xs uppercase font-semibold tracking-wider text-muted-foreground">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Activity size={16} className="text-primary shrink-0" />
+          <span className="text-xs uppercase font-semibold tracking-wider text-muted-foreground truncate">
             {widget.title || "Live NEPSE Ticker"}
           </span>
         </div>
         <MarketStatusBadge status={marketStatus.status} />
       </div>
 
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-y-1">
         <div>
-          <span className="text-3xl font-numbers font-bold text-foreground">
+          <span className="text-2xl sm:text-3xl font-numbers font-bold text-foreground">
             {marketStatus.nepseIndex.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </span>
           <div className={`flex items-center gap-1 text-xs font-semibold font-numbers mt-0.5 ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
@@ -100,13 +66,13 @@ export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
           <Link
             key={stock.symbol}
             href={`/dashboard/investments/stocks/${stock.symbol}`}
-            className="p-2 rounded-xl bg-card border border-border/60 hover:border-border transition-colors group space-y-0.5"
+            className="p-2 rounded-xl bg-card border border-border/60 hover:border-border transition-colors group space-y-0.5 min-w-0"
           >
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-xs text-foreground group-hover:text-primary transition-colors">
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-semibold text-xs text-foreground group-hover:text-primary transition-colors truncate">
                 {stock.symbol}
               </span>
-              <span className="text-[10px] font-numbers font-semibold text-emerald-500">
+              <span className="text-[10px] font-numbers font-semibold text-emerald-500 shrink-0">
                 +{stock.percentageChange.toFixed(1)}%
               </span>
             </div>
@@ -123,30 +89,13 @@ export function NepseTickerWidget({ widget }: NepseTickerWidgetProps) {
 interface PortfolioHoldingsWidgetProps {
   widget: WidgetConfig;
   holdings?: any[];
+  /** Server-fetched market payload for live prices (page.tsx). */
+  marketData?: NepseHomePageData | null;
 }
 
-export function PortfolioHoldingsWidget({ widget, holdings = [] }: PortfolioHoldingsWidgetProps) {
-  const [prices, setPrices] = useState<StockPrice[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let isMounted = true;
-    fetch('/api/nepse/market')
-      .then(res => res.json())
-      .then(data => {
-        if (isMounted) setPrices(Array.isArray(data?.allStocks) ? data.allStocks : []);
-      })
-      .catch(() => {
-        // Prices unavailable; fall back to invested cost below.
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => { isMounted = false; };
-  }, []);
-
+export function PortfolioHoldingsWidget({ widget, holdings = [], marketData = null }: PortfolioHoldingsWidgetProps) {
   const rows = React.useMemo(() => {
+    const prices = Array.isArray(marketData?.allStocks) ? marketData!.allStocks : [];
     const priceMap = new Map(prices.map(s => [s.symbol.toUpperCase(), s]));
     return holdings
       .map(h => {
@@ -164,7 +113,7 @@ export function PortfolioHoldingsWidget({ widget, holdings = [] }: PortfolioHold
       })
       .sort((a, b) => b.totalValue - a.totalValue)
       .slice(0, 4);
-  }, [holdings, prices]);
+  }, [holdings, marketData]);
 
   return (
     <div className="p-5 h-full flex flex-col justify-between space-y-3">
@@ -183,13 +132,7 @@ export function PortfolioHoldingsWidget({ widget, holdings = [] }: PortfolioHold
         </Link>
       </div>
 
-      {loading ? (
-        <div className="space-y-2 animate-pulse">
-          <div className="h-9 bg-muted rounded-lg" />
-          <div className="h-9 bg-muted rounded-lg" />
-          <div className="h-9 bg-muted rounded-lg" />
-        </div>
-      ) : rows.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center text-muted-foreground py-6">
           <p className="text-sm font-medium">No holdings yet</p>
           <p className="text-xs mt-1">Add stocks to a portfolio to see them here.</p>

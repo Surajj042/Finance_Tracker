@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PeriodFilter } from "@/components/dashboard/DashboardDateFilter";
-import { 
-  DndContext, 
-  closestCenter, 
-  KeyboardSensor, 
-  PointerSensor, 
-  useSensor, 
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
   useSensors,
   DragEndEvent
 } from "@dnd-kit/core";
@@ -20,7 +21,7 @@ import {
   sortableKeyboardCoordinates,
   rectSortingStrategy
 } from "@dnd-kit/sortable";
-import { WidgetConfig, DEFAULT_LAYOUT, DashboardLayout } from "@/components/dashboard/types";
+import { WidgetConfig, DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE, DashboardLayout } from "@/components/dashboard/types";
 import { WidgetWrapper } from "@/components/dashboard/WidgetWrapper";
 import { 
   CashFlowWidget, 
@@ -51,18 +52,43 @@ import { saveDashboardLayout } from "./layout-actions";
 import { toast } from "sonner";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { DashboardHeader } from "./components/dashboard-header";
+import { MobileCustomizeSheet } from "./components/mobile-customize-sheet";
 import { WidgetLibraryDialog } from "./components/widget-library-dialog";
 import { WidgetConfigDialog } from "./components/widget-config-dialog";
+import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
 
-export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout, holdings = [], aggregates = null }: any) {
+export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout, nepseMarket = null, holdings = [], aggregates = null, anomalies = [] }: any) {
   const { navPlacement } = useNavPlacement();
 
+  // Which layout bucket saves apply to. Uses the same UA signal as the
+  // server-side render (getDashboardDevice) so a save always lands in the
+  // bucket that device reads back — not the viewport width.
+  const currentDevice = (): "desktop" | "mobile" =>
+    typeof window !== "undefined" && /Mobi|Android|iPhone/i.test(navigator.userAgent)
+      ? "mobile"
+      : "desktop";
+
+  // Phones edit through the customize sheet, so the header keeps its normal
+  // appearance (pencil/search/bell/avatar) while the sheet is open.
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [isEditing, setIsEditing] = useState(false);
   const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
   const [lastSavedLayout, setLastSavedLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
   const [isSaving, setIsSaving] = useState(false);
   const [isWidgetLibraryOpen, setIsWidgetLibraryOpen] = useState(false);
+  const [isMobileCustomizeOpen, setIsMobileCustomizeOpen] = useState(false);
   const [configWidget, setConfigWidget] = useState<WidgetConfig | null>(null);
+
+  // Header shows the normal (non-edit) appearance on phones — the customize
+  // sheet owns editing there; tablets/desktops use the inline edit header.
+  const headerIsEditing = isEditing && !isMobileViewport;
 
   const userAccountFilter = (profile?.preferences as Record<string, any>)?.defaultAccountFilter || 'all';
   const filteredAccounts = useMemo(() => {
@@ -134,6 +160,8 @@ export default function DashboardClient({ accounts, categories, transactions, go
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Long-press to drag on touch devices so page scrolling keeps working
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
@@ -153,20 +181,44 @@ export default function DashboardClient({ accounts, categories, transactions, go
     setIsEditing(true);
   };
 
+  // Phones use the touch-friendly customize sheet; md+ keeps drag-to-edit.
+  const startCustomize = () => {
+    startEditing();
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+      setIsMobileCustomizeOpen(true);
+    }
+  };
+
+  const moveWidget = (id: string, direction: -1 | 1) => {
+    setLayout(prev => {
+      const from = prev.widgets.findIndex(w => w.id === id);
+      const to = from + direction;
+      if (from < 0 || to < 0 || to >= prev.widgets.length) return prev;
+      return { widgets: arrayMove(prev.widgets, from, to) };
+    });
+  };
+
+  const reorderWidget = (from: number, to: number) => {
+    setLayout(prev => {
+      if (from === to || from < 0 || to < 0 || from >= prev.widgets.length || to >= prev.widgets.length) return prev;
+      return { widgets: arrayMove(prev.widgets, from, to) };
+    });
+  };
+
   const cancelEditing = () => {
     setLayout(lastSavedLayout);
     setIsEditing(false);
   };
 
   const resetLayout = () => {
-    setLayout(DEFAULT_LAYOUT);
-    toast.info("Reset to default layout. Click Save to keep or Cancel to undo.");
+    setLayout(currentDevice() === "mobile" ? DEFAULT_LAYOUT_MOBILE : DEFAULT_LAYOUT);
+    toast.info("Reset to the default layout. Click Save to keep or Cancel to undo.");
   };
 
   const saveLayout = async () => {
     setIsSaving(true);
     try {
-      await saveDashboardLayout(layout);
+      await saveDashboardLayout(layout, currentDevice());
       setLastSavedLayout(layout);
       toast.success("Dashboard layout saved");
       setIsEditing(false);
@@ -195,10 +247,15 @@ export default function DashboardClient({ accounts, categories, transactions, go
       title,
       settings: settings || {}
     };
-    setLayout(prev => ({ 
-      widgets: [...prev.widgets, newWidget] 
+    setLayout(prev => ({
+      widgets: [...prev.widgets, newWidget]
     }));
     setIsWidgetLibraryOpen(false);
+    // On phones, return to the customize sheet so the user can keep arranging
+    // and save — the desktop-style edit banner isn't the mobile editor.
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+      setIsMobileCustomizeOpen(true);
+    }
   };
 
   const updateWidgetConfig = (id: string, updates: Partial<WidgetConfig>) => {
@@ -246,9 +303,9 @@ export default function DashboardClient({ accounts, categories, transactions, go
       case 'section-header': return <SectionHeaderWidget widget={widget} />;
       case 'quick-links': return <QuickLinksWidget />;
       case 'milestone-countdown': return <MilestoneCountdownWidget widget={widget} />;
-      case 'nepse-ticker': return <NepseTickerWidget widget={widget} />;
+      case 'nepse-ticker': return <NepseTickerWidget widget={widget} marketData={nepseMarket} />;
       case 'portfolio-top-holdings':
-      case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} holdings={holdings} />;
+      case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} holdings={holdings} marketData={nepseMarket} />;
       default: return null;
     }
   };
@@ -260,9 +317,9 @@ export default function DashboardClient({ accounts, categories, transactions, go
           navPlacement={navPlacement}
           selectedPeriod={selectedPeriod}
           onPeriodChange={setSelectedPeriod}
-          isEditing={isEditing}
+          isEditing={headerIsEditing}
           isSaving={isSaving}
-          onStartEditing={startEditing}
+          onStartEditing={startCustomize}
           onCancelEditing={cancelEditing}
           onResetLayout={resetLayout}
           onSaveLayout={saveLayout}
@@ -273,15 +330,15 @@ export default function DashboardClient({ accounts, categories, transactions, go
       )}
 
       <div className="flex-1 overflow-y-auto w-full relative z-0">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           {navPlacement === 'top' && (
             <DashboardHeader
               navPlacement={navPlacement}
               selectedPeriod={selectedPeriod}
               onPeriodChange={setSelectedPeriod}
-              isEditing={isEditing}
+              isEditing={headerIsEditing}
               isSaving={isSaving}
-              onStartEditing={startEditing}
+              onStartEditing={startCustomize}
               onCancelEditing={cancelEditing}
               onResetLayout={resetLayout}
               onSaveLayout={saveLayout}
@@ -321,11 +378,18 @@ export default function DashboardClient({ accounts, categories, transactions, go
             </div>
           )}
 
+          {anomalies?.length > 0 && <AnomalyAlertsCard anomalies={anomalies} />}
+
           {isEditing && (
             <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-accent/40 p-4 rounded-xl border border-border border-dashed animate-in fade-in duration-200">
               <div>
                 <h2 className="font-medium text-sm text-foreground">Edit Mode Active</h2>
-                <p className="text-xs text-muted-foreground">Drag to reorder, configure settings, or add new widgets.</p>
+                <p className="text-xs text-muted-foreground">
+                  Drag cards by the header (⠿ grip) to reorder — use the ⤢ handle in a card's
+                  bottom-right corner to resize. This layout saves for{" "}
+                  <span className="text-foreground font-medium">desktop only</span>; your phone
+                  keeps its own.
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setIsWidgetLibraryOpen(true)} className="gap-1.5 cursor-pointer">
@@ -337,7 +401,8 @@ export default function DashboardClient({ accounts, categories, transactions, go
 
           <DndContext id="dashboard-dnd" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={layout.widgets.map(w => w.id)} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 auto-rows-auto">
+              {/* 2-col grid on phones (S compact widgets go half-width), 12-col on md+ */}
+              <div className="grid grid-cols-2 md:grid-cols-12 gap-3 sm:gap-4 md:gap-6 lg:gap-8 auto-rows-auto">
                 {layout.widgets.map((widget) => (
                   <WidgetWrapper 
                     key={widget.id} 
@@ -366,10 +431,41 @@ export default function DashboardClient({ accounts, categories, transactions, go
         onAddWidget={addWidget}
       />
 
+      <MobileCustomizeSheet
+        open={isMobileCustomizeOpen}
+        onOpenChange={setIsMobileCustomizeOpen}
+        widgets={layout.widgets}
+        onReorder={reorderWidget}
+        onResize={handleResize}
+        onRemove={removeWidget}
+        onDuplicate={duplicateWidget}
+        onConfigure={(w) => setConfigWidget(w)}
+        onAddWidget={() => {
+          setIsMobileCustomizeOpen(false);
+          setIsWidgetLibraryOpen(true);
+        }}
+        onReset={resetLayout}
+        onDone={async () => {
+          setIsMobileCustomizeOpen(false);
+          await saveLayout();
+        }}
+        onCancel={() => {
+          setIsMobileCustomizeOpen(false);
+          cancelEditing();
+        }}
+        isSaving={isSaving}
+      />
+
       <WidgetConfigDialog
         widget={configWidget}
         goals={goals}
-        onClose={() => setConfigWidget(null)}
+        onClose={() => {
+          setConfigWidget(null);
+          // Return to the mobile customize sheet after configuring
+          if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+            setIsMobileCustomizeOpen(true);
+          }
+        }}
         onSave={updateWidgetConfig}
       />
     </>

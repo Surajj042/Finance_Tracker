@@ -19,6 +19,8 @@ FinSpace is organized into **9 comprehensive phases** covering every aspect of t
 | **Phase 7** | Institutional Bank Sync & Open Banking| **Complete & Verified** | Plaid / Teller integration, automated transaction sync, reconciliation queue. |
 | **Phase 8** | AI Financial Copilot & Smart Insights| **Complete & Verified** | Gemini categorization, cash-flow forecasting, anomaly detection, natural language search. |
 | **Phase 9** | Mobile Companion & Household Sharing | **Complete & Verified** | PWA service workers, web app manifest, biometric auth ready, shared family ledgers. |
+| **Phase 10** | Backend Migration to FastAPI (Decoupling, Phase 1) | **Complete & Verified** | Next.js frontend-only; FastAPI owns all data access & business logic; same Supabase Postgres. See [MIGRATION_PLAN.md](MIGRATION_PLAN.md). |
+| **Phase 11** | AI Finance & Expense Intelligence | **Complete & Verified (2026-11-22)** | Provider-agnostic AI layer (`backend/app/ai/`), receipt OCR, auto-categorization with feedback loop, statistical anomaly detection, expense forecasting, persisted AI reports (MD/PDF export), hybrid SQL+pgvector chat. Migration `0015_ai_intelligence.sql`. See [AI_TESTING_CHECKLIST.md](AI_TESTING_CHECKLIST.md). |
 
 ---
 
@@ -214,6 +216,18 @@ This master checklist guides the autonomous `/goal` execution across **all 9 pha
   - Household workspace creation with role-based access control (Admin, Member, Viewer).
   - Shared envelope budgets alongside private personal accounts.
   - Split expense calculator generating automated settlement transfers.
+
+#### Phase 10: Backend Migration to FastAPI (Decoupling — Phase 1)
+
+**Constraint set**: Do NOT change the database (same Supabase Postgres, same schema). Do NOT rewrite the UI. Preserve Supabase Auth behavior. Prioritize performance and AI-readiness. Full plan: [MIGRATION_PLAN.md](MIGRATION_PLAN.md).
+
+- [x] **Backend scaffold**: `backend/` FastAPI app (routers / services / models / schemas / core), SQLAlchemy 2.0 async + asyncpg engine with pooling, Pydantic v2 settings, `/healthz`, CORS, `X-Process-Time` middleware. *(47 routes registered; ruff clean.)*
+- [x] **Auth bridge**: `get_current_user` dependency validating Supabase JWTs (HS256 secret or JWKS); protected routers require it; cron endpoints use `CRON_SECRET`. *(401 verified on protected + cron routes.)*
+- [x] **Financial kernel port**: minor-unit math, UTC month ranges, recurring anchor-day dates, WAC + SEBON fees, CSV sanitization — ported to Python with unit tests preserved in parity. *(Math.round/toFixed parity via `app/utils/jscompat.py`.)*
+- [x] **Domain migration order** (each domain: models → schemas → service → router → frontend rewire → old Next.js code deleted): ALL 11 domains migrated — categories, accounts, transactions (CRUD + double-entry transfer + import), recurring, budgets (+progress), goals, dashboard (aggregates + layout), reports, profile/preferences, investments (market, portfolios, WAC buy/sell, watchlists, IPO, stock detail), exports (CSV/JSON), integrations (Plaid with AES-256-GCM token crypto, AI copilot), cron (process-recurring with SKIP LOCKED, sync-nepse).
+- [x] **Frontend rewire**: `src/lib/api/` typed client (React `cache()`-deduped); Server Components fetch via FastAPI; every Server Action is a thin façade (parse → API call → revalidatePath); **direct Supabase Postgres/Drizzle usage in `src/` deleted** (`src/db/`, `src/lib/data/`, `drizzle-orm` dep removed).
+- [x] **Performance validation**: `X-Process-Time` telemetry on every response; dashboard renders via ONE backend round trip (was 8+ serial queries); asyncio.gather fan-out; SQL-side aggregation parity; pooled engine with `pool_pre_ping`.
+- [x] **Verification gates**: `pytest` 79/79 ✓; `npm test` 103/103 ✓ (6 pre-existing latent failures fixed via vitest config: `@/` alias + jsdom auto-cleanup); `npm run build` ✓ (43 routes); manual gates deferred to first live run against real Supabase creds.
 
 ---
 

@@ -1,7 +1,8 @@
 import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import GoalsClient from './goals-client'
-import { getCachedSavingsGoals, getCachedCategories } from '@/lib/data/cached-queries'
+import { apiGet } from '@/lib/api/server'
+import type { Category, SavingsGoal } from '@/types/finance'
 
 export default async function GoalsPage() {
   const user = await getCurrentUser()
@@ -9,10 +10,10 @@ export default async function GoalsPage() {
     redirect('/login')
   }
 
-  // Fetch cached goals and categories concurrently
+  // Fetch goals and categories concurrently from the FastAPI backend
   const [userGoals, userCategories] = await Promise.all([
-    getCachedSavingsGoals(user.id),
-    getCachedCategories(user.id),
+    apiGet<SavingsGoal[]>('/goals'),
+    apiGet<Category[]>('/categories'),
   ])
 
   return <GoalsClient goals={userGoals} categories={userCategories} user={user} />

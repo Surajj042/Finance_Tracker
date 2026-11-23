@@ -1,0 +1,181 @@
+"""Ledger-domain schemas: accounts, categories, transactions.
+
+Amounts cross the API in integer minor units (parity with the TS entities).
+"""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import Field
+
+from app.schemas.base import ApiModel
+from app.utils.money import MAX_AMOUNT
+
+# ---------- Categories ----------
+
+class CategoryOut(ApiModel):
+    id: UUID
+    user_id: UUID
+    name: str
+    type: str
+    icon: str | None = None
+    color: str | None = None
+    created_at: datetime
+
+
+class CategorySave(ApiModel):
+    """Upsert payload — mirrors saveCategory (id present -> update)."""
+
+    id: UUID | None = None
+    name: str = Field(min_length=1, max_length=255)
+    type: str = Field(pattern="^(income|expense)$")
+    icon: str | None = None
+    color: str | None = None
+
+
+# ---------- Accounts ----------
+
+class AccountOut(ApiModel):
+    id: UUID
+    user_id: UUID
+    name: str
+    type: str
+    balance: int  # minor units
+    institution: str | None = None
+    credit_limit: int | None = None
+    is_archived: bool
+    plaid_item_id: UUID | None = None
+    plaid_account_id: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AccountSave(ApiModel):
+    """Upsert payload — mirrors saveAccount (id present -> update)."""
+
+    id: UUID | None = None
+    name: str = Field(min_length=1, max_length=100)
+    type: str = Field(min_length=1)
+    balance: int = Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT)  # minor units
+    institution: str | None = Field(default=None, max_length=100)
+
+
+# ---------- Transactions ----------
+
+class CategoryRef(ApiModel):
+    id: UUID
+    name: str
+    type: str
+    icon: str | None = None
+    color: str | None = None
+
+
+class AccountRef(ApiModel):
+    id: UUID
+    name: str
+    type: str
+
+
+class TransactionOut(ApiModel):
+    id: UUID
+    user_id: UUID
+    account_id: UUID
+    category_id: UUID | None = None
+    amount: int  # signed minor units
+    type: str
+    date: datetime
+    merchant: str | None = None
+    notes: str | None = None
+    status: str
+    transfer_group_id: UUID | None = None
+    recurring_id: UUID | None = None
+    plaid_transaction_id: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    account: AccountRef | None = None
+    category: CategoryRef | None = None
+
+
+class TransactionSave(ApiModel):
+    """Create/update payload — mirrors saveTransaction semantics.
+
+    `amount` is a positive major-unit minor-int count of the transaction value;
+    sign is derived from `type` exactly like the TS action did.
+    """
+
+    id: UUID | None = None
+    amount: int = Field(gt=0, le=MAX_AMOUNT)
+    type: str = Field(pattern="^(income|expense)$")
+    account_id: UUID
+    category_id: UUID | None = None
+    merchant: str = Field(min_length=1, max_length=255)
+    date: str  # ISO date or datetime; anchored per parse_date_input
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class TransferSave(ApiModel):
+    """Mirrors createTransfer / TransferSchema (source != destination enforced
+    here AND re-checked in the service)."""
+
+    id: UUID | None = None
+    transfer_group_id: UUID | None = None
+    amount: int = Field(gt=0, le=MAX_AMOUNT)
+    source_account_id: UUID
+    destination_account_id: UUID
+    date: str
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class ImportRecord(ApiModel):
+    account_id: UUID
+    category_id: UUID | None = None
+    amount: int = Field(gt=0, le=MAX_AMOUNT)  # positive minor units
+    type: str = Field(pattern="^(income|expense)$")
+    merchant: str | None = None
+    date: str
+    notes: str | None = None
+
+
+class ImportRequest(ApiModel):
+    records: list[ImportRecord] = Field(min_length=1, max_length=5000)
+
+
+class ImportResult(ApiModel):
+    success: bool
+    count: int = 0
+    error: str | None = None
+
+
+class RecurringSave(ApiModel):
+    """Mirrors saveRecurringTransaction (import-actions.ts)."""
+
+    id: UUID | None = None
+    account_id: UUID
+    category_id: UUID | None = None
+    amount: int = Field(gt=0, le=MAX_AMOUNT)  # positive minor units; sign from type
+    type: str = Field(pattern="^(income|expense)$")
+    merchant: str | None = None
+    frequency: str = Field(pattern="^(daily|weekly|monthly|yearly)$")
+    start_date: str
+    end_date: str | None = None
+    next_date: str
+    notes: str | None = None
+    status: str = Field(default="active", pattern="^(active|paused|archived)$")
+
+
+class RecurringOut(ApiModel):
+    id: UUID
+    user_id: UUID
+    account_id: UUID
+    category_id: UUID | None = None
+    amount: int
+    type: str
+    frequency: str
+    start_date: datetime
+    end_date: datetime | None = None
+    next_date: datetime
+    status: str
+    merchant: str | None = None
+    notes: str | None = None
+    created_at: datetime
+    updated_at: datetime

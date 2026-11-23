@@ -1,14 +1,27 @@
 import React from "react";
 import Link from "next/link";
-import { 
-  BarChart, Bar, XAxis, YAxis, ResponsiveContainer, 
+import {
+  BarChart, Bar, XAxis, YAxis, ResponsiveContainer,
   Tooltip as RechartsTooltip, PieChart, Pie, Cell,
-  Legend, CartesianGrid 
+  Legend, CartesianGrid
 } from "recharts";
 import { ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { CategorySpendingWidget } from "./category-spending-widget";
 import { usePreferences } from "@/components/providers/preferences-provider";
+
+/** Match Tailwind's sm breakpoint — used to simplify chart chrome on phones. */
+function useIsCompactViewport() {
+  const [isCompact, setIsCompact] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsCompact(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return isCompact;
+}
 
 export function BarChartWidget({ 
   transactions 
@@ -45,14 +58,23 @@ export function BarChartWidget({
     }));
   }, [transactions]);
 
+  const isCompact = useIsCompactViewport();
+
   return (
     <div className="w-full h-full min-h-[250px] flex flex-col justify-between">
       <div className="flex-1 w-full min-h-[190px]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-            <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val}`} />
+            <XAxis
+              dataKey="date"
+              axisLine={false}
+              tickLine={false}
+              interval="preserveStartEnd"
+              tick={{ fill: 'var(--muted-foreground)', fontSize: isCompact ? 10 : 12 }}
+              dy={10}
+            />
+            <YAxis axisLine={false} tickLine={false} width={isCompact ? 34 : undefined} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val}`} />
             <RechartsTooltip 
               contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
               itemStyle={{ color: 'var(--foreground)' }}
@@ -108,6 +130,8 @@ export function PieChartWidget({
     };
   }, [transactions, categories]);
 
+  const isCompact = useIsCompactViewport();
+
   if (data.items.length === 0) {
     return <div className="flex items-center justify-center h-full text-muted-foreground">No expenses found</div>;
   }
@@ -118,7 +142,18 @@ export function PieChartWidget({
         <div className="h-[180px] w-full mx-auto">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie data={data.items} cx="50%" cy="50%" outerRadius={75} dataKey="value" label={({name, percent}: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}>
+              {/* Full "name %" labels clip on narrow cards — phones get short % labels */}
+              <Pie
+                data={data.items}
+                cx="50%"
+                cy="50%"
+                outerRadius={isCompact ? 62 : 75}
+                dataKey="value"
+                label={isCompact
+                  ? ({ percent }: any) => `${((percent || 0) * 100).toFixed(0)}%`
+                  : ({ name, percent }: any) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
+                labelLine={isCompact ? false : undefined}
+              >
                 {data.items.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}

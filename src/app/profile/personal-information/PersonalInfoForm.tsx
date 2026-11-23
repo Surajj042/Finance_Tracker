@@ -43,18 +43,19 @@ export function PersonalInfoForm({
 
     try {
       setIsUploadingAvatar(true);
-      const reader = new FileReader();
-      reader.onload = async (readerEvent) => {
-        const base64Url = readerEvent.target?.result as string;
-        setAvatarUrl(base64Url);
+      const base64Url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (readerEvent) => resolve(readerEvent.target?.result as string);
+        reader.onerror = () => reject(new Error("Failed to read image file"));
+        reader.readAsDataURL(file);
+      });
+      setAvatarUrl(base64Url);
 
-        // Instantly save to profile
-        const fd = new FormData();
-        fd.set("avatarUrl", base64Url);
-        await updatePersonalInfo(fd);
-        toast.success("Profile picture updated");
-      };
-      reader.readAsDataURL(file);
+      // Instantly save to profile
+      const fd = new FormData();
+      fd.set("avatarUrl", base64Url);
+      await updatePersonalInfo(fd);
+      toast.success("Profile picture updated");
     } catch {
       toast.error("Failed to upload image");
     } finally {

@@ -18,22 +18,25 @@
 
 | Layer / Concern | Technology | Version | Purpose & Strategic Rationale |
 | :--- | :--- | :--- | :--- |
-| **Framework** | Next.js | `16.4.3` | App Router, Server Actions, Turbopack, and `src/proxy.ts` routing interceptors. |
+| **Frontend Framework** | Next.js | `16.4.6` | App Router, React Server Components, Turbopack, and `src/proxy.ts` session interceptor. Presentation-only in the decoupled architecture. |
 | **Runtime UI** | React | `19.3.0` | React 19 Server Components, `cache()` request deduplication, and modern hooks. |
+| **API Backend** | FastAPI (Python) | `>=0.115` | Owns 100% of data access, business logic, validation, and integrations. Versioned REST under `/api/v1`. See [MIGRATION_PLAN.md](MIGRATION_PLAN.md). |
+| **Backend Data Access** | SQLAlchemy 2.0 async + asyncpg | `>=2.0` | Async ORM/SQL over the same Supabase Postgres; pooled engine; maps existing tables with zero schema changes. |
+| **Backend Validation** | Pydantic v2 | `>=2.9` | Request/response schemas and settings; mirrors former Zod bounds (`MAX_AMOUNT = 20_000_000`). |
 | **Styling & Design** | Tailwind CSS | `^4.0.0` | CSS-first configuration via `@import "tailwindcss";`, `@theme inline`, and dynamic custom properties. |
-| **Database & ORM** | Drizzle ORM | `^0.45.4` | TypeScript-first ORM with relations, schema migrations, and type inference. |
-| **Database Driver** | postgres (Postgres.js) | `^3.4.9` | Lightweight, fast PostgreSQL client configured for Supabase Transaction Pooler (`prepare: false`). |
-| **Authentication & BaaS** | Supabase SSR / JS | `@supabase/ssr ^0.12.7`, `@supabase/supabase-js ^2.117.3` | Cookie-based session validation, PKCE flow, and PostgreSQL Row Level Security. |
-| **Market Data Feeds** | ShareHub Nepal API | Hybrid Dual-Tier | Official Commercial NEPSE Data API + zero-auth Public Live fallback layer. |
+| **Legacy ORM (transition)** | Drizzle ORM | `^0.45.4` | Present in `src/` only until a domain's data access is migrated; deleted domain-by-domain. |
+| **Database Driver (legacy)** | postgres (Postgres.js) | `^3.4.9` | Superseded by asyncpg for backend access; retained only for `scripts/migrate-db.ts`. |
+| **Database & Auth** | Supabase PostgreSQL / Auth | — | Unchanged: same instance, schema, RLS, GoTrue JWT issuance. FastAPI validates JWTs; Next.js keeps cookie session UX. |
+| **Market Data Feeds** | ShareHub Nepal API | Hybrid Dual-Tier | Official Commercial NEPSE Data API + zero-auth Public Live fallback layer (now fetched by FastAPI services). |
 | **Asset CDN** | Arthakendra CDN | `cdn.arthakendra.com` | Official logos for NEPSE listed companies. |
-| **AI Intelligence** | Google Gemini API | `@google/genai` | Intelligent transaction categorization, predictive cash flow, and command search. |
+| **AI Intelligence** | Google Gemini API | `@google/genai` | Intelligent transaction categorization, predictive cash flow, and command search (migrates to FastAPI; future AI features build on `app/services/ai/`). |
 | **Component Primitives** | Base UI / Shadcn UI | `@base-ui/react ^1.8.0`, `shadcn ^4.21.4` | Unstyled, accessible UI primitives styled with Tailwind CSS. |
 | **Drag & Drop** | @dnd-kit | `@dnd-kit/core ^6.3.1`, `@dnd-kit/sortable ^10.0.0` | Pointer & keyboard accessible layout grid for dashboard widgets. |
 | **Data Visualization** | Recharts | `^3.10.1` | Declarative SVG charting for cash flow, trend lines, and stock OHLCV charts. |
 | **Animation** | Framer Motion | `^14.0.0` | Smooth UI transitions, modals, and landing page interactive reveals. |
-| **Validation** | Zod | `^4.6.5` | Type-safe schema validation for form submissions, CSV imports, and API payloads. |
+| **Frontend Validation** | Zod | `^4.6.5` | Client-side form feedback only; FastAPI/Pydantic is the authoritative boundary. |
 | **Notifications** | Sonner | `^2.0.8` | Elegant, non-blocking toast notifications. |
-| **Testing** | Vitest | `^5.0.3` | Fast Vite-native unit testing runner with jsdom support. |
+| **Testing** | Vitest | `^5.0.3` | Frontend unit tests (jsdom). Backend: Pytest + httpx (`backend/tests/`). |
 
 ---
 
@@ -153,18 +156,43 @@
 
 ---
 
+#### ADR-022: Backend Decoupling — Next.js Frontend + FastAPI Backend (Phase 1)
+- **Context**: The full-stack Next.js app felt slow (page loads, navigation, data fetching) and the monolith made it impossible to attribute latency (Next.js data layer vs Supabase) or to grow AI features cleanly.
+- **Decision**: Phase 1 decoupling: Next.js becomes presentation-only; FastAPI (Python 3.12+, SQLAlchemy 2.0 async, asyncpg, Pydantic v2) owns 100% of data access/business logic; **same Supabase Postgres database, zero schema changes**; Supabase Auth retained. Migration is domain-by-domain (categories/accounts → transactions → dashboard → budgets → goals → reports → profile → investments → exports → integrations → cron) per [MIGRATION_PLAN.md](MIGRATION_PLAN.md). Server Actions shrink to thin revalidation façades over FastAPI calls.
+
+#### ADR-023: Supabase JWT Validation in FastAPI & Application-Led Tenant Isolation
+- **Context**: FastAPI replaces Next.js as the data plane, so it must authenticate every request; meanwhile RLS does not apply to the `postgres` role FastAPI connects as (table owner bypass).
+- **Decision**: A single `get_current_user` dependency validates Supabase-issued JWTs (signature via `SUPABASE_JWT_SECRET`/JWKS, `exp`, `aud`) and derives `user_id = sub`. Every backend query/mutation MUST filter by that `user_id` (rules §5.1) as the primary isolation boundary; existing RLS policies remain enabled as defense in depth. Signup/login/password flows stay on Supabase Auth through Next.js with zero identity-behavior change.
+
+#### ADR-024: SQLAlchemy async Engine Configuration for Supabase
+- **Context**: The Supabase pooler terminates idle connections and, in transaction mode (port 6543), does not reliably support named prepared statements; Next.js previously used postgres.js with `prepare: false`.
+- **Decision**: Use SQLAlchemy 2.0 async with asyncpg against the **session pooler (port 5432)** as primary; if 6543 is required, pass `prepared_statement_cache_size=0`/`statement_cache_size=0`. Engine is a per-process singleton with `pool_size=10`, `max_overflow=20`, `pool_pre_ping=True`, `pool_recycle=1800`, `pool_use_lifo=True`.
+
+#### ADR-025: Versioned API Surface & AI Readiness
+- **Context**: AI features (categorization, insights, chat) are planned post-migration; the finance API must evolve without breaking the frontend.
+- **Decision**: All backend endpoints are versioned under `/api/v1` with routers per domain and a strict routers→services→models layering. AI lives in `app/services/ai/` behind dedicated routers, consuming `GEMINI_API_KEY`, never inline in finance routers. The frontend consumes FastAPI through a single typed client (`src/lib/api/`).
+
+---
+
 ### 4. Codebase Directory Map
 
 ```
 /home/surajj/Documents/Projects/Finance Tracker
-├── src/
-│   ├── app/                               # Next.js 16 App Router
-│   │   ├── (auth)/                        # Auth routes: /login, /signup, /forgot-password, /update-password
-│   │   ├── api/
-│   │   │   ├── cron/process-recurring/    # Scheduled recurring ledger processor
-│   │   │   ├── cron/sync-nepse/           # Scheduled NEPSE market snapshot sync
-│   │   │   ├── export/                    # CSV & JSON data archive endpoints
-│   │   │   └── nepse/                     # Internal proxy & cached market data route
+├── backend/                               # FastAPI backend (target: all data access & business logic)
+│   ├── app/
+│   │   ├── main.py                        # App factory, CORS, middleware, /api/v1 router registration
+│   │   ├── core/                          # Settings (Pydantic BaseSettings), async engine/session, security (JWT), cache
+│   │   ├── models/                        # SQLAlchemy 2.0 models mirroring existing Supabase tables
+│   │   ├── schemas/                       # Pydantic v2 request/response schemas
+│   │   ├── routers/                       # /api/v1 domain routers (transactions, accounts, budgets, goals, investments…)
+│   │   ├── services/                      # Business logic: ledger, WAC engine, recurring, reports; integrations (sharehub, plaid); ai/ (future)
+│   │   └── deps.py                        # get_current_user (JWT), get_db (AsyncSession), cron secret dependency
+│   ├── tests/                             # Pytest suite (financial kernel parity tests + endpoint tests)
+│   └── requirements.txt                   # Python dependencies
+├── src/                                   # Next.js 16 frontend (presentation only)
+│   ├── app/                               # App Router
+│   │   ├── (auth)/                        # Auth routes: /login, /signup, /forgot-password, /update-password (Supabase Auth UX unchanged)
+│   │   ├── api/                           # Legacy Route Handlers — deleted as each domain migrates to FastAPI
 │   │   ├── dashboard/
 │   │   │   ├── accounts/                  # Multi-account management
 │   │   │   ├── budgets/                   # Category envelopes & monthly spending
@@ -176,46 +204,29 @@
 │   │   │   │   └── ipo/                   # IPO & public offerings tracker
 │   │   │   ├── reports/                   # 12-month analytics & cash-flow reports
 │   │   │   ├── transactions/              # Ledger view, search, filter, CSV import
-│   │   │   └── actions/                   # Scoped server actions
-│   │   ├── profile/                       # Personal info, appearance, export, security
+│   │   │   └── actions/                   # Thin Server Actions (FastAPI call + revalidatePath)
+│   │   ├── profile/                       # Personal info (settings live under /settings)
+│   │   ├── settings/                      # 8 settings hubs (appearance, preferences, security…)
 │   │   ├── privacy/                       # Privacy policy page
 │   │   ├── terms/                         # Terms of service page
-│   │   ├── welcome/                       # 5-step onboarding walkthrough & sandbox actions
-│   │   ├── design-system/                 # Live UI showcase & visual component sandbox
+│   │   ├── welcome/                       # 5-step onboarding walkthrough
 │   │   ├── globals.css                    # Tailwind CSS v4 tokens, themes, utilities
 │   │   ├── layout.tsx                     # Root HTML shell, fonts, theme & preference hydration
-│   │   └── page.tsx                       # High-converting landing page
-│   ├── components/
-│   │   ├── auth/                          # Split-layout authentication forms
-│   │   ├── dashboard/                     # Widget wrapper, 25+ widgets, library dialog
-│   │   ├── goals/                         # Goal cards, deposit sheets, stats summary
-│   │   ├── investments/                   # NEPSE ticker, holdings table, stock charts, buy/sell modal
-│   │   ├── layout/                        # Sidebar, top-nav, mobile-nav, global-search
-│   │   ├── transactions/                  # Transaction table, filter bar, recurring grid
-│   │   └── ui/                            # Base UI / Shadcn accessible primitives
-│   ├── db/
-│   │   ├── index.ts                       # Postgres.js client & Drizzle ORM instance
-│   │   └── schema.ts                      # PostgreSQL tables with relations & indexes
+│   │   └── page.tsx                       # Landing page
+│   ├── components/                        # UI components (unchanged by the migration)
 │   ├── lib/
-│   │   ├── currency.ts                    # Multi-currency formatting & grouping engine
-│   │   ├── default-categories.ts          # Seed categories & fallback creation logic
-│   │   ├── financial.ts                   # Minor-unit conversion & transfer calculation
-│   │   ├── schemas.ts                     # Zod input validation schemas
-│   │   ├── services/
-│   │   │   └── sharehub-service.ts        # ShareHub Nepal API service with public fallback
-│   │   ├── transaction-utils.ts           # Icon mapping, transaction kind resolution
-│   │   └── ui-preferences.ts              # Consolidated preference cookie parser & writer
-│   ├── proxy.ts                           # Next.js 16 request interceptor & session handler
-│   ├── types/
-│   │   ├── finance.ts                     # Inferred Drizzle entity types
-│   │   └── nepse.ts                       # Typed ShareHub API responses, market summary, OHLCV
-│   └── utils/
-│       └── supabase/                      # SSR client, server client, and session middleware
+│   │   ├── api/                           # Typed FastAPI client (server + browser), token forwarding, error mapping
+│   │   ├── currency.ts                    # Client-side formatting helpers
+│   │   └── schemas.ts                     # Client-side Zod form validation (backend re-validates via Pydantic)
+│   ├── db/                                # Drizzle client — DELETED at end of migration (no frontend DB access)
+│   ├── proxy.ts                           # Session interceptor & route protection (Supabase cookies)
+│   ├── types/                             # TS types mirroring backend Pydantic schemas
+│   └── utils/supabase/                    # Auth-only Supabase clients (browser/server/middleware)
 ├── supabase/
-│   └── migrations/                        # SQL migration files with RLS & triggers
+│   └── migrations/                        # SQL migrations (unchanged; same database)
 ├── scripts/
 │   └── migrate-db.ts                      # Database migration runner script
-└── package.json                           # Dependencies & run scripts
+└── package.json                           # Frontend dependencies & scripts
 ```
 
 ---
@@ -236,24 +247,49 @@ Vitest test suite runs automated tests across dedicated test suites:
 
 ### 6. Environment Configuration & Secrets
 
-| Variable Name | Exposure | Purpose |
+| Variable Name | Location | Purpose |
 | :--- | :--- | :--- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Client & Server | Supabase project URL for authentication and API calls. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client & Server | Supabase anonymous public key. |
-| `DATABASE_URL` | Server Only | Direct/pooled PostgreSQL connection string for Drizzle ORM. |
-| `CRON_SECRET` | Server Only | Bearer token required to trigger `/api/cron/*` endpoints. |
-| `SHAREHUB_API_KEY` | Server Only | (Optional) Commercial ShareHub NEPSE Data API Bearer token. |
-| `SHAREHUB_BASE_URL` | Server Only | (Optional) Override for ShareHub API base URL. |
-| `GEMINI_API_KEY` | Server Only | (Optional) Google Gemini API key for AI Copilot & auto-categorization. |
-| `PLAID_CLIENT_ID` / `PLAID_SECRET` | Server Only | (Optional) Plaid credentials for automated bank sync. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Frontend | Supabase project URL for Auth session handling. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Frontend | Supabase anonymous public key (Auth only). |
+| `NEXT_PUBLIC_API_URL` / `API_URL` | Frontend | FastAPI backend base URL (browser / server-side fetches). |
+| `API_INTERNAL_KEY` | Frontend + Backend | Optional shared secret for Next.js→FastAPI server-to-server calls. |
+| `DATABASE_URL` | Backend Only | Same Supabase Postgres connection string (session pooler preferred) for SQLAlchemy/asyncpg. |
+| `SUPABASE_JWT_SECRET` | Backend Only | HS256 secret used to validate Supabase-issued JWTs (or JWKS via `SUPABASE_URL`). |
+| `CRON_SECRET` | Backend Only | Bearer token for `/api/v1/cron/*` endpoints. |
+| `SHAREHUB_API_KEY` | Backend Only | (Optional) Commercial ShareHub NEPSE Data API Bearer token. |
+| `GEMINI_API_KEY` | Backend Only | (Optional) Google Gemini API key for AI Copilot & auto-categorization. |
+| `PLAID_CLIENT_ID` / `PLAID_SECRET` | Backend Only | (Optional) Plaid credentials for automated bank sync. |
+| `AI_BASE_URL` / `AI_API_KEY` | Backend Only | (Optional) Provider-agnostic OpenAI-compatible endpoint + key powering the whole AI Intelligence layer. |
+| `AI_MODEL` / `AI_VISION_MODEL` / `AI_EMBEDDING_MODEL` | Backend Only | (Optional) Fast model, vision model (receipt OCR), and embedding model (must emit 1536-dim vectors for pgvector). |
+| `CORS_ORIGINS` | Backend Only | Comma-separated allowed frontend origins (e.g. `http://localhost:3000`). |
 
 ---
 
+---
+
+### 6b. AI Finance & Expense Intelligence — ADRs (Phase 11, 2026-11-22)
+
+#### ADR-011: Provider-Agnostic AI Client
+- **Context**: The legacy Gemini copilot (`app/services/ai_service.py`, raw httpx) is hard-wired to one provider; the AI upgrade needs OpenAI/Vision/Embedding models that can be swapped freely.
+- **Decision**: One OpenAI-compatible `AsyncOpenAI` singleton in `backend/app/ai/client.py`, configured via `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_VISION_MODEL`/`AI_EMBEDDING_MODEL`. Structured outputs: strict `json_schema` → `json_object` fallback → one Pydantic-repair round. The legacy copilot endpoint stays untouched (zero regression).
+
+#### ADR-012: LLMs Never Do Raw Math
+- **Context**: LLM arithmetic silently drifts; finance numbers must be exact and auditable.
+- **Decision**: Quantitative engines are pure Python/SQL (`anomaly.py` leave-one-out z-scores/IQR/spikes/duplicates, `forecasting.py` least-squares + WMA + pace, `reports.py` SQL metrics, `chat.py` deterministic aggregates). LLMs receive exact figures for extraction/classification/narration only; every narrative is grounded in numbers the app computed.
+
+#### ADR-013: pgvector Semantic Path with Raw-SQL Casts
+- **Context**: asyncpg cannot bind pgvector `vector` params without registering the type.
+- **Decision**: `transaction_embeddings` upserts/searches go through SQLAlchemy `text()` with explicit `CAST(:x AS vector)` literals; the ORM model intentionally omits the embedding column. Every search adds a `user_id` filter (HNSW index spans users). `vector(1536)` matches `text-embedding-3-small`; changing `AI_EMBEDDING_MODEL` requires re-backfilling (dimension is fixed by migration 0015).
+
+#### ADR-014: Background AI Hooks on Transaction Save
+- **Context**: Categorization learning, anomaly checks, and embedding refresh must not add latency to ledger mutations (§7b latency model).
+- **Decision**: `POST /transactions` schedules three `BackgroundTasks` (each opening its own `SessionLocal`, never raising): correction-learn/auto-categorize, deterministic anomaly check, embedding upsert. Verified medians unchanged (transactions ~170ms, categories ~5ms cached).
+
 ### 7. Goal Mode Task Execution Target & Status
 
-The active goal for the application is **Complete System Excellence, All-Phase Implementation, Settings Completeness, Dashboard Customization & NEPSE Investment Suite Delivery**:
-- All sub-pages under `/profile/*` operational and verifying data synchronization.
-- Customizable dashboard supporting all widget varieties, persistent sorting, adding, configuring, resizing, and resetting.
-- NEPSE Investment module connected to ShareHub Nepal APIs with multi-portfolio management, stock detail views, and real-time valuation.
-- Comprehensive polish across Design, Performance, Security, and Code Quality.
-- 100% pass on `npm run test` and `npm run build`.
+The most recent completed goal is **Phase 11 — AI Finance & Expense Intelligence** (2026-11-22: all 6 features shipped end-to-end, migration 0015 applied live, 95 backend + 107 frontend tests passing, build clean, benchmarks re-verified). The prior goal was **Phase 1 Backend Migration — FastAPI Decoupling with Performance Isolation**:
+- FastAPI backend (`backend/`) owns all data access & business logic against the unchanged Supabase Postgres.
+- Next.js frontend rewired to call FastAPI exclusively for data; Supabase Auth UX preserved.
+- Performance measured per tier (`X-Process-Time`) to isolate Next.js vs FastAPI vs DB latency.
+- Documentation kept current: [MIGRATION_PLAN.md](MIGRATION_PLAN.md), [Architecture.md](Architecture.md), [rules.md](rules.md), [phases.md](phases.md).
+- 100% pass on `pytest`, `npm run test`, and `npm run build`.

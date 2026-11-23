@@ -123,9 +123,6 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-    transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
-    transition-duration: 250ms;
   }
   body {
     @apply bg-background text-foreground tracking-tight;
@@ -164,6 +161,40 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
+
+  /* Remove the grey tap flash on touch devices without changing visuals */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Touch ergonomics: enforce a 44px minimum tap target on coarse-pointer
+   (finger) devices only. Mouse/desktop rendering stays pixel-identical.
+   Vertical growth is preferred over shrinking tap areas — content reflows,
+   nothing overflows. */
+@media (pointer: coarse) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  [data-slot="select-trigger"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  /* Icon-only buttons also need a 44px wide hit area */
+  button[data-size="icon"],
+  button[data-size="icon-sm"],
+  button[data-size="icon-xs"],
+  button[data-size="icon-lg"] {
+    min-width: 44px;
+  }
+}
+
+/* Safe-area helper (Tailwind v4 has no built-in safe-area utility).
+   Registered via @utility so responsive/important variants (e.g. max-sm:pb-safe!) work. */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @layer utilities {

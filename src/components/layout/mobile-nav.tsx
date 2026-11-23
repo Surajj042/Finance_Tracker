@@ -1,52 +1,158 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus
+import { usePathname, useRouter } from "next/navigation";
+import {
+  LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus,
+  TrendingUp, FileText, Sparkles, Target, Wallet, Settings, ScanLine
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useQuickActions } from "@/components/layout/nav-shell";
 
+// Destinations that don't fit the primary tab bar live in the "More" sheet
+// so every page stays reachable on phones (bottom nav keeps ≤5 slots).
+const MORE_LINKS = [
+  { href: "/dashboard/investments", label: "Investments", icon: TrendingUp },
+  { href: "/dashboard/goals", label: "Goals", icon: Target },
+  { href: "/dashboard/reports", label: "Reports", icon: FileText },
+  { href: "/dashboard/assistant", label: "AI Assistant", icon: Sparkles },
+  { href: "/dashboard/accounts", label: "Accounts", icon: Wallet },
+  { href: "/profile", label: "Profile & Settings", icon: Settings },
+];
+
 export function MobileNav() {
-  const { openAddTransaction } = useQuickActions();
+  const { openAddTransaction, openAddGoal } = useQuickActions();
   const pathname = usePathname();
+  const router = useRouter();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const isMoreActive = MORE_LINKS.some(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
+
+  const openScan = () => {
+    setMoreOpen(false);
+    router.push("/dashboard/transactions?scan=true");
+  };
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50">
-      <nav className="h-20 bg-background/95 backdrop-blur-md border-t border-border flex items-center justify-between px-6 pb-safe">
-        <MobileNavButton href="/dashboard" icon={<LayoutDashboard size={24} />} label="Overview" isActive={pathname === "/dashboard"} />
-        <MobileNavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={24} />} label="Activity" isActive={pathname === "/dashboard/transactions"} />
-        
-        <div className="relative -top-6">
-          <Button 
-            size="icon" 
-            className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background cursor-pointer"
-            onClick={openAddTransaction}
-          >
-            <Plus size={28} />
-          </Button>
-        </div>
-        
-        <MobileNavButton href="/dashboard/budgets" icon={<PieChart size={24} />} label="Budgets" isActive={pathname === "/dashboard/budgets"} />
-        <MobileNavButton href="/profile" icon={<MoreHorizontal size={24} />} label="More" isActive={pathname.startsWith("/profile")} />
-      </nav>
-    </div>
+    <>
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50">
+        <nav className="bg-background border-t border-border flex items-center justify-between px-4 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
+          <MobileNavButton href="/dashboard" icon={<LayoutDashboard size={24} />} label="Overview" isActive={pathname === "/dashboard"} />
+          <MobileNavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={24} />} label="Activity" isActive={pathname.startsWith("/dashboard/transactions")} />
+
+          <div className="relative -top-5">
+            <Button
+              size="icon"
+              className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background cursor-pointer"
+              onClick={openAddTransaction}
+            >
+              <Plus size={28} />
+            </Button>
+          </div>
+
+          <MobileNavButton href="/dashboard/budgets" icon={<PieChart size={24} />} label="Budgets" isActive={pathname.startsWith("/dashboard/budgets")} />
+          <MobileNavButton
+            asButton
+            icon={<MoreHorizontal size={24} />}
+            label="More"
+            isActive={isMoreActive}
+            onClick={() => setMoreOpen(true)}
+          />
+        </nav>
+      </div>
+
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="rounded-t-2xl max-h-[85dvh] overflow-y-auto hide-scrollbar px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        >
+          <SheetTitle className="text-sm uppercase tracking-wider text-muted-foreground px-1 mb-3">More</SheetTitle>
+
+          {/* High-frequency quick actions, one thumb tap away */}
+          <div className="grid grid-cols-2 gap-2 mb-4">
+            <button
+              type="button"
+              onClick={openScan}
+              className="flex items-center justify-center gap-2 rounded-xl border border-border bg-accent/40 py-3 text-sm font-medium text-foreground hover:bg-accent transition-colors cursor-pointer"
+            >
+              <ScanLine size={16} className="text-primary" /> Scan Receipt
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreOpen(false);
+                openAddGoal();
+              }}
+              className="flex items-center justify-center gap-2 rounded-xl border border-border bg-accent/40 py-3 text-sm font-medium text-foreground hover:bg-accent transition-colors cursor-pointer"
+            >
+              <Target size={16} className="text-primary" /> Add Goal
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {MORE_LINKS.map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-3 text-sm font-medium transition-colors ${
+                    active
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  }`}
+                >
+                  <Icon size={16} className={active ? "text-primary" : "text-muted-foreground"} />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
-function MobileNavButton({ icon, label, href, isActive = false }: { icon: React.ReactNode, label: string, href: string, isActive?: boolean }) {
+function MobileNavButton({
+  icon,
+  label,
+  href,
+  isActive = false,
+  asButton = false,
+  onClick,
+}: {
+  icon: React.ReactNode,
+  label: string,
+  href?: string,
+  isActive?: boolean,
+  asButton?: boolean,
+  onClick?: () => void,
+}) {
+  const className = `flex flex-col items-center justify-center gap-1 w-16 h-14 transition-all duration-300 cursor-pointer ${
+    isActive
+      ? "text-primary -translate-y-0.5"
+      : "text-muted-foreground hover:text-foreground active:scale-95"
+  }`;
+
+  if (asButton) {
+    return (
+      <button type="button" onClick={onClick} className={className}>
+        {icon}
+        <span className="text-[10px] font-medium">{label}</span>
+      </button>
+    );
+  }
+
   return (
-    <Link 
-      href={href}
-      prefetch={true}
-      className={`flex flex-col items-center justify-center gap-1 w-16 h-full transition-all duration-300 ${
-        isActive 
-          ? "text-primary -translate-y-1" 
-          : "text-muted-foreground hover:text-foreground active:scale-95"
-      }`}
-    >
+    <Link href={href!} prefetch={true} className={className}>
       {icon}
       <span className="text-[10px] font-medium">{label}</span>
     </Link>

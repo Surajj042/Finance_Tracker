@@ -1,4 +1,4 @@
-import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
+import type { DashboardAggregates } from "@/types/finance";
 
 export interface MonthlyBucket {
   year: number;

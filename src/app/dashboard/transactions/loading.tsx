@@ -1,7 +1,7 @@
 export default function TransactionsLoading() {
   return (
     <div className="flex-1 overflow-y-auto w-full">
-      <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col space-y-6 animate-pulse">
+      <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col space-y-6 animate-pulse">
         {/* Header Skeleton */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-2">
           <div className="space-y-2">

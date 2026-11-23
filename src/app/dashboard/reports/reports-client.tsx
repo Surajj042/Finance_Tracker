@@ -11,6 +11,8 @@ import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { useNavPlacement } from "@/components/layout/nav-shell";
+import { ForecastSection } from "@/components/reports/forecast-section";
+import { AiReportsSection } from "@/components/reports/ai-reports-section";
 import { 
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip as RechartsTooltip, 
   BarChart, Bar, CartesianGrid, LineChart, Line
@@ -94,7 +96,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   return (
     <>
       {navPlacement === 'side' && (
-        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between bg-background/80 backdrop-blur-md z-10 shrink-0">
+        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
           <div className="flex items-center gap-4">
             <div className="md:hidden">
               <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
@@ -111,7 +113,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
       )}
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Analytics</h1>
@@ -138,7 +140,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
           </div>
         </div>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-6 mb-10">
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
           <MetricBlock title="Net Income" value={formatMoney(keyMetrics.netIncome)} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} />
           <MetricBlock title="Total Spending" value={formatMoney(keyMetrics.totalSpending)} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} />
           <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} />
@@ -280,6 +282,10 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             </div>
           </motion.section>
         </div>
+
+        {/* AI Finance & Expense Intelligence — forecast + generated reports */}
+        <ForecastSection />
+        <AiReportsSection />
         </div>
       </div>
     </>
@@ -288,12 +294,12 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
 
 function MetricBlock({ title, value, trend, isPositive }: { title: string, value: string, trend: string, isPositive: boolean }) {
   return (
-    <div className="bg-card/30 border border-border rounded-xl p-5 hover:bg-card/50 transition-colors">
-      <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">{title}</p>
-      <p className="text-2xl lg:text-3xl font-medium font-numbers mb-2">{value}</p>
+    <div className="bg-card/30 border border-border rounded-xl p-4 sm:p-5 hover:bg-card/50 transition-colors min-w-0">
+      <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2 truncate">{title}</p>
+      <p className="text-lg sm:text-2xl lg:text-3xl font-medium font-numbers mb-2">{value}</p>
       <div className={`flex items-center text-xs font-medium ${isPositive ? 'text-emerald-500' : 'text-amber-500'}`}>
-        {isPositive ? <TrendingUp size={14} className="mr-1" /> : <TrendingDown size={14} className="mr-1" />}
-        {trend} vs last month
+        {isPositive ? <TrendingUp size={14} className="mr-1 shrink-0" /> : <TrendingDown size={14} className="mr-1 shrink-0" />}
+        <span className="truncate">{trend} vs last month</span>
       </div>
     </div>
   );

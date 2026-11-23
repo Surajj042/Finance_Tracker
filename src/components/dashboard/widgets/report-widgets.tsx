@@ -10,7 +10,7 @@ import { Zap, TrendingDown, TrendingUp, Layers, ArrowUpRight } from "lucide-reac
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buildMonthlySeries } from "./widget-utils";
-import type { DashboardAggregates } from "@/lib/data/dashboard-aggregates";
+import type { DashboardAggregates } from "@/types/finance";
 
 /**
  * 1. Net Worth History Widget (Image 1 Bottom-Left)
@@ -228,12 +228,12 @@ export function CategoryBreakdownBarsWidget({
             className="block space-y-1.5 p-1.5 -mx-1.5 rounded-lg hover:bg-accent/40 transition-colors group cursor-pointer"
             title="View in Budgets"
           >
-            <div className="flex justify-between items-baseline text-sm">
-              <span className="font-medium text-foreground group-hover:text-primary transition-colors flex items-center gap-1">
+            <div className="flex justify-between items-baseline gap-2 text-sm">
+              <span className="font-medium text-foreground group-hover:text-primary transition-colors flex items-center gap-1 min-w-0 truncate">
                 {item.name}
-                <ArrowUpRight size={11} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowUpRight size={11} className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
               </span>
-              <div className="flex items-center gap-2 font-numbers">
+              <div className="flex items-center gap-2 font-numbers shrink-0">
                 <span className="font-semibold text-foreground">
                   {formatCurrency(item.amountCents)}
                 </span>

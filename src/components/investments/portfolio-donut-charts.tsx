@@ -118,7 +118,7 @@ export function PortfolioDonutCharts({ holdings }: PortfolioDonutChartsProps) {
                   if (!active || !payload?.length) return null;
                   const item = payload[0].payload;
                   return (
-                    <div className="p-2.5 bg-card/95 border border-border shadow-lg rounded-xl text-xs space-y-1 backdrop-blur-md">
+                    <div className="p-2.5 bg-card/95 border border-border shadow-lg rounded-xl text-xs space-y-1">
                       <p className="font-semibold text-foreground">{item.name}</p>
                       <p className="font-numbers text-primary font-medium">
                         Rs. {item.value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
