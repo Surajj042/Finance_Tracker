@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -33,6 +33,15 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
   const isSettingsPage = pathname.startsWith('/profile') || pathname.startsWith('/settings');
 
   const [overrideCollapsed, setOverrideCollapsed] = useState<boolean | null>(null);
+  const prevIsSettingsRef = useRef(isSettingsPage);
+
+  useEffect(() => {
+    if (prevIsSettingsRef.current !== isSettingsPage) {
+      setOverrideCollapsed(null);
+      prevIsSettingsRef.current = isSettingsPage;
+    }
+  }, [isSettingsPage]);
+
   const storedCollapsed = useSyncExternalStore(
     subscribeStorage,
     () => {
@@ -49,12 +58,16 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
     () => window.matchMedia("(max-width: 1023px)").matches,
     () => false
   );
-  const userCollapsed = overrideCollapsed !== null ? overrideCollapsed : storedCollapsed;
 
-  const isCollapsed = isSettingsPage || isTablet || userCollapsed;
+  // On settings/profile, default to collapsed so the secondary nav has room,
+  // but allow the user to explicitly expand or collapse it.
+  const defaultCollapsed = isSettingsPage ? true : storedCollapsed;
+  const userCollapsed = overrideCollapsed !== null ? overrideCollapsed : defaultCollapsed;
+
+  const isCollapsed = isTablet || userCollapsed;
 
   const toggleCollapsed = () => {
-    const next = !userCollapsed;
+    const next = !isCollapsed;
     setOverrideCollapsed(next);
     if (!isSettingsPage) {
       try {

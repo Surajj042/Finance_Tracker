@@ -335,22 +335,27 @@ function TransactionFormContent({
               </div>
               
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium">Category</label>
-                  <button
+                <label className="text-sm font-medium">Category</label>
+                <div className="flex items-center gap-1.5">
+                  <Select name="categoryId" value={categoryId} onValueChange={(val) => setCategoryId(val as string)} required>
+                    <SelectTrigger className="w-full min-w-0">
+                      <SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={handleAutoCategorize}
                     disabled={aiLoading}
-                    className="text-xs text-primary hover:underline flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                    title="Auto-categorize with AI"
+                    aria-label="Auto-categorize with AI"
+                    className="shrink-0 text-primary hover:text-primary hover:bg-primary/10 border-input"
                   >
-                    {aiLoading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                    {aiLoading ? "Categorizing…" : "Auto-Categorize"}
-                  </button>
+                    {aiLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                  </Button>
                 </div>
-                <Select name="categoryId" value={categoryId} onValueChange={(val) => setCategoryId(val as string)} required>
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
-                  <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
-                </Select>
               </div>
             </div>
           </>
