@@ -44,7 +44,7 @@ def _fmt(minor: int) -> str:
 
 
 def _load_expense_rows(rows) -> list[dict]:
-    """Normalize expense rows for the detectors (absolute minor-unit amounts)."""
+    """Normalize transaction rows for the detectors (absolute minor-unit amounts)."""
     return [
         {
             "id": r[0],
@@ -52,6 +52,7 @@ def _load_expense_rows(rows) -> list[dict]:
             "amount": abs(r[2]),
             "category_id": r[3],
             "date": r[4],
+            "type": r[5] if len(r) > 5 else "expense",
         }
         for r in rows
     ]
@@ -67,10 +68,11 @@ async def load_expense_rows(session: AsyncSession, user_id: UUID) -> list[dict]:
                 Transaction.amount,
                 Transaction.category_id,
                 Transaction.date,
+                Transaction.type,
             )
             .where(
                 Transaction.user_id == user_id,
-                Transaction.type == "expense",
+                Transaction.type.in_(["expense", "income"]),
                 Transaction.date >= since,
             )
             .order_by(Transaction.date.asc())
@@ -91,12 +93,12 @@ def detect_amount_outliers(txns: list[dict]) -> list[dict]:
     """Per-category leave-one-out z-score + IQR-fence flags over the 90-day
     window. Leave-one-out stops the flagged transaction from dampening the
     statistics it is judged against."""
-    by_category: dict[UUID | None, list[dict]] = {}
+    by_category: dict[tuple[UUID | None, str], list[dict]] = {}
     for t in txns:
-        by_category.setdefault(t["category_id"], []).append(t)
+        by_category.setdefault((t["category_id"], t.get("type", "expense")), []).append(t)
 
     flags: list[dict] = []
-    for category_id, group in by_category.items():
+    for (category_id, _tx_type), group in by_category.items():
         if category_id is None or len(group) < MIN_SAMPLES + 1:
             continue
         for t in group:
@@ -171,7 +173,7 @@ def detect_frequency_spikes(txns: list[dict]) -> list[dict]:
 
 
 def detect_duplicate_charges(txns: list[dict], window_hours: int = DUPLICATE_WINDOW_HOURS) -> list[dict]:
-    """Same merchant + same amount within the window → flag the later charge."""
+    """Same merchant + same amount within the window → flag the later charge or deposit."""
     flags: list[dict] = []
     window = timedelta(hours=window_hours)
     ordered = sorted(txns, key=lambda t: t["date"])
@@ -181,8 +183,12 @@ def detect_duplicate_charges(txns: list[dict], window_hours: int = DUPLICATE_WIN
                 _norm(later["merchant"])
                 and _norm(later["merchant"]) == _norm(earlier["merchant"])
                 and later["amount"] == earlier["amount"]
+                and later.get("type", "expense") == earlier.get("type", "expense")
                 and (later["date"] - earlier["date"]) <= window
             ):
+                is_income = later.get("type") == "income"
+                term = "deposit" if is_income else "charge"
+                verb = "credited" if is_income else "billed"
                 flags.append(
                     {
                         "transaction_id": later["id"],
@@ -193,8 +199,8 @@ def detect_duplicate_charges(txns: list[dict], window_hours: int = DUPLICATE_WIN
                         "baseline_amount": earlier["amount"],
                         "z_score": None,
                         "explanation": (
-                            f"Possible duplicate charge: {_fmt(later['amount'])} at "
-                            f"{later['merchant']} billed twice within {window_hours} hours."
+                            f"Possible duplicate {term}: {_fmt(later['amount'])} at "
+                            f"{later['merchant']} {verb} twice within {window_hours} hours."
                         ),
                     }
                 )
@@ -297,7 +303,7 @@ async def scan_user_anomalies(session: AsyncSession, user_id: UUID) -> dict:
 async def check_single_transaction(session: AsyncSession, transaction: Transaction) -> None:
     """Background hook for a newly saved transaction: cheap deterministic
     checks only (no LLM on the create path)."""
-    if transaction.type != "expense":
+    if transaction.type not in ("expense", "income"):
         return
     user_id = transaction.user_id
     flags: list[dict] = []
@@ -312,7 +318,7 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
                     .where(
                         Transaction.user_id == user_id,
                         Transaction.category_id == transaction.category_id,
-                        Transaction.type == "expense",
+                        Transaction.type == transaction.type,
                         Transaction.id != transaction.id,
                         Transaction.date >= utcnow() - timedelta(days=WINDOW_DAYS),
                     )
@@ -348,7 +354,7 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
             select(Transaction.id, Transaction.merchant, Transaction.amount)
             .where(
                 Transaction.user_id == user_id,
-                Transaction.type == "expense",
+                Transaction.type == transaction.type,
                 Transaction.amount == transaction.amount,
                 _NORM_MERCHANT == _norm(transaction.merchant),
                 Transaction.id != transaction.id,
@@ -359,6 +365,9 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
         )
     ).first()
     if duplicate and transaction.merchant:
+        is_income = transaction.type == "income"
+        term = "deposit" if is_income else "charge"
+        verb = "credited" if is_income else "billed"
         flags.append(
             {
                 "transaction_id": transaction.id,
@@ -369,8 +378,8 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
                 "baseline_amount": abs(duplicate[2]),
                 "z_score": None,
                 "explanation": (
-                    f"Possible duplicate charge: {_fmt(abs(transaction.amount))} at "
-                    f"{transaction.merchant} billed twice within {DUPLICATE_WINDOW_HOURS} hours."
+                    f"Possible duplicate {term}: {_fmt(abs(transaction.amount))} at "
+                    f"{transaction.merchant} {verb} twice within {DUPLICATE_WINDOW_HOURS} hours."
                 ),
             }
         )
@@ -434,6 +443,67 @@ async def dismiss_anomaly(session: AsyncSession, user_id: UUID, anomaly_id: UUID
     )
     await session.commit()
     return bool(result.rowcount)
+
+
+async def dismiss_all_anomalies(session: AsyncSession, user_id: UUID) -> int:
+    result = await session.execute(
+        update(AiAnomaly)
+        .where(AiAnomaly.user_id == user_id, AiAnomaly.is_dismissed.is_(False))
+        .values(is_dismissed=True)
+    )
+    await session.commit()
+    return result.rowcount or 0
+
+
+async def delete_all_anomaly_transactions(session: AsyncSession, user_id: UUID) -> int:
+    """Delete all transactions linked to active (open) anomalies for the user."""
+    from app.core.cache import app_cache
+    from app.services.ledger_service import _reverse_account_balance
+
+    res = await session.execute(
+        select(AiAnomaly.transaction_id)
+        .where(AiAnomaly.user_id == user_id, AiAnomaly.is_dismissed.is_(False))
+    )
+    txn_ids = list({row for row in res.scalars().all() if row})
+    if not txn_ids:
+        await dismiss_all_anomalies(session, user_id)
+        return 0
+
+    txns = (
+        await session.execute(
+            select(Transaction).where(
+                Transaction.id.in_(txn_ids), Transaction.user_id == user_id
+            )
+        )
+    ).scalars().all()
+
+    for txn in txns:
+        if txn.transfer_group_id:
+            legs = (
+                await session.execute(
+                    select(Transaction).where(
+                        Transaction.transfer_group_id == txn.transfer_group_id,
+                        Transaction.user_id == user_id,
+                    )
+                )
+            ).scalars().all()
+            for leg in legs:
+                await _reverse_account_balance(session, leg.account_id, leg.amount)
+                await session.delete(leg)
+        else:
+            await _reverse_account_balance(session, txn.account_id, txn.amount)
+            await session.delete(txn)
+
+    await session.execute(
+        update(AiAnomaly)
+        .where(AiAnomaly.user_id == user_id, AiAnomaly.is_dismissed.is_(False))
+        .values(is_dismissed=True)
+    )
+
+    await session.commit()
+    app_cache.invalidate(f"accounts:{user_id}")
+    app_cache.invalidate(f"dashboard:{user_id}")
+    return len(txns)
 
 
 async def background_anomaly_check(transaction_id: UUID, user_id: UUID) -> None:

@@ -10,13 +10,14 @@ from app.schemas.ai import FinancialReport
 NOW = datetime.now(UTC).replace(tzinfo=None)  # naive-UTC, matching DB columns
 
 
-def _txn(i: int, amount: int, merchant="Store", category_id="c1", age=timedelta(days=1)):
+def _txn(i: int, amount: int, merchant="Store", category_id="c1", age=timedelta(days=1), tx_type="expense"):
     return {
         "id": f"t{i}",
         "merchant": merchant,
         "amount": amount,
         "category_id": category_id,
         "date": NOW - age,
+        "type": tx_type,
     }
 
 
@@ -42,6 +43,24 @@ def test_duplicate_charge_within_24h_only():
 
     spaced = [_txn(1, 5_000, "KFC", age=timedelta(days=3)), _txn(2, 5_000, "KFC")]
     assert detect_duplicate_charges(spaced) == []
+
+
+def test_duplicate_income_within_24h():
+    txns = [
+        _txn(1, 100_000, "Employer", age=timedelta(hours=12), tx_type="income"),
+        _txn(2, 100_000, "employer ", age=timedelta(hours=2), tx_type="income"),
+    ]
+    flags = detect_duplicate_charges(txns)
+    assert [f["transaction_id"] for f in flags] == ["t2"]
+    assert "deposit" in flags[0]["explanation"]
+
+
+def test_duplicate_does_not_mix_income_and_expense():
+    txns = [
+        _txn(1, 5_000, "Refund", age=timedelta(hours=6), tx_type="expense"),
+        _txn(2, 5_000, "Refund", age=timedelta(hours=2), tx_type="income"),
+    ]
+    assert detect_duplicate_charges(txns) == []
 
 
 def test_frequency_spike_on_burst():

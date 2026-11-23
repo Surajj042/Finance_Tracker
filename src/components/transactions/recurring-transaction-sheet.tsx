@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { Trash } from "lucide-react";
+import React, { useState, useMemo, useRef } from "react";
+import { Trash, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -125,25 +125,37 @@ function RecurringTransactionFormContent({
     return selectedRecur?.notes || "";
   }, [selectedRecur]);
 
+  const isSubmittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   return (
     <form 
       action={async (formData) => {
-        const data = {
-          id: selectedRecur?.id,
-          type: recurType,
-          amount: formData.get('amount'),
-          merchant: formData.get('merchant'),
-          accountId: formData.get('accountId'),
-          categoryId: formData.get('categoryId'),
-          frequency: formData.get('frequency'),
-          startDate: dateOnlyToLocalNoonISO(formData.get('startDate') as string),
-          endDate: formData.get('endDate') ? dateOnlyToLocalNoonISO(formData.get('endDate') as string) : null,
-          nextDate: dateOnlyToLocalNoonISO(formData.get('nextDate') as string),
-          notes: formData.get('notes'),
-          status: formData.get('status')
-        };
-        await saveRecurringTransaction(data);
-        onClose();
+        if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+        try {
+          const data = {
+            id: selectedRecur?.id,
+            type: recurType,
+            amount: formData.get('amount'),
+            merchant: formData.get('merchant'),
+            accountId: formData.get('accountId'),
+            categoryId: formData.get('categoryId'),
+            frequency: formData.get('frequency'),
+            startDate: dateOnlyToLocalNoonISO(formData.get('startDate') as string),
+            endDate: formData.get('endDate') ? dateOnlyToLocalNoonISO(formData.get('endDate') as string) : null,
+            nextDate: dateOnlyToLocalNoonISO(formData.get('nextDate') as string),
+            notes: formData.get('notes'),
+            status: formData.get('status')
+          };
+          await saveRecurringTransaction(data);
+          onClose();
+        } catch (err) {
+          console.error("Failed to save recurring:", err);
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
+        }
       }} 
       className="flex flex-col flex-1 min-h-0"
     >
@@ -275,9 +287,16 @@ function RecurringTransactionFormContent({
           </Button>
         )}
         <div className="flex gap-3 ml-auto">
-          <Button type="button" variant="outline" onClick={onClose} className="cursor-pointer">Cancel</Button>
-          <Button type="submit" className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
-            {selectedRecur ? 'Save Changes' : 'Save Recurring'}
+          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="cursor-pointer">Cancel</Button>
+          <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
+            {isSubmitting ? (
+              <span className="flex items-center gap-1.5">
+                <Loader2 className="size-4 animate-spin" />
+                Saving...
+              </span>
+            ) : (
+              selectedRecur ? 'Save Changes' : 'Save Recurring'
+            )}
           </Button>
         </div>
       </div>

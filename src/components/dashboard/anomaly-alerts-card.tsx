@@ -11,9 +11,11 @@
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ChevronRight, Copy, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, CheckCheck, ChevronRight, Copy, Trash2, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
-import { dismissAnomaly, type AiAnomaly } from "@/app/dashboard/actions/ai-actions";
+import { dismissAnomaly, dismissAllAnomalies, deleteAllAnomalyTransactions, type AiAnomaly } from "@/app/dashboard/actions/ai-actions";
+import { deleteTransaction } from "@/app/dashboard/actions";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
 const TYPE_ICON: Record<AiAnomaly["anomalyType"], React.ElementType> = {
@@ -32,6 +34,9 @@ export function AnomalyAlertsCard({ anomalies }: { anomalies: AiAnomaly[] }) {
   const router = useRouter();
   const { formatCurrency } = usePreferences();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
+  const [txToDelete, setTxToDelete] = useState<AiAnomaly | null>(null);
+  const [isDeleteAllOpen, setIsDeleteAllOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const visible = anomalies.filter(a => !dismissed.has(a.id));
 
@@ -53,25 +58,120 @@ export function AnomalyAlertsCard({ anomalies }: { anomalies: AiAnomaly[] }) {
     });
   };
 
+  const handleDismissAll = () => {
+    const ids = visible.map(a => a.id);
+    setDismissed(prev => {
+      const next = new Set(prev);
+      ids.forEach(id => next.add(id));
+      return next;
+    });
+    startTransition(async () => {
+      try {
+        await dismissAllAnomalies();
+        toast.success("All anomaly alerts dismissed");
+        router.refresh();
+      } catch {
+        setDismissed(prev => {
+          const next = new Set(prev);
+          ids.forEach(id => next.delete(id));
+          return next;
+        });
+        toast.error("Failed to dismiss alerts");
+      }
+    });
+  };
+
+  const handleDeleteConfirmed = () => {
+    if (!txToDelete) return;
+    const a = txToDelete;
+    setTxToDelete(null);
+    setDismissed(prev => new Set(prev).add(a.id));
+    startTransition(async () => {
+      try {
+        await deleteTransaction(a.transactionId);
+        toast.success(a.merchant ? `Deleted ${a.merchant}` : "Transaction deleted");
+        router.refresh();
+      } catch {
+        setDismissed(prev => {
+          const next = new Set(prev);
+          next.delete(a.id);
+          return next;
+        });
+        toast.error("Failed to delete transaction");
+      }
+    });
+  };
+
+  const handleDeleteAllConfirmed = () => {
+    setIsDeleteAllOpen(false);
+    const ids = visible.map(a => a.id);
+    setDismissed(prev => {
+      const next = new Set(prev);
+      ids.forEach(id => next.add(id));
+      return next;
+    });
+    startTransition(async () => {
+      try {
+        const res = await deleteAllAnomalyTransactions();
+        toast.success(`Deleted ${res.count} transactions`);
+        router.refresh();
+      } catch {
+        setDismissed(prev => {
+          const next = new Set(prev);
+          ids.forEach(id => next.delete(id));
+          return next;
+        });
+        toast.error("Failed to delete transactions");
+      }
+    });
+  };
+
   const openTransaction = (a: AiAnomaly) => {
     const q = a.merchant ? `&q=${encodeURIComponent(a.merchant)}` : "";
     router.push(`/dashboard/transactions?tx=${a.transactionId}${q}`);
   };
 
+  const displayed = showAll ? visible : visible.slice(0, 5);
+
   return (
     <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-3 sm:p-4 animate-in fade-in duration-200">
-      {/* Title and meta stack on phones so the heading never wraps awkwardly */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <AlertTriangle size={16} className="text-amber-500 shrink-0" />
-          <h3 className="text-sm font-medium whitespace-nowrap">Unusual Spending Alerts</h3>
+      {/* Title, meta, and action buttons */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={16} className="text-amber-500 shrink-0" />
+            <h3 className="text-sm font-medium whitespace-nowrap">Unusual Activity Alerts</h3>
+          </div>
+          <span className="text-xs text-muted-foreground sm:ml-1 sm:truncate">
+            {visible.length} open · tap an alert to review
+          </span>
         </div>
-        <span className="text-xs text-muted-foreground sm:ml-1 sm:truncate">
-          {visible.length} open · tap an alert to review the transaction
-        </span>
+        <div className="flex items-center gap-1.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setIsDeleteAllOpen(true)}
+            disabled={pending}
+            className="inline-flex items-center gap-1.5 text-xs text-destructive hover:text-destructive font-medium transition-colors cursor-pointer disabled:opacity-50 px-2 py-1 rounded-md hover:bg-destructive/10"
+            title="Delete all anomaly transactions"
+          >
+            <Trash2 size={13} />
+            <span>Delete all</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDismissAll}
+            disabled={pending}
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer disabled:opacity-50 px-2 py-1 rounded-md hover:bg-amber-500/10"
+            title="Dismiss all alerts"
+          >
+            <CheckCheck size={13} />
+            <span>Dismiss all</span>
+          </button>
+        </div>
       </div>
+
       <div className="space-y-2">
-        {visible.slice(0, 5).map(a => {
+        {displayed.map(a => {
           const Icon = TYPE_ICON[a.anomalyType] ?? AlertTriangle;
           return (
             <div
@@ -101,8 +201,20 @@ export function AnomalyAlertsCard({ anomalies }: { anomalies: AiAnomaly[] }) {
                   <p className="text-xs text-muted-foreground mt-0.5 break-words">{a.explanation}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-0.5 shrink-0 -mr-1.5">
-                <ChevronRight size={14} className="text-muted-foreground/50" aria-hidden />
+              <div className="flex items-center gap-1 shrink-0 -mr-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setTxToDelete(a);
+                  }}
+                  disabled={pending}
+                  title="Delete transaction"
+                  aria-label="Delete transaction"
+                  className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-50 cursor-pointer shrink-0 transition-colors"
+                >
+                  <Trash2 size={14} />
+                </button>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -110,17 +222,48 @@ export function AnomalyAlertsCard({ anomalies }: { anomalies: AiAnomaly[] }) {
                     handleDismiss(a.id);
                   }}
                   disabled={pending}
-                  title="Dismiss"
+                  title="Dismiss alert"
                   aria-label="Dismiss alert"
-                  className="p-2 -m-1.5 rounded-md text-muted-foreground hover:text-foreground disabled:opacity-50 cursor-pointer shrink-0"
+                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/40 disabled:opacity-50 cursor-pointer shrink-0 transition-colors"
                 >
                   <X size={14} />
                 </button>
+                <ChevronRight size={14} className="text-muted-foreground/50 ml-0.5" aria-hidden />
               </div>
             </div>
           );
         })}
       </div>
+
+      {visible.length > 5 && (
+        <button
+          type="button"
+          onClick={() => setShowAll(v => !v)}
+          className="mt-2.5 w-full py-1.5 text-center text-xs text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer rounded-md hover:bg-amber-500/10"
+        >
+          {showAll ? "Show fewer alerts" : `Show ${visible.length - 5} more alerts`}
+        </button>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(txToDelete)}
+        onOpenChange={(open) => !open && setTxToDelete(null)}
+        title="Delete Transaction"
+        description={`Permanently delete this ${txToDelete?.merchant ? `"${txToDelete.merchant}" ` : ""}transaction (${txToDelete ? formatCurrency(txToDelete.amount) : ""})? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={handleDeleteConfirmed}
+      />
+
+      <ConfirmDialog
+        open={isDeleteAllOpen}
+        onOpenChange={(open) => !open && setIsDeleteAllOpen(false)}
+        title="Delete All Anomaly Transactions"
+        description={`Permanently delete all ${visible.length} transactions associated with these anomaly alerts? Account balances will be updated and this action cannot be undone.`}
+        confirmLabel={`Delete All (${visible.length})`}
+        variant="destructive"
+        onConfirm={handleDeleteAllConfirmed}
+      />
     </div>
   );
 }

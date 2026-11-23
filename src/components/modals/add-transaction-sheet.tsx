@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useState, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ export function AddTransactionSheet({
   const router = useRouter();
   const { currencySymbol } = usePreferences();
   const [isPending, startTransition] = useTransition();
+  const isSubmittingRef = useRef(false);
   const [txType, setTxType] = useState<string>("expense");
 
   const getLocalDateString = (d = new Date()) => {
@@ -84,6 +85,8 @@ export function AddTransactionSheet({
         <form
           key={open ? "open" : "closed"}
           action={async (formData) => {
+            if (isSubmittingRef.current || isPending) return;
+            isSubmittingRef.current = true;
             startTransition(async () => {
               try {
                 const datePart = (formData.get('datePart') as string) || getLocalDateString();
@@ -101,6 +104,8 @@ export function AddTransactionSheet({
               } catch (err) {
                 console.error("Failed to save transaction:", err);
                 toast.error("Could not save the transaction. Please try again.");
+              } finally {
+                isSubmittingRef.current = false;
               }
             });
           }}

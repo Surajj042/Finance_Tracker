@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Trash, Sparkles, Loader2, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -117,6 +117,8 @@ function TransactionFormContent({
   // Controlled category so the AI suggestion can fill it in place.
   const [categoryId, setCategoryId] = useState<string | undefined>(selectedTx?.categoryId || categories[0]?.id);
   const [aiLoading, setAiLoading] = useState(false);
+  const isSubmittingRef = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleAutoCategorize = async (e: React.MouseEvent<HTMLButtonElement>) => {
     const form = e.currentTarget.form;
@@ -159,26 +161,26 @@ function TransactionFormContent({
     ? (selectedTx.amount > 0 ? selectedTx.accountId : partnerTx?.accountId || accounts[1]?.id || accounts[0]?.id)
     : accounts[1]?.id || accounts[0]?.id;
 
-  // Stable default date and time values initialized once per open session to prevent Base UI defaultValue mutation warnings
-  const initialDate = useMemo(() => {
+  // Stable default values initialized once per open session to prevent Base UI defaultValue mutation warnings
+  const [initialDate] = useState(() => {
     return selectedTx?.dateStr ? getLocalDateString(selectedTx.dateStr) : getLocalDateString();
-  }, [selectedTx, getLocalDateString]);
+  });
 
-  const initialTime = useMemo(() => {
+  const [initialTime] = useState(() => {
     return selectedTx?.dateStr ? getLocalTimeString(selectedTx.dateStr) : getLocalTimeString();
-  }, [selectedTx, getLocalTimeString]);
+  });
 
-  const initialAmount = useMemo(() => {
+  const [initialAmount] = useState(() => {
     return selectedTx?.amount != null ? Math.abs(selectedTx.amount) : "";
-  }, [selectedTx]);
+  });
 
-  const initialMerchant = useMemo(() => {
+  const [initialMerchant] = useState(() => {
     return selectedTx?.merchant || "";
-  }, [selectedTx]);
+  });
 
-  const initialNotes = useMemo(() => {
+  const [initialNotes] = useState(() => {
     return selectedTx?.notes || "";
-  }, [selectedTx]);
+  });
 
   // Transactions must belong to an account — guide the user there instead of
   // failing silently server-side when they have none yet. (Placed after all
@@ -212,6 +214,10 @@ function TransactionFormContent({
   return (
     <form
       action={async (formData) => {
+        if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+
         const datePart = (formData.get('datePart') as string) || initialDate;
         const timePart = (formData.get('timePart') as string) || initialTime;
         // Send a timezone-aware instant so the server stores the same moment
@@ -233,6 +239,8 @@ function TransactionFormContent({
         } catch (err: unknown) {
           console.error("Failed to save transaction:", err);
           toast.error(err instanceof Error ? err.message : "Could not save the transaction. Please try again.");
+          isSubmittingRef.current = false;
+          setIsSubmitting(false);
         }
       }}
       className="flex flex-col flex-1 min-h-0"
@@ -384,9 +392,16 @@ function TransactionFormContent({
           </Button>
         )}
         <div className="flex gap-3 ml-auto">
-          <Button type="button" variant="outline" onClick={onClose} className="cursor-pointer">Cancel</Button>
-          <Button type="submit" className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
-            {selectedTx ? 'Save Changes' : 'Add Transaction'}
+          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="cursor-pointer">Cancel</Button>
+          <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
+            {isSubmitting ? (
+              <span className="flex items-center gap-1.5">
+                <Loader2 className="size-4 animate-spin" />
+                Saving...
+              </span>
+            ) : (
+              selectedTx ? 'Save Changes' : 'Add Transaction'
+            )}
           </Button>
         </div>
       </div>

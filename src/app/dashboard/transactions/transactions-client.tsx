@@ -19,6 +19,26 @@ import { RecurringTransactionSheet } from "@/components/transactions/recurring-t
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
 import { autoCategorizeUncategorized } from "@/app/dashboard/actions/ai-actions";
 
+function getLocalDateString(dateInput?: string | Date | null) {
+  let d: Date;
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+    const [year, month, day] = dateInput.split('-').map(Number);
+    d = new Date(year, month - 1, day);
+  } else {
+    d = dateInput ? new Date(dateInput) : new Date();
+  }
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function getLocalTimeString(dateInput?: string | Date | null) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export default function TransactionsClient({
   initialTransactions,
   accounts,
@@ -42,26 +62,6 @@ export default function TransactionsClient({
   const searchParams = useSearchParams();
   const router = useRouter();
   const [isAddOpen, setIsAddOpen] = useState(() => searchParams.get("add") === "true");
-
-  const getLocalDateString = (dateInput?: string | Date | null) => {
-    let d: Date;
-    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-      const [year, month, day] = dateInput.split('-').map(Number);
-      d = new Date(year, month - 1, day);
-    } else {
-      d = dateInput ? new Date(dateInput) : new Date();
-    }
-    if (isNaN(d.getTime())) return '';
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  };
-
-  const getLocalTimeString = (dateInput?: string | Date | null) => {
-    const d = dateInput ? new Date(dateInput) : new Date();
-    if (isNaN(d.getTime())) return '';
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  };
 
   useEffect(() => {
     if (searchParams.get("add") === "true") {

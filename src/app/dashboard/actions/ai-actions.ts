@@ -7,7 +7,7 @@
  */
 
 import { revalidatePath } from 'next/cache'
-import { apiGet, apiPatch, apiPost, getApiToken } from '@/lib/api/server'
+import { apiDelete, apiGet, apiPatch, apiPost, getApiToken } from '@/lib/api/server'
 import { apiFetch } from '@/lib/api/client'
 
 export interface AiCategoryResult {
@@ -92,6 +92,21 @@ export async function dismissAnomaly(anomalyId: string): Promise<{ success: bool
   const result = await apiPatch<{ success: boolean }>(`/ai/anomalies/${anomalyId}/dismiss`)
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/transactions')
+  return result
+}
+
+export async function dismissAllAnomalies(): Promise<{ success: boolean; count: number }> {
+  const result = await apiPatch<{ success: boolean; count: number }>('/ai/anomalies/dismiss-all')
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/transactions')
+  return result
+}
+
+export async function deleteAllAnomalyTransactions(): Promise<{ success: boolean; count: number }> {
+  const result = await apiDelete<{ success: boolean; count: number }>('/ai/anomalies/delete-all')
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/transactions')
+  revalidatePath('/dashboard/accounts')
   return result
 }
 
