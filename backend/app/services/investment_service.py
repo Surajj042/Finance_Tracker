@@ -37,14 +37,14 @@ async def ensure_default_portfolio(session: AsyncSession, user_id: UUID) -> Port
     if existing:
         return existing
 
-    async with session.begin():
-        created = Portfolio(
-            user_id=user_id,
-            name="Main Portfolio",
-            description="Primary equity holdings on the Nepal Stock Exchange",
-            is_default=True,
-        )
-        session.add(created)
+    created = Portfolio(
+        user_id=user_id,
+        name="Main Portfolio",
+        description="Primary equity holdings on the Nepal Stock Exchange",
+        is_default=True,
+    )
+    session.add(created)
+    await session.commit()
     return created
 
 
@@ -70,6 +70,13 @@ async def save_portfolio(
     if not name:
         raise ValidationError("Portfolio name is required")
     is_default = bool(data.get("is_default"))
+    raw_id = data.get("id")
+    target_id: UUID | None = None
+    if raw_id:
+        try:
+            target_id = UUID(str(raw_id))
+        except (ValueError, AttributeError):
+            raise ValidationError("Invalid portfolio ID")
 
     async with session.begin():
         if is_default:
@@ -78,10 +85,10 @@ async def save_portfolio(
                 .where(Portfolio.user_id == user_id)
                 .values(is_default=False)
             )
-        if data.get("id"):
+        if target_id:
             result = await session.execute(
                 update(Portfolio)
-                .where(Portfolio.id == data["id"], Portfolio.user_id == user_id)
+                .where(Portfolio.id == target_id, Portfolio.user_id == user_id)
                 .values(
                     name=name,
                     description=(data.get("description") or "").strip() or None,
@@ -136,7 +143,12 @@ async def record_stock_transaction(
     Amounts arrive in paisa (minor units); fees auto-calculated per SEBON when
     omitted. Prices/quantities already validated at the schema boundary.
     """
-    portfolio_id = data["portfolio_id"]
+    raw_portfolio_id = data["portfolio_id"]
+    try:
+        portfolio_id = UUID(str(raw_portfolio_id))
+    except (ValueError, AttributeError):
+        raise ValidationError("Invalid portfolio ID")
+
     symbol = data["symbol"].strip().upper()
     tx_type = data["type"].lower()
     quantity = data["quantity"]
@@ -145,25 +157,28 @@ async def record_stock_transaction(
     broker = data.get("broker")
     notes = data.get("notes")
 
+    if quantity <= 0 or price_paisa <= 0:
+        raise ValidationError("Quantity and price must be greater than zero")
+
     gross_amount = quantity * price_paisa
     if fees_paisa is None:
         fees_paisa = calculate_total_transaction_fees_paisa(gross_amount)
-
-    portfolio = (
-        await session.execute(
-            select(Portfolio).where(
-                Portfolio.id == portfolio_id, Portfolio.user_id == user_id
-            )
-        )
-    ).scalar_one_or_none()
-    if not portfolio:
-        raise NotFoundError("Portfolio not found or access denied")
 
     stock_info = await sharehub_service.get_stock_by_symbol(symbol)
     company_name = stock_info["companyName"] if stock_info else f"{symbol} Limited"
     sector = stock_info["sector"] if stock_info else "General"
 
     async with session.begin():
+        portfolio = (
+            await session.execute(
+                select(Portfolio).where(
+                    Portfolio.id == portfolio_id, Portfolio.user_id == user_id
+                )
+            )
+        ).scalar_one_or_none()
+        if not portfolio:
+            raise NotFoundError("Portfolio not found or access denied")
+
         holding = (
             await session.execute(
                 select(PortfolioHolding).where(
@@ -344,30 +359,30 @@ async def add_watchlist_item(
     if not clean:
         raise ValidationError("Symbol is required")
 
-    watchlist = (
-        await session.execute(
-            select(Watchlist).where(
-                Watchlist.id == watchlist_id, Watchlist.user_id == user_id
-            )
-        )
-    ).scalar_one_or_none()
-    if not watchlist:
-        raise NotFoundError("Watchlist not found")
-
     stock_info = await sharehub_service.get_stock_by_symbol(clean)
 
-    existing = (
-        await session.execute(
-            select(WatchlistItem).where(
-                WatchlistItem.watchlist_id == watchlist_id,
-                WatchlistItem.symbol == clean,
-                WatchlistItem.user_id == user_id,
+    async with session.begin():
+        watchlist = (
+            await session.execute(
+                select(Watchlist).where(
+                    Watchlist.id == watchlist_id, Watchlist.user_id == user_id
+                )
             )
-        )
-    ).scalar_one_or_none()
+        ).scalar_one_or_none()
+        if not watchlist:
+            raise NotFoundError("Watchlist not found")
 
-    if not existing:
-        async with session.begin():
+        existing = (
+            await session.execute(
+                select(WatchlistItem).where(
+                    WatchlistItem.watchlist_id == watchlist_id,
+                    WatchlistItem.symbol == clean,
+                    WatchlistItem.user_id == user_id,
+                )
+            )
+        ).scalar_one_or_none()
+
+        if not existing:
             session.add(
                 WatchlistItem(
                     watchlist_id=watchlist_id,
@@ -396,9 +411,6 @@ async def remove_watchlist_item(session: AsyncSession, user_id: UUID, item_id: U
 # ---------- Cron: daily snapshot sync (parity port of /api/cron/sync-nepse) ----------
 
 async def sync_nepse_snapshots(session: AsyncSession) -> dict:
-    portfolios = (
-        (await session.execute(select(Portfolio))).scalars().all()
-    )
     stocks = await sharehub_service.get_all_stock_prices()
     price_map = {s["symbol"].upper(): round(s["ltp"] * 100) for s in stocks}  # paisa
 
@@ -407,6 +419,9 @@ async def sync_nepse_snapshots(session: AsyncSession) -> dict:
     recorded = 0
 
     async with session.begin():
+        portfolios = (
+            (await session.execute(select(Portfolio))).scalars().all()
+        )
         for portfolio in portfolios:
             holdings = (
                 (

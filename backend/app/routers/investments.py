@@ -8,6 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
 from app.schemas.base import ApiBody
+from app.schemas.investments import (
+    PortfolioHoldingOut,
+    PortfolioOut,
+    PortfolioSaveResult,
+    PortfoliosPayloadOut,
+    WatchlistOut,
+    WatchlistSaveResult,
+    WatchlistsPayloadOut,
+)
 from app.services import investment_service
 from app.services.market import sharehub_service
 
@@ -24,7 +33,7 @@ async def market(
     return data
 
 
-@router.get("/holdings")
+@router.get("/holdings", response_model=list[PortfolioHoldingOut])
 async def holdings(
     session: AsyncSession = Depends(get_read_db),
     user: AuthUser = Depends(get_current_user),
@@ -32,7 +41,7 @@ async def holdings(
     return await investment_service.list_holdings(session, user.id)
 
 
-@router.get("/portfolios")
+@router.get("/portfolios", response_model=PortfoliosPayloadOut)
 async def portfolios(
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
@@ -45,7 +54,7 @@ async def portfolios(
     return {"portfolios": result, "holdings": holdings}
 
 
-@router.post("/portfolios")
+@router.post("/portfolios", response_model=PortfolioSaveResult)
 async def post_portfolio(
     data: ApiBody,
     session: AsyncSession = Depends(get_db),
@@ -112,7 +121,7 @@ async def delete_holding(
 
 # ---------- Watchlists ----------
 
-@router.get("/watchlists")
+@router.get("/watchlists", response_model=WatchlistsPayloadOut)
 async def watchlists(
     session: AsyncSession = Depends(get_read_db),
     user: AuthUser = Depends(get_current_user),
@@ -122,7 +131,7 @@ async def watchlists(
     return {"watchlists": lists, "items": items}
 
 
-@router.post("/watchlists")
+@router.post("/watchlists", response_model=WatchlistSaveResult)
 async def post_watchlist(
     data: ApiBody,
     session: AsyncSession = Depends(get_db),

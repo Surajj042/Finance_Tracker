@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, Briefcase, Trash2, ArrowUpRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ export function PortfoliosClient({
   stocks,
   initialActiveId,
 }: PortfoliosClientProps) {
+  const router = useRouter();
   const [activePortfolioId, setActivePortfolioId] = useState<string>(
     initialActiveId || portfolios[0]?.id || ""
   );
@@ -69,10 +71,10 @@ export function PortfoliosClient({
     return new Map(stocks.map(s => [s.symbol.toUpperCase(), s]));
   }, [stocks]);
 
-  // Holdings in this active portfolio
+  // Holdings in this active portfolio (supports both camelCase and snake_case DTO shapes)
   const activeHoldings = useMemo(() => {
     if (!activePortfolio) return [];
-    return holdings.filter(h => h.portfolioId === activePortfolio.id);
+    return holdings.filter(h => (h.portfolioId || (h as any).portfolio_id) === activePortfolio.id);
   }, [holdings, activePortfolio]);
 
   // Valuation metrics calculations
@@ -83,14 +85,15 @@ export function PortfoliosClient({
 
     const enrichedHoldings = [];
     for (const h of activeHoldings) {
+      const avgBuyPricePaisa = h.avgBuyPrice ?? (h as any).avg_buy_price ?? 0;
       const live = stockMap.get(h.symbol.toUpperCase());
-      const currentLtp = live ? live.ltp : (h.avgBuyPrice / 100);
+      const currentLtp = live ? live.ltp : (avgBuyPricePaisa / 100);
       const prevClose = live ? live.previousClose : currentLtp;
 
       const currentLtpPaisa = Math.round(currentLtp * 100);
       const prevClosePaisa = Math.round(prevClose * 100);
 
-      const holdingInvestedPaisa = h.quantity * h.avgBuyPrice;
+      const holdingInvestedPaisa = h.quantity * avgBuyPricePaisa;
       const holdingValuePaisa = h.quantity * currentLtpPaisa;
 
       totalInvestedPaisa += holdingInvestedPaisa;
@@ -98,7 +101,7 @@ export function PortfoliosClient({
 
       const { unrealizedPnlPaisa, returnPercentage } = calculateUnrealizedPnl(
         h.quantity,
-        h.avgBuyPrice,
+        avgBuyPricePaisa,
         currentLtpPaisa
       );
 
@@ -158,6 +161,7 @@ export function PortfoliosClient({
       setIsNewPortfolioOpen(false);
       setNewPortfolioName("");
       setNewPortfolioDesc("");
+      router.refresh();
       toast.success("Portfolio created successfully");
     } catch {
       toast.error("Failed to create portfolio");
@@ -173,6 +177,7 @@ export function PortfoliosClient({
       await deletePortfolio(activePortfolio.id);
       const remaining = portfolios.filter(p => p.id !== activePortfolio.id);
       setActivePortfolioId(remaining[0]?.id || "");
+      router.refresh();
       toast.success("Portfolio deleted");
     } catch {
       toast.error("Failed to delete portfolio");
@@ -182,6 +187,7 @@ export function PortfoliosClient({
   const handleDeleteHolding = async (holdingId: string, symbol: string) => {
     try {
       await deleteHolding(holdingId);
+      router.refresh();
       toast.success(`Removed ${symbol}`);
     } catch {
       toast.error("Failed to delete holding");
@@ -206,7 +212,7 @@ export function PortfoliosClient({
             >
               <Briefcase size={13} className={activePortfolioId === p.id ? "text-primary" : ""} />
               <span>{p.name}</span>
-              {p.isDefault && (
+              {(p.isDefault || (p as any).is_default) && (
                 <span className="text-[9px] uppercase px-1 rounded bg-muted text-muted-foreground font-mono">
                   Default
                 </span>
@@ -445,7 +451,7 @@ export function PortfoliosClient({
                             {h.quantity.toLocaleString()}
                           </td>
                           <td className="py-3 px-4 text-right text-muted-foreground">
-                            Rs. {(h.avgBuyPrice / 100).toFixed(2)}
+                            Rs. {((h.avgBuyPrice ?? (h as any).avg_buy_price ?? 0) / 100).toFixed(2)}
                           </td>
                           <td className="py-3 px-4 text-right font-medium text-foreground">
                             Rs. {h.liveLtp.toFixed(2)}

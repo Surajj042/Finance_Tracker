@@ -1,8 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { BuySellStockDialog } from "./buy-sell-stock-dialog";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
 
 const mockPortfolios = [
   { id: "c2332154-9f54-48c8-a6db-4de791f073eb", name: "Primary Wealth" },

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,7 @@ export function BuySellStockDialog({
   const [broker, setBroker] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const router = useRouter();
 
   // Set default price when symbol is selected
   const activeStock = useMemo(() => {
@@ -163,6 +165,7 @@ export function BuySellStockDialog({
       await recordStockTransaction(fd);
       toast.success(`Successfully recorded ${type.toUpperCase()} order for ${symbol.toUpperCase()}`);
       setOpen(false);
+      router.refresh();
       onSuccess?.();
     } catch (err: any) {
       toast.error(err.message || "Failed to record transaction");
