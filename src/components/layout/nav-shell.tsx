@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import { Sidebar } from "./sidebar";
 import { TopNav } from "./top-nav";
 import { MobileNav } from "./mobile-nav";
@@ -81,11 +81,11 @@ export function NavShell({
     };
   }, []);
 
-  const previewNavPlacement = (placement: NavPlacement) => {
+  const previewNavPlacement = useCallback((placement: NavPlacement) => {
     setOverridePlacement(placement);
-  };
+  }, []);
 
-  const setNavPlacement = (placement: NavPlacement, persist = true) => {
+  const setNavPlacement = useCallback((placement: NavPlacement, persist = true) => {
     setOverridePlacement(placement);
     if (persist && typeof document !== "undefined") {
       try {
@@ -102,14 +102,25 @@ export function NavShell({
       }
       window.dispatchEvent(new CustomEvent("finspace_nav_placement", { detail: placement }));
     }
-  };
+  }, []);
 
-  const openAddTransaction = () => setIsAddTxOpen(true);
-  const openAddGoal = () => setIsAddGoalOpen(true);
+  const openAddTransaction = useCallback(() => setIsAddTxOpen(true), []);
+  const openAddGoal = useCallback(() => setIsAddGoalOpen(true), []);
+
+  const navContextValue = useMemo(() => ({
+    navPlacement,
+    setNavPlacement,
+    previewNavPlacement
+  }), [navPlacement, setNavPlacement, previewNavPlacement]);
+
+  const quickActionsContextValue = useMemo(() => ({
+    openAddTransaction,
+    openAddGoal
+  }), [openAddTransaction, openAddGoal]);
 
   return (
-    <NavContext.Provider value={{ navPlacement, setNavPlacement, previewNavPlacement }}>
-      <QuickActionsContext.Provider value={{ openAddTransaction, openAddGoal }}>
+    <NavContext.Provider value={navContextValue}>
+      <QuickActionsContext.Provider value={quickActionsContextValue}>
         {navPlacement === "top" ? (
           <div className="flex flex-col h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
             <TopNav user={user} />

@@ -13,22 +13,40 @@ export default async function SettingsAppearancePage() {
   const dbProfile = await apiGet<Profile | null>('/profile');
 
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
+  const uiPrefs = await getUiPreferencesFromCookies();
 
   let savedNavPlacement: 'side' | 'top' = 'side';
   if (preferences.navPlacement === 'top' || preferences.navPlacement === 'side') {
     savedNavPlacement = preferences.navPlacement;
-  } else {
-    const uiPrefs = await getUiPreferencesFromCookies();
-    if (uiPrefs.nav === 'top' || uiPrefs.nav === 'side') {
-      savedNavPlacement = uiPrefs.nav;
-    }
+  } else if (uiPrefs.nav === 'top' || uiPrefs.nav === 'side') {
+    savedNavPlacement = uiPrefs.nav;
   }
 
+  const savedThemePreference =
+    preferences.themePreference ||
+    dbProfile?.themePreference ||
+    'system';
+
+  const savedAccentColor =
+    preferences.accentColor ||
+    uiPrefs.accent ||
+    '#2563eb';
+
+  const savedCompactDensity =
+    preferences.compactDensity !== undefined
+      ? Boolean(preferences.compactDensity)
+      : Boolean(uiPrefs.compact);
+
+  const savedReducedMotion =
+    preferences.reducedMotion !== undefined
+      ? Boolean(preferences.reducedMotion)
+      : Boolean(uiPrefs.reducedMotion);
+
   const initialData = {
-    themePreference: dbProfile?.themePreference || 'system',
-    accentColor: preferences.accentColor || '#2563eb',
-    compactDensity: preferences.compactDensity || false,
-    reducedMotion: preferences.reducedMotion || false,
+    themePreference: savedThemePreference,
+    accentColor: savedAccentColor,
+    compactDensity: savedCompactDensity,
+    reducedMotion: savedReducedMotion,
     navPlacement: savedNavPlacement,
   };
 

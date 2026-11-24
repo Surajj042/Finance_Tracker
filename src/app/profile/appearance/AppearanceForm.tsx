@@ -37,7 +37,7 @@ export function AppearanceForm({
   } 
 }) {
   const router = useRouter();
-  const { setTheme } = useTheme();
+  const { setTheme, theme } = useTheme();
   const { setNavPlacement, previewNavPlacement } = useNavPlacement();
   const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
@@ -54,6 +54,42 @@ export function AppearanceForm({
   const [localThemePref, setLocalThemePref] = useState(initialTheme);
 
   const isSavedRef = useRef(false);
+
+  const initialRef = useRef({
+    navPlacement: initialNavPlacement,
+    theme: initialTheme,
+    accent: initialAccent,
+    compactDensity: Boolean(initialData.compactDensity),
+    reducedMotion: Boolean(initialData.reducedMotion),
+  });
+
+  useEffect(() => {
+    initialRef.current = {
+      navPlacement: initialNavPlacement,
+      theme: initialTheme,
+      accent: initialAccent,
+      compactDensity: Boolean(initialData.compactDensity),
+      reducedMotion: Boolean(initialData.reducedMotion),
+    };
+  }, [initialNavPlacement, initialTheme, initialAccent, initialData.compactDensity, initialData.reducedMotion]);
+
+  // Keep references stable for unmount cleanup so unstable context callbacks never trigger premature revert
+  const setThemeRef = useRef(setTheme);
+  useEffect(() => {
+    setThemeRef.current = setTheme;
+  }, [setTheme]);
+
+  const previewNavPlacementRef = useRef(previewNavPlacement);
+  useEffect(() => {
+    previewNavPlacementRef.current = previewNavPlacement;
+  }, [previewNavPlacement]);
+
+  // Sync localThemePref when theme changes externally (e.g. from header ThemeToggle)
+  useEffect(() => {
+    if (theme && (theme === 'light' || theme === 'dark' || theme === 'system')) {
+      setLocalThemePref(theme);
+    }
+  }, [theme]);
 
   // Sync state if server initialData updates
   const [prevProps, setPrevProps] = useState({ initialNavPlacement, initialTheme, initialAccent });
@@ -123,37 +159,78 @@ export function AppearanceForm({
     }
   };
 
-  // Cleanup: if user navigates away without saving, revert all previewed states back to initial!
+  // Revert preview back to saved initial preferences
+  const handleDiscard = () => {
+    const init = initialRef.current;
+    setLocalNavPlacement(init.navPlacement);
+    previewNavPlacementRef.current(init.navPlacement);
+
+    setLocalThemePref(init.theme);
+    setThemeRef.current(init.theme);
+
+    setAccentColor(init.accent);
+    setCustomColorInput(init.accent);
+    applyAccentPreview(init.accent);
+
+    setCompactDensity(init.compactDensity);
+    if (init.compactDensity) {
+      document.documentElement.setAttribute('data-density', 'compact');
+    } else {
+      document.documentElement.removeAttribute('data-density');
+    }
+
+    setReducedMotion(init.reducedMotion);
+    if (init.reducedMotion) {
+      document.documentElement.setAttribute('data-reduced-motion', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-reduced-motion');
+    }
+
+    try {
+      localStorage.setItem('theme', init.theme);
+    } catch {}
+
+    toast.info("Changes discarded");
+  };
+
+  // Cleanup: if user navigates away or reloads without saving, revert previewed states back to initial!
+  // Empty dependency array ensures this cleanup ONLY runs on actual unmount, never on render or theme change.
   useEffect(() => {
-    return () => {
+    const handleBeforeUnload = () => {
       if (!isSavedRef.current) {
-        previewNavPlacement(initialNavPlacement);
-        setTheme(initialTheme);
-        if (initialAccent) {
-          document.documentElement.style.setProperty('--primary', initialAccent, 'important');
-          document.documentElement.style.setProperty('--ring', initialAccent, 'important');
+        try {
+          localStorage.setItem('theme', initialRef.current.theme);
+        } catch {}
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (!isSavedRef.current) {
+        const init = initialRef.current;
+        previewNavPlacementRef.current(init.navPlacement);
+        setThemeRef.current(init.theme);
+        try {
+          localStorage.setItem('theme', init.theme);
+        } catch {}
+        if (init.accent) {
+          document.documentElement.style.setProperty('--primary', init.accent, 'important');
+          document.documentElement.style.setProperty('--ring', init.accent, 'important');
         }
-        if (initialData.compactDensity) {
+        if (init.compactDensity) {
           document.documentElement.setAttribute('data-density', 'compact');
         } else {
           document.documentElement.removeAttribute('data-density');
         }
-        if (initialData.reducedMotion) {
+        if (init.reducedMotion) {
           document.documentElement.setAttribute('data-reduced-motion', 'true');
         } else {
           document.documentElement.removeAttribute('data-reduced-motion');
         }
       }
     };
-  }, [
-    initialNavPlacement, 
-    initialTheme, 
-    initialAccent, 
-    initialData.compactDensity, 
-    initialData.reducedMotion, 
-    previewNavPlacement, 
-    setTheme
-  ]);
+  }, []);
 
   async function handleSave() {
     try {
@@ -184,6 +261,13 @@ export function AppearanceForm({
   }
 
   const isPresetSelected = COLOR_PRESETS.some(p => p.hex.toLowerCase() === accentColor.toLowerCase());
+
+  const hasChanges =
+    navPlacement !== initialNavPlacement ||
+    localThemePref !== initialTheme ||
+    accentColor.toLowerCase() !== initialAccent.toLowerCase() ||
+    compactDensity !== Boolean(initialData.compactDensity) ||
+    reducedMotion !== Boolean(initialData.reducedMotion);
 
   return (
     <div className="space-y-6">
@@ -546,13 +630,27 @@ export function AppearanceForm({
             </button>
           </div>
           
-          <div className="flex items-center justify-between pt-4 border-t border-border/50">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-border/50">
             <p className="text-xs text-muted-foreground">
-              Preferences are saved to your account and persist across sessions.
+              {hasChanges
+                ? "Previewing unsaved changes. Click Save Preferences to apply or Discard Changes to revert."
+                : "Preferences are saved to your account and persist across sessions."}
             </p>
-            <Button onClick={handleSave} disabled={isLoading}>
-              {isLoading ? "Saving..." : "Save Preferences"}
-            </Button>
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              {hasChanges && (
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={handleDiscard} 
+                  disabled={isLoading}
+                >
+                  Discard Changes
+                </Button>
+              )}
+              <Button onClick={handleSave} disabled={isLoading}>
+                {isLoading ? "Saving..." : "Save Preferences"}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
