@@ -98,21 +98,13 @@ async def save_budget(
     from app.core.errors import ValidationError
     from app.models import Category
 
-    raw_cat_id = data.get("category_id")
+    raw_cat_id = data.get("category_id") or data.get("categoryId")
     if not raw_cat_id:
         raise ValidationError("Category is required")
     try:
         category_id = UUID(str(raw_cat_id))
     except (ValueError, TypeError):
         raise ValidationError("Invalid category ID")
-
-    category = (
-        await session.execute(
-            select(Category).where(Category.id == category_id, Category.user_id == user_id)
-        )
-    ).scalar_one_or_none()
-    if not category:
-        raise NotFoundError("Category not found or access denied")
 
     budget_id = data.get("id")
     if budget_id and isinstance(budget_id, str):
@@ -125,6 +117,14 @@ async def save_budget(
     period = data.get("period") or "monthly"
 
     async with session.begin():
+        category = (
+            await session.execute(
+                select(Category).where(Category.id == category_id, Category.user_id == user_id)
+            )
+        ).scalar_one_or_none()
+        if not category:
+            raise NotFoundError("Category not found or access denied")
+
         if budget_id:
             result = await session.execute(
                 update(Budget)
@@ -147,6 +147,8 @@ async def save_budget(
                     period=period,
                 )
             )
+    from app.core.cache import app_cache
+    app_cache.invalidate(f"dashboard:{user_id}")
 
 
 async def delete_budget(session: AsyncSession, user_id: UUID, budget_id: UUID) -> None:

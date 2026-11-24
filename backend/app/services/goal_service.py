@@ -39,13 +39,27 @@ async def save_goal(
     data: dict,
 ) -> None:
     """Upsert — mirrors saveGoal (update never overwrites currentAmount/status)."""
-    category_id = data.get("category_id")
+    category_id = data.get("category_id") or data.get("categoryId")
     if category_id:
         if isinstance(category_id, str):
             try:
                 category_id = UUID(category_id)
             except (ValueError, TypeError):
                 category_id = None
+    deadline_raw = data.get("deadline")
+    deadline = to_naive_utc(parse_date_input(deadline_raw)) if deadline_raw else None
+
+    goal_id = data.get("id")
+    if goal_id and isinstance(goal_id, str):
+        try:
+            goal_id = UUID(goal_id)
+        except (ValueError, TypeError):
+            goal_id = None
+
+    target_amount = int(data.get("target_amount") or data.get("targetAmount") or 0)
+    current_amount = int(data.get("current_amount") or data.get("currentAmount") or 0)
+
+    async with session.begin():
         if category_id:
             category = (
                 await session.execute(
@@ -57,20 +71,6 @@ async def save_goal(
             if not category:
                 raise NotFoundError("Category not found or access denied")
 
-    deadline_raw = data.get("deadline")
-    deadline = to_naive_utc(parse_date_input(deadline_raw)) if deadline_raw else None
-
-    goal_id = data.get("id")
-    if goal_id and isinstance(goal_id, str):
-        try:
-            goal_id = UUID(goal_id)
-        except (ValueError, TypeError):
-            goal_id = None
-
-    target_amount = int(data["target_amount"])
-    current_amount = int(data.get("current_amount") or 0)
-
-    async with session.begin():
         if goal_id:
             result = await session.execute(
                 update(SavingsGoal)

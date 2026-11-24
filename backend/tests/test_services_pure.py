@@ -1,6 +1,8 @@
 """Pure-function tests for the AI copilot and market normalization services
 (no DB / network required)."""
 
+import pytest
+from uuid import uuid4
 from app.services.ai_service import parse_natural_language_query
 from app.services.market import sharehub_service
 
@@ -142,3 +144,26 @@ class TestGoalAndBudgetPlanningValidation:
         cat_id_str = str(uuid4())
         parsed_uuid = UUID(cat_id_str)
         assert isinstance(parsed_uuid, UUID)
+
+    @pytest.mark.asyncio
+    async def test_budget_validation_missing_category(self):
+        import pytest
+        from unittest.mock import AsyncMock
+        from app.services.budget_service import save_budget
+        from app.core.errors import ValidationError
+
+        mock_session = AsyncMock()
+        with pytest.raises(ValidationError, match="Category is required"):
+            await save_budget(mock_session, uuid4(), {"amount": 1000})
+
+    @pytest.mark.asyncio
+    async def test_goal_validation_positive_target(self):
+        import pytest
+        from unittest.mock import AsyncMock
+        from app.services.goal_service import contribute_to_goal
+        from app.core.errors import ValidationError
+
+        mock_session = AsyncMock()
+        with pytest.raises(ValidationError, match="positive number"):
+            await contribute_to_goal(mock_session, uuid4(), uuid4(), 0)
+
