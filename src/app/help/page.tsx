@@ -1,54 +1,61 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { getCurrentUser } from '@/utils/supabase/server';
-import { redirect } from 'next/navigation';
+import { getCurrentUser } from "@/utils/supabase/server";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ArrowLeft, LifeBuoy } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { HelpClientView } from "@/components/help/help-client-view";
+
+export const metadata: Metadata = {
+  title: "Help & Support | FinSpace",
+  description:
+    "Find clear answers, explore step-by-step guides, or contact FinSpace concierge support.",
+};
 
 export default async function HelpPage() {
   const user = await getCurrentUser();
-  
-  if (!user) redirect('/login');
+  const backHref = user ? "/dashboard" : "/";
+  const backLabel = user ? "Back to Dashboard" : "Back to Home";
+
+  const userPayload = user
+    ? {
+        id: user.id,
+        email: user.email,
+        name: user.user_metadata?.full_name,
+      }
+    : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground p-6">
-      <div className="flex items-center justify-between w-full max-w-3xl mx-auto">
-        <Link
-          href="/dashboard"
-          className="text-xs uppercase tracking-wider font-medium text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors"
-        >
-          <ArrowLeft size={14} /> Back to Dashboard
-        </Link>
-        <ThemeToggle />
-      </div>
-
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-center space-y-5 max-w-md p-8 rounded-2xl border border-border/80 bg-card">
-          <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
-            <LifeBuoy className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Help & Support</h1>
-          <p className="text-sm text-muted-foreground font-light leading-relaxed">
-            Need assistance with your accounts, budgets, or security? Our dedicated support team is here to help.
-          </p>
-          <div>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center justify-center px-5 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs font-semibold hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20 w-full sm:w-auto"
-              >
-                Back to Dashboard →
-              </Link>
-              <a
-                href="mailto:support@finspace.com"
-                className="inline-flex items-center justify-center px-5 py-2.5 border border-border bg-background hover:bg-muted/50 rounded-xl text-xs font-medium transition-colors w-full sm:w-auto"
-              >
-                Contact Concierge Support
-              </a>
-            </div>
+    <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
+      {/* Top Editorial Header */}
+      <header className="sticky top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <Link
+            href={backHref}
+            className="text-xs uppercase tracking-wider font-medium text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors group"
+          >
+            <ArrowLeft
+              size={14}
+              className="group-hover:-translate-x-0.5 transition-transform"
+            />
+            {backLabel}
+          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href={user ? "/dashboard" : "/"}
+              className="text-xs font-semibold tracking-widest text-primary uppercase hover:opacity-85 transition-opacity"
+            >
+              FinSpace
+            </Link>
+            <ThemeToggle />
           </div>
         </div>
-      </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
+        <HelpClientView user={userPayload} />
+      </main>
     </div>
   );
 }

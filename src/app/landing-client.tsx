@@ -478,6 +478,7 @@ export default function LandingPageClient() {
                 <li><Link href="#experience" className="hover:text-foreground transition-colors link-underline">The Experience</Link></li>
                 <li><Link href="#features" className="hover:text-foreground transition-colors link-underline">Philosophy</Link></li>
                 <li><Link href="#security" className="hover:text-foreground transition-colors link-underline">Trust</Link></li>
+                <li><Link href="/help" className="hover:text-foreground transition-colors link-underline">Help & Support</Link></li>
                 <li><Link href="/login" className="hover:text-foreground transition-colors link-underline">Login</Link></li>
               </ul>
             </div>
@@ -485,8 +486,8 @@ export default function LandingPageClient() {
             <div>
               <h4 className="font-medium mb-6 text-xs uppercase tracking-widest text-foreground">Legal</h4>
               <ul className="space-y-4 text-sm text-muted-foreground font-light">
-                <li><Link href="#" className="hover:text-foreground transition-colors link-underline">Privacy Policy</Link></li>
-                <li><Link href="#" className="hover:text-foreground transition-colors link-underline">Terms of Service</Link></li>
+                <li><Link href="/privacy" className="hover:text-foreground transition-colors link-underline">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-foreground transition-colors link-underline">Terms of Service</Link></li>
               </ul>
             </div>
           </div>
