@@ -328,8 +328,7 @@ function TransactionFormContent({
               <Input 
                 name="merchant" 
                 defaultValue={initialMerchant} 
-                required 
-                placeholder="e.g. Starbucks" 
+                placeholder={txType === 'income' ? 'e.g. Salary, Client (optional)' : 'e.g. Starbucks (optional)'} 
               />
             </div>
             

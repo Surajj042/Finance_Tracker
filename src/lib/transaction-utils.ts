@@ -118,7 +118,7 @@ export function formatTransactionAmount(
   const sign = isPositive ? '+' : '-';
   
   const moneyFormatted = formatMoney(rawValueCents, {
-    currency: options?.currency,
+    currency: options?.currency || (tx as any)?.currency,
     numberFormatting: options?.numberFormatting,
     decimalPrecision: options?.decimalPrecision,
     absolute: true,

@@ -76,7 +76,7 @@ export function TransactionTable({
                           </div>
                           <div>
                             <p className="text-foreground flex items-center gap-1.5">
-                              {tx.merchant}
+                              {tx.merchant || categoryName || 'Transaction'}
                               {flagged.has(tx.id) && (
                                 <span title="Flagged as unusual by AI anomaly detection">
                                   <AlertTriangle size={13} className="text-amber-500 shrink-0" />
@@ -141,7 +141,7 @@ export function TransactionTable({
                     <Icon size={20} />
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <p className="font-medium text-foreground truncate">{tx.merchant}</p>
+                    <p className="font-medium text-foreground truncate">{tx.merchant || categoryName || 'Transaction'}</p>
                     <p className="text-sm text-muted-foreground truncate">{categoryName} • {tx.date}</p>
                   </div>
                 </div>

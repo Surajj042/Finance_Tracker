@@ -8,6 +8,7 @@ export const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
     timestamp: "Today, 10:30 AM",
     type: "income",
     href: "/dashboard/transactions",
+    amount: 990000,
   },
   {
     id: "notif-2",
@@ -16,6 +17,7 @@ export const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
     timestamp: "Yesterday",
     type: "warning",
     href: "/dashboard/budgets",
+    amount: 199000,
   },
   {
     id: "notif-3",
@@ -45,3 +47,4 @@ export const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
 
 export const STORAGE_KEY_READ = "finspace_notifications_read";
 export const STORAGE_KEY_DISMISSED = "finspace_notifications_dismissed";
+export const STORAGE_KEY_DYNAMIC = "finspace_notifications_dynamic";

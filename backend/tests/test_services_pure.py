@@ -75,3 +75,27 @@ class TestShareHubNormalization:
         assert len(data["allStocks"]) == 14
         assert len(data["subIndices"]) == 9
         assert data["marketStatus"]["status"] in ("OPEN", "CLOSED")
+
+
+class TestTransactionSaveValidation:
+    def test_transaction_save_accepts_optional_or_omitted_merchant(self):
+        from uuid import uuid4
+        from app.schemas.ledger import TransactionSave
+
+        # Omitted merchant defaults to None
+        payload = {
+            "amount": 50000,
+            "type": "expense",
+            "account_id": uuid4(),
+            "date": "2026-11-24",
+        }
+        tx = TransactionSave(**payload)
+        assert tx.merchant is None
+
+        # None explicitly provided
+        tx_none = TransactionSave(**payload, merchant=None)
+        assert tx_none.merchant is None
+
+        # String merchant
+        tx_str = TransactionSave(**payload, merchant="Supermarket")
+        assert tx_str.merchant == "Supermarket"

@@ -36,8 +36,8 @@ export async function deleteAccount(id: string) {
   return accActions.deleteAccount(id)
 }
 
-export async function saveCategory(formData: FormData) {
-  return catActions.saveCategory(formData)
+export async function saveCategory(input: catActions.SaveCategoryInput) {
+  return catActions.saveCategory(input)
 }
 
 export async function deleteCategory(id: string) {

@@ -7,10 +7,11 @@
  * generated from those exact figures.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
-import { Brain, CalendarClock, Loader2, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { Brain, CalendarClock, Loader2, TrendingDown, TrendingUp, Minus, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { getForecast, type AiForecast } from "@/app/dashboard/actions/ai-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
@@ -28,21 +29,21 @@ const TREND_COLOR: Record<string, string> = {
 
 export function ForecastSection() {
   const [forecast, setForecast] = useState<AiForecast | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const { preferences } = usePreferences();
 
-  useEffect(() => {
-    let alive = true;
-    getForecast()
-      .then(data => alive && setForecast(data))
-      .catch((err: unknown) =>
-        alive && toast.error(err instanceof Error ? err.message : "Forecast unavailable")
-      )
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const fetchForecast = async () => {
+    setLoading(true);
+    try {
+      const data = await getForecast();
+      setForecast(data);
+      toast.success("Forecast computed successfully");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Forecast unavailable");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const fmt = (minor: number, fractionDigits = 0) =>
     `${preferences.currency} ${(minor / 100).toLocaleString(undefined, {
@@ -50,14 +51,29 @@ export function ForecastSection() {
       maximumFractionDigits: fractionDigits,
     })}`;
 
-  if (loading) {
+  if (!forecast) {
     return (
-      <section className="mb-10 bg-card/20 border border-border rounded-2xl p-6 flex items-center gap-3 text-muted-foreground">
-        <Loader2 className="w-4 h-4 animate-spin" /> Computing forecast…
+      <section className="mb-10 bg-card/20 border border-border rounded-2xl p-6 relative overflow-hidden">
+        <div className="flex items-center gap-2 mb-2">
+          <Brain className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-medium uppercase tracking-widest text-primary">Expense Forecast</h3>
+        </div>
+        <p className="text-sm text-muted-foreground mb-5 max-w-2xl">
+          Predict next month&apos;s spending pace and evaluate budget health using regression models and narrative AI.
+        </p>
+        <div>
+          <Button
+            onClick={fetchForecast}
+            disabled={loading}
+            className="h-10 rounded-xl px-4 bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] cursor-pointer font-medium inline-flex items-center justify-center"
+          >
+            {loading ? <Loader2 size={14} className="mr-2 animate-spin" /> : <Sparkles size={14} className="mr-2" />}
+            {loading ? "Computing forecast…" : "Compute forecast"}
+          </Button>
+        </div>
       </section>
     );
   }
-  if (!forecast) return null;
 
   const chartData = [
     ...forecast.history.slice(-8).map(h => ({ label: h.month, expense: h.expense, forecast: undefined as number | undefined })),
@@ -68,12 +84,24 @@ export function ForecastSection() {
     <section className="mb-10 bg-card/20 border border-border rounded-2xl p-6 relative overflow-hidden">
       <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-primary/5 blur-[100px] rounded-full pointer-events-none" />
 
-      <div className="flex items-center gap-2 mb-2">
-        <Brain className="w-4 h-4 text-primary" />
-        <h3 className="text-sm font-medium uppercase tracking-widest text-primary">Expense Forecast</h3>
-        <span className="text-xs text-muted-foreground">
-          method: {forecast.forecast.method.replace("-", " ")} · computed from your ledger
-        </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Brain className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-medium uppercase tracking-widest text-primary">Expense Forecast</h3>
+          <span className="text-xs text-muted-foreground">
+            method: {forecast.forecast.method.replace("-", " ")} · computed from your ledger
+          </span>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={fetchForecast}
+          disabled={loading}
+          className="h-8 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer shrink-0 self-start sm:self-auto"
+        >
+          {loading ? <Loader2 size={12} className="mr-1.5 animate-spin" /> : <RefreshCw size={12} className="mr-1.5" />}
+          {loading ? "Recomputing…" : "Recompute"}
+        </Button>
       </div>
 
       <p className="text-sm text-foreground/90 leading-relaxed mb-6 relative z-10 max-w-3xl">

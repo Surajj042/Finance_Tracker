@@ -27,9 +27,9 @@ export function BarChartWidget({
   transactions 
 }: { 
   widget?: WidgetConfig; 
-  transactions: any[];
+  transactions: any[]; 
 }) {
-  const { currencySymbol } = usePreferences();
+  const { currencySymbol, formatCurrency } = usePreferences();
   const data = React.useMemo(() => {
     const dataMap = new Map<string, { label: string; incomeCents: number; expenseCents: number }>();
     const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -79,6 +79,10 @@ export function BarChartWidget({
               contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
               itemStyle={{ color: 'var(--foreground)' }}
               cursor={{ fill: 'var(--accent)' }}
+              formatter={(value: any, name: any) => [
+                formatCurrency(Math.round(Number(value || 0) * 100)),
+                name === 'income' ? 'Income' : name === 'expense' ? 'Expense' : name
+              ]}
             />
             <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
             <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[4, 4, 0, 0]} maxBarSize={40} />

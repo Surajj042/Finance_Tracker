@@ -233,7 +233,16 @@ export interface DashboardLayoutPayload {
 }
 
 export interface ReportData {
-  yearlyData: { month: string; income: number; expense: number; netWorth: number; savingsRate: number }[]
+  yearlyData: { 
+    month: string; 
+    year?: number;
+    period?: string;
+    income: number; 
+    expense: number; 
+    netSavings?: number;
+    netWorth: number; 
+    savingsRate: number 
+  }[]
   categoryRankings: { category: string; amount: number; percentage: number; trend: string }[]
   insights: { text: string; positive: boolean }[]
   keyMetrics: {

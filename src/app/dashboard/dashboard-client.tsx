@@ -57,7 +57,20 @@ import { WidgetLibraryDialog } from "./components/widget-library-dialog";
 import { WidgetConfigDialog } from "./components/widget-config-dialog";
 import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
 
-export default function DashboardClient({ accounts, categories, transactions, goals = [], user, profile, initialLayout, nepseMarket = null, holdings = [], aggregates = null, anomalies = [] }: any) {
+export default function DashboardClient({ 
+  accounts, 
+  categories, 
+  transactions, 
+  goals = [], 
+  user, 
+  profile, 
+  initialLayout, 
+  nepseMarket = null, 
+  holdings = [], 
+  aggregates = null, 
+  anomalies = [],
+  initialEditMode = false,
+}: any) {
   const { navPlacement } = useNavPlacement();
 
   // Which layout bucket saves apply to. Uses the same UA signal as the
@@ -78,13 +91,21 @@ export default function DashboardClient({ accounts, categories, transactions, go
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(Boolean(initialEditMode));
   const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
   const [lastSavedLayout, setLastSavedLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
   const [isSaving, setIsSaving] = useState(false);
   const [isWidgetLibraryOpen, setIsWidgetLibraryOpen] = useState(false);
   const [isMobileCustomizeOpen, setIsMobileCustomizeOpen] = useState(false);
   const [configWidget, setConfigWidget] = useState<WidgetConfig | null>(null);
+
+  useEffect(() => {
+    if (initialEditMode) {
+      if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+        setIsMobileCustomizeOpen(true);
+      }
+    }
+  }, [initialEditMode]);
 
   // Header shows the normal (non-edit) appearance on phones — the customize
   // sheet owns editing there; tablets/desktops use the inline edit header.
@@ -211,9 +232,16 @@ export default function DashboardClient({ accounts, categories, transactions, go
     });
   };
 
+  const cleanEditUrl = () => {
+    if (typeof window !== "undefined" && window.location.search.includes("edit=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  };
+
   const cancelEditing = () => {
     setLayout(lastSavedLayout);
     setIsEditing(false);
+    cleanEditUrl();
   };
 
   const resetLayout = () => {
@@ -228,6 +256,7 @@ export default function DashboardClient({ accounts, categories, transactions, go
       setLastSavedLayout(layout);
       toast.success("Dashboard layout saved");
       setIsEditing(false);
+      cleanEditUrl();
     } catch {
       toast.error("Failed to save layout");
     } finally {

@@ -1,10 +1,27 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tag, Trash2, Search, TrendingDown, TrendingUp } from "lucide-react";
-import { deleteCategory } from "@/app/dashboard/actions";
+import { Input } from "@/components/ui/input";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogDescription, 
+  DialogFooter 
+} from "@/components/ui/dialog";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { Tag, Trash2, Edit2, Search, TrendingDown, TrendingUp, Check } from "lucide-react";
+import { deleteCategory, saveCategory } from "@/app/dashboard/actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 
@@ -16,33 +33,98 @@ export interface CategoryItem {
   color?: string | null;
 }
 
+const CATEGORY_COLORS = [
+  { value: "#EF4444", label: "Red" },
+  { value: "#F97316", label: "Orange" },
+  { value: "#F59E0B", label: "Amber" },
+  { value: "#10B981", label: "Emerald" },
+  { value: "#06B6D4", label: "Cyan" },
+  { value: "#3B82F6", label: "Blue" },
+  { value: "#8B5CF6", label: "Purple" },
+  { value: "#EC4899", label: "Pink" },
+];
+
 export function CategoriesListClient({ categories }: { categories: CategoryItem[] }) {
+  const router = useRouter();
+  const [localCategories, setLocalCategories] = useState(categories);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "expense" | "income">("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null);
 
-  const stats = useMemo(() => {
-    const expenses = categories.filter((c) => c.type === "expense").length;
-    const income = categories.filter((c) => c.type === "income").length;
-    return { total: categories.length, expenses, income };
+  // Edit category modal states
+  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editType, setEditType] = useState<string>("expense");
+  const [editColor, setEditColor] = useState<string>("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setLocalCategories(categories);
   }, [categories]);
 
+  const stats = useMemo(() => {
+    const expenses = localCategories.filter((c) => c.type === "expense").length;
+    const income = localCategories.filter((c) => c.type === "income").length;
+    return { total: localCategories.length, expenses, income };
+  }, [localCategories]);
+
   const filteredCategories = useMemo(() => {
-    return categories.filter((cat) => {
+    return localCategories.filter((cat) => {
       const matchesSearch = cat.name.toLowerCase().includes(search.toLowerCase());
       const matchesType = filterType === "all" || cat.type === filterType;
       return matchesSearch && matchesType;
     });
-  }, [categories, search, filterType]);
+  }, [localCategories, search, filterType]);
+
+  const openEdit = (cat: CategoryItem) => {
+    setEditingCategory(cat);
+    setEditName(cat.name);
+    setEditType(cat.type);
+    setEditColor(cat.color || "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCategory || !editName.trim()) return;
+
+    try {
+      setIsSaving(true);
+      await saveCategory({
+        id: editingCategory.id,
+        name: editName.trim(),
+        type: editType,
+        color: editColor || undefined,
+        icon: editingCategory.icon || undefined,
+      });
+
+      setLocalCategories((prev) =>
+        prev.map((c) =>
+          c.id === editingCategory.id
+            ? { ...c, name: editName.trim(), type: editType, color: editColor }
+            : c
+        )
+      );
+
+      toast.success(`Category "${editName.trim()}" updated`);
+      setEditingCategory(null);
+      router.refresh();
+    } catch {
+      toast.error(`Failed to update category "${editingCategory.name}"`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const confirmDelete = async () => {
     if (!categoryToDelete) return;
     try {
       setDeletingId(categoryToDelete.id);
       await deleteCategory(categoryToDelete.id);
+      setLocalCategories((prev) => prev.filter((c) => c.id !== categoryToDelete.id));
       toast.success(`Category "${categoryToDelete.name}" deleted`);
       setCategoryToDelete(null);
+      router.refresh();
     } catch {
       toast.error(`Failed to delete category "${categoryToDelete.name}"`);
     } finally {
@@ -130,19 +212,23 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
                       ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" 
                       : "bg-rose-500/10 text-rose-500 border-rose-500/20"
                   }`}
+                  style={cat.color ? { color: cat.color, backgroundColor: `${cat.color}15`, borderColor: `${cat.color}30` } : undefined}
                 >
                   <Tag size={15} />
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground truncate">{cat.name}</p>
                   <p className="text-[10px] text-muted-foreground capitalize flex items-center gap-1 mt-0.5">
-                    <span className={`w-1.5 h-1.5 rounded-full ${isIncome ? "bg-emerald-500" : "bg-rose-500"}`} />
+                    <span 
+                      className="w-1.5 h-1.5 rounded-full" 
+                      style={{ backgroundColor: cat.color || (isIncome ? "#10B981" : "#F43F5E") }}
+                    />
                     <span>{cat.type} Envelope</span>
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <Badge
                   variant="outline"
                   className={`text-[10px] uppercase font-semibold border ${
@@ -150,15 +236,27 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
                       ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
                       : "border-rose-500/30 text-rose-500 bg-rose-500/5"
                   }`}
+                  style={cat.color ? { borderColor: `${cat.color}40`, color: cat.color, backgroundColor: `${cat.color}10` } : undefined}
                 >
                   {cat.type}
                 </Badge>
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  onClick={() => openEdit(cat)}
+                  title={`Edit ${cat.name}`}
+                  aria-label={`Edit ${cat.name}`}
+                >
+                  <Edit2 size={13} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   onClick={() => setCategoryToDelete({ id: cat.id, name: cat.name })}
                   title={`Delete ${cat.name}`}
+                  aria-label={`Delete ${cat.name}`}
                 >
                   <Trash2 size={13} />
                 </Button>
@@ -168,6 +266,105 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
         })}
       </div>
 
+      {/* Edit Category Dialog */}
+      <Dialog open={Boolean(editingCategory)} onOpenChange={(open) => !open && setEditingCategory(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Category</DialogTitle>
+            <DialogDescription>
+              Modify category name, envelope type, or tag color.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label htmlFor="edit-category-name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Category Name
+              </label>
+              <Input
+                id="edit-category-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Category name"
+                required
+                className="h-10 rounded-xl bg-background px-3.5"
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="edit-category-type" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Envelope Type
+              </label>
+              <Select value={editType} onValueChange={(val) => { if (val) setEditType(val); }}>
+                <SelectTrigger id="edit-category-type" className="h-10 rounded-xl bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="expense">Expense Envelope</SelectItem>
+                  <SelectItem value="income">Income Stream</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Tag Color
+                </label>
+                {editColor && (
+                  <button
+                    type="button"
+                    onClick={() => setEditColor("")}
+                    className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    Reset color
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5 flex-wrap pt-1">
+                {CATEGORY_COLORS.map((color) => {
+                  const isSelected = editColor?.toLowerCase() === color.value.toLowerCase();
+                  return (
+                    <button
+                      key={color.value}
+                      type="button"
+                      onClick={() => setEditColor(color.value)}
+                      className={`w-7 h-7 rounded-full transition-all cursor-pointer flex items-center justify-center border ${
+                        isSelected 
+                          ? "ring-2 ring-primary ring-offset-2 ring-offset-background scale-110 border-transparent shadow-xs" 
+                          : "border-border/60 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: color.value }}
+                      title={color.label}
+                      aria-label={color.label}
+                    >
+                      {isSelected && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <DialogFooter className="pt-4 gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-xl px-4"
+                onClick={() => setEditingCategory(null)}
+                disabled={isSaving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="h-10 rounded-xl px-4" disabled={isSaving || !editName.trim()}>
+                {isSaving ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Category Confirmation Dialog */}
       <ConfirmDialog
         open={Boolean(categoryToDelete)}
         onOpenChange={(open) => !open && setCategoryToDelete(null)}

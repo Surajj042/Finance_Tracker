@@ -9,7 +9,7 @@ export const TransactionSchema = z.object({
   type: z.enum(['income', 'expense', 'transfer']),
   accountId: z.string().uuid("Invalid account"),
   categoryId: z.string().uuid("Invalid category").optional().nullable(),
-  merchant: z.string().min(1, "Description is required").max(255),
+  merchant: z.string().max(255).optional().nullable(),
   date: z.string().min(1, "Date is required"),
   notes: z.string().max(1000).optional().nullable()
 })

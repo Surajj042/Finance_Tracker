@@ -25,7 +25,8 @@ export async function saveTransaction(formData: FormData) {
   const type = formData.get('type') as string
   const accountId = formData.get('accountId') as string
   const categoryId = formData.get('categoryId') as string | null
-  const merchant = formData.get('merchant') as string
+  const rawMerchant = (formData.get('merchant') as string | null)?.trim()
+  const merchant = rawMerchant || undefined
   const dateStr = formData.get('date') as string
   const notes = formData.get('notes') as string | null
 

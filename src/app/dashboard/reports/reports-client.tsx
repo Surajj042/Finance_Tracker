@@ -52,13 +52,21 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
         if (chunk.length === 0) continue;
         const totalIncome = chunk.reduce((sum, m) => sum + m.income, 0);
         const totalExpense = chunk.reduce((sum, m) => sum + m.expense, 0);
-        const quarterLabel = `Q${Math.floor(i / 3) + 1} (${chunk[0].month}-${chunk[chunk.length - 1].month})`;
-        const lastNw = chunk[chunk.length - 1].netWorth;
+        const first = chunk[0];
+        const last = chunk[chunk.length - 1];
+        const year = last.year || first.year || "";
+        const quarterLabel = year
+          ? `Q${Math.floor(i / 3) + 1} ${year} (${first.month}-${last.month})`
+          : `Q${Math.floor(i / 3) + 1} (${first.month}-${last.month})`;
+        const lastNw = last.netWorth;
         const savingsRate = totalIncome > 0 ? Math.max(0, ((totalIncome - totalExpense) / totalIncome) * 100) : 0;
         quarters.push({
           month: quarterLabel,
-          income: totalIncome,
-          expense: totalExpense,
+          period: quarterLabel,
+          year,
+          income: Math.round(totalIncome * 100) / 100,
+          expense: Math.round(totalExpense * 100) / 100,
+          netSavings: Math.round((totalIncome - totalExpense) * 100) / 100,
           netWorth: lastNw,
           savingsRate: Math.round(savingsRate * 10) / 10,
         });
@@ -69,17 +77,59 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   }, [range, yearlyData]);
 
   const handleExport = () => {
-    const csvHeader = "Period,Income,Expense,Savings Rate,Net Worth\n";
+    const escapeCsv = (value: unknown) => {
+      let str = value === null || value === undefined ? '' : String(value);
+      // If it's a valid numeric value or percentage, keep bare so spreadsheet apps recognize as numbers
+      if (!/^-?\d+(\.\d+)?%?$/.test(str)) {
+        if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const currencyCode = preferences.currency || "USD";
+    const csvHeader = [
+      "Period",
+      `Income (${currencyCode})`,
+      `Expense (${currencyCode})`,
+      `Net Savings (${currencyCode})`,
+      "Savings Rate (%)",
+      `Net Worth (${currencyCode})`
+    ].map(escapeCsv).join(",") + "\n";
+
     const csvRows = displayData.map(row => {
+      const periodLabel = row.period || (row.year ? `${row.month} ${row.year}` : row.month);
+      const income = Number(row.income || 0);
+      const expense = Number(row.expense || 0);
+      const netSavings = Number(row.netSavings ?? (income - expense));
+      const savingsRate = Number(row.savingsRate || 0);
+      const netWorth = Number(row.netWorth || 0);
+
       return [
-        row.month,
-        row.income,
-        row.expense,
-        row.savingsRate,
-        row.netWorth
+        escapeCsv(periodLabel),
+        escapeCsv(income.toFixed(2)),
+        escapeCsv(expense.toFixed(2)),
+        escapeCsv(netSavings.toFixed(2)),
+        escapeCsv(`${savingsRate.toFixed(1)}%`),
+        escapeCsv(netWorth.toFixed(2))
       ].join(",");
     });
-    const csvContent = csvHeader + csvRows.join("\n");
+
+    const totalIncome = displayData.reduce((sum, r) => sum + Number(r.income || 0), 0);
+    const totalExpense = displayData.reduce((sum, r) => sum + Number(r.expense || 0), 0);
+    const totalNetSavings = totalIncome - totalExpense;
+    const avgSavingsRate = totalIncome > 0 ? Math.max(0, (totalNetSavings / totalIncome) * 100) : 0;
+    const latestNetWorth = displayData[displayData.length - 1]?.netWorth ?? 0;
+
+    const summaryRow = [
+      escapeCsv("Total / Summary"),
+      escapeCsv(totalIncome.toFixed(2)),
+      escapeCsv(totalExpense.toFixed(2)),
+      escapeCsv(totalNetSavings.toFixed(2)),
+      escapeCsv(`${avgSavingsRate.toFixed(1)}%`),
+      escapeCsv(Number(latestNetWorth).toFixed(2))
+    ].join(",");
+
+    const csvContent = csvHeader + csvRows.join("\n") + "\n" + summaryRow;
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -156,10 +206,16 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             <h3 className="text-sm font-medium uppercase tracking-widest text-primary">Financial Intelligence</h3>
           </div>
           
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 relative z-10">
+          <div className={`grid gap-4 sm:gap-6 relative z-10 ${
+            insights.length === 1
+              ? "grid-cols-1"
+              : insights.length === 2
+              ? "grid-cols-1 md:grid-cols-2"
+              : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+          }`}>
             {insights.map((insight, i) => (
-              <div key={i} className="flex gap-4 p-4 rounded-xl bg-background/50 border border-border/50">
-                <div className={`mt-0.5 shrink-0 ${insight.positive ? 'text-emerald-500' : 'text-amber-500'}`}>
+              <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-background/50 border border-border/50">
+                <div className={`shrink-0 ${insight.positive ? 'text-emerald-500' : 'text-amber-500'}`}>
                   {insight.positive ? <TrendingDown size={18} /> : <TrendingUp size={18} />}
                 </div>
                 <p className="text-sm text-foreground/90 leading-relaxed font-medium">
@@ -178,10 +234,10 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             
             <div className="h-[350px] w-full bg-card/10 border border-border/50 rounded-xl p-4">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={displayData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }} barGap={4}>
+                <BarChart data={displayData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val/1000}k`} />
+                  <YAxis axisLine={false} tickLine={false} width={50} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${Math.round(val/1000)}k`} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                     itemStyle={{ color: 'var(--foreground)' }}
@@ -220,7 +276,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
           </motion.section>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
           <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.4 }} className="lg:col-span-8 flex flex-col gap-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="text-lg font-medium">Net Worth History</h3>
@@ -232,7 +288,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">Current Net Worth</p>
               </div>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={displayData} margin={{ top: 80, right: 0, left: -20, bottom: 0 }}>
+                <AreaChart data={displayData} margin={{ top: 80, right: 10, left: 10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorNw" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#818CF8" stopOpacity={0.3}/>
@@ -240,7 +296,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val/1000}k`} domain={['dataMin - 10000', 'dataMax + 10000']} />
+                  <YAxis axisLine={false} tickLine={false} width={50} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${Math.round(val/1000)}k`} domain={[0, 'auto']} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                     itemStyle={{ color: 'var(--foreground)' }}
@@ -256,8 +312,8 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
               <h3 className="text-lg font-medium">Category Breakdown</h3>
             </div>
             
-            <div className="bg-card/10 border border-border/50 rounded-xl p-6 h-[350px] overflow-y-auto hide-scrollbar">
-              <div className="space-y-6">
+            <div className="bg-card/10 border border-border/50 rounded-xl p-5 h-[350px] overflow-y-auto hide-scrollbar">
+              <div className="space-y-4">
                 {categoryRankings.map((cat, i) => (
                   <div key={i} className="space-y-2">
                     <div className="flex justify-between items-end">

@@ -242,12 +242,20 @@ describe('Validation Schemas & Boundary Protection', () => {
       date: '2026-10-09'
     }).success).toBe(false);
 
-    // Normal amount passes
+    // Normal amount passes with merchant
     expect(TransactionSchema.safeParse({
       amount: 150.75,
       type: 'expense',
       accountId: validUuid,
       merchant: 'Coffee Shop',
+      date: '2026-10-09'
+    }).success).toBe(true);
+
+    // Merchant / payee is optional — passes without merchant
+    expect(TransactionSchema.safeParse({
+      amount: 150.75,
+      type: 'expense',
+      accountId: validUuid,
       date: '2026-10-09'
     }).success).toBe(true);
   });

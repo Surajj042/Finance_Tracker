@@ -116,7 +116,7 @@ export function DashboardPreferencesForm({
                   Reset Grid
                 </Button>
               )}
-              <Link href="/dashboard" className={buttonVariants({ size: "sm", className: "gap-1.5 shadow-2xs text-xs" })}>
+              <Link href="/dashboard?edit=true" className={buttonVariants({ size: "sm", className: "gap-1.5 shadow-2xs text-xs" })}>
                 <Edit2 size={13} />
                 <span>Open Dashboard Editor</span>
               </Link>

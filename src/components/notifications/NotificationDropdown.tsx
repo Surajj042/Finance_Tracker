@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useSyncExternalStore } from "react";
+import React, { useState, useMemo, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { 
   Bell, Check, CheckCheck, Trash2, TrendingUp, AlertTriangle, 
@@ -15,7 +15,8 @@ import { NotificationItem } from "./notification-types";
 import { 
   DEFAULT_NOTIFICATIONS, 
   STORAGE_KEY_READ, 
-  STORAGE_KEY_DISMISSED 
+  STORAGE_KEY_DISMISSED,
+  STORAGE_KEY_DYNAMIC
 } from "./notification-data";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
@@ -65,6 +66,26 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     () => "[]"
   );
 
+  const storedDynamicRaw = useSyncExternalStore(
+    subscribeStorage,
+    () => {
+      try {
+        return localStorage.getItem(STORAGE_KEY_DYNAMIC) || "[]";
+      } catch {
+        return "[]";
+      }
+    },
+    () => "[]"
+  );
+
+  const storedDynamicNotifications = useMemo(() => {
+    try {
+      return JSON.parse(storedDynamicRaw) as NotificationItem[];
+    } catch {
+      return [];
+    }
+  }, [storedDynamicRaw]);
+
   const readIds = useMemo(() => {
     if (localReadIds !== null) return localReadIds;
     try {
@@ -83,33 +104,32 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     }
   }, [localDismissedIds, storedDismissedRaw]);
 
-  // Dynamically enrich notifications if transactions or goals exist
-  const notifications = useMemo(() => {
-    const list = [...DEFAULT_NOTIFICATIONS];
-    const toggles = preferences.notifications?.toggles;
+  // Persist any dynamic transaction or goal alerts into storage so they remain across route navigation
+  useEffect(() => {
+    if (!transactions && !goals) return;
+    const newItems: NotificationItem[] = [];
 
-    // If transactions are provided and largeSpending notifications are enabled, add recent transaction alert if large
-    const showLargeSpending = toggles?.largeSpending?.push !== false;
+    const showLargeSpending = preferences.notifications?.toggles?.largeSpending?.push !== false;
     if (showLargeSpending && transactions && transactions.length > 0) {
       const recentExpense = transactions.find((t: any) => t.type === "expense" && Math.abs(t.amount) >= 50000);
       if (recentExpense) {
-        list.unshift({
+        newItems.push({
           id: `tx-${recentExpense.id}`,
           title: "Large Expense Detected",
           description: `${recentExpense.merchant || "Expense"} of ${formatCurrency(recentExpense.amount, { absolute: true })} was recorded.`,
           timestamp: new Date(recentExpense.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
           type: "expense",
           href: "/dashboard/transactions",
+          amount: Math.abs(recentExpense.amount),
         });
       }
     }
 
-    // If goals are provided and savingsGoals notifications are enabled, add milestone notification
-    const showSavingsGoals = toggles?.savingsGoals?.push !== false;
+    const showSavingsGoals = preferences.notifications?.toggles?.savingsGoals?.push !== false;
     if (showSavingsGoals && goals && goals.length > 0) {
       const completedGoal = goals.find((g: any) => g.currentAmount >= g.targetAmount);
       if (completedGoal) {
-        list.unshift({
+        newItems.push({
           id: `goal-${completedGoal.id}`,
           title: "Goal Reached! 🎉",
           description: `You achieved your savings target for "${completedGoal.name}".`,
@@ -120,8 +140,92 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
       }
     }
 
+    if (newItems.length > 0) {
+      try {
+        const existing: NotificationItem[] = JSON.parse(localStorage.getItem(STORAGE_KEY_DYNAMIC) || "[]");
+        const existingMap = new Map(existing.map(item => [item.id, item]));
+        let hasChanges = false;
+        for (const item of newItems) {
+          if (!existingMap.has(item.id)) {
+            existingMap.set(item.id, item);
+            hasChanges = true;
+          }
+        }
+        if (hasChanges) {
+          localStorage.setItem(STORAGE_KEY_DYNAMIC, JSON.stringify(Array.from(existingMap.values())));
+          window.dispatchEvent(new Event("storage"));
+        }
+      } catch {}
+    }
+  }, [transactions, goals, formatCurrency, preferences.notifications?.toggles]);
+
+  // Dynamically enrich notifications if transactions or goals exist
+  const notifications = useMemo(() => {
+    const dynamicMap = new Map<string, NotificationItem>();
+    storedDynamicNotifications.forEach(n => dynamicMap.set(n.id, n));
+
+    const toggles = preferences.notifications?.toggles;
+
+    // Direct render fallback if props exist before effect storage sync
+    const showLargeSpending = toggles?.largeSpending?.push !== false;
+    if (showLargeSpending && transactions && transactions.length > 0) {
+      const recentExpense = transactions.find((t: any) => t.type === "expense" && Math.abs(t.amount) >= 50000);
+      if (recentExpense) {
+        dynamicMap.set(`tx-${recentExpense.id}`, {
+          id: `tx-${recentExpense.id}`,
+          title: "Large Expense Detected",
+          description: `${recentExpense.merchant || "Expense"} of ${formatCurrency(recentExpense.amount, { absolute: true })} was recorded.`,
+          timestamp: new Date(recentExpense.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+          type: "expense",
+          href: "/dashboard/transactions",
+          amount: Math.abs(recentExpense.amount),
+        });
+      }
+    }
+
+    const showSavingsGoals = toggles?.savingsGoals?.push !== false;
+    if (showSavingsGoals && goals && goals.length > 0) {
+      const completedGoal = goals.find((g: any) => g.currentAmount >= g.targetAmount);
+      if (completedGoal) {
+        dynamicMap.set(`goal-${completedGoal.id}`, {
+          id: `goal-${completedGoal.id}`,
+          title: "Goal Reached! 🎉",
+          description: `You achieved your savings target for "${completedGoal.name}".`,
+          timestamp: "Milestone",
+          type: "goal",
+          href: "/dashboard/goals",
+        });
+      }
+    }
+
+    const list = [...Array.from(dynamicMap.values()), ...DEFAULT_NOTIFICATIONS];
+
+    // Format currency amounts dynamically in descriptions to match user preferences
+    const formattedList = list.map(item => {
+      if (item.id === "notif-1" || item.amount === 990000) {
+        return {
+          ...item,
+          description: `Salary deposit of ${formatCurrency(990000)} was credited to your main account.`,
+        };
+      }
+      if (item.id === "notif-2" || item.amount === 199000) {
+        return {
+          ...item,
+          description: `Monthly expenses reached ${formatCurrency(199000)}. Check category limits.`,
+        };
+      }
+      if (item.id.startsWith("tx-") && item.amount != null) {
+        const prefix = item.description.includes(" of ") ? item.description.split(" of ")[0] : "Expense";
+        return {
+          ...item,
+          description: `${prefix} of ${formatCurrency(item.amount, { absolute: true })} was recorded.`,
+        };
+      }
+      return item;
+    });
+
     // Filter out items disabled by user in Settings > Notifications
-    const activeList = list.filter((item) => {
+    const activeList = formattedList.filter((item) => {
       if (item.type === "warning" || item.id === "notif-2") {
         return toggles?.budgetLimits?.push !== false;
       }
@@ -145,7 +249,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
       ...n,
       read: readIds.has(n.id)
     }));
-  }, [transactions, goals, readIds, dismissedIds, formatCurrency, preferences.notifications?.toggles]);
+  }, [transactions, goals, storedDynamicNotifications, readIds, dismissedIds, formatCurrency, preferences.notifications?.toggles]);
 
   const unreadCount = useMemo(() => {
     return notifications.filter(n => !n.read).length;
@@ -164,6 +268,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     setLocalReadIds(next);
     try {
       localStorage.setItem(STORAGE_KEY_READ, JSON.stringify(Array.from(next)));
+      window.dispatchEvent(new Event("storage"));
     } catch {}
   };
 
@@ -173,6 +278,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     setLocalReadIds(allIds);
     try {
       localStorage.setItem(STORAGE_KEY_READ, JSON.stringify(Array.from(allIds)));
+      window.dispatchEvent(new Event("storage"));
     } catch {}
     toast.success("All notifications marked as read");
   };
@@ -183,6 +289,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     setLocalDismissedIds(next);
     try {
       localStorage.setItem(STORAGE_KEY_DISMISSED, JSON.stringify(Array.from(next)));
+      window.dispatchEvent(new Event("storage"));
     } catch {}
     toast.info("Notification dismissed");
   };
@@ -193,6 +300,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     setLocalDismissedIds(allIds);
     try {
       localStorage.setItem(STORAGE_KEY_DISMISSED, JSON.stringify(Array.from(allIds)));
+      window.dispatchEvent(new Event("storage"));
     } catch {}
     toast.info("All notifications cleared");
   };
@@ -203,6 +311,8 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
     try {
       localStorage.removeItem(STORAGE_KEY_DISMISSED);
       localStorage.removeItem(STORAGE_KEY_READ);
+      localStorage.removeItem(STORAGE_KEY_DYNAMIC);
+      window.dispatchEvent(new Event("storage"));
     } catch {}
     toast.success("Notifications reset");
   };

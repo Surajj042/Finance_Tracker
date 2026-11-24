@@ -174,7 +174,7 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Merchant / Payee</label>
-              <Input name="merchant" defaultValue={draft.merchantName} required />
+              <Input name="merchant" defaultValue={draft.merchantName} placeholder="Merchant / Payee (optional)" />
             </div>
 
             <div className="grid grid-cols-2 gap-4">

@@ -101,9 +101,9 @@ export function AiReportsSection() {
 
       <div className="flex flex-col sm:flex-row sm:items-end gap-3 mb-6">
         <div className="space-y-1.5 w-full sm:w-44">
-          <label className="text-xs text-muted-foreground">Period</label>
+          <label htmlFor="ai-report-period" className="text-xs font-medium text-muted-foreground">Period</label>
           <Select value={periodType} onValueChange={val => setPeriodType(val as typeof periodType)}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="ai-report-period" className="w-full h-10 rounded-xl bg-background/80"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="monthly" label="Last month">Last month</SelectItem>
               <SelectItem value="quarterly" label="Last quarter">Last quarter</SelectItem>
@@ -114,19 +114,19 @@ export function AiReportsSection() {
         {periodType === "custom" && (
           <>
             <div className="space-y-1.5 w-full sm:w-40">
-              <label className="text-xs text-muted-foreground">Start</label>
-              <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="dark:[color-scheme:dark]" />
+              <label htmlFor="ai-report-start" className="text-xs font-medium text-muted-foreground">Start</label>
+              <Input id="ai-report-start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-10 rounded-xl bg-background/80 px-3 text-sm dark:[color-scheme:dark]" />
             </div>
             <div className="space-y-1.5 w-full sm:w-40">
-              <label className="text-xs text-muted-foreground">End</label>
-              <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="dark:[color-scheme:dark]" />
+              <label htmlFor="ai-report-end" className="text-xs font-medium text-muted-foreground">End</label>
+              <Input id="ai-report-end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-10 rounded-xl bg-background/80 px-3 text-sm dark:[color-scheme:dark]" />
             </div>
           </>
         )}
         <Button
           onClick={handleGenerate}
           disabled={generating}
-          className="bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] cursor-pointer"
+          className="h-10 rounded-xl px-4 w-full sm:w-auto bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] cursor-pointer font-medium shrink-0 flex items-center justify-center"
         >
           {generating ? <Loader2 size={14} className="mr-2 animate-spin" /> : <Plus size={14} className="mr-2" />}
           {generating ? "Generating…" : "Generate report"}

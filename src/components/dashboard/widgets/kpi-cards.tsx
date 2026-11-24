@@ -237,7 +237,7 @@ export function useKpiCalculations(
   // 5. Monthly Income & Investments Trend
   const { investmentValue, investmentLabel, investmentTrend, isInvestmentUp, hasPriorInvestmentData } = useMemo(() => {
     const investmentAccounts = accounts.filter(
-      (a) => !a.isArchived && (a.type?.toLowerCase() === "investment")
+      (a) => !a.isArchived && a.type?.toLowerCase().includes("invest")
     );
 
     if (investmentAccounts.length > 0) {
@@ -265,7 +265,7 @@ export function useKpiCalculations(
           const d = new Date(t.date);
           if (d.getUTCMonth() === currentMonth && d.getUTCFullYear() === currentYear) {
             const acc = accounts.find((a) => a.id === t.accountId);
-            if (acc && (acc.type === "investment" || acc.type === "savings")) {
+            if (acc && (acc.type?.toLowerCase().includes("invest") || acc.type?.toLowerCase().includes("saving"))) {
               const amtCents = Math.abs(t.amount);
               if (t.type === "income") netInvChangeCents += amtCents;
               if (t.type === "expense") netInvChangeCents -= amtCents;
@@ -386,7 +386,7 @@ export function SingleKpiWidget({
   const { formatCurrency } = usePreferences();
 
   let label = widget.title;
-  let formattedValue = "$0.00";
+  let formattedValue = formatCurrency(0);
   let trend = "+0.0%";
   let isUp = true;
   let hasPrior = true;
@@ -425,6 +425,16 @@ export function SingleKpiWidget({
     Icon = Activity;
     targetHref = "/dashboard/reports";
     targetLabel = "Reports";
+  } else if (type === "investments" || type === "investment") {
+    label = widget.title || "Investments";
+    formattedValue = formatCurrency(Math.round(investmentValue * 100));
+    trend = investmentTrend;
+    isUp = isInvestmentUp;
+    hasPrior = hasPriorInvestmentData;
+    trendColor = isInvestmentUp ? "text-emerald-500" : "text-rose-500";
+    Icon = Activity;
+    targetHref = "/dashboard/investments";
+    targetLabel = "Investments";
   }
 
   const cardContent = (

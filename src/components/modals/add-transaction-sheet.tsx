@@ -195,7 +195,7 @@ export function AddTransactionSheet({
               <>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">{txType === 'income' ? 'Source / Payer' : 'Merchant / Payee'}</label>
-                  <Input name="merchant" required placeholder={txType === 'income' ? 'e.g. Salary, Client' : 'e.g. Starbucks, Amazon'} />
+                  <Input name="merchant" placeholder={txType === 'income' ? 'e.g. Salary, Client (optional)' : 'e.g. Starbucks, Amazon (optional)'} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

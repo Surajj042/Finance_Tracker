@@ -125,9 +125,10 @@ async def save_transaction(
 
             existing.account = account          # assign objects, not FKs — the
             existing.category = category        # response serializes relationships
+            clean_merchant = data.merchant.strip() if data.merchant and data.merchant.strip() else None
             existing.amount = signed
             existing.type = data.type
-            existing.merchant = data.merchant
+            existing.merchant = clean_merchant
             existing.date = txn_date
             existing.notes = data.notes
             existing.transfer_group_id = (
@@ -138,13 +139,14 @@ async def save_transaction(
             app_cache.invalidate(f"dashboard:{user_id}")
             return existing
 
+        clean_merchant = data.merchant.strip() if data.merchant and data.merchant.strip() else None
         txn = Transaction(
             user_id=user_id,
             account_id=account.id,
             category_id=data.category_id,
             amount=signed,
             type=data.type,
-            merchant=data.merchant,
+            merchant=clean_merchant,
             date=txn_date,
             notes=data.notes,
             status="completed",

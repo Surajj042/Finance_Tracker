@@ -40,6 +40,10 @@ export default async function RootLayout({
   const currency = uiPrefs.currency || 'USD';
   const numberFormatting = uiPrefs.numberFormatting || 'comma';
   const decimalPrecision = uiPrefs.decimalPrecision || '2';
+  const budgetWarningThreshold = uiPrefs.budgetWarningThreshold ?? 80;
+  const defaultReportingPeriod = uiPrefs.defaultReportingPeriod || 'month';
+  const notifications = uiPrefs.notifications;
+  const privacy = uiPrefs.privacy;
 
   const initialPreferences = {
     accentColor,
@@ -48,6 +52,11 @@ export default async function RootLayout({
     currency,
     numberFormatting,
     decimalPrecision,
+    budgetWarningThreshold,
+    defaultReportingPeriod,
+    notifications,
+    privacy,
+    privacyMask: Boolean(uiPrefs.privacy?.privacyMask),
   };
 
   return (

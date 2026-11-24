@@ -45,22 +45,23 @@ export default async function SettingsCategoriesPage() {
         <CardContent>
           <form action={saveCategory} className="flex flex-col sm:flex-row sm:items-end gap-3">
             <div className="flex-1 space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <label htmlFor="create-category-name" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Category Name
               </label>
               <Input 
+                id="create-category-name"
                 name="name" 
                 placeholder="e.g. Health & Fitness, Freelance, SaaS Subs" 
                 required 
-                className="bg-background border-border text-sm" 
+                className="h-10 rounded-xl bg-background border-border text-sm px-3.5" 
               />
             </div>
-            <div className="w-full sm:w-44 space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            <div className="w-full sm:w-52 space-y-1.5">
+              <label htmlFor="create-category-type" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Category Type
               </label>
               <Select name="type" defaultValue="expense" required>
-                <SelectTrigger className="bg-background border-border text-sm">
+                <SelectTrigger id="create-category-type" className="h-10 rounded-xl bg-background border-border text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -69,8 +70,8 @@ export default async function SettingsCategoriesPage() {
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" className="w-full sm:w-auto shadow-xs cursor-pointer">
-              <Plus size={14} className="mr-1.5" />
+            <Button type="submit" className="h-10 rounded-xl px-4 w-full sm:w-auto shadow-xs cursor-pointer font-medium shrink-0">
+              <Plus size={15} className="mr-1.5" />
               Add Category
             </Button>
           </form>

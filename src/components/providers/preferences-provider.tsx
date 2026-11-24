@@ -18,12 +18,28 @@ export interface UserPreferences {
   defaultLandingPage: string;
   defaultDateRange: string;
   defaultAccountFilter: string;
+  privacyMask?: boolean;
+  privacy?: {
+    privacyMask?: boolean;
+    telemetry?: boolean;
+    autoLockMinutes?: number;
+  };
   notifications?: {
     toggles?: Record<string, { email: boolean; push: boolean }>;
     timeZone?: string;
     quietHours?: string;
   };
 }
+
+export const DEFAULT_NOTIFICATION_TOGGLES = {
+  budgetLimits: { email: true, push: true },
+  largeSpending: { email: false, push: true },
+  upcomingBills: { email: true, push: true },
+  savingsGoals: { email: false, push: true },
+  newSignins: { email: true, push: true },
+  monthlySummaries: { email: true, push: false },
+  productAnnouncements: { email: false, push: false },
+};
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   currency: 'USD',
@@ -39,15 +55,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   defaultDateRange: 'this-month',
   defaultAccountFilter: 'all',
   notifications: {
-    toggles: {
-      budgetLimits: { email: true, push: true },
-      largeSpending: { email: false, push: true },
-      upcomingBills: { email: true, push: true },
-      savingsGoals: { email: false, push: true },
-      newSignins: { email: true, push: true },
-      monthlySummaries: { email: true, push: false },
-      productAnnouncements: { email: false, push: false },
-    },
+    toggles: DEFAULT_NOTIFICATION_TOGGLES,
     timeZone: 'local',
     quietHours: 'night',
   }

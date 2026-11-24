@@ -140,6 +140,13 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
   const token = await getApiToken();
   if (!token) throw new Error("Unauthorized");
 
+  if (newPreferences.notifications || newPreferences.privacy) {
+    await setUiPreferencesCookie({
+      ...(newPreferences.notifications ? { notifications: newPreferences.notifications } : {}),
+      ...(newPreferences.privacy ? { privacy: newPreferences.privacy } : {}),
+    });
+  }
+
   await apiPatch('/profile/preferences', { preferences: newPreferences });
 
   revalidatePath('/settings');

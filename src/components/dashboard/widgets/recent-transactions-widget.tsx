@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { 
   formatTransactionAmount, 
   getTransactionColors, 
@@ -18,6 +19,14 @@ export function RecentTransactionsWidget({
   transactions: any[]; 
   categories: any[];
 }) {
+  const { preferences } = usePreferences();
+  const formatOpts = React.useMemo(() => ({
+    isMinorUnits: true,
+    currency: preferences?.currency,
+    numberFormatting: preferences?.numberFormatting,
+    decimalPrecision: preferences?.decimalPrecision,
+  }), [preferences?.currency, preferences?.numberFormatting, preferences?.decimalPrecision]);
+
   const recent = React.useMemo(() => {
     const max = widget.settings?.maxItems || 4;
     return [...transactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, max);
@@ -32,7 +41,7 @@ export function RecentTransactionsWidget({
       <div className="space-y-2.5 flex-1">
         {recent.map((tx) => {
           const colors = getTransactionColors(tx);
-          const amountInfo = formatTransactionAmount(tx, { isMinorUnits: true });
+          const amountInfo = formatTransactionAmount(tx, formatOpts);
           const categoryName = getTransactionCategoryName(tx, categories);
           const Icon = getTransactionIcon(tx, categories);
           const dateStr = new Date(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });

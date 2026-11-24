@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { apiGet } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
 import { NotificationsForm } from "@/app/profile/notifications/NotificationsForm";
+import { DEFAULT_NOTIFICATION_TOGGLES } from "@/components/providers/preferences-provider";
 
 export default async function SettingsNotificationsPage() {
   const user = await getCurrentUser();
@@ -14,18 +15,8 @@ export default async function SettingsNotificationsPage() {
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
   const notificationPrefs = preferences.notifications || {};
 
-  const defaultToggles = {
-    budgetLimits: { email: true, push: true },
-    largeSpending: { email: false, push: true },
-    upcomingBills: { email: true, push: true },
-    savingsGoals: { email: false, push: true },
-    newSignins: { email: true, push: true },
-    monthlySummaries: { email: true, push: false },
-    productAnnouncements: { email: false, push: false },
-  };
-
   const initialData = {
-    toggles: notificationPrefs.toggles || defaultToggles,
+    toggles: notificationPrefs.toggles || DEFAULT_NOTIFICATION_TOGGLES,
     timeZone: notificationPrefs.timeZone || "local",
     quietHours: notificationPrefs.quietHours || "night",
   };

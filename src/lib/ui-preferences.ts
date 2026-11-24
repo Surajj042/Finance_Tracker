@@ -10,6 +10,16 @@ export interface UiPreferencesCookie {
   decimalPrecision?: string;
   budgetWarningThreshold?: number;
   defaultReportingPeriod?: string;
+  notifications?: {
+    toggles?: Record<string, { email: boolean; push: boolean }>;
+    timeZone?: string;
+    quietHours?: string;
+  };
+  privacy?: {
+    privacyMask?: boolean;
+    telemetry?: boolean;
+    autoLockMinutes?: number;
+  };
 }
 
 export const PREFS_COOKIE_NAME = 'finspace_ui_prefs';

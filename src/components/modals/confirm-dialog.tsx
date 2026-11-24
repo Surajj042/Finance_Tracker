@@ -22,6 +22,7 @@ export interface ConfirmDialogProps {
   variant?: "destructive" | "default";
   onConfirm: () => void | Promise<void>;
   isLoading?: boolean;
+  confirmDisabled?: boolean;
 }
 
 export function ConfirmDialog({
@@ -34,6 +35,7 @@ export function ConfirmDialog({
   variant = "destructive",
   onConfirm,
   isLoading: externalLoading,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const [internalLoading, setInternalLoading] = useState(false);
   const loading = externalLoading ?? internalLoading;
@@ -70,9 +72,15 @@ export function ConfirmDialog({
               </DialogTitle>
             </div>
           </div>
-          <DialogDescription className="text-xs text-muted-foreground leading-relaxed pt-1">
-            {description}
-          </DialogDescription>
+          {typeof description === "string" ? (
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed pt-1">
+              {description}
+            </DialogDescription>
+          ) : (
+            <div className="text-xs text-muted-foreground leading-relaxed pt-1">
+              {description}
+            </div>
+          )}
         </DialogHeader>
 
         <DialogFooter className="flex-row justify-end gap-2 pt-4 border-t border-border/60 mt-4">
@@ -90,7 +98,7 @@ export function ConfirmDialog({
             type="button"
             variant={variant === "destructive" ? "destructive" : "default"}
             size="sm"
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             onClick={handleConfirm}
             className="cursor-pointer text-xs gap-1.5"
           >

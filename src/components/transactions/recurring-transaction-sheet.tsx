@@ -186,7 +186,7 @@ function RecurringTransactionFormContent({
 
         <div className="space-y-2">
           <label className="text-sm font-medium">{recurType === 'income' ? 'Source' : 'Merchant'}</label>
-          <Input name="merchant" defaultValue={initialMerchant} required placeholder="e.g. Netflix" />
+          <Input name="merchant" defaultValue={initialMerchant} placeholder={recurType === 'income' ? 'e.g. Salary (optional)' : 'e.g. Netflix (optional)'} />
         </div>
         
         <div className="grid grid-cols-2 gap-4">

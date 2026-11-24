@@ -106,7 +106,7 @@ async def get_report(user_id: UUID) -> dict:
 
     # Backward net-worth reconstruction (integer minor units throughout)
     running_minor = current_net_worth_minor
-    for bucket in months:
+    for bucket in reversed(months):
         bucket["income"] = bucket["incomeMinor"] / 100
         bucket["expense"] = bucket["expenseMinor"] / 100
         bucket["netWorth"] = running_minor / 100
@@ -184,7 +184,7 @@ async def get_report(user_id: UUID) -> dict:
         ((current["expenseMinor"] - avg_minor) / avg_minor) * 100 if avg_minor > 0 else 0
     )
 
-    nw_change = current["netWorth"] - last["netWorth"]
+    nw_change = round(current["netWorth"] - last["netWorth"], 2)
     nw_trend = (nw_change / abs(last["netWorth"])) * 100 if last["netWorth"] != 0 else 0
 
     key_metrics = {
@@ -238,8 +238,11 @@ async def get_report(user_id: UUID) -> dict:
     yearly_data = [
         {
             "month": m["monthName"],
+            "year": m["year"],
+            "period": f"{m['monthName']} {m['year']}",
             "income": m["income"],
             "expense": m["expense"],
+            "netSavings": round(m["income"] - m["expense"], 2),
             "netWorth": m["netWorth"],
             "savingsRate": m["savingsRate"],
         }

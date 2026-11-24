@@ -7,9 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { updatePreferences } from "../actions";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePreferences, DEFAULT_NOTIFICATION_TOGGLES } from "@/components/providers/preferences-provider";
 import { 
-  Mail, Smartphone, AlertTriangle, CreditCard, Calendar, Target, ShieldCheck, FileText, Moon, Clock
+  Mail, Smartphone, AlertTriangle, CreditCard, Calendar, Target, ShieldCheck, FileText, Moon, Clock, Sparkles
 } from "lucide-react";
 
 interface ToggleRowProps {
@@ -80,22 +80,16 @@ function ToggleRow({ id, title, description, email, push, icon: Icon, iconColor,
 }
 
 export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
-  const { updateClientPreferences } = usePreferences();
+  const { updateClientPreferences, formatCurrency } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
   const prefs = initialData.toggles ? initialData : (initialData.notifications || {});
   
-  const [toggles, setToggles] = useState<Record<string, { email: boolean, push: boolean }>>(prefs.toggles || {
-    budgetLimits: { email: true, push: true },
-    largeSpending: { email: true, push: true },
-    upcomingBills: { email: false, push: true },
-    savingsGoals: { email: false, push: true },
-    newSignins: { email: true, push: false },
-    monthlySummaries: { email: true, push: false },
-    productAnnouncements: { email: false, push: false }
-  });
+  const [toggles, setToggles] = useState<Record<string, { email: boolean, push: boolean }>>(
+    prefs.toggles || DEFAULT_NOTIFICATION_TOGGLES
+  );
 
   const [timeZone, setTimeZone] = useState(prefs.timeZone || "local");
-  const [quietHours, setQuietHours] = useState(prefs.quietHours || "none");
+  const [quietHours, setQuietHours] = useState(prefs.quietHours || "night");
 
   const activePushCount = useMemo(() => {
     return Object.values(toggles).filter(t => t.push).length;
@@ -224,7 +218,7 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
           <ToggleRow 
             id="largeSpending"
             title="Large Expense Alerts" 
-            description="Instant notification when any single transaction exceeds $500.00."
+            description={`Instant notification when any single transaction exceeds ${formatCurrency(50000)}.`}
             email={toggles.largeSpending?.email ?? false}
             push={toggles.largeSpending?.push ?? false}
             icon={CreditCard}
@@ -289,6 +283,17 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             icon={FileText}
             iconColor="text-purple-500"
             iconBg="bg-purple-500/10 border-purple-500/20"
+            onToggle={handleToggle}
+          />
+          <ToggleRow 
+            id="productAnnouncements"
+            title="Product & Feature Updates" 
+            description="Occasional updates about new features, improvements, and system enhancements."
+            email={toggles.productAnnouncements?.email ?? false}
+            push={toggles.productAnnouncements?.push ?? false}
+            icon={Sparkles}
+            iconColor="text-teal-500"
+            iconBg="bg-teal-500/10 border-teal-500/20"
             onToggle={handleToggle}
           />
         </CardContent>

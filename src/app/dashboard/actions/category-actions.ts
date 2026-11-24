@@ -15,27 +15,50 @@ function revalidateCategories(withData = false) {
   }
 }
 
-export async function saveCategory(formData: FormData) {
+export type SaveCategoryInput = FormData | {
+  id?: string | null
+  name: string
+  type: string
+  icon?: string | null
+  color?: string | null
+}
+
+export async function saveCategory(input: SaveCategoryInput) {
   const token = await getApiToken()
   if (!token) throw new Error('Unauthorized')
 
-  const id = formData.get('id') as string | null
-  const name = formData.get('name') as string
-  const type = formData.get('type') as string
-  const icon = formData.get('icon') as string | null
-  const color = formData.get('color') as string | null
+  let id: string | null = null
+  let name = ''
+  let type = ''
+  let icon: string | null = null
+  let color: string | null = null
 
-  if (!name || !type) throw new Error('Missing required fields')
+  if (input instanceof FormData) {
+    id = input.get('id') as string | null
+    name = (input.get('name') as string) || ''
+    type = (input.get('type') as string) || ''
+    icon = input.get('icon') as string | null
+    color = input.get('color') as string | null
+  } else {
+    id = input.id || null
+    name = input.name || ''
+    type = input.type || ''
+    icon = input.icon || null
+    color = input.color || null
+  }
 
-  await apiPost('/categories', {
+  if (!name.trim() || !type.trim()) throw new Error('Missing required fields')
+
+  const res = await apiPost('/categories', {
     id: id || undefined,
-    name,
-    type,
+    name: name.trim(),
+    type: type.trim(),
     icon: icon || undefined,
     color: color || undefined,
   })
 
-  revalidateCategories()
+  revalidateCategories(true)
+  return res
 }
 
 export async function deleteCategory(id: string) {

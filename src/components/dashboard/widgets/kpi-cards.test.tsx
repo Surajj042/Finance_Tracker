@@ -250,4 +250,23 @@ describe("useKpiCalculations & KPI Widgets", () => {
     // $1,000 asset - $300 liability = $700 net total balance
     expect(result.current.totalBalance).toBe(700);
   });
+
+  it("SingleKpiWidget type='investments' correctly renders formatted investment value instead of default $0.00", () => {
+    const accounts = [
+      { id: "acc-inv", name: "Brokerage", type: "Investment Account", balance: 500000, isArchived: false, createdAt: "2026-10-01T00:00:00.000Z" },
+    ];
+
+    render(
+      <SingleKpiWidget
+        type="investments"
+        widget={{ id: "w-inv", type: "single-kpi", size: "small" } as never}
+        accounts={accounts}
+        transactions={[]}
+        selectedPeriod={currentPeriod}
+      />
+    );
+
+    expect(screen.getAllByText("Investments").length).toBeGreaterThan(0);
+    expect(screen.getByText("$5000.00")).toBeInTheDocument();
+  });
 });

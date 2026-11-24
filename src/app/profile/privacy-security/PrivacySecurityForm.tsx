@@ -1,30 +1,83 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Key, MonitorSmartphone, Trash2, ShieldCheck, Lock, AlertOctagon } from "lucide-react";
-import { updatePassword, signOutOtherSessions, deleteAccount } from "../actions";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { 
+  Key, MonitorSmartphone, Trash2, ShieldCheck, Lock, AlertOctagon, 
+  Eye, EyeOff, Loader2, Shield
+} from "lucide-react";
+import { updatePassword, signOutOtherSessions, deleteAccount, updatePreferences } from "../actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { usePreferences } from "@/components/providers/preferences-provider";
+
+export interface PrivacySettings {
+  privacyMask: boolean;
+  telemetry: boolean;
+  autoLockMinutes: number;
+}
 
 export function PrivacySecurityForm({ 
   authProvider, 
-  isEmailAuth 
+  isEmailAuth,
+  userEmail = "",
+  initialPrivacy = {
+    privacyMask: false,
+    telemetry: true,
+    autoLockMinutes: 0,
+  }
 }: { 
   authProvider: string;
   isEmailAuth: boolean;
+  userEmail?: string;
+  initialPrivacy?: Partial<PrivacySettings>;
 }) {
-  const [isLoading, setIsLoading] = useState(false);
+  const { preferences, updateClientPreferences } = usePreferences();
+
+  // Password state
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  // Privacy state
+  const [privacyMask, setPrivacyMask] = useState(
+    initialPrivacy.privacyMask ?? preferences.privacyMask ?? false
+  );
+  const [telemetry, setTelemetry] = useState(initialPrivacy.telemetry ?? true);
+  const [autoLockMinutes, setAutoLockMinutes] = useState(initialPrivacy.autoLockMinutes ?? 0);
+  const [isSavingPrivacy, setIsSavingPrivacy] = useState(false);
+
+  // Session state
+  const [isRevoking, setIsRevoking] = useState(false);
+
+  // Account deletion state
   const [isDeleting, setIsDeleting] = useState(false);
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
 
-  async function handlePasswordSubmit(formData: FormData) {
-    const newPassword = formData.get("newPassword") as string;
-    const confirmPassword = formData.get("confirmPassword") as string;
+  const passwordStrength = useMemo(() => {
+    if (!newPassword) return { score: 0, label: "", color: "" };
+    let score = 0;
+    if (newPassword.length >= 6) score += 1;
+    if (newPassword.length >= 8) score += 1;
+    if (/[A-Z]/.test(newPassword) && /[a-z]/.test(newPassword)) score += 1;
+    if (/\d/.test(newPassword)) score += 1;
+    if (/[^A-Za-z0-9]/.test(newPassword)) score += 1;
 
+    if (score <= 2) return { score: 1, label: "Weak", color: "bg-rose-500 text-rose-500" };
+    if (score <= 3) return { score: 2, label: "Fair", color: "bg-amber-500 text-amber-500" };
+    return { score: 3, label: "Strong", color: "bg-emerald-500 text-emerald-500" };
+  }, [newPassword]);
+
+  async function handlePasswordSubmit(e: React.FormEvent) {
+    e.preventDefault();
     if (newPassword !== confirmPassword) {
       toast.error("Passwords do not match");
       return;
@@ -36,31 +89,62 @@ export function PrivacySecurityForm({
     }
 
     try {
-      setIsLoading(true);
+      setIsUpdatingPassword(true);
       await updatePassword(newPassword);
       toast.success("Password updated successfully");
-      (document.getElementById('password-form') as HTMLFormElement)?.reset();
+      setNewPassword("");
+      setConfirmPassword("");
     } catch (error: any) {
       toast.error(error.message || "Failed to update password");
     } finally {
-      setIsLoading(false);
+      setIsUpdatingPassword(false);
+    }
+  }
+
+  async function handleSavePrivacy() {
+    try {
+      setIsSavingPrivacy(true);
+      const privacyConfig = {
+        privacyMask,
+        telemetry,
+        autoLockMinutes,
+      };
+      await updatePreferences({
+        privacy: privacyConfig,
+      });
+      updateClientPreferences({
+        privacyMask,
+        privacy: privacyConfig,
+      });
+      toast.success("Privacy preferences saved successfully");
+    } catch {
+      toast.error("Failed to save privacy settings");
+    } finally {
+      setIsSavingPrivacy(false);
     }
   }
 
   async function handleSignOutOther() {
     try {
+      setIsRevoking(true);
       const res = await signOutOtherSessions();
       if (res?.success) {
         toast.success(res.message);
       } else {
         toast.info(res?.message || "Session update complete");
       }
-    } catch {
-      toast.error("Action failed");
+    } catch (err: any) {
+      toast.error(err?.message || "Action failed");
+    } finally {
+      setIsRevoking(false);
     }
   }
 
   async function handleDeleteAccount() {
+    if (deleteConfirmText.trim().toUpperCase() !== "DELETE") {
+      toast.error("Please type DELETE to confirm account removal");
+      return;
+    }
     try {
       setIsDeleting(true);
       await deleteAccount();
@@ -92,9 +176,108 @@ export function PrivacySecurityForm({
         </div>
       </div>
 
+      {/* Privacy & Data Governance Card */}
+      <Card className="border-border bg-card shadow-xs">
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <EyeOff size={16} className="text-primary" />
+            <CardTitle className="text-base font-semibold">Privacy & Data Governance</CardTitle>
+          </div>
+          <CardDescription>
+            Configure financial balance masking, telemetry opt-out, and session safeguards.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-1">
+          {/* Private Mode Toggle */}
+          <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
+            <div className="space-y-0.5 max-w-[80%]">
+              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <span>Private Mode (Mask Financial Balances)</span>
+                {privacyMask && (
+                  <Badge variant="outline" className="text-[10px] uppercase font-semibold text-primary border-primary/30">
+                    Active
+                  </Badge>
+                )}
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Conceal total balance numbers and net worth figures with dots on shared screens or public spaces.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPrivacyMask(!privacyMask)}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${privacyMask ? 'bg-primary' : 'bg-muted border border-border'}`}
+              aria-label="Toggle private mode balance mask"
+            >
+              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${privacyMask ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>
+
+          {/* Telemetry Toggle */}
+          <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
+            <div className="space-y-0.5 max-w-[80%]">
+              <h4 className="text-sm font-semibold text-foreground">
+                Anonymous Diagnostic Telemetry
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Transmit anonymized performance metrics and error traces to help improve system stability. Zero personal wealth data is ever sent.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTelemetry(!telemetry)}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${telemetry ? 'bg-primary' : 'bg-muted border border-border'}`}
+              aria-label="Toggle diagnostic telemetry"
+            >
+              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${telemetry ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>
+
+          {/* Inactivity Auto-Lock */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between py-3 gap-3">
+            <div className="space-y-0.5 max-w-[75%]">
+              <h4 className="text-sm font-semibold text-foreground">
+                Session Inactivity Timeout
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Automatically prompt re-authentication when browser remains idle.
+              </p>
+            </div>
+            <Select value={String(autoLockMinutes)} onValueChange={(val) => setAutoLockMinutes(Number(val))}>
+              <SelectTrigger className="w-44 bg-background border-border">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">Disabled (Default)</SelectItem>
+                <SelectItem value="15">15 Minutes</SelectItem>
+                <SelectItem value="30">30 Minutes</SelectItem>
+                <SelectItem value="60">1 Hour</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+        <CardFooter className="border-t border-border/60 pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <Link
+            href="/privacy"
+            className="text-xs text-primary hover:underline inline-flex items-center gap-1 font-medium"
+          >
+            <Shield size={13} />
+            <span>Read Institutional Privacy Charter</span>
+          </Link>
+          <Button 
+            size="sm" 
+            onClick={handleSavePrivacy} 
+            disabled={isSavingPrivacy}
+            className="shadow-xs cursor-pointer"
+          >
+            {isSavingPrivacy ? "Saving..." : "Save Privacy Settings"}
+          </Button>
+        </CardFooter>
+      </Card>
+
       {/* Password Management */}
       {isEmailAuth && (
-        <form id="password-form" action={handlePasswordSubmit}>
+        <form onSubmit={handlePasswordSubmit}>
           <Card className="border-border bg-card shadow-xs">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
@@ -110,31 +293,84 @@ export function PrivacySecurityForm({
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   New Password
                 </label>
-                <Input 
-                  name="newPassword" 
-                  type="password" 
-                  placeholder="Min. 6 characters" 
-                  required 
-                  className="bg-background border-border" 
-                />
+                <div className="relative">
+                  <Input 
+                    name="newPassword" 
+                    type={showPassword ? "text" : "password"} 
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min. 6 characters" 
+                    required 
+                    className="bg-background border-border pr-10" 
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    aria-label="Toggle new password visibility"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+
+                {newPassword && (
+                  <div className="space-y-1 pt-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-muted-foreground">Password strength:</span>
+                      <span className={`font-semibold ${passwordStrength.color.split(" ")[1]}`}>
+                        {passwordStrength.label}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 h-1">
+                      <div className={`rounded-full h-full ${passwordStrength.score >= 1 ? passwordStrength.color.split(" ")[0] : "bg-muted"}`} />
+                      <div className={`rounded-full h-full ${passwordStrength.score >= 2 ? passwordStrength.color.split(" ")[0] : "bg-muted"}`} />
+                      <div className={`rounded-full h-full ${passwordStrength.score >= 3 ? passwordStrength.color.split(" ")[0] : "bg-muted"}`} />
+                    </div>
+                  </div>
+                )}
               </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Confirm New Password
                 </label>
-                <Input 
-                  name="confirmPassword" 
-                  type="password" 
-                  placeholder="Repeat new password" 
-                  required 
-                  className="bg-background border-border" 
-                />
+                <div className="relative">
+                  <Input 
+                    name="confirmPassword" 
+                    type={showConfirmPassword ? "text" : "password"} 
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password" 
+                    required 
+                    className="bg-background border-border pr-10" 
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    aria-label="Toggle confirm password visibility"
+                  >
+                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {confirmPassword && newPassword !== confirmPassword && (
+                  <p className="text-[11px] text-rose-500">
+                    Passwords do not match
+                  </p>
+                )}
               </div>
             </CardContent>
             <CardFooter className="border-t border-border/60 pt-4 flex justify-between items-center">
               <p className="text-xs text-muted-foreground">Requires an active email session.</p>
-              <Button type="submit" disabled={isLoading} className="shadow-2xs">
-                {isLoading ? "Updating..." : "Update Password"}
+              <Button type="submit" disabled={isUpdatingPassword} className="shadow-2xs cursor-pointer">
+                {isUpdatingPassword ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin mr-1.5" />
+                    Updating...
+                  </>
+                ) : (
+                  "Update Password"
+                )}
               </Button>
             </CardFooter>
           </Card>
@@ -192,15 +428,30 @@ export function PrivacySecurityForm({
                     Active Now
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">Connected via Supabase Auth Session Token</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {userEmail ? `${userEmail} • ` : ""}Connected via Supabase Auth Session Token
+                </p>
               </div>
             </div>
           </div>
         </CardContent>
         <CardFooter className="border-t border-border/60 pt-4 flex justify-between items-center">
           <p className="text-xs text-muted-foreground">Revoking sessions logs out all secondary devices.</p>
-          <Button variant="outline" size="sm" className="text-xs text-muted-foreground hover:text-foreground cursor-pointer" onClick={handleSignOutOther}>
-            Sign Out Other Sessions
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="text-xs text-muted-foreground hover:text-foreground cursor-pointer" 
+            onClick={handleSignOutOther}
+            disabled={isRevoking}
+          >
+            {isRevoking ? (
+              <>
+                <Loader2 size={12} className="animate-spin mr-1.5" />
+                Revoking...
+              </>
+            ) : (
+              "Sign Out Other Sessions"
+            )}
           </Button>
         </CardFooter>
       </Card>
@@ -224,7 +475,10 @@ export function PrivacySecurityForm({
             variant="destructive" 
             size="sm"
             className="bg-rose-500 hover:bg-rose-600 text-white cursor-pointer shadow-xs gap-1.5 text-xs" 
-            onClick={() => setIsConfirmDeleteOpen(true)}
+            onClick={() => {
+              setDeleteConfirmText("");
+              setIsConfirmDeleteOpen(true);
+            }}
             disabled={isDeleting}
           >
             <Trash2 size={13} />
@@ -235,12 +489,34 @@ export function PrivacySecurityForm({
 
       <ConfirmDialog
         open={isConfirmDeleteOpen}
-        onOpenChange={setIsConfirmDeleteOpen}
+        onOpenChange={(open) => {
+          setIsConfirmDeleteOpen(open);
+          if (!open) setDeleteConfirmText("");
+        }}
         title="Permanently Delete Account"
-        description="Are you absolutely sure you want to delete your account? All your financial data, accounts, goals, and portfolio telemetry will be permanently wiped. This action cannot be undone."
+        description={
+          <div className="space-y-3">
+            <p>
+              Are you absolutely sure you want to delete your account? All your financial data, accounts, goals, and portfolio telemetry will be permanently wiped. This action cannot be undone.
+            </p>
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-500 space-y-2">
+              <p className="font-semibold">
+                To confirm permanent deletion, type <span className="font-mono bg-rose-500/20 px-1 py-0.5 rounded font-bold">DELETE</span> below:
+              </p>
+              <Input
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="Type DELETE"
+                className="bg-background border-rose-500/30 text-foreground text-xs"
+                autoFocus
+              />
+            </div>
+          </div>
+        }
         confirmLabel="Permanently Delete Account"
         variant="destructive"
         isLoading={isDeleting}
+        confirmDisabled={deleteConfirmText.trim().toUpperCase() !== "DELETE"}
         onConfirm={handleDeleteAccount}
       />
     </div>

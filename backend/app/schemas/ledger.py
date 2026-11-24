@@ -108,7 +108,7 @@ class TransactionSave(ApiModel):
     type: str = Field(pattern="^(income|expense)$")
     account_id: UUID
     category_id: UUID | None = None
-    merchant: str = Field(min_length=1, max_length=255)
+    merchant: str | None = Field(default=None, max_length=255)
     date: str  # ISO date or datetime; anchored per parse_date_input
     notes: str | None = Field(default=None, max_length=1000)
 
