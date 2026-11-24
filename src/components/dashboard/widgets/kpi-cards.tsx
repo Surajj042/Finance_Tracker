@@ -343,7 +343,7 @@ export function useKpiCalculations(
 }
 
 interface SingleKpiWidgetProps {
-  type: "balance" | "spending" | "income";
+  type: "balance" | "spending" | "income" | "investments" | "investment";
   widget: WidgetConfig;
   accounts: any[];
   transactions: any[];

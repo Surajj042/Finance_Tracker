@@ -35,6 +35,7 @@ const mockForecastData = {
     ],
   },
   pace: {
+    month: "Nov 2026",
     spentSoFar: 210000,
     projectedTotal: 490000,
     daysElapsed: 24,
@@ -42,14 +43,14 @@ const mockForecastData = {
     budgetAlerts: [],
   },
   history: [
-    { month: "Oct", expense: 480000 },
-    { month: "Nov", expense: 510000 },
+    { month: "Oct", income: 600000, expense: 480000 },
+    { month: "Nov", income: 650000, expense: 510000 },
   ],
 };
 
 function renderWithPreferences(ui: React.ReactNode) {
   return render(
-    <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormat: "nepali", dashboardLayout: "default" }}>
+    <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
       {ui}
     </PreferencesProvider>
   );

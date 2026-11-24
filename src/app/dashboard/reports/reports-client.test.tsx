@@ -113,11 +113,11 @@ describe("ReportsClient Export Report", () => {
     // Spy on Blob constructor to capture content
     const originalBlob = globalThis.Blob;
     globalThis.Blob = class extends originalBlob {
-      constructor(parts: any[], options: any) {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
         super(parts, options);
-        exportedBlobContent = parts.join("");
+        if (parts) exportedBlobContent = (parts as any[]).join("");
       }
-    };
+    } as unknown as typeof Blob;
 
     render(
       <PreferencesProvider initialPreferences={{ currency: "USD" }}>

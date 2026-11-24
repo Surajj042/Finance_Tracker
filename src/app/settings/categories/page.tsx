@@ -43,7 +43,10 @@ export default async function SettingsCategoriesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={saveCategory} className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <form action={async (formData: FormData) => {
+            "use server";
+            await saveCategory(formData);
+          }} className="flex flex-col sm:flex-row sm:items-end gap-3">
             <div className="flex-1 space-y-1.5">
               <label htmlFor="create-category-name" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Category Name

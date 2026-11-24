@@ -34,7 +34,11 @@ function extractItemsFromChildren(children: React.ReactNode): Array<{ value: any
   return items
 }
 
-function Select({ items, children, ...props }: SelectPrimitive.Root.Props) {
+function Select<Value = string, Multiple extends boolean | undefined = false>({
+  items,
+  children,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
   const autoItems = React.useMemo(() => {
     if (items) return items
     const extracted = extractItemsFromChildren(children)
@@ -42,7 +46,7 @@ function Select({ items, children, ...props }: SelectPrimitive.Root.Props) {
   }, [items, children])
 
   return (
-    <SelectPrimitive.Root items={autoItems} {...props}>
+    <SelectPrimitive.Root<Value, Multiple> items={autoItems} {...props}>
       {children}
     </SelectPrimitive.Root>
   )
