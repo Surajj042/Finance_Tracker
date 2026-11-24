@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
 import { saveTransaction, createTransfer } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -131,10 +132,7 @@ export function AddTransactionSheet({
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Amount</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
-                <Input name="amount" type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
-              </div>
+              <CurrencyInput name="amount" required placeholder="0.00" />
             </div>
 
             <div className="grid grid-cols-2 gap-4">

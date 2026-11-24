@@ -10,6 +10,7 @@ import React, { useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScanLine, Upload, Loader2, FileText, RotateCcw, Camera } from "lucide-react";
@@ -180,7 +181,7 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Amount</label>
-                <Input name="amount" defaultValue={formatMoney(draft.totalAmount)} type="number" step="0.01" required className="font-numbers" />
+                <CurrencyInput name="amount" defaultValue={draft.totalAmount ? (draft.totalAmount / 100).toFixed(2) : ""} required />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Date</label>
@@ -217,7 +218,7 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
             )}
             </div>
 
-            <div className="shrink-0 flex justify-between gap-3 pt-4 mt-3 border-t border-border bg-popover pb-[env(safe-area-inset-bottom)]">
+            <div className="shrink-0 flex items-center justify-between gap-3 pt-4 mt-4 border-t border-border">
               <Button type="button" variant="outline" onClick={reset} className="cursor-pointer">
                 <RotateCcw size={14} className="mr-2" /> Scan another
               </Button>

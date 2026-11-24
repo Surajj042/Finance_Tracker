@@ -18,7 +18,9 @@ import { GoalProgressSheet } from "@/components/goals/goal-progress-sheet";
 import { GoalDeleteSheet } from "@/components/goals/goal-delete-sheet";
 
 function getComputedStatus(goal: any, now = new Date()) {
-  if (goal.currentAmount >= goal.targetAmount) return "Completed";
+  const current = goal.currentAmount ?? goal.current_amount ?? 0;
+  const target = goal.targetAmount ?? goal.target_amount ?? 0;
+  if (current >= target && target > 0) return "Completed";
   if (goal.deadline && new Date(goal.deadline) < now) return "Overdue";
   return "Active";
 }
@@ -40,15 +42,23 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
   const [sortBy, setSortBy] = useState("newest");
 
   const processedGoals = useMemo(() => {
-    let result = [...goals].map(goal => ({
-      ...goal,
-      computedStatus: getComputedStatus(goal),
-      saved: goal.currentAmount / 100,
-      target: goal.targetAmount / 100,
-      remaining: Math.max(0, (goal.targetAmount - goal.currentAmount) / 100),
-      percent: goal.targetAmount > 0 ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100) : 0,
-      categoryName: categories.find(c => c.id === goal.categoryId)?.name || 'Uncategorized'
-    }));
+    let result = [...goals].map(goal => {
+      const current = goal.currentAmount ?? goal.current_amount ?? 0;
+      const target = goal.targetAmount ?? goal.target_amount ?? 0;
+      const categoryId = goal.categoryId ?? goal.category_id;
+      return {
+        ...goal,
+        currentAmount: current,
+        targetAmount: target,
+        categoryId,
+        computedStatus: getComputedStatus(goal),
+        saved: current / 100,
+        target: target / 100,
+        remaining: Math.max(0, (target - current) / 100),
+        percent: target > 0 ? Math.min((current / target) * 100, 100) : 0,
+        categoryName: categories.find(c => c.id === categoryId)?.name || 'Uncategorized'
+      };
+    });
 
     if (searchQuery) {
       result = result.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -65,14 +75,14 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
       if (sortBy === "target-asc") return a.target - b.target;
       if (sortBy === "progress-desc") return b.percent - a.percent;
       if (sortBy === "date-asc" && a.deadline && b.deadline) return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(); // newest
+      return new Date(b.createdAt || b.created_at).getTime() - new Date(a.createdAt || a.created_at).getTime(); // newest
     });
 
     return result;
   }, [goals, categories, searchQuery, filterCategory, filterStatus, sortBy]);
 
-  const totalTargetCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.targetAmount || 0), 0);
-  const totalSavedCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.currentAmount || 0), 0);
+  const totalTargetCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.targetAmount ?? g.target_amount ?? 0), 0);
+  const totalSavedCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.currentAmount ?? g.current_amount ?? 0), 0);
   const remainingCents = Math.max(0, totalTargetCents - totalSavedCents);
   const totalTarget = totalTargetCents / 100;
   const totalSaved = totalSavedCents / 100;

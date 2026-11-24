@@ -4,12 +4,14 @@ import React, { useState, useMemo, useRef } from "react";
 import { Trash, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveRecurringTransaction, deleteRecurringTransaction } from "@/app/dashboard/import-actions";
 import { dateOnlyToLocalNoonISO } from "@/lib/financial";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { toast } from "sonner";
 
 interface RecurringTransactionSheetProps {
   open: boolean;
@@ -150,9 +152,11 @@ function RecurringTransactionFormContent({
             status: formData.get('status')
           };
           await saveRecurringTransaction(data);
+          toast.success("Recurring transaction saved");
           onClose();
-        } catch (err) {
+        } catch (err: unknown) {
           console.error("Failed to save recurring:", err);
+          toast.error(err instanceof Error ? err.message : "Failed to save recurring transaction");
           isSubmittingRef.current = false;
           setIsSubmitting(false);
         }
@@ -178,10 +182,7 @@ function RecurringTransactionFormContent({
         
         <div className="space-y-2">
           <label className="text-sm font-medium">Amount</label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
-            <Input name="amount" defaultValue={initialAmount} type="number" step="0.01" required className="pl-7 font-numbers" placeholder="0.00" />
-          </div>
+          <CurrencyInput name="amount" defaultValue={initialAmount} required placeholder="0.00" />
         </div>
 
         <div className="space-y-2">

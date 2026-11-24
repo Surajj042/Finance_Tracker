@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import app_cache
 from app.core.errors import NotFoundError, ValidationError
 from app.models import Category, SavingsGoal
-from app.utils.naive import utcnow
+from app.utils.dates import parse_date_input
+from app.utils.naive import to_naive_utc, utcnow
 
 _ALLOWED_STATUSES = ("active", "paused", "archived", "completed")
 
@@ -38,29 +39,48 @@ async def save_goal(
     data: dict,
 ) -> None:
     """Upsert — mirrors saveGoal (update never overwrites currentAmount/status)."""
-    if data.get("category_id"):
-        category = (
-            await session.execute(
-                select(Category).where(
-                    Category.id == data["category_id"], Category.user_id == user_id
+    category_id = data.get("category_id")
+    if category_id:
+        if isinstance(category_id, str):
+            try:
+                category_id = UUID(category_id)
+            except (ValueError, TypeError):
+                category_id = None
+        if category_id:
+            category = (
+                await session.execute(
+                    select(Category).where(
+                        Category.id == category_id, Category.user_id == user_id
+                    )
                 )
-            )
-        ).scalar_one_or_none()
-        if not category:
-            raise NotFoundError("Category not found or access denied")
+            ).scalar_one_or_none()
+            if not category:
+                raise NotFoundError("Category not found or access denied")
 
-    deadline = data.get("deadline")
+    deadline_raw = data.get("deadline")
+    deadline = to_naive_utc(parse_date_input(deadline_raw)) if deadline_raw else None
+
+    goal_id = data.get("id")
+    if goal_id and isinstance(goal_id, str):
+        try:
+            goal_id = UUID(goal_id)
+        except (ValueError, TypeError):
+            goal_id = None
+
+    target_amount = int(data["target_amount"])
+    current_amount = int(data.get("current_amount") or 0)
+
     async with session.begin():
-        if data.get("id"):
+        if goal_id:
             result = await session.execute(
                 update(SavingsGoal)
-                .where(SavingsGoal.id == data["id"], SavingsGoal.user_id == user_id)
+                .where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
                 .values(
                     name=data["name"],
-                    target_amount=data["target_amount"],
+                    target_amount=target_amount,
                     deadline=deadline,
                     description=data.get("description"),
-                    category_id=data.get("category_id"),
+                    category_id=category_id,
                     updated_at=utcnow(),
                 )
             )
@@ -71,11 +91,11 @@ async def save_goal(
                 SavingsGoal(
                     user_id=user_id,
                     name=data["name"],
-                    target_amount=data["target_amount"],
-                    current_amount=data.get("current_amount", 0),
+                    target_amount=target_amount,
+                    current_amount=current_amount,
                     deadline=deadline,
                     description=data.get("description"),
-                    category_id=data.get("category_id"),
+                    category_id=category_id,
                     status="active",
                 )
             )
@@ -87,8 +107,12 @@ async def contribute_to_goal(
     session: AsyncSession, user_id: UUID, goal_id: UUID, add_amount_minor: int
 ) -> None:
     """Parity port of updateGoalProgress: positive contribution, auto-complete at 100%."""
+    add_amount_minor = int(add_amount_minor)
     if add_amount_minor <= 0:
         raise ValidationError("Contribution must be a positive number")
+
+    if isinstance(goal_id, str):
+        goal_id = UUID(goal_id)
 
     async with session.begin():
         goal = (

@@ -99,3 +99,46 @@ class TestTransactionSaveValidation:
         # String merchant
         tx_str = TransactionSave(**payload, merchant="Supermarket")
         assert tx_str.merchant == "Supermarket"
+
+
+class TestGoalAndBudgetPlanningValidation:
+    def test_savings_goal_out_camel_case_serialization(self):
+        from uuid import uuid4
+        from datetime import datetime
+        from app.routers.planning import SavingsGoalOut
+
+        gid = uuid4()
+        uid = uuid4()
+        now = datetime(2026, 11, 24, 12, 0, 0)
+        goal = SavingsGoalOut(
+            id=gid,
+            user_id=uid,
+            category_id=None,
+            name="Emergency Fund",
+            target_amount=10000000,
+            current_amount=2500000,
+            deadline=now,
+            status="active",
+            created_at=now,
+            updated_at=now,
+        )
+        dumped = goal.model_dump(by_alias=True)
+        assert dumped["targetAmount"] == 10000000
+        assert dumped["currentAmount"] == 2500000
+        assert dumped["userId"] == uid
+        assert dumped["createdAt"] == now
+
+    def test_goal_date_and_uuid_parsing(self):
+        from uuid import uuid4, UUID
+        from app.utils.dates import parse_date_input
+        from app.utils.naive import to_naive_utc
+
+        raw_deadline = "2026-12-31"
+        deadline = to_naive_utc(parse_date_input(raw_deadline))
+        assert deadline.year == 2026
+        assert deadline.month == 12
+        assert deadline.day == 31
+
+        cat_id_str = str(uuid4())
+        parsed_uuid = UUID(cat_id_str)
+        assert isinstance(parsed_uuid, UUID)

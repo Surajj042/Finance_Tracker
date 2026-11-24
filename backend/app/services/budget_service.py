@@ -95,9 +95,17 @@ async def save_budget(
     session: AsyncSession, user_id: UUID, data: dict
 ) -> None:
     """Upsert — mirrors saveBudget with category-ownership verification."""
+    from app.core.errors import ValidationError
     from app.models import Category
 
-    category_id = data["category_id"]
+    raw_cat_id = data.get("category_id")
+    if not raw_cat_id:
+        raise ValidationError("Category is required")
+    try:
+        category_id = UUID(str(raw_cat_id))
+    except (ValueError, TypeError):
+        raise ValidationError("Invalid category ID")
+
     category = (
         await session.execute(
             select(Category).where(Category.id == category_id, Category.user_id == user_id)
@@ -106,15 +114,25 @@ async def save_budget(
     if not category:
         raise NotFoundError("Category not found or access denied")
 
+    budget_id = data.get("id")
+    if budget_id and isinstance(budget_id, str):
+        try:
+            budget_id = UUID(budget_id)
+        except (ValueError, TypeError):
+            budget_id = None
+
+    amount = int(data["amount"])
+    period = data.get("period") or "monthly"
+
     async with session.begin():
-        if data.get("id"):
+        if budget_id:
             result = await session.execute(
                 update(Budget)
-                .where(Budget.id == data["id"], Budget.user_id == user_id)
+                .where(Budget.id == budget_id, Budget.user_id == user_id)
                 .values(
                     category_id=category_id,
-                    amount=data["amount"],
-                    period=data["period"],
+                    amount=amount,
+                    period=period,
                     updated_at=utcnow(),
                 )
             )
@@ -125,8 +143,8 @@ async def save_budget(
                 Budget(
                     user_id=user_id,
                     category_id=category_id,
-                    amount=data["amount"],
-                    period=data["period"],
+                    amount=amount,
+                    period=period,
                 )
             )
 

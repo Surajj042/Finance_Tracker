@@ -14,9 +14,9 @@ import re
 
 from app.utils.jscompat import js_round
 
-# Max Rs/$ 20,000,000 in major units — prevents 32-bit overflow of minor-unit
-# bigint columns (mirrors MAX_AMOUNT in src/lib/schemas.ts).
-MAX_AMOUNT = 20_000_000
+# Max Rs/$ 20,000,000 in major units = 2,000,000,000 in integer minor units (cents/paisa).
+# Prevents 32-bit signed integer overflow in PostgreSQL minor unit columns.
+MAX_AMOUNT = 2_000_000_000
 
 # Number.EPSILON — identical IEEE 754 double epsilon in CPython.
 _EPSILON = 2.220446049250313e-16

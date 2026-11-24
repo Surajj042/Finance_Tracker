@@ -18,14 +18,25 @@ export async function saveAccount(formData: FormData) {
   if (!token) throw new Error('Unauthorized')
 
   const id = formData.get('id') as string | null
-  const name = formData.get('name') as string
+  const name = (formData.get('name') as string)?.trim()
   const type = formData.get('type') as string
   const balanceStr = formData.get('balance') as string
-  const institution = formData.get('institution') as string | null
+  const institution = (formData.get('institution') as string | null)?.trim()
+
+  if (!name) {
+    throw new Error('Account name is required')
+  }
+  if (name.length > 100) {
+    throw new Error('Account name must be at most 100 characters')
+  }
 
   const parsedBalance = parseUserAmount(balanceStr)
   if (!Number.isFinite(parsedBalance)) {
     throw new Error('Invalid balance')
+  }
+
+  if (Math.abs(parsedBalance) > 20_000_000) {
+    throw new Error('Balance cannot exceed 20,000,000')
   }
 
   await apiPost('/accounts', {

@@ -23,13 +23,13 @@ export default async function AccountsPage() {
   const formattedAccounts = dbAccounts.map(acc => {
     const isAsset = !isLiabilityAccount(acc.type)
 
-    let icon = Wallet
+    let iconName = 'Wallet'
     const t = acc.type?.toLowerCase() || ''
-    if (t.includes('bank') || t.includes('check')) icon = Building
-    else if (t.includes('saving')) icon = Landmark
-    else if (t.includes('invest')) icon = Briefcase
-    else if (t.includes('credit') || t.includes('loan')) icon = CreditCard
-    else if (t.includes('digital') || t.includes('phone') || t.includes('wallet')) icon = Smartphone
+    if (t.includes('bank') || t.includes('check')) iconName = 'Building'
+    else if (t.includes('saving')) iconName = 'Landmark'
+    else if (t.includes('invest')) iconName = 'Briefcase'
+    else if (t.includes('credit') || t.includes('loan')) iconName = 'CreditCard'
+    else if (t.includes('digital') || t.includes('phone') || t.includes('wallet')) iconName = 'Smartphone'
 
     return {
       id: acc.id,
@@ -41,7 +41,7 @@ export default async function AccountsPage() {
       isAsset,
       isArchived: acc.isArchived,
       lastUpdated: acc.updatedAt ? new Date(acc.updatedAt).toLocaleDateString() : 'N/A',
-      iconName: icon.name
+      iconName
     }
   })
 

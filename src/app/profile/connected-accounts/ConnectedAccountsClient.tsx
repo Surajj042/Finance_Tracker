@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, ShieldCheck, RefreshCw, Loader2 } from "lucide-react";
@@ -396,20 +397,13 @@ export function ConnectedAccountsClient({
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Starting Balance
                     </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                        {currencySymbol}
-                      </span>
-                      <Input
-                        name="balance"
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        defaultValue="1000.00"
-                        className="pl-7 font-numbers bg-background border-border"
-                        required
-                      />
-                    </div>
+                    <CurrencyInput
+                      name="balance"
+                      placeholder="0.00"
+                      defaultValue="1000.00"
+                      className="bg-background border-border"
+                      required
+                    />
                   </div>
                 </div>
 

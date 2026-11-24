@@ -74,7 +74,7 @@ export function BarChartWidget({
               tick={{ fill: 'var(--muted-foreground)', fontSize: isCompact ? 10 : 12 }}
               dy={10}
             />
-            <YAxis axisLine={false} tickLine={false} width={isCompact ? 34 : undefined} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${val}`} />
+            <YAxis axisLine={false} tickLine={false} width={isCompact ? 34 : undefined} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${val}`} />
             <RechartsTooltip 
               contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
               itemStyle={{ color: 'var(--foreground)' }}

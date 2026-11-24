@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useTransition } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { toast } from "sonner";
 import { saveAccount, archiveAccount, unarchiveAccount, deleteAccount } from "../actions";
 import { 
   Wallet, Plus, 
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
@@ -41,6 +43,7 @@ export default function AccountsClient({
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [isPending, startTransition] = useTransition();
   
   const activeAssets = initialAccounts.filter(a => a.isAsset && !a.isArchived);
   const activeLiabilities = initialAccounts.filter(a => !a.isAsset && !a.isArchived);
@@ -195,16 +198,28 @@ export default function AccountsClient({
               </SheetHeader>
             </div>
             
-            <form key={selectedAccount?.id || "new"} action={async (formData) => {
-              if (selectedAccount) formData.append('id', selectedAccount.id as string);
-              await saveAccount(formData);
-              handleClose();
-            }} className="flex-1 overflow-y-auto p-6 space-y-6">
+            <form 
+              key={selectedAccount?.id || "new"} 
+              action={(formData) => {
+                startTransition(async () => {
+                  try {
+                    if (selectedAccount) formData.append('id', selectedAccount.id as string);
+                    await saveAccount(formData);
+                    toast.success(selectedAccount ? "Account updated successfully" : "Account created successfully");
+                    handleClose();
+                  } catch (err: any) {
+                    console.error("Failed to save account:", err);
+                    toast.error(err?.message || "Could not save the account. Please try again.");
+                  }
+                });
+              }} 
+              className="flex-1 overflow-y-auto p-6 space-y-6"
+            >
               
               <div className="space-y-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Account Name</label>
-                  <Input name="name" placeholder="e.g. Chase Checking" defaultValue={selectedAccount?.name as string} required />
+                  <Input name="name" placeholder="e.g. Chase Checking" defaultValue={selectedAccount?.name as string} maxLength={100} required />
                 </div>
 
                 <div className="space-y-2">
@@ -224,8 +239,8 @@ export default function AccountsClient({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">{selectedAccount ? `Current Balance (${currencySymbol})` : `Starting Balance (${currencySymbol})`}</label>
-                  <Input name="balance" type="number" step="0.01" placeholder="0.00" defaultValue={selectedAccount ? (selectedAccount.balance as number) : undefined} required />
+                  <label className="text-sm font-medium">{selectedAccount ? "Current Balance" : "Starting Balance"}</label>
+                  <CurrencyInput name="balance" placeholder="0.00" defaultValue={selectedAccount ? (selectedAccount.balance as number) : undefined} required />
                   {!selectedAccount && <p className="text-xs text-muted-foreground mt-1">For credit cards, enter balance as negative (e.g. -500).</p>}
                 </div>
               </div>
@@ -239,8 +254,13 @@ export default function AccountsClient({
                         variant="outline" 
                         className="cursor-pointer"
                         onClick={async () => {
-                          await unarchiveAccount(selectedAccount.id as string);
-                          handleClose();
+                          try {
+                            await unarchiveAccount(selectedAccount.id as string);
+                            toast.success("Account restored successfully");
+                            handleClose();
+                          } catch (err: any) {
+                            toast.error(err?.message || "Failed to restore account");
+                          }
                         }}
                       >
                         <ArchiveRestore size={16} className="mr-1.5" /> Restore Account
@@ -251,8 +271,13 @@ export default function AccountsClient({
                         variant="outline" 
                         className="cursor-pointer text-amber-500 hover:text-amber-600"
                         onClick={async () => {
-                          await archiveAccount(selectedAccount.id as string);
-                          handleClose();
+                          try {
+                            await archiveAccount(selectedAccount.id as string);
+                            toast.success("Account archived successfully");
+                            handleClose();
+                          } catch (err: any) {
+                            toast.error(err?.message || "Failed to archive account");
+                          }
                         }}
                       >
                         <Archive size={16} className="mr-1.5" /> Archive
@@ -274,8 +299,8 @@ export default function AccountsClient({
                   <Button type="button" variant="outline" onClick={handleClose} className="cursor-pointer">
                     Cancel
                   </Button>
-                  <Button type="submit" className="cursor-pointer">
-                    {selectedAccount ? 'Save Changes' : 'Create Account'}
+                  <Button type="submit" disabled={isPending} className="cursor-pointer">
+                    {isPending ? 'Saving...' : (selectedAccount ? 'Save Changes' : 'Create Account')}
                   </Button>
                 </div>
               </div>
@@ -296,9 +321,14 @@ export default function AccountsClient({
           variant="destructive"
           onConfirm={async () => {
             if (selectedAccount?.id) {
-              await deleteAccount(selectedAccount.id as string);
-              setIsDeleteAccountOpen(false);
-              handleClose();
+              try {
+                await deleteAccount(selectedAccount.id as string);
+                toast.success("Account deleted successfully");
+                setIsDeleteAccountOpen(false);
+                handleClose();
+              } catch (err: any) {
+                toast.error(err?.message || "Failed to delete account");
+              }
             }
           }}
         />
@@ -322,8 +352,8 @@ function AccountCard({ account, onClick }: { account: Record<string, any>, onCli
         }`}>
           <IconComponent size={20} />
         </div>
-        <div>
-          <h4 className="font-medium">{account.name}</h4>
+        <div className="min-w-0">
+          <h4 className="font-medium truncate max-w-[200px] sm:max-w-[280px]" title={account.name}>{account.name}</h4>
           <p className="text-xs text-muted-foreground mt-0.5">{account.type} • {account.number}</p>
         </div>
       </div>

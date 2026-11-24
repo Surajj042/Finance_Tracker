@@ -126,10 +126,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
             priority
           />
           {!isCollapsed && (
-            <div className="flex flex-col min-w-0">
-              <span className="font-semibold text-base tracking-tight leading-none text-foreground truncate">FinSpace</span>
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mt-0.5 truncate">Wealth OS</span>
-            </div>
+            <span className="font-semibold text-base tracking-tight leading-none text-foreground truncate">FinSpace</span>
           )}
         </Link>
 
@@ -177,8 +174,8 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
             onClick={openAddTransaction}
             title="Add Transaction"
             className={cn(
-              "flex items-center rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground font-medium text-xs transition-colors shadow-xs cursor-pointer",
-              isCollapsed ? "justify-center p-2.5" : "justify-center gap-2 w-full py-2 px-3"
+              "flex items-center rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs shadow-[0_0_15px_rgba(37,99,255,0.3)] hover:shadow-[0_0_20px_rgba(37,99,255,0.5)] transition-all cursor-pointer active:scale-[0.98]",
+              isCollapsed ? "justify-center p-2.5" : "justify-center gap-2 w-full py-2.5 px-3"
             )}
           >
             <Plus size={16} className="shrink-0" />

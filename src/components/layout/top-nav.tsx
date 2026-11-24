@@ -89,14 +89,9 @@ export function TopNav({ user }: TopNavProps) {
                 priority
               />
             </div>
-            <div className="flex flex-col">
-              <span className="font-semibold text-base sm:text-lg tracking-tight text-foreground leading-none">
-                FinSpace
-              </span>
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mt-0.5 hidden sm:block">
-                Wealth OS
-              </span>
-            </div>
+            <span className="font-semibold text-base sm:text-lg tracking-tight text-foreground leading-none">
+              FinSpace
+            </span>
           </Link>
         </div>
 

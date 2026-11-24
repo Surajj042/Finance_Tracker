@@ -47,6 +47,16 @@ class TestMinorUnitMath:
         assert calculate_transfer_amount(100, "source") == -10000
         assert calculate_transfer_amount(100, "destination") == 10000
 
+    def test_max_amount_allows_multi_million_balances(self):
+        from app.schemas.ledger import AccountSave
+        # 1,000,000.00 major units (7 characters: 10 Lakhs / $1M) = 100,000,000 minor units
+        acc = AccountSave(name="Large Savings", type="Savings", balance=100_000_000)
+        assert acc.balance == 100_000_000
+
+        # Boundary test: up to 20,000,000.00 major units = 2,000,000,000 minor units
+        acc_max = AccountSave(name="Max Account", type="Bank Account", balance=2_000_000_000)
+        assert acc_max.balance == 2_000_000_000
+
 
 class TestParseUserAmount:
     def test_standard_numbers(self):

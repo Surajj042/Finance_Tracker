@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useTransition } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { toast } from "sonner";
 import { 
   Calendar, ChevronDown, Plus, Coffee, ShoppingBag, 
   Zap, Car, Film, Smartphone, Shield, Plane, Tag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
@@ -37,6 +39,7 @@ export default function PlanningClient({
   
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [selectedBudget, setSelectedBudget] = useState<any>(null);
+  const [isPending, startTransition] = useTransition();
 
   const totalBudgetCents = budgets.reduce((acc, b) => acc + (b.amount || 0), 0);
   const totalSpentCents = budgets.reduce((acc, b) => acc + (b.spent || 0), 0);
@@ -182,15 +185,27 @@ export default function PlanningClient({
               <SheetTitle className="text-xl">{selectedBudget ? 'Edit Budget' : 'Create Budget'}</SheetTitle>
             </SheetHeader>
           </div>
-          <form key={selectedBudget?.id || "new"} className="p-6 flex-1 overflow-y-auto" action={async (formData) => {
-            if (selectedBudget) formData.append('id', selectedBudget.id);
-            await saveBudget(formData);
-            setIsBudgetOpen(false);
-          }}>
+          <form 
+            key={selectedBudget?.id || "new"} 
+            className="p-6 flex-1 overflow-y-auto" 
+            action={(formData) => {
+              startTransition(async () => {
+                try {
+                  if (selectedBudget) formData.append('id', selectedBudget.id);
+                  await saveBudget(formData);
+                  toast.success(selectedBudget ? "Budget updated successfully" : "Budget created successfully");
+                  setIsBudgetOpen(false);
+                } catch (err: any) {
+                  console.error("Failed to save budget:", err);
+                  toast.error(err?.message || "Failed to save budget");
+                }
+              });
+            }}
+          >
             <div className="space-y-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Category</label>
-                <Select name="categoryId" defaultValue={selectedBudget?.categoryId}>
+                <label className="text-sm font-medium">Category <span className="text-rose-500">*</span></label>
+                <Select name="categoryId" defaultValue={selectedBudget?.categoryId || categories.filter(c => c.type === 'expense')[0]?.id} required>
                   <SelectTrigger><SelectValue placeholder="Select Category" /></SelectTrigger>
                   <SelectContent>
                     {categories.filter(c => c.type === 'expense').map(c => (
@@ -200,11 +215,8 @@ export default function PlanningClient({
                 </Select>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Amount</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">{currencySymbol}</span>
-                  <Input name="amount" type="number" step="0.01" defaultValue={selectedBudget ? selectedBudget.amount / 100 : ''} required className="pl-7 font-numbers" />
-                </div>
+                <label className="text-sm font-medium">Amount <span className="text-rose-500">*</span></label>
+                <CurrencyInput name="amount" defaultValue={selectedBudget ? selectedBudget.amount / 100 : ''} required placeholder="0.00" />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Period</label>
@@ -219,14 +231,29 @@ export default function PlanningClient({
             </div>
             <div className="pt-6 mt-6 border-t border-border flex justify-between">
               {selectedBudget && (
-                <Button type="button" variant="destructive" onClick={async () => {
-                  await deleteBudget(selectedBudget.id);
-                  setIsBudgetOpen(false);
-                }}>Delete</Button>
+                <Button 
+                  type="button" 
+                  variant="destructive" 
+                  disabled={isPending}
+                  className="cursor-pointer"
+                  onClick={async () => {
+                    try {
+                      await deleteBudget(selectedBudget.id);
+                      toast.success("Budget deleted successfully");
+                      setIsBudgetOpen(false);
+                    } catch (err: any) {
+                      toast.error(err?.message || "Failed to delete budget");
+                    }
+                  }}
+                >
+                  Delete
+                </Button>
               )}
               <div className="ml-auto flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setIsBudgetOpen(false)}>Cancel</Button>
-                <Button type="submit">Save</Button>
+                <Button type="button" variant="outline" onClick={() => setIsBudgetOpen(false)} className="cursor-pointer">Cancel</Button>
+                <Button type="submit" disabled={isPending} className="cursor-pointer">
+                  {isPending ? "Saving..." : (selectedBudget ? "Save Changes" : "Create Budget")}
+                </Button>
               </div>
             </div>
           </form>

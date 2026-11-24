@@ -237,7 +237,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 <BarChart data={displayData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} width={50} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${Math.round(val/1000)}k`} />
+                  <YAxis axisLine={false} tickLine={false} width={55} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val/1000)}k`} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                     itemStyle={{ color: 'var(--foreground)' }}
@@ -296,7 +296,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} width={50} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${Math.round(val/1000)}k`} domain={[0, 'auto']} />
+                  <YAxis axisLine={false} tickLine={false} width={55} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val/1000)}k`} domain={[0, 'auto']} />
                   <RechartsTooltip 
                     contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                     itemStyle={{ color: 'var(--foreground)' }}

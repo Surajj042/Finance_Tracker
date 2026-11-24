@@ -91,7 +91,7 @@ export function CashFlowWidget({
               tickLine={false} 
               tick={{ fontSize: 11, fill: "currentColor" }} 
               className="text-muted-foreground"
-              tickFormatter={(v) => `${currencySymbol}${v}`}
+              tickFormatter={(v) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${v}`}
             />
             <RechartsTooltip 
               contentStyle={{ 

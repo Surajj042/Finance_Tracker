@@ -11,13 +11,21 @@ export async function saveBudget(formData: FormData) {
   if (!token) throw new Error('Unauthorized')
 
   const id = formData.get('id') as string | null
-  const categoryId = formData.get('categoryId') as string
+  const categoryId = (formData.get('categoryId') as string)?.trim()
   const amountStr = formData.get('amount') as string
   const period = (formData.get('period') as 'monthly' | 'weekly') || 'monthly'
+
+  if (!categoryId) {
+    throw new Error('Please select a category')
+  }
 
   const parsedAmount = parseUserAmount(amountStr)
   if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
     throw new Error('Amount must be a positive number')
+  }
+
+  if (parsedAmount > 20_000_000) {
+    throw new Error('Budget amount cannot exceed 20,000,000')
   }
 
   await apiPost('/budgets', {

@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
 import { saveGoal } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { toast } from "sonner";
 
 interface AddGoalSheetProps {
   open: boolean;
@@ -50,11 +52,13 @@ export function AddGoalSheet({
             startTransition(async () => {
               try {
                 await saveGoal(formData);
+                toast.success("Savings goal created successfully");
                 router.refresh();
                 if (onSuccess) onSuccess();
                 handleClose();
-              } catch (err) {
+              } catch (err: any) {
                 console.error("Failed to create goal:", err);
+                toast.error(err?.message || "Failed to create goal");
               }
             });
           }}
@@ -69,18 +73,12 @@ export function AddGoalSheet({
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Target Amount <span className="text-rose-500">*</span></label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
-                <Input name="targetAmount" type="number" step="0.01" min="0.01" required placeholder="0.00" className="pl-7 font-numbers" />
-              </div>
+              <CurrencyInput name="targetAmount" min="0.01" required placeholder="0.00" />
             </div>
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground">Initial Saved Amount (Optional)</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
-                <Input name="currentAmount" type="number" step="0.01" min="0" defaultValue="0.00" className="pl-7 font-numbers" />
-              </div>
+              <CurrencyInput name="currentAmount" min="0" defaultValue="0.00" />
             </div>
 
             <div className="space-y-2">

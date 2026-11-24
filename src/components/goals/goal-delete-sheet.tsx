@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { deleteGoal } from "@/app/dashboard/actions";
+import { toast } from "sonner";
 
 interface GoalDeleteSheetProps {
   open: boolean;
@@ -16,6 +17,8 @@ export function GoalDeleteSheet({
   onOpenChange,
   goalToDelete,
 }: GoalDeleteSheetProps) {
+  const [isPending, startTransition] = useTransition();
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent variant="modal" className="bg-background border-border sm:max-w-md w-full p-0 flex flex-col">
@@ -35,15 +38,23 @@ export function GoalDeleteSheet({
             <Button 
               type="button" 
               variant="destructive" 
+              disabled={isPending}
               className="cursor-pointer"
-              onClick={async () => {
+              onClick={() => {
                 if (goalToDelete) {
-                  await deleteGoal(goalToDelete.id);
-                  onOpenChange(false);
+                  startTransition(async () => {
+                    try {
+                      await deleteGoal(goalToDelete.id);
+                      toast.success("Goal deleted successfully");
+                      onOpenChange(false);
+                    } catch (err: any) {
+                      toast.error(err?.message || "Failed to delete goal");
+                    }
+                  });
                 }
               }}
             >
-              Delete Goal
+              {isPending ? "Deleting..." : "Delete Goal"}
             </Button>
           </div>
         </div>

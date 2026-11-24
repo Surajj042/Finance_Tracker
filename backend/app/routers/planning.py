@@ -1,5 +1,6 @@
 """Router: budgets, goals, dashboard, reports, profile."""
 
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -7,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
-from app.schemas.base import ApiBody
+from app.schemas.base import ApiBody, ApiModel
 from app.schemas.profile import ProfileOut
 from app.services import (
     budget_service,
@@ -62,7 +63,21 @@ async def delete_budget(
 
 # ---------- Goals ----------
 
-@router.get("/goals")
+class SavingsGoalOut(ApiModel):
+    id: UUID
+    user_id: UUID
+    category_id: UUID | None = None
+    name: str
+    description: str | None = None
+    target_amount: int
+    current_amount: int
+    deadline: datetime | None = None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+@router.get("/goals", response_model=list[SavingsGoalOut])
 async def get_goals(
     session: AsyncSession = Depends(get_read_db),
     user: AuthUser = Depends(get_current_user),

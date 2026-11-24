@@ -82,7 +82,7 @@ export function NetWorthWidget({
               axisLine={false} 
               tickLine={false} 
               tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
-              tickFormatter={(val) => `${currencySymbol}${Math.round(val / 1000)}k`} 
+              tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val / 1000)}k`} 
             />
             <RechartsTooltip 
               contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
@@ -302,7 +302,7 @@ export function IncomeVsExpenseWidget({
               axisLine={false} 
               tickLine={false} 
               tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
-              tickFormatter={(val) => `${currencySymbol}${Math.round(val / 1000)}k`} 
+              tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val / 1000)}k`} 
             />
             <RechartsTooltip 
               contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
