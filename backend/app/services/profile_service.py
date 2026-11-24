@@ -57,6 +57,8 @@ async def update_profile(session: AsyncSession, user_id: UUID, data: dict) -> No
             await session.execute(
                 update(Profile).where(Profile.id == user_id).values(**values, updated_at=utcnow())
             )
+    from app.core.cache import app_cache
+    app_cache.invalidate(f"dashboard:{user_id}")
 
 
 async def update_preferences(session: AsyncSession, user_id: UUID, patch: dict) -> dict:

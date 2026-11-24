@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentUpgrade: "security",
+    serverActions: {
+      bodySizeLimit: "12mb",
+    },
     staleTimes: {
       dynamic: 30, // Retain dynamically rendered routes in client cache for 30s during tab transitions
       static: 180, // Cache static and prefetched page segments for 3 minutes
@@ -39,6 +42,15 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async redirects() {
+    return [
+      {
+        source: "/profile/profile-information",
+        destination: "/profile/personal-information",
+        permanent: false,
+      },
+    ];
   },
   async headers() {
     return [

@@ -24,7 +24,7 @@ export default async function PersonalInformationPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-3xl">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Personal Information</h2>
         <p className="text-muted-foreground">Update your personal details and public profile.</p>

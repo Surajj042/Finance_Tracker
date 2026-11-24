@@ -6,6 +6,7 @@ import { TopNav } from "./top-nav";
 import { MobileNav } from "./mobile-nav";
 import { AddTransactionSheet } from "@/components/modals/add-transaction-sheet";
 import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
+import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
 
 type NavPlacement = "side" | "top";
 
@@ -151,6 +152,8 @@ export function NavShell({
           onOpenChange={setIsAddGoalOpen}
           categories={categories}
         />
+
+        <FloatingAiAssistant />
       </QuickActionsContext.Provider>
     </NavContext.Provider>
   );

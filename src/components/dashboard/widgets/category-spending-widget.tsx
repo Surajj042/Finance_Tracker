@@ -19,8 +19,10 @@ export function CategorySpendingWidget({
     let totalCents = 0;
 
     for (const t of transactions) {
-      if (t.type !== 'expense' || !t.categoryId || Boolean(t.transferGroupId)) continue;
-      const category = categories.find(c => c.id === t.categoryId);
+      const categoryId = t.categoryId || t.category_id;
+      const transferGroupId = t.transferGroupId || t.transfer_group_id;
+      if (t.type !== 'expense' || !categoryId || Boolean(transferGroupId)) continue;
+      const category = categories.find(c => c.id === categoryId);
       if (!category) continue;
 
       if (!catMap.has(category.id)) {

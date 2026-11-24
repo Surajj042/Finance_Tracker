@@ -31,7 +31,11 @@ export function GoalCardWidget({
       if (matchByName) return matchByName;
     }
     // Prefer first incomplete goal
-    return goals.find(g => g.status !== 'completed' && g.currentAmount < g.targetAmount) || goals[0];
+    return goals.find(g => {
+      const cur = g.currentAmount ?? g.current_amount ?? 0;
+      const tgt = g.targetAmount ?? g.target_amount ?? 0;
+      return g.status !== 'completed' && cur < tgt;
+    }) || goals[0];
   }, [goals, widget.settings?.goalId, widget.title]);
 
   if (!goal) {
@@ -51,12 +55,15 @@ export function GoalCardWidget({
     );
   }
 
-  const saved = (goal.currentAmount || 0) / 100;
-  const target = (goal.targetAmount || 0) / 100;
+  const rawSaved = goal.currentAmount ?? goal.current_amount ?? 0;
+  const rawTarget = goal.targetAmount ?? goal.target_amount ?? 0;
+  const saved = rawSaved / 100;
+  const target = rawTarget / 100;
   const remaining = Math.max(0, target - saved);
   const percent = target > 0 ? Math.min((saved / target) * 100, 100) : 0;
   const isCompleted = saved >= target;
-  const category = categories.find(c => c.id === goal.categoryId);
+  const categoryId = goal.categoryId || goal.category_id;
+  const category = categories.find(c => c.id === categoryId);
   const categoryName = category?.name || "Uncategorized";
   const deadlineStr = goal.deadline ? new Date(goal.deadline).toLocaleDateString() : null;
 
@@ -118,14 +125,14 @@ export function GoalCardWidget({
       <div className="space-y-1 pt-1">
         <div className="flex justify-between items-baseline">
           <span className="text-lg font-semibold font-numbers text-primary">
-            {formatCurrency(goal.currentAmount || 0)}
+            {formatCurrency(rawSaved)}
           </span>
           <span className="text-xs text-muted-foreground font-numbers">
-            Target: {formatCurrency(goal.targetAmount || 0)}
+            Target: {formatCurrency(rawTarget)}
           </span>
         </div>
         <div className="flex justify-between text-xs text-muted-foreground font-numbers">
-          <span>Remaining: {formatCurrency(Math.max(0, (goal.targetAmount || 0) - (goal.currentAmount || 0)))}</span>
+          <span>Remaining: {formatCurrency(Math.max(0, rawTarget - rawSaved))}</span>
           {isCompleted && <span className="text-emerald-500 font-medium">Goal Achieved!</span>}
         </div>
       </div>
@@ -145,7 +152,11 @@ export function GoalCardWidget({
 export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: any[] }) {
   const { formatCurrency } = usePreferences();
   const activeGoals = React.useMemo(() => {
-    return goals.filter(g => g.status !== 'completed' && g.currentAmount < g.targetAmount).slice(0, widget.settings?.maxItems || 3);
+    return goals.filter(g => {
+      const cur = g.currentAmount ?? g.current_amount ?? 0;
+      const tgt = g.targetAmount ?? g.target_amount ?? 0;
+      return g.status !== 'completed' && cur < tgt;
+    }).slice(0, widget.settings?.maxItems || 3);
   }, [goals, widget.settings?.maxItems]);
 
   if (activeGoals.length === 0) {
@@ -167,7 +178,9 @@ export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: an
     <div className="w-full h-full flex flex-col justify-between">
       <div className="w-full space-y-3.5 flex-1 overflow-y-auto hide-scrollbar">
         {activeGoals.map((goal, i) => {
-          const percent = goal.targetAmount > 0 ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100) : 0;
+          const cur = goal.currentAmount ?? goal.current_amount ?? 0;
+          const tgt = goal.targetAmount ?? goal.target_amount ?? 0;
+          const percent = tgt > 0 ? Math.min((cur / tgt) * 100, 100) : 0;
           return (
             <Link 
               key={goal.id || i}
@@ -181,7 +194,7 @@ export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: an
                   <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                 </span>
                 <span className="text-xs font-numbers text-muted-foreground">
-                  {formatCurrency(goal.currentAmount || 0)} / {formatCurrency(goal.targetAmount || 0)}
+                  {formatCurrency(cur)} / {formatCurrency(tgt)}
                 </span>
               </div>
               <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden">

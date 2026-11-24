@@ -10,7 +10,7 @@ import { GlobalSearch } from "./global-search";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
   Menu, ChevronDown, Plus, Settings, TrendingUp
-, Sparkles } from "lucide-react";
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +39,6 @@ export const primaryNavItems = [
   { href: "/dashboard/budgets", label: "Budgets", icon: PieChart, exact: false },
   { href: "/dashboard/goals", label: "Goals", icon: Target, exact: false },
   { href: "/dashboard/reports", label: "Reports", icon: FileText, exact: false },
-  { href: "/dashboard/assistant", label: "AI Assistant", icon: Sparkles, exact: false },
   { href: "/dashboard/accounts", label: "Accounts", icon: Wallet, exact: false },
 ];
 

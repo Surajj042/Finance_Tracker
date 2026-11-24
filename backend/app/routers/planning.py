@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
-from app.schemas.base import ApiBody, ApiModel
+from app.schemas.base import ApiBody
+from app.schemas.planning import DashboardDataOut, SavingsGoalOut
 from app.schemas.profile import ProfileOut
 from app.services import (
     budget_service,
@@ -62,20 +63,6 @@ async def delete_budget(
 
 
 # ---------- Goals ----------
-
-class SavingsGoalOut(ApiModel):
-    id: UUID
-    user_id: UUID
-    category_id: UUID | None = None
-    name: str
-    description: str | None = None
-    target_amount: int
-    current_amount: int
-    deadline: datetime | None = None
-    status: str
-    created_at: datetime
-    updated_at: datetime
-
 
 @router.get("/goals", response_model=list[SavingsGoalOut])
 async def get_goals(
@@ -145,7 +132,7 @@ async def delete_goal(
 
 # ---------- Dashboard ----------
 
-@router.get("/dashboard/data")
+@router.get("/dashboard/data", response_model=DashboardDataOut)
 async def dashboard_data(
     user: AuthUser = Depends(get_current_user),
 ):

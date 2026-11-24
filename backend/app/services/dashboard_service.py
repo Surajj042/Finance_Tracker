@@ -210,8 +210,11 @@ async def get_dashboard_data(
         "holdings": holdings,
         "aggregates": aggregates,
     }
-    app_cache.set(_dashboard_cache_key(user_id), payload, ttl_seconds=DASHBOARD_TTL_SECONDS)
-    return payload
+    from app.schemas.planning import DashboardDataOut
+
+    serialized = DashboardDataOut.model_validate(payload).model_dump(mode="json", by_alias=True)
+    app_cache.set(_dashboard_cache_key(user_id), serialized, ttl_seconds=DASHBOARD_TTL_SECONDS)
+    return serialized
 
 
 # ---------- Internal one-query reads (each runs on its own pooled session) ----------

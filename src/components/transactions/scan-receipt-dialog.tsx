@@ -25,15 +25,85 @@ interface ScanReceiptDialogProps {
   categories: any[];
 }
 
-const ACCEPTED = "image/jpeg,image/png,image/webp,application/pdf";
+const ACCEPTED = "image/*,application/pdf";
 const CAMERA_ACCEPTED = "image/*";
 const MAX_BYTES = 10 * 1024 * 1024;
+
+/** Scales down large mobile/camera photos to a fast, clean ~250-400KB JPEG for OCR */
+async function prepareImageForScan(file: File): Promise<File> {
+  if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || !window.FileReader) {
+      resolve(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const MAX_DIM = 1600;
+          let { width, height } = img;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width > height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(file);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                const optimizedFile = new File(
+                  [blob],
+                  file.name.replace(/\.[^.]+$/, ".jpg") || "receipt.jpg",
+                  {
+                    type: "image/jpeg",
+                    lastModified: Date.now(),
+                  }
+                );
+                resolve(optimizedFile);
+              } else {
+                resolve(file);
+              }
+            },
+            "image/jpeg",
+            0.85
+          );
+        } catch {
+          resolve(file);
+        }
+      };
+      img.onerror = () => resolve(file);
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => resolve(file);
+    reader.readAsDataURL(file);
+  });
+}
 
 export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanReceiptDialogProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<ScanReceiptDraft | null>(null);
@@ -44,6 +114,8 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
     setDraft(null);
     setAnalyzing(false);
     setSaving(false);
+    setErrorMsg(null);
+    setIsProcessingFile(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (cameraInputRef.current) cameraInputRef.current.value = "";
   };
@@ -53,19 +125,38 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
     onClose();
   };
 
-  const pickFile = (selected: File | null) => {
+  const pickFile = async (selected: File | null) => {
     if (!selected) return;
-    if (selected.size > MAX_BYTES) {
-      toast.error("File too large — 10 MB maximum");
-      return;
+    setErrorMsg(null);
+    setIsProcessingFile(true);
+    try {
+      const processed = await prepareImageForScan(selected);
+      if (processed.size > MAX_BYTES) {
+        const msg = "File too large — 10 MB maximum";
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+      setFile(processed);
+      setDraft(null);
+      setPreviewUrl(processed.type.startsWith("image/") ? URL.createObjectURL(processed) : null);
+    } catch {
+      setFile(selected);
+      setDraft(null);
+      setPreviewUrl(selected.type.startsWith("image/") ? URL.createObjectURL(selected) : null);
+    } finally {
+      setIsProcessingFile(false);
     }
-    setFile(selected);
-    setDraft(null);
-    setPreviewUrl(selected.type.startsWith("image/") ? URL.createObjectURL(selected) : null);
   };
 
   const analyze = async () => {
-    if (!file) return;
+    if (!file) {
+      const msg = "Please select or take a photo of a bill first";
+      setErrorMsg(msg);
+      toast.error(msg);
+      return;
+    }
+    setErrorMsg(null);
     setAnalyzing(true);
     try {
       const formData = new FormData();
@@ -74,7 +165,9 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
       setDraft(result);
       toast.success(`Extracted ${result.merchantName} — review and save`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Receipt scan failed");
+      const msg = err instanceof Error ? err.message : "Receipt scan failed";
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setAnalyzing(false);
     }
@@ -114,21 +207,30 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
               pickFile(e.dataTransfer.files?.[0] ?? null);
             }}
           >
+            {/* Hidden via sr-only so iOS Safari reliably fires onChange on camera capture / file pick */}
             <input
               type="file"
               accept={ACCEPTED}
-              className="hidden"
+              className="sr-only"
               ref={fileInputRef}
-              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const selected = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                pickFile(selected);
+              }}
             />
             {/* Dedicated camera input: opens the rear camera directly on phones */}
             <input
               type="file"
               accept={CAMERA_ACCEPTED}
               capture="environment"
-              className="hidden"
+              className="sr-only"
               ref={cameraInputRef}
-              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const selected = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                pickFile(selected);
+              }}
             />
             {previewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -139,24 +241,51 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
               </div>
             )}
             <p className="font-medium mb-1 truncate max-w-[280px]">{file ? file.name : "Drop a receipt or bill here"}</p>
-            <p className="text-xs text-muted-foreground mb-6 text-center max-w-[260px]">
-              JPG, PNG, WEBP images or PDF invoices — 10 MB max.
-            </p>
+            {file ? (
+              <p className="text-xs text-muted-foreground mb-4">
+                {Math.round(file.size / 1024)} KB • Ready to extract
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground mb-6 text-center max-w-[260px]">
+                JPG, PNG, WEBP images or PDF invoices — 10 MB max.
+              </p>
+            )}
+
+            {errorMsg && (
+              <div className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-md p-2.5 text-center max-w-[320px] mb-4">
+                {errorMsg}
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto sm:justify-center px-4 sm:px-0">
-              {/* Camera capture is only shown on phones/tablets without a pointer */}
-              <Button variant="outline" onClick={() => cameraInputRef.current?.click()} className="cursor-pointer hidden [@media(pointer:coarse)]:inline-flex">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => cameraInputRef.current?.click()}
+                className="cursor-pointer"
+              >
                 <Camera size={14} className="mr-2" /> Take Photo
               </Button>
-              <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="cursor-pointer w-full sm:w-auto justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="cursor-pointer w-full sm:w-auto justify-center"
+              >
                 <RotateCcw size={14} className="mr-2" /> {file ? "Change file" : "Browse Files"}
               </Button>
               <Button
+                type="button"
                 onClick={analyze}
-                disabled={!file || analyzing}
+                disabled={!file || analyzing || isProcessingFile}
                 className="bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] cursor-pointer w-full sm:w-auto justify-center"
               >
-                {analyzing ? <Loader2 size={16} className="mr-2 animate-spin" /> : <ScanLine size={16} className="mr-2" />}
-                {analyzing ? "Extracting…" : "Extract Details"}
+                {analyzing || isProcessingFile ? (
+                  <Loader2 size={16} className="mr-2 animate-spin" />
+                ) : (
+                  <ScanLine size={16} className="mr-2" />
+                )}
+                {analyzing ? "Extracting…" : isProcessingFile ? "Preparing…" : "Extract Details"}
               </Button>
             </div>
           </div>

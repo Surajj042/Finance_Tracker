@@ -7,7 +7,7 @@ import type { Profile } from '@/types/finance';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { 
-  Palette, CreditCard, Tag, LayoutDashboard, Bell, Shield, Link as LinkIcon, Download, ArrowRight, User, Sparkles, ShieldCheck
+  Palette, CreditCard, Tag, LayoutDashboard, Bell, Shield, Link as LinkIcon, Download, ArrowRight, Sparkles, ShieldCheck
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -108,16 +108,6 @@ export default async function SettingsHubPage() {
           <p className="text-muted-foreground text-sm">
             Configure workspace appearance, financial preferences, security, and data backups.
           </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link 
-            href="/profile" 
-            className={buttonVariants({ variant: "outline", size: "sm", className: "gap-2 cursor-pointer" })}
-          >
-            <User size={14} className="text-muted-foreground" />
-            <span>User Profile</span>
-          </Link>
         </div>
       </div>
 

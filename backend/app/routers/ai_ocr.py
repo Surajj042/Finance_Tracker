@@ -19,6 +19,20 @@ async def scan_receipt(
     user: AuthUser = Depends(get_current_user),
 ):
     content_type = (file.content_type or "").lower().split(";")[0]
+    if content_type == "image/jpg":
+        content_type = "image/jpeg"
+    elif content_type in ("", "application/octet-stream"):
+        ext = (file.filename or "").lower().split(".")[-1]
+        ext_map = {
+            "jpg": "image/jpeg",
+            "jpeg": "image/jpeg",
+            "png": "image/png",
+            "webp": "image/webp",
+            "pdf": "application/pdf",
+        }
+        if ext in ext_map:
+            content_type = ext_map[ext]
+
     if content_type not in ocr.ALLOWED_MIME_TYPES:
         raise ValidationError(
             "Unsupported file type — upload a JPEG, PNG, WEBP image or a PDF bill"

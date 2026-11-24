@@ -1,0 +1,116 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import React from "react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { FloatingAiAssistant } from "./floating-ai-assistant";
+
+let mockPathname = "/dashboard";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname,
+}));
+
+vi.mock("@/components/providers/preferences-provider", () => ({
+  usePreferences: () => ({
+    formatCurrency: (minor: number) => `$${(minor / 100).toFixed(2)}`,
+    currencySymbol: "$",
+    preferences: { currency: "USD" },
+  }),
+}));
+
+const mockGetChatSessions = vi.fn();
+const mockGetChatMessages = vi.fn();
+const mockSendChatMessage = vi.fn();
+
+vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+  getChatSessions: () => mockGetChatSessions(),
+  getChatMessages: (id: string) => mockGetChatMessages(id),
+  sendChatMessage: (sessionId: string | null, content: string) =>
+    mockSendChatMessage(sessionId, content),
+}));
+
+describe("FloatingAiAssistant", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPathname = "/dashboard";
+    mockGetChatSessions.mockResolvedValue({
+      sessions: [
+        { id: "s1", title: "Last month groceries", updatedAt: "2026-11-20T10:00:00Z" },
+      ],
+    });
+    mockGetChatMessages.mockResolvedValue({
+      messages: [
+        { id: "m1", role: "user", content: "How much on groceries?", createdAt: null, grounding: null },
+        { id: "m2", role: "assistant", content: "You spent $240.", createdAt: null, grounding: null },
+      ],
+    });
+    mockSendChatMessage.mockResolvedValue({
+      sessionId: "s1",
+      answer: "Your food spending was $185.00 last month.",
+      sources: [
+        { merchant: "Supermarket", date: "2026-10-15", amount: 18500, transactionId: "tx1", categoryName: "Groceries" },
+      ],
+      queryType: "sql",
+      aiAvailable: true,
+    });
+  });
+
+  it("renders floating button on dashboard pages", () => {
+    render(<FloatingAiAssistant />);
+    expect(screen.getByRole("button", { name: /open ai assistant/i })).toBeInTheDocument();
+  });
+
+  it("does not render on the dedicated /dashboard/assistant page", () => {
+    mockPathname = "/dashboard/assistant";
+    render(<FloatingAiAssistant />);
+    expect(screen.queryByRole("button", { name: /open ai assistant/i })).not.toBeInTheDocument();
+  });
+
+  it("opens the chat panel on click and displays starter prompts", async () => {
+    render(<FloatingAiAssistant />);
+    const trigger = screen.getByRole("button", { name: /open ai assistant/i });
+    fireEvent.click(trigger);
+
+    expect(await screen.findByRole("dialog", { name: /finspace ai assistant/i })).toBeInTheDocument();
+    expect(screen.getByText("Ask anything about your money")).toBeInTheDocument();
+    expect(screen.getByText("How much did I spend on food last month?")).toBeInTheDocument();
+  });
+
+  it("allows asking a question and displays assistant response with source", async () => {
+    render(<FloatingAiAssistant />);
+    fireEvent.click(screen.getByRole("button", { name: /open ai assistant/i }));
+
+    const input = await screen.findByPlaceholderText("Ask about your finances…");
+    fireEvent.change(input, { target: { value: "How much did I spend on food last month?" } });
+
+    const submitBtn = screen.getByTitle("Send");
+    fireEvent.click(submitBtn);
+
+    expect(screen.getByText("How much did I spend on food last month?")).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockSendChatMessage).toHaveBeenCalledWith(null, "How much did I spend on food last month?");
+    });
+
+    expect(await screen.findByText("Your food spending was $185.00 last month.")).toBeInTheDocument();
+    expect(screen.getByText(/Supermarket/)).toBeInTheDocument();
+  });
+
+  it("shows past conversations when clicking History button", async () => {
+    render(<FloatingAiAssistant />);
+    fireEvent.click(screen.getByRole("button", { name: /open ai assistant/i }));
+
+    const historyBtn = await screen.findByTitle("Conversations history");
+    fireEvent.click(historyBtn);
+
+    expect(await screen.findByText("Past Conversations")).toBeInTheDocument();
+    expect(await screen.findByText("Last month groceries")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Last month groceries"));
+
+    await waitFor(() => {
+      expect(mockGetChatMessages).toHaveBeenCalledWith("s1");
+    });
+    expect(await screen.findByText("You spent $240.")).toBeInTheDocument();
+  });
+});

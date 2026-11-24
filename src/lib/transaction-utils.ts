@@ -199,13 +199,15 @@ export function getTransactionCategoryName(
   tx: BaseTransaction,
   categories?: CategoryLike[]
 ): string {
-  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
+  const transferGroupId = tx.transferGroupId || (tx as any).transfer_group_id;
+  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(transferGroupId);
   if (isTransfer) {
     return 'Transfer';
   }
 
-  if (tx.categoryId && categories && categories.length > 0) {
-    const matched = categories.find(c => c.id === tx.categoryId);
+  const categoryId = tx.categoryId || (tx as any).category_id;
+  if (categoryId && categories && categories.length > 0) {
+    const matched = categories.find(c => c.id === categoryId);
     if (matched?.name) return matched.name;
   }
 
@@ -229,14 +231,16 @@ export function getTransactionIcon(
   tx: BaseTransaction,
   categories?: CategoryLike[]
 ): React.ElementType {
-  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
+  const transferGroupId = tx.transferGroupId || (tx as any).transfer_group_id;
+  const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(transferGroupId);
   if (isTransfer) {
     return ArrowRightLeft;
   }
 
   let iconKey = tx.icon;
-  if (!iconKey && tx.categoryId && categories && categories.length > 0) {
-    const matched = categories.find(c => c.id === tx.categoryId);
+  const categoryId = tx.categoryId || (tx as any).category_id;
+  if (!iconKey && categoryId && categories && categories.length > 0) {
+    const matched = categories.find(c => c.id === categoryId);
     if (matched?.icon) iconKey = matched.icon;
   }
 

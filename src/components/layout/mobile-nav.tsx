@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus,
-  TrendingUp, FileText, Sparkles, Target, Wallet, Settings, ScanLine
+  TrendingUp, FileText, Target, Wallet, Settings, ScanLine
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -17,7 +17,6 @@ const MORE_LINKS = [
   { href: "/dashboard/investments", label: "Investments", icon: TrendingUp },
   { href: "/dashboard/goals", label: "Goals", icon: Target },
   { href: "/dashboard/reports", label: "Reports", icon: FileText },
-  { href: "/dashboard/assistant", label: "AI Assistant", icon: Sparkles },
   { href: "/dashboard/accounts", label: "Accounts", icon: Wallet },
   { href: "/profile", label: "Profile & Settings", icon: Settings },
 ];

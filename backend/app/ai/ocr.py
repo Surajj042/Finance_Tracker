@@ -20,7 +20,7 @@ from app.core.errors import ServiceUnavailableError, ValidationError
 from app.schemas.ai import ReceiptExtraction
 from app.utils.money import MAX_AMOUNT, to_minor_units
 
-ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp", "application/pdf"}
+ALLOWED_MIME_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 _PROMPT = """\

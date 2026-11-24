@@ -111,8 +111,10 @@ export function PieChartWidget({
     const catMap = new Map<string, { valueCents: number; color: string; name: string }>();
     let totalCents = 0;
     for (const t of transactions) {
-      if (t.type !== 'expense' || !t.categoryId || Boolean(t.transferGroupId)) continue;
-      const category = categories.find(c => c.id === t.categoryId);
+      const categoryId = t.categoryId || t.category_id;
+      const transferGroupId = t.transferGroupId || t.transfer_group_id;
+      if (t.type !== 'expense' || !categoryId || Boolean(transferGroupId)) continue;
+      const category = categories.find(c => c.id === categoryId);
       if (!category) continue;
       if (!catMap.has(category.id)) {
         catMap.set(category.id, { name: category.name, valueCents: 0, color: category.color || "#A0AEC0" });

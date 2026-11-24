@@ -9,7 +9,7 @@ import {
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
   PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
   TrendingUp, Settings
-, Sparkles } from "lucide-react";
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
@@ -30,7 +30,7 @@ function subscribeTablet(callback: () => void) {
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
   const pathname = usePathname();
   const { openAddTransaction } = useQuickActions();
-  const isSettingsPage = pathname.startsWith('/profile') || pathname.startsWith('/settings');
+  const isSettingsPage = pathname.startsWith('/settings');
 
   const [overrideCollapsed, setOverrideCollapsed] = useState<boolean | null>(null);
   const prevIsSettingsRef = useRef(isSettingsPage);
@@ -163,22 +163,21 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/dashboard/budgets" icon={<PieChart size={18} />} label="Budgets" isActive={isItemActive("/dashboard/budgets")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={isItemActive("/dashboard/goals")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/reports" icon={<FileText size={18} />} label="Reports" isActive={isItemActive("/dashboard/reports")} isCollapsed={isCollapsed} />
-        <NavButton href="/dashboard/assistant" icon={<Sparkles size={18} />} label="AI Assistant" isActive={isItemActive("/dashboard/assistant")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={isItemActive("/dashboard/accounts")} isCollapsed={isCollapsed} />
         <NavButton href="/settings" icon={<Settings size={18} />} label="Settings" isActive={isItemActive("/settings")} isCollapsed={isCollapsed} />
 
         {/* Quick Action: Add Transaction */}
-        <div className="mt-auto pt-3 border-t border-border/50">
+        <div className={cn("mt-auto pt-3 border-t border-border/50", isCollapsed && "flex justify-center")}>
           <button
             type="button"
             onClick={openAddTransaction}
             title="Add Transaction"
             className={cn(
-              "flex items-center rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs shadow-[0_0_15px_rgba(37,99,255,0.3)] hover:shadow-[0_0_20px_rgba(37,99,255,0.5)] transition-all cursor-pointer active:scale-[0.98]",
-              isCollapsed ? "justify-center p-2.5" : "justify-center gap-2 w-full py-2.5 px-3"
+              "flex items-center justify-center rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs shadow-[0_0_15px_rgba(37,99,255,0.3)] hover:shadow-[0_0_20px_rgba(37,99,255,0.5)] transition-all cursor-pointer active:scale-[0.98]",
+              isCollapsed ? "size-10 mx-auto" : "gap-2 w-full py-2.5 px-3"
             )}
           >
-            <Plus size={16} className="shrink-0" />
+            <Plus size={18} className="shrink-0" />
             {!isCollapsed && <span>Add Transaction</span>}
           </button>
         </div>
@@ -188,23 +187,27 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
       <div 
         className={cn(
           "border-t border-border/80 bg-card/20 transition-all",
-          isCollapsed ? "p-2" : "p-3"
+          isCollapsed ? "py-3 px-2 flex flex-col items-center" : "p-3"
         )}
       >
         {isCollapsed ? (
-          <div className="flex flex-col items-center gap-2 py-1">
-            <Link href="/profile" title={`${displayName} (${email})`}>
-              <Avatar className="h-8 w-8 border border-border hover:border-primary/50 transition-colors shrink-0">
+          <div className="flex flex-col items-center gap-2.5 w-full">
+            <Link 
+              href="/profile" 
+              title={`${displayName} (${email})`}
+              className="flex items-center justify-center size-9 rounded-full hover:ring-2 hover:ring-primary/40 transition-all"
+            >
+              <Avatar className="size-8 border border-border shrink-0">
                 <AvatarImage src={user?.user_metadata?.avatar_url} />
                 <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
                   {getInitials(email, displayName)}
                 </AvatarFallback>
               </Avatar>
             </Link>
-            <form action={signout}>
+            <form action={signout} className="flex items-center justify-center w-full">
               <button 
                 type="submit" 
-                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-accent cursor-pointer transition-colors" 
+                className="flex items-center justify-center size-8 text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent cursor-pointer transition-colors" 
                 title="Sign out" 
                 aria-label="Sign out"
               >
@@ -227,10 +230,10 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
               </div>
             </Link>
 
-            <form action={signout} className="shrink-0">
+            <form action={signout} className="shrink-0 flex items-center justify-center">
               <button 
                 type="submit" 
-                className="text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-accent cursor-pointer transition-colors" 
+                className="flex items-center justify-center size-8 text-muted-foreground hover:text-foreground rounded-md hover:bg-accent cursor-pointer transition-colors" 
                 title="Sign out" 
                 aria-label="Sign out"
               >
@@ -268,7 +271,7 @@ function NavButton({
       className={cn(
         "flex items-center rounded-lg text-sm font-medium transition-all duration-200 group",
         isCollapsed 
-          ? "justify-center p-2.5" 
+          ? "justify-center size-10 mx-auto" 
           : "gap-3 px-3 py-2 w-full",
         isActive 
           ? "bg-primary/10 text-primary font-semibold ring-1 ring-primary/20" 
@@ -276,7 +279,7 @@ function NavButton({
       )}
     >
       <span className={cn(
-        "shrink-0",
+        "shrink-0 flex items-center justify-center",
         isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground transition-colors"
       )}>
         {icon}

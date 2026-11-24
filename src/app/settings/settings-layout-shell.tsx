@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { SettingsHeader, settingsTabs, SETTINGS_CATEGORIES } from "./settings-header";
-import { User, ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function SettingsLayoutShell({ children, user }: { children: React.ReactNode; user?: any }) {
@@ -77,17 +77,6 @@ export function SettingsLayoutShell({ children, user }: { children: React.ReactN
           </div>
         </div>
 
-        {/* Clean Link to User Profile */}
-        <div className="pt-6 border-t border-border mt-6 px-1">
-          <Link
-            href="/profile"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors group"
-          >
-            <User size={14} className="text-muted-foreground group-hover:text-primary transition-colors" />
-            <span>User Profile</span>
-            <ChevronRight size={13} className="ml-auto text-muted-foreground/50 group-hover:text-foreground" />
-          </Link>
-        </div>
       </div>
     </aside>
   );

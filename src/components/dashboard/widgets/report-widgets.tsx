@@ -194,8 +194,10 @@ export function CategoryBreakdownBarsWidget({
     let totalCents = 0;
 
     transactions.forEach(t => {
-      if (t.type === "transfer" || Boolean(t.transferGroupId) || t.type !== "expense") return;
-      const cat = categories.find(c => c.id === t.categoryId);
+      const categoryId = t.categoryId || t.category_id;
+      const transferGroupId = t.transferGroupId || t.transfer_group_id;
+      if (t.type === "transfer" || Boolean(transferGroupId) || t.type !== "expense") return;
+      const cat = categories.find(c => c.id === categoryId);
       const name = cat?.name || "General";
       const valCents = Math.abs(t.amount);
       map.set(name, (map.get(name) || 0) + valCents);

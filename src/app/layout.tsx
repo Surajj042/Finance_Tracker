@@ -26,6 +26,7 @@ export const metadata: Metadata = {
 import { ThemeProvider } from "@/components/theme-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { getUiPreferencesFromCookies } from "@/lib/ui-preferences";
+import { Toaster } from "@/components/ui/sonner";
 
 export default async function RootLayout({
   children,
@@ -80,6 +81,7 @@ export default async function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PreferencesProvider initialPreferences={initialPreferences}>
             {children}
+            <Toaster position="top-right" richColors />
           </PreferencesProvider>
         </ThemeProvider>
         <script
