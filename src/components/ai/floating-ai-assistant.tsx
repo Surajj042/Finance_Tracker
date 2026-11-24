@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useTransition } from "react";
+import React, { useState, useEffect, useRef, useTransition, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  Sparkles,
   X,
   Send,
   Loader2,
@@ -12,11 +12,16 @@ import {
   History,
   Maximize2,
   ChevronLeft,
+  Utensils,
+  TrendingUp,
+  Repeat,
+  ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { AssistantLogo } from "@/components/ai/assistant-logo";
 import {
   getChatMessages,
   getChatSessions,
@@ -27,9 +32,21 @@ import {
 } from "@/app/dashboard/actions/ai-actions";
 
 const STARTER_PROMPTS = [
-  "How much did I spend on food last month?",
-  "What were my top 5 expenses this month?",
-  "Find all recurring subscriptions",
+  {
+    icon: Utensils,
+    label: "Dining & Food",
+    prompt: "How much did I spend on food last month?",
+  },
+  {
+    icon: TrendingUp,
+    label: "Top Expenses",
+    prompt: "What were my top 5 expenses this month?",
+  },
+  {
+    icon: Repeat,
+    label: "Subscriptions",
+    prompt: "Find all recurring subscriptions",
+  },
 ];
 
 interface DisplayMessage {
@@ -53,20 +70,43 @@ export function FloatingAiAssistant() {
   const [sending, startSend] = useTransition();
 
   const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // If already on the dedicated full-screen assistant page, don't show floating button
   const isDedicatedPage = pathname === "/dashboard/assistant";
+
+  // Keyboard shortcut listener (Cmd+J / Ctrl+J to toggle, Escape to close)
+  useEffect(() => {
+    if (isDedicatedPage) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setIsOpen((prev) => !prev);
+      } else if (e.key === "Escape" && isOpen) {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isDedicatedPage]);
 
   // Load chat sessions when opened
   useEffect(() => {
     if (!isOpen) return;
     let alive = true;
-    setLoadingHistory(true);
+    queueMicrotask(() => {
+      if (alive) setLoadingHistory(true);
+    });
     getChatSessions()
-      .then((data) => alive && setSessions(data.sessions || []))
+      .then((data) => {
+        if (alive) setSessions(data.sessions || []);
+      })
       .catch(() => {})
-      .finally(() => alive && setLoadingHistory(false));
+      .finally(() => {
+        if (alive) setLoadingHistory(false);
+      });
     return () => {
       alive = false;
     };
@@ -79,16 +119,17 @@ export function FloatingAiAssistant() {
     }
   }, [messages, isOpen, showHistory]);
 
-  // Focus input on open
+  // Focus input on open and adjust textarea height
   useEffect(() => {
     if (isOpen && !showHistory) {
-      setTimeout(() => inputRef.current?.focus(), 150);
+      const timer = setTimeout(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+        }
+      }, 150);
+      return () => clearTimeout(timer);
     }
   }, [isOpen, showHistory]);
-
-  if (isDedicatedPage) {
-    return null;
-  }
 
   const openSession = async (id: string) => {
     setSessionId(id);
@@ -105,17 +146,26 @@ export function FloatingAiAssistant() {
     setSessionId(null);
     setMessages([]);
     setShowHistory(false);
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+    }
   };
 
-  const handleSend = (text: string) => {
+  const handleSend = useCallback((text: string) => {
     const question = text.trim();
     if (!question || sending) return;
+
     setInput("");
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+    }
+
     setMessages((prev) => [
       ...prev,
       { role: "user", content: question },
       { role: "assistant", content: "", pending: true },
     ]);
+
     startSend(async () => {
       try {
         const turn: ChatTurn = await sendChatMessage(sessionId, question);
@@ -136,7 +186,7 @@ export function FloatingAiAssistant() {
         toast.error(err instanceof Error ? err.message : "The assistant could not answer");
       }
     });
-  };
+  }, [sending, sessionId]);
 
   const fmtMinor = (minor: number | null) => {
     if (minor == null) return "";
@@ -146,256 +196,343 @@ export function FloatingAiAssistant() {
     return `${preferences?.currency || "$"} ${(minor / 100).toFixed(2)}`;
   };
 
+  if (isDedicatedPage) {
+    return null;
+  }
+
   return (
     <>
-      {/* Floating Action Button */}
-      <div className="fixed z-40 right-4 sm:right-6 bottom-20 sm:bottom-6">
-        <button
-          type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-label={isOpen ? "Close AI Assistant" : "Open AI Assistant"}
-          aria-expanded={isOpen}
-          title={isOpen ? "Close AI Assistant" : "FinSpace AI Assistant"}
-          className={`group relative flex items-center justify-center size-12 sm:size-13 rounded-full text-white shadow-lg transition-all duration-200 cursor-pointer active:scale-95 ${
-            isOpen
-              ? "bg-muted-foreground/30 hover:bg-muted-foreground/40 text-foreground shadow-md backdrop-blur-md"
-              : "bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 shadow-blue-500/30 hover:shadow-blue-500/50 hover:scale-105"
-          }`}
-        >
-          {isOpen ? (
-            <X size={20} className="transition-transform group-hover:rotate-90 duration-200" />
-          ) : (
-            <>
-              <Sparkles size={22} className="animate-pulse" />
-              <span className="sr-only">Open AI Assistant</span>
-              {/* Subtle animated ring around FAB when idle */}
-              <span className="absolute -inset-1 rounded-full bg-gradient-to-tr from-blue-600 to-violet-600 opacity-20 blur-sm group-hover:opacity-40 transition-opacity pointer-events-none" />
-            </>
-          )}
-        </button>
-      </div>
+      {/* Refined Floating Action Button (FAB) */}
+      {/* Redundant close button fix: Floating button is hidden when panel is open */}
+      <AnimatePresence>
+        {!isOpen && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 10 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="fixed z-40 right-4 sm:right-6 lg:right-8 bottom-20 sm:bottom-6 lg:bottom-8"
+          >
+            <button
+              type="button"
+              onClick={() => setIsOpen(true)}
+              aria-label="Open AI Assistant"
+              aria-expanded={false}
+              title="Ledger AI Assistant (⌘J)"
+              className="group relative flex items-center justify-center size-12 sm:size-14 md:size-15 lg:size-16 rounded-full bg-zinc-950/90 dark:bg-zinc-900/95 hover:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-100 border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.18)] hover:border-white/30 hover:shadow-[0_16px_48px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.3)] hover:scale-[1.05] active:scale-[0.95] transition-all duration-200 cursor-pointer backdrop-blur-xl"
+            >
+              <AssistantLogo
+                className="size-6 sm:size-7 md:size-8 lg:size-9 text-blue-400 group-hover:text-blue-300 group-hover:scale-105 group-hover:rotate-6 transition-all duration-300"
+              />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Floating Chat Window */}
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-label="FinSpace AI Assistant"
-          className="fixed z-50 right-4 sm:right-6 bottom-[5.25rem] sm:bottom-20 w-[calc(100vw-2rem)] sm:w-[400px] max-w-[420px] h-[520px] max-h-[calc(100dvh-7.5rem)] bg-background/95 backdrop-blur-xl border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200"
-        >
-          {/* Header */}
-          <div className="px-4 py-3 border-b border-border/80 flex items-center justify-between bg-card/40 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Sparkles size={16} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h3 className="font-semibold text-xs sm:text-sm text-foreground truncate">
-                    AI Assistant
-                  </h3>
-                  <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.2 rounded-full font-medium">
-                    Ledger
-                  </span>
+      {/* Floating Chat Panel Shell */}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            role="dialog"
+            aria-label="FinSpace AI Assistant"
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className={cn(
+              "fixed z-50 flex flex-col overflow-hidden bg-background/95 dark:bg-[#0c0e14]/95 text-foreground backdrop-blur-xl border border-border/80 dark:border-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.45),0_0_0_1px_rgba(255,255,255,0.06)]",
+              // Mobile viewports: Fullscreen / 100dvh sheet with safe-area padding
+              "max-sm:inset-0 max-sm:h-[100dvh] max-sm:w-full max-sm:rounded-none max-sm:border-0",
+              // Desktop viewports: Precision floating popover
+              "sm:right-6 sm:bottom-6 sm:w-[420px] sm:h-[580px] sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl"
+            )}
+          >
+            {/* Header */}
+            <div className="px-4 py-3 border-b border-border/60 dark:border-white/[0.07] flex items-center justify-between bg-card/40 dark:bg-white/[0.02] shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-7 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                  <AssistantLogo size={16} />
                 </div>
+                <h3 className="font-semibold text-xs sm:text-sm text-foreground tracking-tight truncate">
+                  Ledger AI
+                </h3>
               </div>
-            </div>
 
-            <div className="flex items-center gap-1 shrink-0">
-              {showHistory ? (
+              {/* Utility actions */}
+              <div className="flex items-center gap-1 shrink-0">
+                {showHistory ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] cursor-pointer"
+                    onClick={() => setShowHistory(false)}
+                    title="Back to chat"
+                    aria-label="Back to chat"
+                  >
+                    <ChevronLeft size={16} />
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] cursor-pointer"
+                      onClick={newChat}
+                      title="New conversation"
+                      aria-label="New conversation"
+                    >
+                      <Plus size={15} />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] cursor-pointer"
+                      onClick={() => setShowHistory(true)}
+                      title="Conversations history"
+                      aria-label="Conversations history"
+                    >
+                      <History size={15} />
+                    </Button>
+                  </>
+                )}
+                <Link
+                  href="/dashboard/assistant"
+                  onClick={() => setIsOpen(false)}
+                  className="size-8 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] transition-colors"
+                  title="Open full page"
+                  aria-label="Open full page"
+                >
+                  <Maximize2 size={14} />
+                </Link>
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="size-7 text-muted-foreground hover:text-foreground cursor-pointer"
-                  onClick={() => setShowHistory(false)}
-                  title="Back to chat"
+                  className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] cursor-pointer"
+                  onClick={() => setIsOpen(false)}
+                  title="Close"
+                  aria-label="Close"
                 >
-                  <ChevronLeft size={16} />
+                  <X size={15} />
                 </Button>
-              ) : (
-                <>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7 text-muted-foreground hover:text-foreground cursor-pointer"
-                    onClick={newChat}
-                    title="New conversation"
-                  >
-                    <Plus size={15} />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7 text-muted-foreground hover:text-foreground cursor-pointer"
-                    onClick={() => setShowHistory(true)}
-                    title="Conversations history"
-                  >
-                    <History size={15} />
-                  </Button>
-                </>
-              )}
-              <Link
-                href="/dashboard/assistant"
-                onClick={() => setIsOpen(false)}
-                className="size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                title="Open full page"
-              >
-                <Maximize2 size={14} />
-              </Link>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-7 text-muted-foreground hover:text-foreground cursor-pointer"
-                onClick={() => setIsOpen(false)}
-                title="Close"
-              >
-                <X size={15} />
-              </Button>
-            </div>
-          </div>
-
-          {/* Body */}
-          {showHistory ? (
-            <div className="flex-1 overflow-y-auto p-3 space-y-1">
-              <div className="flex items-center justify-between px-2 py-1 mb-1">
-                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Past Conversations
-                </span>
-                <button
-                  type="button"
-                  onClick={newChat}
-                  className="text-xs text-primary hover:underline cursor-pointer flex items-center gap-1"
-                >
-                  <Plus size={12} /> New chat
-                </button>
               </div>
+            </div>
 
-              {loadingHistory ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-                  <Loader2 size={14} className="animate-spin text-primary" /> Loading…
-                </div>
-              ) : sessions.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-8">
-                  No saved conversations yet.
-                </p>
-              ) : (
-                sessions.map((s) => (
+            {/* Body */}
+            {showHistory ? (
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between px-2 py-1 mb-1">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Past Conversations
+                  </span>
                   <button
-                    key={s.id}
                     type="button"
-                    onClick={() => openSession(s.id)}
-                    className={`w-full text-left text-xs rounded-lg px-3 py-2.5 truncate cursor-pointer transition-colors block ${
-                      sessionId === s.id
-                        ? "bg-primary/10 text-primary font-medium"
-                        : "hover:bg-accent/40 text-foreground/80"
-                    }`}
-                    title={s.title}
+                    onClick={newChat}
+                    className="text-xs text-blue-500 hover:text-blue-400 font-medium cursor-pointer flex items-center gap-1 transition-colors"
                   >
-                    {s.title}
+                    <Plus size={12} /> New chat
                   </button>
-                ))
-              )}
-            </div>
-          ) : (
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-              {messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center px-2 py-4">
-                  <div className="size-11 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3">
-                    <Sparkles size={20} />
-                  </div>
-                  <p className="text-sm font-medium text-foreground mb-1">
-                    Ask anything about your money
-                  </p>
-                  <p className="text-xs text-muted-foreground mb-4 max-w-[260px]">
-                    Deterministic SQL over your ledger with semantic search across your transactions.
-                  </p>
-
-                  <div className="w-full space-y-1.5">
-                    {STARTER_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => handleSend(prompt)}
-                        className="w-full text-left text-xs rounded-lg border border-border/80 bg-card/40 hover:bg-accent/40 px-3 py-2 transition-colors cursor-pointer text-foreground/90 truncate"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
                 </div>
-              ) : (
-                messages.map((m, i) =>
-                  m.role === "user" ? (
-                    <div key={i} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-2xl rounded-br-xs bg-primary text-primary-foreground px-3.5 py-2 text-xs leading-relaxed break-words">
-                        {m.content}
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={i} className="flex justify-start">
-                      <div className="max-w-[88%] rounded-2xl rounded-bl-xs bg-card/60 border border-border/80 px-3.5 py-2.5 text-xs text-foreground">
-                        {m.pending ? (
-                          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Loader2 size={12} className="animate-spin text-primary" />
-                            Analyzing ledger…
-                          </span>
-                        ) : (
-                          <>
-                            <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
-                            {m.sources && m.sources.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-2.5 pt-2 border-t border-border/40">
-                                {m.sources.map((s, si) => (
-                                  <span
-                                    key={si}
-                                    className="text-[10px] rounded-md border border-border/60 bg-background/50 px-1.5 py-0.5 text-muted-foreground truncate max-w-[180px]"
-                                    title={`${s.merchant ?? "Unknown"} · ${s.date} · ${fmtMinor(s.amount)}`}
-                                  >
-                                    {s.merchant ?? "Tx"} {fmtMinor(s.amount) && `· ${fmtMinor(s.amount)}`}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )
-                )
-              )}
-              <div ref={bottomRef} />
-            </div>
-          )}
 
-          {/* Footer Input */}
-          {!showHistory && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSend(input);
-              }}
-              className="p-2.5 border-t border-border/80 bg-card/40 flex items-center gap-1.5 shrink-0"
-            >
-              <Input
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about your finances…"
-                className="h-9 text-xs flex-1 bg-background/60"
-                maxLength={2000}
-                disabled={sending}
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!input.trim() || sending}
-                className="size-9 bg-primary text-primary-foreground hover:bg-primary/90 shrink-0 cursor-pointer"
-                title="Send"
-              >
-                {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-              </Button>
-            </form>
-          )}
-        </div>
-      )}
+                {loadingHistory ? (
+                  <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
+                    <Loader2 size={14} className="animate-spin text-blue-500" /> Loading…
+                  </div>
+                ) : sessions.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center text-center py-12 px-4">
+                    <div className="size-9 rounded-full bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-2.5 text-muted-foreground">
+                      <History size={16} />
+                    </div>
+                    <p className="text-xs text-muted-foreground font-medium">
+                      No saved conversations yet.
+                    </p>
+                  </div>
+                ) : (
+                  sessions.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => openSession(s.id)}
+                      className={cn(
+                        "w-full text-left text-xs rounded-xl px-3.5 py-2.5 truncate cursor-pointer transition-all block border",
+                        sessionId === s.id
+                          ? "bg-blue-500/10 border-blue-500/25 text-blue-400 font-medium"
+                          : "border-border/40 dark:border-white/[0.04] bg-card/30 dark:bg-white/[0.02] hover:bg-accent/40 text-foreground/80 hover:text-foreground"
+                      )}
+                      title={s.title}
+                    >
+                      <div className="truncate font-medium">{s.title}</div>
+                      {s.updatedAt && (
+                        <div className="text-[10px] text-muted-foreground mt-0.5 font-mono">
+                          {new Date(s.updatedAt).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </div>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+                {messages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-2 py-4">
+                    <div className="size-12 sm:size-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center mb-3.5 shadow-sm">
+                      <AssistantLogo className="size-6 sm:size-7" />
+                    </div>
+                    <h4 className="text-sm font-semibold text-foreground mb-1 tracking-tight">
+                      Ask anything about your money
+                    </h4>
+                    <p className="text-xs text-muted-foreground mb-4 max-w-[280px] leading-relaxed">
+                      Instant answers from your transactions, budgets, and recurring bills.
+                    </p>
+
+                    {/* Upgraded Suggestion Cards */}
+                    <div className="w-full space-y-2">
+                      {STARTER_PROMPTS.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.prompt}
+                            type="button"
+                            onClick={() => handleSend(item.prompt)}
+                            className="group w-full text-left rounded-xl bg-card/40 dark:bg-white/[0.03] hover:bg-accent/40 dark:hover:bg-white/[0.07] border border-border/80 dark:border-white/[0.06] hover:border-border dark:hover:border-white/[0.12] p-2.5 sm:p-3 transition-all duration-150 cursor-pointer flex items-center justify-between gap-3 shadow-xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="size-7 rounded-lg bg-blue-500/10 border border-blue-500/15 text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                <Icon size={14} />
+                              </div>
+                              <div className="min-w-0">
+                                <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                                  {item.label}
+                                </span>
+                                <span className="block text-xs text-foreground/90 group-hover:text-foreground font-medium truncate">
+                                  {item.prompt}
+                                </span>
+                              </div>
+                            </div>
+                            <ArrowRight
+                              size={13}
+                              className="text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  messages.map((m, i) =>
+                    m.role === "user" ? (
+                      <div key={i} className="flex justify-end">
+                        <div className="max-w-[85%] rounded-2xl rounded-br-xs bg-blue-600 text-white px-3.5 py-2 text-xs leading-relaxed break-words shadow-xs">
+                          {m.content}
+                        </div>
+                      </div>
+                    ) : (
+                      <div key={i} className="flex items-start gap-2.5 justify-start">
+                        <div className="size-6 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                          <AssistantLogo size={13} />
+                        </div>
+                        <div className="max-w-[88%] rounded-2xl rounded-bl-xs bg-card/70 dark:bg-white/[0.04] border border-border/80 dark:border-white/[0.08] px-3.5 py-2.5 text-xs text-foreground shadow-xs">
+                          {m.pending ? (
+                            <div className="flex items-center gap-2 py-0.5">
+                              <div className="flex items-center gap-1">
+                                <span className="size-1.5 rounded-full bg-blue-500 dark:bg-blue-400 animate-pulse" />
+                                <span className="size-1.5 rounded-full bg-blue-500 dark:bg-blue-400 animate-pulse [animation-delay:150ms]" />
+                                <span className="size-1.5 rounded-full bg-blue-500 dark:bg-blue-400 animate-pulse [animation-delay:300ms]" />
+                              </div>
+                              <span className="text-[11px] text-muted-foreground font-medium">
+                                Analyzing ledger…
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
+                              {m.sources && m.sources.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-border/40 dark:border-white/[0.06]">
+                                  {m.sources.map((s, si) => (
+                                    <span
+                                      key={si}
+                                      className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums rounded-md border border-border/60 dark:border-white/[0.08] bg-background/50 dark:bg-white/[0.03] px-1.5 py-0.5 text-muted-foreground truncate max-w-[200px]"
+                                      title={`${s.merchant ?? "Unknown"} · ${s.date} · ${fmtMinor(s.amount)}`}
+                                    >
+                                      <span className="text-foreground/80 font-medium truncate max-w-[110px]">
+                                        {s.merchant ?? "Tx"}
+                                      </span>
+                                      {fmtMinor(s.amount) && (
+                                        <>
+                                          <span className="opacity-40">·</span>
+                                          <span className="text-foreground font-semibold">
+                                            {fmtMinor(s.amount)}
+                                          </span>
+                                        </>
+                                      )}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  )
+                )}
+                <div ref={bottomRef} />
+              </div>
+            )}
+
+            {/* Unified Command-Bar Composer */}
+            {!showHistory && (
+              <div className="p-3 border-t border-border/60 dark:border-white/[0.07] bg-card/30 dark:bg-white/[0.02] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <div className="flex items-center gap-2 rounded-2xl bg-background/80 dark:bg-white/[0.04] border border-border/80 dark:border-white/[0.08] focus-within:border-blue-500/50 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all px-3 py-1.5 shadow-xs">
+                  <textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      e.target.style.height = "auto";
+                      e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend(input);
+                      }
+                    }}
+                    placeholder="Ask about your finances…"
+                    rows={1}
+                    className="flex-1 resize-none bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none max-h-[120px] leading-normal py-1"
+                    maxLength={2000}
+                    disabled={sending}
+                  />
+
+                  <Button
+                    type="button"
+                    size="icon"
+                    onClick={() => handleSend(input)}
+                    disabled={!input.trim() || sending}
+                    title="Send"
+                    aria-label="Send message"
+                    className={cn(
+                      "size-7 rounded-lg transition-all duration-150 cursor-pointer shrink-0 self-end mb-0.5",
+                      input.trim() && !sending
+                        ? "bg-blue-600 hover:bg-blue-500 text-white shadow-xs active:scale-95"
+                        : "bg-muted text-muted-foreground/50 cursor-not-allowed border border-transparent"
+                    )}
+                  >
+                    {sending ? (
+                      <Loader2 size={13} className="animate-spin text-white" />
+                    ) : (
+                      <Send size={13} />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
