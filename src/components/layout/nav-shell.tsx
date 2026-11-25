@@ -36,6 +36,10 @@ const QuickActionsContext = createContext<QuickActionsContextType>({
 
 export const useQuickActions = () => useContext(QuickActionsContext);
 
+const NavUserContext = createContext<any>(null);
+
+export const useNavUser = () => useContext(NavUserContext);
+
 interface NavShellProps {
   initialPlacement?: NavPlacement;
   user?: any;
@@ -120,6 +124,7 @@ export function NavShell({
   }), [openAddTransaction, openAddGoal]);
 
   return (
+    <NavUserContext.Provider value={user ?? null}>
     <NavContext.Provider value={navContextValue}>
       <QuickActionsContext.Provider value={quickActionsContextValue}>
         {navPlacement === "top" ? (
@@ -156,5 +161,6 @@ export function NavShell({
         <FloatingAiAssistant />
       </QuickActionsContext.Provider>
     </NavContext.Provider>
+    </NavUserContext.Provider>
   );
 }

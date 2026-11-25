@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Wallet } from "lucide-react";
+import { Wallet, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,6 +11,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
 import { saveTransaction, createTransfer } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
 
 interface AddTransactionSheetProps {
   open: boolean;
@@ -32,6 +33,7 @@ export function AddTransactionSheet({
   const [isPending, startTransition] = useTransition();
   const isSubmittingRef = useRef(false);
   const [txType, setTxType] = useState<string>("expense");
+  const [isScanOpen, setIsScanOpen] = useState(false);
 
   const getLocalDateString = (d = new Date()) => {
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -48,7 +50,13 @@ export function AddTransactionSheet({
     setTxType("expense");
   };
 
+  const handleOpenScan = () => {
+    handleClose();
+    setIsScanOpen(true);
+  };
+
   return (
+    <>
     <Sheet open={open} onOpenChange={(val) => !val && handleClose()}>
       <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
@@ -236,6 +244,18 @@ export function AddTransactionSheet({
           </div>
 
           <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={handleOpenScan}
+              disabled={isPending}
+              title="Scan Bill"
+              aria-label="Scan Bill"
+              className="cursor-pointer"
+            >
+              <ScanLine size={16} />
+            </Button>
             <Button type="button" variant="outline" onClick={handleClose} disabled={isPending}>
               Cancel
             </Button>
@@ -247,5 +267,13 @@ export function AddTransactionSheet({
         )}
       </SheetContent>
     </Sheet>
+
+    <ScanReceiptDialog
+      open={isScanOpen}
+      onClose={() => setIsScanOpen(false)}
+      accounts={accounts}
+      categories={categories}
+    />
+    </>
   );
 }

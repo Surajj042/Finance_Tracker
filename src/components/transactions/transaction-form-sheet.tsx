@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Trash, Sparkles, Loader2, Wallet } from "lucide-react";
+import { Trash, Sparkles, Loader2, Wallet, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ interface TransactionFormSheetProps {
   getLocalDateString: (dateInput?: string | Date | null) => string;
   getLocalTimeString: (dateInput?: string | Date | null) => string;
   allTransactions?: any[];
+  onOpenScan?: () => void;
 }
 
 export function TransactionFormSheet({
@@ -38,6 +39,7 @@ export function TransactionFormSheet({
   getLocalDateString,
   getLocalTimeString,
   allTransactions = [],
+  onOpenScan,
 }: TransactionFormSheetProps) {
   const [isDeleteTxOpen, setIsDeleteTxOpen] = useState(false);
 
@@ -66,6 +68,7 @@ export function TransactionFormSheet({
             getLocalDateString={getLocalDateString}
             getLocalTimeString={getLocalTimeString}
             allTransactions={allTransactions}
+            onOpenScan={onOpenScan}
           />
         )}
       </SheetContent>
@@ -100,6 +103,7 @@ function TransactionFormContent({
   getLocalDateString,
   getLocalTimeString,
   allTransactions = [],
+  onOpenScan,
 }: {
   selectedTx: any | null;
   accounts: any[];
@@ -111,6 +115,7 @@ function TransactionFormContent({
   getLocalDateString: (dateInput?: string | Date | null) => string;
   getLocalTimeString: (dateInput?: string | Date | null) => string;
   allTransactions?: any[];
+  onOpenScan?: () => void;
 }) {
   const { currencySymbol } = usePreferences();
   const router = useRouter();
@@ -385,7 +390,21 @@ function TransactionFormContent({
             <Trash size={18} />
           </Button>
         )}
-        <div className="flex gap-3 ml-auto">
+        <div className="flex items-center gap-3 ml-auto">
+          {!selectedTx && onOpenScan && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onOpenScan}
+              disabled={isSubmitting}
+              title="Scan Bill"
+              aria-label="Scan Bill"
+              className="cursor-pointer"
+            >
+              <ScanLine size={16} />
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="cursor-pointer">Cancel</Button>
           <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
             {isSubmitting ? (

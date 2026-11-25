@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Mail,
   Copy,
@@ -12,6 +12,7 @@ import {
   Clock,
   ShieldCheck,
   SlidersHorizontal,
+  Timer,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -33,6 +34,13 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
+  // Anti-spam honeypot and client mount timestamp
+  const [honeypot, setHoneypot] = useState("");
+  const [mountedAt] = useState<number>(() => Date.now());
+
+  // Rate limiting countdown timer
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -40,6 +48,24 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
     referenceId: string;
     message: string;
   } | null>(null);
+
+  // Countdown timer for 429 rate limit
+  useEffect(() => {
+    if (retryAfterSeconds === null || retryAfterSeconds <= 0) return;
+
+    const timer = setInterval(() => {
+      setRetryAfterSeconds((prev) => {
+        if (prev === null || prev <= 1) {
+          clearInterval(timer);
+          setError(null);
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [retryAfterSeconds]);
 
   const handleCopyEmail = async () => {
     try {
@@ -77,8 +103,8 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
       setError("Please enter a valid email address.");
       return;
     }
-    if (!subject.trim() || subject.trim().length < 4) {
-      setError("Subject must be at least 4 characters long.");
+    if (!subject.trim() || subject.trim().length < 3) {
+      setError("Subject must be at least 3 characters long.");
       return;
     }
     if (!description.trim() || description.trim().length < 10) {
@@ -98,6 +124,8 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
           category,
           subject: subject.trim(),
           description: description.trim(),
+          website: honeypot, // Silent honeypot trap
+          _mountedAt: mountedAt, // Anti-bot submission speed check
           diagnostics: includeDiagnostics ? getClientDiagnostics() : undefined,
         }),
       });
@@ -105,6 +133,20 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 429) {
+          const retrySec = data.retryAfterSeconds || 60;
+          setRetryAfterSeconds(retrySec);
+          const minutes = Math.ceil(retrySec / 60);
+          const limitMsg =
+            data.error ||
+            `You've reached the submission limit. Please wait ${minutes} minute${
+              minutes === 1 ? "" : "s"
+            } before sending another request.`;
+          setError(limitMsg);
+          toast.error(limitMsg);
+          return;
+        }
+
         if (data.details) {
           setFieldErrors(data.details);
         }
@@ -131,6 +173,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
     setDescription("");
     setError(null);
     setFieldErrors({});
+    setRetryAfterSeconds(null);
   };
 
   return (
@@ -239,7 +282,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                     Inquiry Received
                   </h3>
                   <p className="text-sm text-muted-foreground font-light max-w-md mx-auto leading-relaxed">
-                    {successTicket.message} A copy and tracking reference have been logged under your ticket ID.
+                    {successTicket.message} A confirmation has been sent to your email with your reference ID.
                   </p>
                 </div>
 
@@ -247,21 +290,64 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="px-6 py-2.5 rounded-xl border border-border bg-background hover:bg-muted/50 text-xs font-medium text-foreground transition-colors w-full sm:w-auto"
+                    className="px-6 py-2.5 rounded-xl border border-border bg-background hover:bg-muted/50 text-xs font-medium text-foreground transition-colors w-full sm:w-auto cursor-pointer"
                   >
                     Submit Another Request
                   </button>
                   <a
                     href={`mailto:support@finspace.com?subject=Inquiry [${successTicket.referenceId}]`}
-                    className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-all hover-lift w-full sm:w-auto text-center"
+                    className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-all hover-lift w-full sm:w-auto text-center cursor-pointer"
                   >
-                    Follow up via Email →
+                    Follow up via Email &rarr;
                   </a>
                 </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
-                {error && (
+                {/* Honeypot anti-spam trap (invisible to human visitors) */}
+                <div
+                  style={{
+                    position: "absolute",
+                    overflow: "hidden",
+                    clip: "rect(0 0 0 0)",
+                    height: "1px",
+                    width: "1px",
+                    margin: "-1px",
+                    padding: 0,
+                    border: 0,
+                  }}
+                  aria-hidden="true"
+                >
+                  <label htmlFor="support-website">Leave this field blank</label>
+                  <input
+                    id="support-website"
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+
+                {/* Rate Limit Alert Banner */}
+                {retryAfterSeconds !== null && retryAfterSeconds > 0 && (
+                  <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs flex items-start gap-3">
+                    <Timer size={18} className="shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Submission Limit Reached</p>
+                      <p className="leading-relaxed">
+                        Please wait{" "}
+                        <strong>
+                          {Math.floor(retryAfterSeconds / 60)}m {retryAfterSeconds % 60}s
+                        </strong>{" "}
+                        before submitting another inquiry.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {error && retryAfterSeconds === null && (
                   <div className="p-3.5 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-start gap-2.5">
                     <AlertCircle size={16} className="shrink-0 mt-0.5" />
                     <span className="font-medium">{error}</span>
@@ -351,14 +437,14 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                       Detailed Description <span className="text-destructive">*</span>
                     </label>
                     <span className="text-[11px] text-muted-foreground font-mono">
-                      {description.length} / 2000
+                      {description.length} / 3000
                     </span>
                   </div>
                   <textarea
                     id="support-description"
                     required
                     rows={5}
-                    maxLength={2000}
+                    maxLength={3000}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Describe what occurred, any specific numbers or accounts involved, and the steps to reproduce..."
@@ -394,13 +480,18 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || (retryAfterSeconds !== null && retryAfterSeconds > 0)}
                     className="w-full sm:w-auto px-8 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-xs uppercase tracking-wider hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
                   >
                     {loading ? (
                       <>
                         <Loader2 size={16} className="animate-spin" />
                         <span>Sending Request...</span>
+                      </>
+                    ) : retryAfterSeconds !== null && retryAfterSeconds > 0 ? (
+                      <>
+                        <Timer size={15} />
+                        <span>Wait {retryAfterSeconds}s</span>
                       </>
                     ) : (
                       <>

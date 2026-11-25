@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS "support_tickets" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "reference_id" text NOT NULL UNIQUE,
   "user_id" uuid REFERENCES "profiles"("id") ON DELETE SET NULL,
+  "client_ip" text,
   "name" text NOT NULL,
   "email" text NOT NULL,
   "category" text NOT NULL,
@@ -20,6 +21,8 @@ CREATE TABLE IF NOT EXISTS "support_tickets" (
 CREATE INDEX IF NOT EXISTS "support_tickets_user_id_idx" ON "support_tickets" ("user_id");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "support_tickets_reference_id_idx" ON "support_tickets" ("reference_id");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "support_tickets_client_ip_idx" ON "support_tickets" ("client_ip");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "support_tickets_status_idx" ON "support_tickets" ("status");
 --> statement-breakpoint

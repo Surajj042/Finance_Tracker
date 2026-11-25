@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, CreditCard } from "lucide-react";
+import { AlertTriangle, Check, CreditCard, Minus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { 
   formatTransactionAmount, 
@@ -13,6 +13,9 @@ import {
 } from "@/lib/transaction-utils";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
+const HOLD_DURATION_MS = 450;
+const MOVE_THRESHOLD_PX = 8;
+
 interface TransactionTableProps {
   transactions: any[];
   categories: any[];
@@ -20,6 +23,9 @@ interface TransactionTableProps {
   onSelectTransaction: (tx: any) => void;
   /** Transaction ids the AI anomaly engine has flagged (Feature 3). */
   flaggedIds?: string[];
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
+  onToggleSelectAll?: () => void;
 }
 
 export function TransactionTable({
@@ -28,6 +34,9 @@ export function TransactionTable({
   searchQuery,
   onSelectTransaction,
   flaggedIds = [],
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
 }: TransactionTableProps) {
   const flagged = React.useMemo(() => new Set(flaggedIds), [flaggedIds]);
   const { preferences } = usePreferences();
@@ -38,6 +47,79 @@ export function TransactionTable({
     decimalPrecision: preferences.decimalPrecision,
   };
 
+  const isSelectionMode = Boolean(selectedIds && selectedIds.size > 0);
+  const allSelected =
+    isSelectionMode &&
+    transactions.length > 0 &&
+    transactions.every((tx) => selectedIds!.has(tx.id));
+  const someSelected =
+    isSelectionMode && !allSelected && transactions.some((tx) => selectedIds!.has(tx.id));
+
+  const [holdingId, setHoldingId] = useState<string | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startPosRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const clearHold = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    startPosRef.current = null;
+    setHoldingId(null);
+  };
+
+  useEffect(() => clearHold, []);
+
+  const handlePointerDown = (txId: string, e: React.PointerEvent) => {
+    longPressTriggeredRef.current = false;
+    if (!onToggleSelect) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (isSelectionMode) return;
+
+    clearHold();
+    startPosRef.current = { x: e.clientX, y: e.clientY };
+    setHoldingId(txId);
+
+    holdTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      holdTimerRef.current = null;
+      startPosRef.current = null;
+      setHoldingId(null);
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate(15);
+      }
+      onToggleSelect(txId);
+    }, HOLD_DURATION_MS);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!startPosRef.current || !holdTimerRef.current) return;
+    const dx = e.clientX - startPosRef.current.x;
+    const dy = e.clientY - startPosRef.current.y;
+    if (Math.hypot(dx, dy) > MOVE_THRESHOLD_PX) {
+      clearHold();
+    }
+  };
+
+  const handleRowClick = (tx: any) => {
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      return;
+    }
+    if (isSelectionMode && onToggleSelect) {
+      onToggleSelect(tx.id);
+      return;
+    }
+    onSelectTransaction(tx);
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    if (onToggleSelect && (isSelectionMode || holdingId !== null || longPressTriggeredRef.current)) {
+      e.preventDefault();
+    }
+  };
+
   return (
     <>
       <div className="hidden md:block bg-card/20 border border-border rounded-xl flex-1 overflow-hidden">
@@ -45,11 +127,27 @@ export function TransactionTable({
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-card sticky top-0 z-10">
               <tr>
-                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Transaction</th>
-                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Category</th>
-                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Account</th>
-                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Date</th>
-                <th className="px-4 lg:px-4 lg:px-6 py-4 font-medium border-b border-border text-right font-sans">Amount</th>
+                {isSelectionMode && (
+                  <th className="pl-4 lg:pl-6 pr-2 py-4 font-medium border-b border-border w-10">
+                    <button
+                      type="button"
+                      onClick={onToggleSelectAll}
+                      aria-label={allSelected ? "Deselect all transactions" : "Select all transactions"}
+                      className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                        allSelected || someSelected
+                          ? "bg-primary border-primary text-primary-foreground"
+                          : "border-muted-foreground/50 hover:border-primary"
+                      }`}
+                    >
+                      {allSelected ? <Check size={13} strokeWidth={3} /> : someSelected ? <Minus size={13} strokeWidth={3} /> : null}
+                    </button>
+                  </th>
+                )}
+                <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Transaction</th>
+                <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Category</th>
+                <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Account</th>
+                <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Date</th>
+                <th className="px-4 lg:px-6 py-4 font-medium border-b border-border text-right font-sans">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -59,16 +157,47 @@ export function TransactionTable({
                   const amountInfo = formatTransactionAmount(tx, formatOpts);
                   const categoryName = getTransactionCategoryName(tx, categories);
                   const Icon = getTransactionIcon(tx, categories);
+                  const isSelected = Boolean(selectedIds?.has(tx.id));
+                  const isHolding = holdingId === tx.id;
 
                   return (
                     <motion.tr 
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(i, 8) * 0.02, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                      key={tx.id} 
-                      onClick={() => onSelectTransaction(tx)}
-                      className="border-b border-border/50 hover:bg-accent/40 transition-colors group/tx cursor-pointer"
+                      key={tx.id}
+                      data-selected={isSelected ? "true" : "false"}
+                      onPointerDown={(e) => handlePointerDown(tx.id, e)}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={clearHold}
+                      onPointerCancel={clearHold}
+                      onPointerLeave={clearHold}
+                      onContextMenu={handleContextMenu}
+                      onClick={() => handleRowClick(tx)}
+                      style={{ WebkitTouchCallout: "none" }}
+                      className={`border-b border-border/50 transition-colors group/tx cursor-pointer select-none ${
+                        isSelected
+                          ? "bg-primary/10 hover:bg-primary/15"
+                          : isHolding
+                            ? "bg-accent/60"
+                            : "hover:bg-accent/40"
+                      }`}
                     >
+                      {isSelectionMode && (
+                        <td className="pl-4 lg:pl-6 pr-2 py-4 w-10">
+                          <span
+                            role="checkbox"
+                            aria-checked={isSelected}
+                            className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
+                              isSelected
+                                ? "bg-primary border-primary text-primary-foreground"
+                                : "border-muted-foreground/50 bg-background/60"
+                            }`}
+                          >
+                            {isSelected && <Check size={13} strokeWidth={3} />}
+                          </span>
+                        </td>
+                      )}
                       <td className="px-4 lg:px-6 py-4 font-medium">
                         <div className="flex items-center gap-4">
                           <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover/tx:scale-110 shrink-0 ${colors.iconBg}`}>
@@ -126,6 +255,8 @@ export function TransactionTable({
             const amountInfo = formatTransactionAmount(tx, formatOpts);
             const categoryName = getTransactionCategoryName(tx, categories);
             const Icon = getTransactionIcon(tx, categories);
+            const isSelected = Boolean(selectedIds?.has(tx.id));
+            const isHolding = holdingId === tx.id;
 
             return (
               <motion.div
@@ -133,10 +264,37 @@ export function TransactionTable({
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: Math.min(i, 8) * 0.02, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                 key={tx.id}
-                onClick={() => onSelectTransaction(tx)}
-                className="bg-card/30 border border-border rounded-xl p-4 flex items-center justify-between active:scale-[0.98] transition-transform cursor-pointer"
+                data-selected={isSelected ? "true" : "false"}
+                onPointerDown={(e) => handlePointerDown(tx.id, e)}
+                onPointerMove={handlePointerMove}
+                onPointerUp={clearHold}
+                onPointerCancel={clearHold}
+                onPointerLeave={clearHold}
+                onContextMenu={handleContextMenu}
+                onClick={() => handleRowClick(tx)}
+                style={{ WebkitTouchCallout: "none" }}
+                className={`border rounded-xl p-4 flex items-center justify-between active:scale-[0.98] transition-all cursor-pointer select-none ${
+                  isSelected
+                    ? "bg-primary/10 border-primary/50"
+                    : isHolding
+                      ? "bg-accent/60 border-primary/30 scale-[0.98]"
+                      : "bg-card/30 border-border"
+                }`}
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                  {isSelectionMode && (
+                    <span
+                      role="checkbox"
+                      aria-checked={isSelected}
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                        isSelected
+                          ? "bg-primary border-primary text-primary-foreground"
+                          : "border-muted-foreground/50 bg-background/60"
+                      }`}
+                    >
+                      {isSelected && <Check size={12} strokeWidth={3} />}
+                    </span>
+                  )}
                   <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${colors.iconBg}`}>
                     <Icon size={20} />
                   </div>

@@ -16,6 +16,17 @@ export async function deleteTransaction(id: string) {
   return txActions.deleteTransaction(id)
 }
 
+export async function deleteTransactions(ids: string[]) {
+  return txActions.deleteTransactions(ids)
+}
+
+export async function updateTransactionsCategory(
+  items: txActions.BulkCategoryItem[],
+  categoryId: string | null
+) {
+  return txActions.updateTransactionsCategory(items, categoryId)
+}
+
 export async function createTransfer(formData: FormData) {
   return txActions.createTransfer(formData)
 }

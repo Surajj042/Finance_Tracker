@@ -3,9 +3,17 @@
 import React, { useState, useMemo, useEffect, useTransition } from "react";
 import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Plus, Download, Upload, ScanLine, Sparkles, Loader2 } from "lucide-react";
+import { Plus, Download, Upload, ScanLine, Sparkles, Loader2, Trash2, Tag, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { deleteTransactions, updateTransactionsCategory } from "@/app/dashboard/actions";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
@@ -80,6 +88,9 @@ export default function TransactionsClient({
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isScanOpen, setIsScanOpen] = useState(false);
   const [bulkLoading, startBulk] = useTransition();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [isBulkActionBusy, setIsBulkActionBusy] = useState(false);
 
   // Deep link from the mobile "More" sheet quick action (Scan Receipt)
   useEffect(() => {
@@ -175,7 +186,7 @@ export default function TransactionsClient({
     });
   }, [initialTransactions, searchQuery, accountFilter, categoryFilter, typeFilter]);
 
-  const handleExport = () => {
+  const handleExport = (rowsToExport: any[] = filteredTransactions) => {
     const escapeCsv = (value: unknown) => {
       let str = value === null || value === undefined ? '' : String(value);
       // Neutralize CSV formula injection triggers (=, +, -, @, \t, \r)
@@ -183,7 +194,7 @@ export default function TransactionsClient({
       return `"${str.replace(/"/g, '""')}"`;
     };
     const csvHeader = "ID,Date,Time,Amount,Type,Category,Account,Merchant,Notes\n";
-    const csvRows = filteredTransactions.map(tx => {
+    const csvRows = rowsToExport.map(tx => {
       return [
         escapeCsv(tx.id),
         escapeCsv(tx.date),
@@ -205,6 +216,107 @@ export default function TransactionsClient({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const validTxIds = useMemo(
+    () => new Set(initialTransactions.map((tx) => tx.id)),
+    [initialTransactions]
+  );
+  const activeSelectedIds = useMemo(
+    () => new Set(Array.from(selectedIds).filter((id) => validTxIds.has(id))),
+    [selectedIds, validTxIds]
+  );
+  const selectedTransactions = useMemo(
+    () => initialTransactions.filter((tx) => activeSelectedIds.has(tx.id)),
+    [initialTransactions, activeSelectedIds]
+  );
+  const selectedNonTransfers = useMemo(
+    () => selectedTransactions.filter((tx) => !tx.isTransfer && tx.dateStr),
+    [selectedTransactions]
+  );
+  const allFilteredSelected =
+    filteredTransactions.length > 0 &&
+    filteredTransactions.every((tx) => activeSelectedIds.has(tx.id));
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => {
+      const allSelected =
+        filteredTransactions.length > 0 &&
+        filteredTransactions.every((tx) => prev.has(tx.id));
+      const next = new Set(prev);
+      if (allSelected) {
+        filteredTransactions.forEach((tx) => next.delete(tx.id));
+      } else {
+        filteredTransactions.forEach((tx) => next.add(tx.id));
+      }
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  useEffect(() => {
+    if (activeSelectedIds.size === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearSelection();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeSelectedIds.size]);
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(activeSelectedIds);
+    if (ids.length === 0) return;
+    try {
+      setIsBulkActionBusy(true);
+      await deleteTransactions(ids);
+      toast.success(`Deleted ${ids.length} transaction${ids.length === 1 ? "" : "s"}`);
+      clearSelection();
+      setIsBulkDeleteOpen(false);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete selected transactions");
+    } finally {
+      setIsBulkActionBusy(false);
+    }
+  };
+
+  const handleBulkCategory = async (categoryId: string | null) => {
+    if (selectedNonTransfers.length === 0) return;
+    try {
+      setIsBulkActionBusy(true);
+      const res = await updateTransactionsCategory(
+        selectedNonTransfers.map((tx) => ({
+          id: tx.id,
+          amount: tx.amount,
+          type: tx.isIncome ? "income" : "expense",
+          accountId: tx.accountId,
+          merchant: tx.merchant || undefined,
+          date: tx.dateStr,
+          notes: tx.notes || undefined,
+        })),
+        categoryId
+      );
+      const skipped = selectedTransactions.length - selectedNonTransfers.length;
+      toast.success(
+        `Updated category for ${res.updated} transaction${res.updated === 1 ? "" : "s"}${
+          skipped > 0 ? ` (${skipped} transfer${skipped === 1 ? "" : "s"} skipped)` : ""
+        }`
+      );
+      clearSelection();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update category");
+    } finally {
+      setIsBulkActionBusy(false);
+    }
   };
 
   return (
@@ -248,7 +360,7 @@ export default function TransactionsClient({
               <Button onClick={() => setIsImportOpen(true)} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
                 <Upload size={16} className="mr-2" /> Import
               </Button>
-              <Button onClick={handleExport} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
+              <Button onClick={() => handleExport()} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
                 <Download size={16} className="mr-2" /> Export
               </Button>
               {activeTab === "history" ? (
@@ -285,7 +397,10 @@ export default function TransactionsClient({
               Transaction History
             </button>
             <button 
-              onClick={() => setActiveTab("recurring")}
+              onClick={() => {
+                setActiveTab("recurring");
+                clearSelection();
+              }}
               className={`pb-3 px-1 text-sm font-medium transition-colors border-b-2 cursor-pointer ${activeTab === 'recurring' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             >
               Recurring
@@ -309,12 +424,99 @@ export default function TransactionsClient({
                 categories={categories}
               />
 
+              {activeSelectedIds.size > 0 && (
+                <div
+                  role="toolbar"
+                  aria-label="Bulk transaction actions"
+                  className="sticky top-2 z-30 mb-4 rounded-xl border border-primary/30 bg-card/95 backdrop-blur-md shadow-lg px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+                >
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={clearSelection}
+                      aria-label="Clear selection"
+                      className="h-8 w-8 rounded-lg cursor-pointer"
+                    >
+                      <X size={16} />
+                    </Button>
+                    <span className="text-sm font-medium text-foreground">
+                      {activeSelectedIds.size} selected
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={toggleSelectAll}
+                      className="text-xs text-muted-foreground hover:text-foreground h-8 px-2.5 cursor-pointer"
+                    >
+                      {allFilteredSelected ? "Deselect all" : `Select all (${filteredTransactions.length})`}
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBulkActionBusy || selectedNonTransfers.length === 0}
+                          className="h-8 text-xs gap-1.5 border-border cursor-pointer"
+                        >
+                          {isBulkActionBusy ? <Loader2 size={14} className="animate-spin" /> : <Tag size={14} />}
+                          Set Category
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-52 max-h-64 overflow-y-auto">
+                        <DropdownMenuItem onClick={() => handleBulkCategory(null)}>
+                          Uncategorized
+                        </DropdownMenuItem>
+                        {categories.map((cat) => (
+                          <DropdownMenuItem key={cat.id} onClick={() => handleBulkCategory(cat.id)}>
+                            {cat.name}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBulkActionBusy}
+                      onClick={() => handleExport(selectedTransactions)}
+                      className="h-8 text-xs gap-1.5 border-border cursor-pointer"
+                    >
+                      <Download size={14} />
+                      Export
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={isBulkActionBusy}
+                      onClick={() => setIsBulkDeleteOpen(true)}
+                      className="h-8 text-xs gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               <TransactionTable
                 transactions={filteredTransactions}
                 categories={categories}
                 searchQuery={searchQuery}
                 onSelectTransaction={openEdit}
                 flaggedIds={flaggedIds}
+                selectedIds={activeSelectedIds}
+                onToggleSelect={toggleSelect}
+                onToggleSelectAll={toggleSelectAll}
               />
             </>
           )}
@@ -340,6 +542,10 @@ export default function TransactionsClient({
         getLocalDateString={getLocalDateString}
         getLocalTimeString={getLocalTimeString}
         allTransactions={initialTransactions}
+        onOpenScan={() => {
+          handleClose();
+          setIsScanOpen(true);
+        }}
       />
 
       <RecurringTransactionSheet
@@ -356,6 +562,17 @@ export default function TransactionsClient({
       <ImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} accounts={accounts} categories={categories} />
 
       <ScanReceiptDialog open={isScanOpen} onClose={() => setIsScanOpen(false)} accounts={accounts} categories={categories} />
+
+      <ConfirmDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={setIsBulkDeleteOpen}
+        title={`Delete ${activeSelectedIds.size} Transaction${activeSelectedIds.size === 1 ? "" : "s"}`}
+        description={`Are you sure you want to delete ${activeSelectedIds.size} selected transaction${activeSelectedIds.size === 1 ? "" : "s"}? This action cannot be undone and will update affected account balances.`}
+        confirmLabel={`Delete (${activeSelectedIds.size})`}
+        variant="destructive"
+        isLoading={isBulkActionBusy}
+        onConfirm={handleBulkDelete}
+      />
     </>
   );
 }

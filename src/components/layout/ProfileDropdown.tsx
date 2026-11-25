@@ -26,12 +26,28 @@ import {
   Tag
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useNavUser } from "./nav-shell";
 
 interface ProfileDropdownProps {
   user: any;
 }
 
 export function ProfileDropdown({ user }: ProfileDropdownProps) {
+  const navUser = useNavUser();
+  // Dashboard sub-pages pass raw JWT claims (without base64 DB avatars); prefer NavShell's enriched user.
+  const effectiveUser = navUser
+    ? {
+        ...user,
+        ...navUser,
+        user_metadata: {
+          ...user?.user_metadata,
+          ...navUser.user_metadata,
+          full_name: navUser.user_metadata?.full_name || user?.user_metadata?.full_name,
+          avatar_url: navUser.user_metadata?.avatar_url || user?.user_metadata?.avatar_url,
+        },
+      }
+    : user;
+
   const getInitials = (email?: string, name?: string) => {
     if (name) {
       return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
@@ -42,9 +58,9 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
     return 'U';
   };
 
-  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
-  const email = user?.email || '';
-  const avatarUrl = user?.user_metadata?.avatar_url;
+  const displayName = effectiveUser?.user_metadata?.full_name || effectiveUser?.email?.split('@')[0] || 'User';
+  const email = effectiveUser?.email || '';
+  const avatarUrl = effectiveUser?.user_metadata?.avatar_url;
 
   return (
     <div className="flex items-center gap-1.5">

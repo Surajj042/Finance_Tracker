@@ -7,6 +7,7 @@
  */
 
 import { revalidatePath } from 'next/cache'
+import { ApiError } from '@/lib/api/client'
 import { apiDelete, apiPost, getApiToken } from '@/lib/api/server'
 import { toMinorUnits, parseUserAmount } from '@/lib/financial'
 
@@ -54,6 +55,83 @@ export async function deleteTransaction(id: string) {
   if (!token) throw new Error('Unauthorized')
   await apiDelete(`/transactions/${id}`)
   revalidateAll()
+}
+
+export async function deleteTransactions(ids: string[]) {
+  const token = await getApiToken()
+  if (!token) throw new Error('Unauthorized')
+
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)))
+  if (uniqueIds.length === 0) return { deleted: 0 }
+
+  let deleted = 0
+  for (const id of uniqueIds) {
+    try {
+      await apiDelete(`/transactions/${id}`)
+      deleted += 1
+    } catch (err) {
+      // Paired transfer legs are deleted atomically with their partner leg, so a
+      // subsequent leg in the same selection can legitimately return 404.
+      if (err instanceof ApiError && err.status === 404 && deleted > 0) {
+        continue
+      }
+      throw err
+    }
+  }
+
+  revalidateAll()
+  return { deleted }
+}
+
+export interface BulkCategoryItem {
+  id: string
+  amount: number
+  type: 'income' | 'expense'
+  accountId: string
+  merchant?: string
+  date: string
+  notes?: string
+}
+
+export async function updateTransactionsCategory(
+  items: BulkCategoryItem[],
+  categoryId: string | null
+) {
+  const token = await getApiToken()
+  if (!token) throw new Error('Unauthorized')
+
+  const valid = items.filter(
+    (item) =>
+      item.id &&
+      item.accountId &&
+      item.date &&
+      (item.type === 'income' || item.type === 'expense') &&
+      Number.isFinite(item.amount) &&
+      Math.abs(item.amount) > 0
+  )
+  if (valid.length === 0) return { updated: 0 }
+
+  const chunkSize = 5
+  for (let i = 0; i < valid.length; i += chunkSize) {
+    const chunk = valid.slice(i, i + chunkSize)
+    await Promise.all(
+      chunk.map((item) =>
+        apiPost('/transactions', {
+          id: item.id,
+          amount: toMinorUnits(Math.abs(item.amount)),
+          type: item.type,
+          accountId: item.accountId,
+          categoryId: categoryId || undefined,
+          merchant: item.merchant?.trim() || undefined,
+          date: item.date,
+          notes: item.notes || undefined,
+        })
+      )
+    )
+  }
+
+  revalidateAll()
+  return { updated: valid.length }
 }
 
 export async function createTransfer(formData: FormData) {
