@@ -192,6 +192,28 @@ export function getTransactionColors(tx: BaseTransaction) {
   }
 }
 
+export function filterCategoriesByType<T extends CategoryLike>(
+  categories: T[],
+  txType: string
+): T[] {
+  const matching = categories.filter((c) => c.type === txType);
+  if (matching.length > 0) return matching;
+  // Preserve untyped test fixtures while keeping strict filtering for typed categories.
+  return categories.some((c) => Boolean(c.type)) ? [] : categories;
+}
+
+export function resolveCategoryIdForType<T extends CategoryLike>(
+  categories: T[],
+  txType: string,
+  preferredId?: string | null
+): string | undefined {
+  const filtered = filterCategoriesByType(categories, txType);
+  if (preferredId && filtered.some((c) => c.id === preferredId)) {
+    return preferredId;
+  }
+  return filtered[0]?.id;
+}
+
 /**
  * Resolve display category name for a transaction
  */
@@ -201,10 +223,6 @@ export function getTransactionCategoryName(
 ): string {
   const transferGroupId = tx.transferGroupId || (tx as any).transfer_group_id;
   const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(transferGroupId);
-  if (isTransfer) {
-    return 'Transfer';
-  }
-
   const categoryId = tx.categoryId || (tx as any).category_id;
   if (categoryId && categories && categories.length > 0) {
     const matched = categories.find(c => c.id === categoryId);
@@ -217,6 +235,10 @@ export function getTransactionCategoryName(
     if (categoryName && categoryName !== 'Uncategorized') {
       return categoryName;
     }
+  }
+
+  if (isTransfer) {
+    return 'Transfer';
   }
 
   const kind = resolveTransactionKind(tx);

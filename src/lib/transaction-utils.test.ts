@@ -4,7 +4,9 @@ import {
   formatTransactionAmount, 
   getTransactionColors, 
   getTransactionCategoryName, 
-  getTransactionIcon 
+  getTransactionIcon,
+  filterCategoriesByType,
+  resolveCategoryIdForType,
 } from './transaction-utils';
 import { ArrowRightLeft, Car } from 'lucide-react';
 
@@ -83,5 +85,27 @@ describe('Transaction Utilities', () => {
   it('resolves transfer icon to ArrowRightLeft', () => {
     const transferTx = { amount: -100000, type: 'transfer' };
     expect(getTransactionIcon(transferTx)).toBe(ArrowRightLeft);
+  });
+
+  it('filters categories strictly by transaction type and resolves valid defaults', () => {
+    const categories = [
+      { id: 'inc-1', name: 'Salary', type: 'income' },
+      { id: 'exp-1', name: 'Food', type: 'expense' },
+      { id: 'tr-1', name: 'Transfer', type: 'transfer' },
+    ];
+
+    expect(filterCategoriesByType(categories, 'expense').map((c) => c.id)).toEqual(['exp-1']);
+    expect(filterCategoriesByType(categories, 'income').map((c) => c.id)).toEqual(['inc-1']);
+    expect(filterCategoriesByType(categories, 'transfer').map((c) => c.id)).toEqual(['tr-1']);
+
+    expect(resolveCategoryIdForType(categories, 'income', 'exp-1')).toBe('inc-1');
+    expect(resolveCategoryIdForType(categories, 'expense', 'exp-1')).toBe('exp-1');
+    expect(resolveCategoryIdForType(categories, 'transfer', 'inc-1')).toBe('tr-1');
+  });
+
+  it('resolves custom transfer category name when assigned', () => {
+    const categories = [{ id: 'tr-1', name: 'Account Transfer', type: 'transfer' }];
+    const tx = { amount: -10000, type: 'transfer', categoryId: 'tr-1' };
+    expect(getTransactionCategoryName(tx, categories)).toBe('Account Transfer');
   });
 });

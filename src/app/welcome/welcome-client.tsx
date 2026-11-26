@@ -38,7 +38,7 @@ export default function WelcomeClient({ initialState }: WelcomeClientProps) {
 
   // Custom category addition state (Step 4)
   const [newCatName, setNewCatName] = useState("");
-  const [newCatType, setNewCatType] = useState<"expense" | "income">("expense");
+  const [newCatType, setNewCatType] = useState<"expense" | "income" | "transfer">("expense");
   const [isAddingCat, setIsAddingCat] = useState(false);
 
   const totalSteps = 5;
@@ -81,7 +81,7 @@ export default function WelcomeClient({ initialState }: WelcomeClientProps) {
     formData.set("name", newCatName.trim());
     formData.set("type", newCatType);
     formData.set("icon", "Tag");
-    formData.set("color", newCatType === "income" ? "#10B981" : "#2563FF");
+    formData.set("color", newCatType === "income" ? "#10B981" : newCatType === "transfer" ? "#64748B" : "#2563FF");
 
     const res = await tutorialAddCategory(formData);
     setIsAddingCat(false);

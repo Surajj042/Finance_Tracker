@@ -12,6 +12,10 @@ import { dateOnlyToLocalNoonISO } from "@/lib/financial";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { toast } from "sonner";
+import { filterCategoriesByType, resolveCategoryIdForType } from "@/lib/transaction-utils";
+
+const FIELD_CLASS =
+  "h-10 rounded-xl border-border/80 bg-background/80 px-3.5 text-sm shadow-2xs dark:bg-card/60";
 
 interface RecurringTransactionSheetProps {
   open: boolean;
@@ -40,7 +44,7 @@ export function RecurringTransactionSheet({
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
-          <SheetHeader>
+          <SheetHeader className="p-0 pr-8">
             <SheetTitle>{selectedRecur ? 'Edit Recurring' : 'Add Recurring'}</SheetTitle>
             <SheetDescription>
               {selectedRecur ? 'Update this automated transaction rule.' : 'Schedule a recurring transaction.'}
@@ -127,8 +131,24 @@ function RecurringTransactionFormContent({
     return selectedRecur?.notes || "";
   }, [selectedRecur]);
 
+  const filteredCategories = useMemo(
+    () => filterCategoriesByType(categories, recurType),
+    [categories, recurType]
+  );
+  const [categoryId, setCategoryId] = useState<string | undefined>(() =>
+    resolveCategoryIdForType(categories, recurType, selectedRecur?.categoryId)
+  );
+  const activeCategoryId = useMemo(
+    () => resolveCategoryIdForType(categories, recurType, categoryId),
+    [categories, recurType, categoryId]
+  );
   const isSubmittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleTypeChange = (nextType: string) => {
+    onRecurTypeChange(nextType);
+    setCategoryId((prev) => resolveCategoryIdForType(categories, nextType, prev));
+  };
 
   return (
     <form 
@@ -163,11 +183,10 @@ function RecurringTransactionFormContent({
       }} 
       className="flex flex-col flex-1 min-h-0"
     >
-      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Type</label>
-          <Select name="type" value={recurType} onValueChange={(val) => onRecurTypeChange(val as string)}>
+      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-4 min-h-0">
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">Type</label>
+          <Select name="type" value={recurType} onValueChange={(val) => handleTypeChange(val as string)}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select type">
                 {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : 'Select type'}
@@ -180,37 +199,37 @@ function RecurringTransactionFormContent({
           </Select>
         </div>
         
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Amount</label>
-          <CurrencyInput name="amount" defaultValue={initialAmount} required placeholder="0.00" />
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">Amount</label>
+          <CurrencyInput name="amount" defaultValue={initialAmount} required placeholder="0.00" className={FIELD_CLASS} />
         </div>
 
-        <div className="space-y-2">
-          <label className="text-sm font-medium">{recurType === 'income' ? 'Source' : 'Merchant'}</label>
-          <Input name="merchant" defaultValue={initialMerchant} placeholder={recurType === 'income' ? 'e.g. Salary (optional)' : 'e.g. Netflix (optional)'} />
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">{recurType === 'income' ? 'Source' : 'Merchant'}</label>
+          <Input name="merchant" defaultValue={initialMerchant} placeholder={recurType === 'income' ? 'e.g. Salary (optional)' : 'e.g. Netflix (optional)'} className={FIELD_CLASS} />
         </div>
         
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Account</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Account</label>
             <Select name="accountId" defaultValue={selectedRecur?.accountId || accounts[0]?.id} required>
               <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
               <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Category</label>
-            <Select name="categoryId" defaultValue={selectedRecur?.categoryId || categories[0]?.id} required>
-              <SelectTrigger className="w-full"><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
-              <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Category</label>
+            <Select name="categoryId" value={activeCategoryId} onValueChange={(val) => setCategoryId(val as string)} required>
+              <SelectTrigger className="w-full"><SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : filteredCategories.find(c => c.id === val)?.name || categories.find(c => c.id === val)?.name || val}</SelectValue></SelectTrigger>
+              <SelectContent>{filteredCategories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Frequency</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Frequency</label>
             <Select name="frequency" defaultValue={selectedRecur?.frequency || 'monthly'} required>
               <SelectTrigger className="w-full"><SelectValue placeholder="Freq">{(val: any) => val === 'daily' ? 'Daily' : val === 'weekly' ? 'Weekly' : val === 'monthly' ? 'Monthly' : val === 'yearly' ? 'Yearly' : 'Freq'}</SelectValue></SelectTrigger>
               <SelectContent>
@@ -221,8 +240,8 @@ function RecurringTransactionFormContent({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Status</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Status</label>
             <Select name="status" defaultValue={selectedRecur?.status || 'active'} required>
               <SelectTrigger className="w-full"><SelectValue placeholder="Status">{(val: any) => val === 'active' ? 'Active' : val === 'paused' ? 'Paused' : 'Status'}</SelectValue></SelectTrigger>
               <SelectContent>
@@ -233,47 +252,46 @@ function RecurringTransactionFormContent({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <label className="text-sm font-medium">First / Next Scheduled Date</label>
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">First / Next Scheduled Date</label>
           <Input 
             name="nextDate" 
             type="date" 
             defaultValue={initialNextDate} 
             required 
-            className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+            className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
             onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
           />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Start Date</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Start Date</label>
             <Input 
               name="startDate" 
               type="date" 
               defaultValue={initialStartDate} 
               required 
-              className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+              className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
               onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">End Date (Opt)</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">End Date (Opt)</label>
             <Input 
               name="endDate" 
               type="date" 
               defaultValue={initialEndDate} 
-              className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+              className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
               onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
             />
           </div>
         </div>
         
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Notes</label>
-          <Input name="notes" defaultValue={initialNotes} placeholder="Add a note..." />
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">Notes</label>
+          <Input name="notes" defaultValue={initialNotes} placeholder="Add a note..." className={FIELD_CLASS} />
         </div>
-      </div>
       </div>
 
       <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">

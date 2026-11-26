@@ -2,13 +2,16 @@
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import app_cache
+from app.core.errors import NotFoundError, ValidationError
 from app.models import Category, Profile
 from app.schemas.ledger import CategorySave
 from app.utils.naive import utcnow
+
+REQUIRED_CATEGORY_TYPES: tuple[str, ...] = ("income", "expense", "transfer")
 
 DEFAULT_CATEGORIES: list[dict] = [
     {"name": "Salary & Wages", "type": "income", "icon": "Briefcase", "color": "#10B981"},
@@ -23,7 +26,18 @@ DEFAULT_CATEGORIES: list[dict] = [
     {"name": "Shopping", "type": "expense", "icon": "ShoppingBag", "color": "#F472B6"},
     {"name": "Entertainment", "type": "expense", "icon": "Film", "color": "#A855F7"},
     {"name": "Health & Wellness", "type": "expense", "icon": "HeartPulse", "color": "#EC4899"},
+    {"name": "Transfer", "type": "transfer", "icon": "ArrowRightLeft", "color": "#64748B"},
 ]
+
+
+def has_all_required_types(categories: list[Category]) -> bool:
+    present = {c.type for c in categories}
+    return all(t in present for t in REQUIRED_CATEGORY_TYPES)
+
+
+def _missing_default_categories(present_types: set[str]) -> list[dict]:
+    """Return default categories for any required type not yet present."""
+    return [c for c in DEFAULT_CATEGORIES if c["type"] not in present_types]
 
 
 async def list_categories(session: AsyncSession, user_id: UUID) -> list[Category]:
@@ -43,6 +57,19 @@ async def list_categories(session: AsyncSession, user_id: UUID) -> list[Category
     return rows
 
 
+async def _count_categories_by_type(
+    session: AsyncSession, user_id: UUID, cat_type: str
+) -> int:
+    count = (
+        await session.execute(
+            select(func.count(Category.id)).where(
+                Category.user_id == user_id, Category.type == cat_type
+            )
+        )
+    ).scalar_one()
+    return int(count or 0)
+
+
 async def save_category(session: AsyncSession, user_id: UUID, data: CategorySave) -> Category:
     """Upsert — mirrors saveCategory (id present -> update)."""
     async with session.begin():
@@ -53,9 +80,9 @@ async def save_category(session: AsyncSession, user_id: UUID, data: CategorySave
                 )
             ).scalar_one_or_none()
             if not category:
-                from app.core.errors import NotFoundError
-
                 raise NotFoundError("Category not found or access denied")
+            if category.type != data.type and await _count_categories_by_type(session, user_id, category.type) <= 1:
+                raise ValidationError(f"At least one {category.type} category is required.")
             category.name = data.name
             category.type = data.type
             category.icon = data.icon
@@ -74,6 +101,15 @@ async def delete_category(session: AsyncSession, user_id: UUID, category_id: UUI
     from sqlalchemy import delete as sa_delete
 
     async with session.begin():
+        category = (
+            await session.execute(
+                select(Category).where(Category.id == category_id, Category.user_id == user_id)
+            )
+        ).scalar_one_or_none()
+        if not category:
+            raise NotFoundError("Category not found or access denied")
+        if await _count_categories_by_type(session, user_id, category.type) <= 1:
+            raise ValidationError(f"At least one {category.type} category is required.")
         await session.execute(
             sa_delete(Category).where(Category.id == category_id, Category.user_id == user_id)
         )
@@ -87,10 +123,11 @@ async def ensure_default_categories(
     email: str | None = None,
     metadata: dict | None = None,
 ) -> list[Category]:
-    """Parity port of ensureDefaultCategories: seed profile + 12 defaults when empty."""
+    """Ensure profile exists and user has default categories for every required type."""
     metadata = metadata or {}
     full_name = metadata.get("full_name") or metadata.get("name")
     avatar_url = metadata.get("avatar_url") or metadata.get("picture")
+    added = False
 
     async with session.begin():
         profile = (
@@ -120,7 +157,8 @@ async def ensure_default_categories(
             .scalars()
             .all()
         )
-        if existing:
+        missing = _missing_default_categories({c.type for c in existing})
+        if not missing:
             return list(existing)
 
         session.add_all(
@@ -132,12 +170,14 @@ async def ensure_default_categories(
                     icon=cat["icon"],
                     color=cat["color"],
                 )
-                for cat in DEFAULT_CATEGORIES
+                for cat in missing
             ]
         )
+        added = True
 
-    app_cache.invalidate(f"categories:{user_id}")
-    app_cache.invalidate(f"dashboard:{user_id}")
+    if added:
+        app_cache.invalidate(f"categories:{user_id}")
+        app_cache.invalidate(f"dashboard:{user_id}")
     return await list_categories(session, user_id)
 
 
@@ -161,18 +201,28 @@ async def seed_categories(
             .all()
         )
         if not existing:
-            session.add_all(
-                [
+            seeded_types = {c["type"] for c in categories_to_seed}
+            rows = [
+                Category(
+                    user_id=user_id,
+                    name=c["name"],
+                    type=c["type"],
+                    icon=c.get("icon") or "Tag",
+                    color=c.get("color") or "#2563FF",
+                )
+                for c in categories_to_seed
+            ]
+            for c in _missing_default_categories(seeded_types):
+                rows.append(
                     Category(
                         user_id=user_id,
                         name=c["name"],
                         type=c["type"],
-                        icon=c.get("icon") or "Tag",
-                        color=c.get("color") or "#2563FF",
+                        icon=c["icon"],
+                        color=c["color"],
                     )
-                    for c in categories_to_seed
-                ]
-            )
+                )
+            session.add_all(rows)
 
     app_cache.invalidate(f"categories:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")

@@ -13,6 +13,10 @@ import { saveTransaction, deleteTransaction, createTransfer } from "@/app/dashbo
 import { autoCategorize } from "@/app/dashboard/actions/ai-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { filterCategoriesByType, resolveCategoryIdForType } from "@/lib/transaction-utils";
+
+const FIELD_CLASS =
+  "h-10 rounded-xl border-border/80 bg-background/80 px-3.5 text-sm shadow-2xs dark:bg-card/60";
 
 interface TransactionFormSheetProps {
   open: boolean;
@@ -47,7 +51,7 @@ export function TransactionFormSheet({
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
-          <SheetHeader>
+          <SheetHeader className="p-0 pr-8">
             <SheetTitle>{selectedTx ? 'Edit Transaction' : 'Add Transaction'}</SheetTitle>
             <SheetDescription>
               {selectedTx ? 'Update the details of this transaction.' : 'Enter the details of your new transaction.'}
@@ -120,11 +124,27 @@ function TransactionFormContent({
   const { currencySymbol } = usePreferences();
   const router = useRouter();
 
-  // Controlled category so the AI suggestion can fill it in place.
-  const [categoryId, setCategoryId] = useState<string | undefined>(selectedTx?.categoryId || categories[0]?.id);
+  const filteredCategories = useMemo(
+    () => filterCategoriesByType(categories, txType),
+    [categories, txType]
+  );
+
+  // Controlled category so type switches and AI suggestions keep categoryId valid.
+  const [categoryId, setCategoryId] = useState<string | undefined>(() =>
+    resolveCategoryIdForType(categories, txType, selectedTx?.categoryId)
+  );
+  const activeCategoryId = useMemo(
+    () => resolveCategoryIdForType(categories, txType, categoryId),
+    [categories, txType, categoryId]
+  );
   const [aiLoading, setAiLoading] = useState(false);
   const isSubmittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleTypeChange = (nextType: string) => {
+    onTxTypeChange(nextType);
+    setCategoryId((prev) => resolveCategoryIdForType(categories, nextType, prev));
+  };
 
   const handleAutoCategorize = async (e: React.MouseEvent<HTMLButtonElement>) => {
     const form = e.currentTarget.form;
@@ -251,11 +271,10 @@ function TransactionFormContent({
       }}
       className="flex flex-col flex-1 min-h-0"
     >
-      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Type</label>
-          <Select name="type" value={txType} onValueChange={(val) => onTxTypeChange(val as string)}>
+      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-4 min-h-0">
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">Type</label>
+          <Select name="type" value={txType} onValueChange={(val) => handleTypeChange(val as string)}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select type">
                 {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfer' : 'Select type'}
@@ -269,86 +288,100 @@ function TransactionFormContent({
           </Select>
         </div>
         
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Amount</label>
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">Amount</label>
           <CurrencyInput 
             name="amount" 
             defaultValue={initialAmount} 
             required 
-            placeholder="0.00" 
+            placeholder="0.00"
+            className={FIELD_CLASS}
           />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Date</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Date</label>
             <Input 
               name="datePart" 
               type="date" 
               defaultValue={initialDate} 
               required 
-              className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+              className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
               onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Time</label>
+          <div className="space-y-1.5 min-w-0">
+            <label className="block text-sm font-medium">Time</label>
             <Input 
               name="timePart" 
               type="time" 
               defaultValue={initialTime} 
               required 
-              className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+              className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
               onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
             />
           </div>
         </div>
         
         {txType === 'transfer' ? (
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">From</label>
-              <Select name="sourceAccountId" defaultValue={defaultSourceAccountId} required>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
-                <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
+          <>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-sm font-medium">From</label>
+                <Select name="sourceAccountId" defaultValue={defaultSourceAccountId} required>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                  <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-sm font-medium">To</label>
+                <Select name="destinationAccountId" defaultValue={defaultDestAccountId} required>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
+                  <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium">Category</label>
+              <Select name="categoryId" value={activeCategoryId} onValueChange={(val) => setCategoryId(val as string)} required>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : filteredCategories.find(c => c.id === val)?.name || categories.find(c => c.id === val)?.name || val}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>{filteredCategories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">To</label>
-              <Select name="destinationAccountId" defaultValue={defaultDestAccountId} required>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
-                <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          </div>
+          </>
         ) : (
           <>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{txType === 'income' ? 'Source / Payer' : 'Merchant / Payee'}</label>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium">{txType === 'income' ? 'Source / Payer' : 'Merchant / Payee'}</label>
               <Input 
                 name="merchant" 
                 defaultValue={initialMerchant} 
-                placeholder={txType === 'income' ? 'e.g. Salary, Client (optional)' : 'e.g. Starbucks (optional)'} 
+                placeholder={txType === 'income' ? 'e.g. Salary, Client (optional)' : 'e.g. Starbucks (optional)'}
+                className={FIELD_CLASS}
               />
             </div>
             
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Account</label>
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-sm font-medium">Account</label>
                 <Select name="accountId" defaultValue={selectedTx?.accountId || accounts[0]?.id} required>
                   <SelectTrigger className="w-full"><SelectValue placeholder="Account">{(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}</SelectValue></SelectTrigger>
                   <SelectContent>{accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Category</label>
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-sm font-medium">Category</label>
                 <div className="flex items-center gap-1.5">
-                  <Select name="categoryId" value={categoryId} onValueChange={(val) => setCategoryId(val as string)} required>
+                  <Select name="categoryId" value={activeCategoryId} onValueChange={(val) => setCategoryId(val as string)} required>
                     <SelectTrigger className="w-full min-w-0">
-                      <SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}</SelectValue>
+                      <SelectValue placeholder="Category">{(val: any) => !val ? 'Category' : filteredCategories.find(c => c.id === val)?.name || categories.find(c => c.id === val)?.name || val}</SelectValue>
                     </SelectTrigger>
-                    <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
+                    <SelectContent>{filteredCategories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}</SelectContent>
                   </Select>
                   <Button
                     type="button"
@@ -358,7 +391,7 @@ function TransactionFormContent({
                     disabled={aiLoading}
                     title="Auto-categorize with AI"
                     aria-label="Auto-categorize with AI"
-                    className="shrink-0 text-primary hover:text-primary hover:bg-primary/10 border-input"
+                    className="size-10 shrink-0 rounded-xl border-border/80 bg-background/80 text-primary hover:text-primary hover:bg-primary/10 dark:bg-card/60"
                   >
                     {aiLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
                   </Button>
@@ -368,15 +401,15 @@ function TransactionFormContent({
           </>
         )}
         
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Notes (Optional)</label>
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium">Notes (Optional)</label>
           <Input 
             name="notes" 
             defaultValue={initialNotes} 
-            placeholder="Add a note..." 
+            placeholder="Add a note..."
+            className={FIELD_CLASS}
           />
         </div>
-      </div>
       </div>
 
       <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">

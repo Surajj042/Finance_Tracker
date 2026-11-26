@@ -1,4 +1,4 @@
-import { apiGet } from '@/lib/api/server'
+import { apiGet, apiPost } from '@/lib/api/server'
 import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import TransactionsClient from './transactions-client'
@@ -21,7 +21,7 @@ export default async function TransactionsPage() {
   const [dbTransactions, dbAccounts, dbCategories, dbRecurring, anomalies] = await Promise.all([
     apiGet<Transaction[]>('/transactions?limit=100'),
     apiGet<Account[]>('/accounts'),
-    apiGet<Category[]>('/categories'),
+    apiPost<Category[]>('/categories/ensure-defaults'),
     apiGet<RecurringTransaction[]>('/recurring'),
     getAnomalies().catch(() => ({ anomalies: [] })),
   ])

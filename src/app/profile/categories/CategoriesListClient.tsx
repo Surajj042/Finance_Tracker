@@ -20,7 +20,7 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select";
-import { Tag, Trash2, Edit2, Search, TrendingDown, TrendingUp, Check } from "lucide-react";
+import { Tag, Trash2, Edit2, Search, TrendingDown, TrendingUp, ArrowRightLeft, Check } from "lucide-react";
 import { deleteCategory, saveCategory } from "@/app/dashboard/actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
@@ -48,7 +48,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
   const router = useRouter();
   const [localCategories, setLocalCategories] = useState(categories);
   const [search, setSearch] = useState("");
-  const [filterType, setFilterType] = useState<"all" | "expense" | "income">("all");
+  const [filterType, setFilterType] = useState<"all" | "expense" | "income" | "transfer">("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null);
 
@@ -66,7 +66,8 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
   const stats = useMemo(() => {
     const expenses = localCategories.filter((c) => c.type === "expense").length;
     const income = localCategories.filter((c) => c.type === "income").length;
-    return { total: localCategories.length, expenses, income };
+    const transfers = localCategories.filter((c) => c.type === "transfer").length;
+    return { total: localCategories.length, expenses, income, transfers };
   }, [localCategories]);
 
   const filteredCategories = useMemo(() => {
@@ -109,8 +110,8 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
       toast.success(`Category "${editName.trim()}" updated`);
       setEditingCategory(null);
       router.refresh();
-    } catch {
-      toast.error(`Failed to update category "${editingCategory.name}"`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : `Failed to update category "${editingCategory.name}"`);
     } finally {
       setIsSaving(false);
     }
@@ -125,8 +126,8 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
       toast.success(`Category "${categoryToDelete.name}" deleted`);
       setCategoryToDelete(null);
       router.refresh();
-    } catch {
-      toast.error(`Failed to delete category "${categoryToDelete.name}"`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : `Failed to delete category "${categoryToDelete.name}"`);
     } finally {
       setDeletingId(null);
     }
@@ -135,7 +136,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
   return (
     <div className="space-y-6">
       {/* Category Summary Metric Cards */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl border border-border/70 bg-card/50 flex flex-col justify-between">
           <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Categories</p>
           <p className="text-xl sm:text-2xl font-bold font-numbers text-foreground mt-1">{stats.total}</p>
@@ -154,6 +155,13 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
           </div>
           <p className="text-xl sm:text-2xl font-bold font-numbers text-emerald-500 mt-1">{stats.income}</p>
         </div>
+        <div className="p-3.5 rounded-xl border border-slate-500/20 bg-slate-500/5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Transfers</p>
+            <ArrowRightLeft size={14} className="text-slate-400" />
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-numbers text-slate-400 mt-1">{stats.transfers}</p>
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -170,7 +178,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
         </div>
 
         <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg self-end sm:self-auto">
-          {(["all", "expense", "income"] as const).map((type) => (
+          {(["all", "expense", "income", "transfer"] as const).map((type) => (
             <button
               key={type}
               type="button"
@@ -200,6 +208,18 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {filteredCategories.map((cat) => {
           const isIncome = cat.type === "income";
+          const isTransfer = cat.type === "transfer";
+          const typeTone = isIncome
+            ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+            : isTransfer
+            ? "bg-slate-500/10 text-slate-400 border-slate-500/20"
+            : "bg-rose-500/10 text-rose-500 border-rose-500/20";
+          const badgeTone = isIncome
+            ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
+            : isTransfer
+            ? "border-slate-500/30 text-slate-400 bg-slate-500/5"
+            : "border-rose-500/30 text-rose-500 bg-rose-500/5";
+          const fallbackColor = isIncome ? "#10B981" : isTransfer ? "#64748B" : "#F43F5E";
           return (
             <div
               key={cat.id}
@@ -207,21 +227,17 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-                    isIncome 
-                      ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" 
-                      : "bg-rose-500/10 text-rose-500 border-rose-500/20"
-                  }`}
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${typeTone}`}
                   style={cat.color ? { color: cat.color, backgroundColor: `${cat.color}15`, borderColor: `${cat.color}30` } : undefined}
                 >
-                  <Tag size={15} />
+                  {isTransfer ? <ArrowRightLeft size={15} /> : <Tag size={15} />}
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground truncate">{cat.name}</p>
                   <p className="text-[10px] text-muted-foreground capitalize flex items-center gap-1 mt-0.5">
                     <span 
                       className="w-1.5 h-1.5 rounded-full" 
-                      style={{ backgroundColor: cat.color || (isIncome ? "#10B981" : "#F43F5E") }}
+                      style={{ backgroundColor: cat.color || fallbackColor }}
                     />
                     <span>{cat.type} Envelope</span>
                   </p>
@@ -231,11 +247,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
               <div className="flex items-center gap-1.5 shrink-0">
                 <Badge
                   variant="outline"
-                  className={`text-[10px] uppercase font-semibold border ${
-                    isIncome
-                      ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
-                      : "border-rose-500/30 text-rose-500 bg-rose-500/5"
-                  }`}
+                  className={`text-[10px] uppercase font-semibold border ${badgeTone}`}
                   style={cat.color ? { borderColor: `${cat.color}40`, color: cat.color, backgroundColor: `${cat.color}10` } : undefined}
                 >
                   {cat.type}
@@ -303,6 +315,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
                 <SelectContent>
                   <SelectItem value="expense">Expense Envelope</SelectItem>
                   <SelectItem value="income">Income Stream</SelectItem>
+                  <SelectItem value="transfer">Transfer</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -190,9 +190,9 @@ async def get_dashboard_data(
     layout, layout_mobile = layouts
     aggregates = _compose_aggregates(*results[7:])
 
-    if not categories:
-        # First load for a brand-new user: seed on a transactional session
-        # (autocommit sessions must never run writes).
+    if not category_service.has_all_required_types(categories):
+        # Brand-new user or missing a required category type (e.g. transfer):
+        # seed on a transactional session (autocommit sessions never run writes).
         async with SessionLocal() as session:
             categories = await category_service.ensure_default_categories(
                 session, user_id, email, metadata

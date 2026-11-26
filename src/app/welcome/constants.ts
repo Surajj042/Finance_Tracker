@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Film,
   HeartPulse,
+  ArrowRightLeft,
   Tag,
 } from "lucide-react";
 
@@ -28,6 +29,7 @@ export const ICON_COMPONENTS: Record<string, React.ElementType> = {
   ShoppingBag,
   Film,
   HeartPulse,
+  ArrowRightLeft,
   Tag,
 };
 

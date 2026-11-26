@@ -70,6 +70,7 @@ export default async function SettingsCategoriesPage() {
                 <SelectContent>
                   <SelectItem value="expense">Expense Envelope</SelectItem>
                   <SelectItem value="income">Income Stream</SelectItem>
+                  <SelectItem value="transfer">Transfer</SelectItem>
                 </SelectContent>
               </Select>
             </div>

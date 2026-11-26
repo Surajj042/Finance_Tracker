@@ -15,7 +15,7 @@ function Input({ className, type, prefix, style, ...props }: InputProps) {
       <div className="relative w-full">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 select-none text-sm font-medium text-muted-foreground"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 select-none text-sm font-medium text-muted-foreground"
         >
           {prefix}
         </span>

@@ -167,3 +167,60 @@ class TestGoalAndBudgetPlanningValidation:
         with pytest.raises(ValidationError, match="positive number"):
             await contribute_to_goal(mock_session, uuid4(), uuid4(), 0)
 
+
+class TestCategoryDefaultsAndTransferValidation:
+    def test_default_categories_cover_all_required_types(self):
+        from app.services.category_service import (
+            DEFAULT_CATEGORIES,
+            REQUIRED_CATEGORY_TYPES,
+            _missing_default_categories,
+        )
+
+        types_present = {c["type"] for c in DEFAULT_CATEGORIES}
+        for req_type in REQUIRED_CATEGORY_TYPES:
+            assert req_type in types_present
+
+        missing_for_legacy = _missing_default_categories({"income", "expense"})
+        assert [c["type"] for c in missing_for_legacy] == ["transfer"]
+
+    def test_category_save_accepts_transfer_and_transfer_save_accepts_category(self):
+        from pydantic import ValidationError as PydanticValidationError
+        from app.schemas.ledger import CategorySave, TransferSave
+
+        cat = CategorySave(name="Account Transfer", type="transfer")
+        assert cat.type == "transfer"
+
+        with pytest.raises(PydanticValidationError):
+            CategorySave(name="Invalid", type="other")
+
+        cat_id = uuid4()
+        transfer = TransferSave(
+            amount=1000,
+            source_account_id=uuid4(),
+            destination_account_id=uuid4(),
+            category_id=cat_id,
+            date="2026-11-26",
+        )
+        assert transfer.category_id == cat_id
+
+    @pytest.mark.asyncio
+    async def test_delete_last_category_of_type_is_blocked(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock
+        from app.core.errors import ValidationError
+        from app.services.category_service import delete_category
+
+        cat = SimpleNamespace(id=uuid4(), type="transfer")
+        first_res = MagicMock()
+        first_res.scalar_one_or_none.return_value = cat
+        count_res = MagicMock()
+        count_res.scalar_one.return_value = 1
+
+        session = MagicMock()
+        session.begin.return_value.__aenter__ = AsyncMock(return_value=None)
+        session.begin.return_value.__aexit__ = AsyncMock(return_value=False)
+        session.execute = AsyncMock(side_effect=[first_res, count_res])
+
+        with pytest.raises(ValidationError, match="At least one transfer category is required"):
+            await delete_category(session, uuid4(), cat.id)
+

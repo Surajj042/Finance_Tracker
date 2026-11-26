@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition, useRef } from "react";
+import React, { useState, useTransition, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet, ScanLine } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { saveTransaction, createTransfer } from "@/app/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
+import { filterCategoriesByType, resolveCategoryIdForType } from "@/lib/transaction-utils";
 
 interface AddTransactionSheetProps {
   open: boolean;
@@ -20,6 +21,9 @@ interface AddTransactionSheetProps {
   categories: any[];
   onSuccess?: () => void;
 }
+
+const FIELD_CLASS =
+  "h-10 rounded-xl border-border/80 bg-background/80 px-3.5 text-sm shadow-2xs dark:bg-card/60";
 
 export function AddTransactionSheet({
   open,
@@ -33,7 +37,23 @@ export function AddTransactionSheet({
   const [isPending, startTransition] = useTransition();
   const isSubmittingRef = useRef(false);
   const [txType, setTxType] = useState<string>("expense");
+  const filteredCategories = useMemo(
+    () => filterCategoriesByType(categories, txType),
+    [categories, txType]
+  );
+  const [categoryId, setCategoryId] = useState<string | undefined>(() =>
+    resolveCategoryIdForType(categories, "expense")
+  );
+  const activeCategoryId = useMemo(
+    () => resolveCategoryIdForType(categories, txType, categoryId),
+    [categories, txType, categoryId]
+  );
   const [isScanOpen, setIsScanOpen] = useState(false);
+
+  const handleTypeChange = (nextType: string) => {
+    setTxType(nextType);
+    setCategoryId((prev) => resolveCategoryIdForType(categories, nextType, prev));
+  };
 
   const getLocalDateString = (d = new Date()) => {
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -48,6 +68,7 @@ export function AddTransactionSheet({
   const handleClose = () => {
     onOpenChange(false);
     setTxType("expense");
+    setCategoryId(resolveCategoryIdForType(categories, "expense"));
   };
 
   const handleOpenScan = () => {
@@ -60,7 +81,7 @@ export function AddTransactionSheet({
     <Sheet open={open} onOpenChange={(val) => !val && handleClose()}>
       <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
-          <SheetHeader>
+          <SheetHeader className="p-0 pr-8">
             <SheetTitle>Add Transaction</SheetTitle>
             <SheetDescription>
               Record a new expense, income, or transfer between accounts.
@@ -120,11 +141,10 @@ export function AddTransactionSheet({
           }}
           className="flex flex-col flex-1 min-h-0"
         >
-          <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-6 min-h-0">
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Type</label>
-              <Select name="type" value={txType} onValueChange={(val) => setTxType(val as string)}>
+          <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-4 min-h-0">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium">Type</label>
+              <Select name="type" value={txType} onValueChange={(val) => handleTypeChange(val as string)}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select type">
                     {(val: any) => val === 'expense' ? 'Expense' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfer' : 'Select type'}
@@ -138,75 +158,91 @@ export function AddTransactionSheet({
               </Select>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Amount</label>
-              <CurrencyInput name="amount" required placeholder="0.00" />
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium">Amount</label>
+              <CurrencyInput name="amount" required placeholder="0.00" className={FIELD_CLASS} />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Date</label>
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-sm font-medium">Date</label>
                 <Input 
                   name="datePart" 
                   type="date" 
                   defaultValue={getLocalDateString()} 
                   required 
-                  className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                  className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
                   onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Time</label>
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-sm font-medium">Time</label>
                 <Input 
                   name="timePart" 
                   type="time" 
                   defaultValue={getLocalTimeString()} 
                   required 
-                  className="cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100" 
+                  className={`${FIELD_CLASS} cursor-pointer dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-70 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`} 
                   onClick={(e) => 'showPicker' in e.currentTarget && (e.currentTarget as any).showPicker()} 
                 />
               </div>
             </div>
 
             {txType === 'transfer' ? (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">From</label>
-                  <Select name="sourceAccountId" required>
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <label className="block text-sm font-medium">From</label>
+                    <Select name="sourceAccountId" required>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Account">
+                          {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5 min-w-0">
+                    <label className="block text-sm font-medium">To</label>
+                    <Select name="destinationAccountId" required>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Account">
+                          {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium">Category</label>
+                  <Select name="categoryId" value={activeCategoryId} onValueChange={(val) => setCategoryId(val as string)} required>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Account">
-                        {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
+                      <SelectValue placeholder="Category">
+                        {(val: any) => !val ? 'Category' : filteredCategories.find(c => c.id === val)?.name || categories.find(c => c.id === val)?.name || val}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
+                      {filteredCategories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">To</label>
-                  <Select name="destinationAccountId" required>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Account">
-                        {(val: any) => !val ? 'Account' : accounts.find(a => a.id === val)?.name || val}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {accounts.map(a => <SelectItem key={a.id} value={a.id} label={a.name}>{a.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+              </>
             ) : (
               <>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">{txType === 'income' ? 'Source / Payer' : 'Merchant / Payee'}</label>
-                  <Input name="merchant" placeholder={txType === 'income' ? 'e.g. Salary, Client (optional)' : 'e.g. Starbucks, Amazon (optional)'} />
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium">{txType === 'income' ? 'Source / Payer' : 'Merchant / Payee'}</label>
+                  <Input name="merchant" placeholder={txType === 'income' ? 'e.g. Salary, Client (optional)' : 'e.g. Starbucks, Amazon (optional)'} className={FIELD_CLASS} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Account</label>
+                  <div className="space-y-1.5 min-w-0">
+                    <label className="block text-sm font-medium">Account</label>
                     <Select name="accountId" defaultValue={accounts[0]?.id} required>
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="Account">
@@ -219,16 +255,16 @@ export function AddTransactionSheet({
                     </Select>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Category</label>
-                    <Select name="categoryId" defaultValue={categories[0]?.id} required>
+                  <div className="space-y-1.5 min-w-0">
+                    <label className="block text-sm font-medium">Category</label>
+                    <Select name="categoryId" value={activeCategoryId} onValueChange={(val) => setCategoryId(val as string)} required>
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="Category">
-                          {(val: any) => !val ? 'Category' : categories.find(c => c.id === val)?.name || val}
+                          {(val: any) => !val ? 'Category' : filteredCategories.find(c => c.id === val)?.name || categories.find(c => c.id === val)?.name || val}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {categories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}
+                        {filteredCategories.map(c => <SelectItem key={c.id} value={c.id} label={c.name}>{c.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -236,11 +272,10 @@ export function AddTransactionSheet({
               </>
             )}
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Notes (Optional)</label>
-              <Input name="notes" placeholder="Add a note..." />
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium">Notes (Optional)</label>
+              <Input name="notes" placeholder="Add a note..." className={FIELD_CLASS} />
             </div>
-          </div>
           </div>
 
           <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-3">

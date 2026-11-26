@@ -19,8 +19,8 @@ interface StepPreferencesProps {
   onAddCategory: (e: React.FormEvent) => Promise<void>;
   newCatName: string;
   setNewCatName: (name: string) => void;
-  newCatType: "expense" | "income";
-  setNewCatType: (type: "expense" | "income") => void;
+  newCatType: "expense" | "income" | "transfer";
+  setNewCatType: (type: "expense" | "income" | "transfer") => void;
   isAddingCat: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -39,7 +39,7 @@ export function StepPreferences({
   onBack,
   onNext,
 }: StepPreferencesProps) {
-  const [activeCategoryTab, setActiveCategoryTab] = useState<"all" | "expense" | "income">("all");
+  const [activeCategoryTab, setActiveCategoryTab] = useState<"all" | "expense" | "income" | "transfer">("all");
 
   return (
     <motion.div
@@ -143,6 +143,15 @@ export function StepPreferences({
             >
               Income
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveCategoryTab("transfer")}
+              className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                activeCategoryTab === "transfer" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+              }`}
+            >
+              Transfers
+            </button>
           </div>
         </div>
 
@@ -150,9 +159,8 @@ export function StepPreferences({
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[260px] overflow-y-auto pr-1">
           {categoriesList
             .filter((cat) => {
-              if (activeCategoryTab === "expense") return cat.type === "expense";
-              if (activeCategoryTab === "income") return cat.type === "income";
-              return true;
+              if (activeCategoryTab === "all") return true;
+              return cat.type === activeCategoryTab;
             })
             .map((cat, idx) => {
               const IconComponent = ICON_COMPONENTS[cat.icon] || Tag;
@@ -207,11 +215,12 @@ export function StepPreferences({
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <select
               value={newCatType}
-              onChange={(e) => setNewCatType(e.target.value as "expense" | "income")}
+              onChange={(e) => setNewCatType(e.target.value as "expense" | "income" | "transfer")}
               className="h-10 rounded-xl border border-border/80 bg-background px-3 text-xs text-foreground focus:outline-none"
             >
               <option value="expense">Expense</option>
               <option value="income">Income</option>
+              <option value="transfer">Transfer</option>
             </select>
             <Button
               type="submit"

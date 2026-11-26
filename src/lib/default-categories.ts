@@ -7,7 +7,7 @@
 
 export interface DefaultCategoryTemplate {
   name: string;
-  type: "income" | "expense";
+  type: "income" | "expense" | "transfer";
   icon: string;
   color: string;
   description: string;
@@ -100,5 +100,14 @@ export const DEFAULT_CATEGORIES: DefaultCategoryTemplate[] = [
     icon: "HeartPulse",
     color: "#EC4899",
     description: "Medical, dental, pharmacy, gym memberships, wellbeing",
+  },
+
+  // Transfers
+  {
+    name: "Transfer",
+    type: "transfer",
+    icon: "ArrowRightLeft",
+    color: "#64748B",
+    description: "Transfers and fund movements between accounts",
   },
 ];

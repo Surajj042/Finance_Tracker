@@ -28,7 +28,7 @@ class CategorySave(ApiModel):
 
     id: UUID | None = None
     name: str = Field(min_length=1, max_length=255)
-    type: str = Field(pattern="^(income|expense)$")
+    type: str = Field(pattern="^(income|expense|transfer)$")
     icon: str | None = None
     color: str | None = None
 
@@ -122,6 +122,7 @@ class TransferSave(ApiModel):
     amount: int = Field(gt=0, le=MAX_AMOUNT)
     source_account_id: UUID
     destination_account_id: UUID
+    category_id: UUID | None = None
     date: str
     notes: str | None = Field(default=None, max_length=1000)
 

@@ -473,11 +473,17 @@ export default function TransactionsClient({
                         <DropdownMenuItem onClick={() => handleBulkCategory(null)}>
                           Uncategorized
                         </DropdownMenuItem>
-                        {categories.map((cat) => (
-                          <DropdownMenuItem key={cat.id} onClick={() => handleBulkCategory(cat.id)}>
-                            {cat.name}
-                          </DropdownMenuItem>
-                        ))}
+                        {(() => {
+                          const types = new Set(selectedNonTransfers.map((tx) => (tx.isIncome ? "income" : "expense")));
+                          const bulkCategories = categories.filter((cat) =>
+                            types.size === 1 ? types.has(cat.type) : cat.type === "income" || cat.type === "expense"
+                          );
+                          return bulkCategories.map((cat) => (
+                            <DropdownMenuItem key={cat.id} onClick={() => handleBulkCategory(cat.id)}>
+                              {cat.name}
+                            </DropdownMenuItem>
+                          ));
+                        })()}
                       </DropdownMenuContent>
                     </DropdownMenu>
 

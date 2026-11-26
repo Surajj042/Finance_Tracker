@@ -211,6 +211,11 @@ async def create_transfer(
     async with session.begin():
         source = await _get_owned_account(session, user_id, data.source_account_id)
         destination = await _get_owned_account(session, user_id, data.destination_account_id)
+        category = (
+            await _verify_category(session, user_id, data.category_id)
+            if data.category_id
+            else None
+        )
 
         txn_date = to_naive_utc(parse_date_input(data.date))
         group_id = data.transfer_group_id or uuid4()
@@ -258,38 +263,40 @@ async def create_transfer(
         fresh_source = await _get_owned_account(session, user_id, data.source_account_id)
         fresh_destination = await _get_owned_account(session, user_id, data.destination_account_id)
 
-        session.add(
-            Transaction(
-                user_id=user_id,
-                account_id=fresh_source.id,
-                amount=-data.amount,
-                type="transfer",
-                merchant=f"Transfer to {destination.name}",
-                date=txn_date,
-                notes=data.notes,
-                status="completed",
-                transfer_group_id=group_id,
-            )
+        source_txn = Transaction(
+            user_id=user_id,
+            account_id=fresh_source.id,
+            category_id=data.category_id,
+            amount=-data.amount,
+            type="transfer",
+            merchant=f"Transfer to {destination.name}",
+            date=txn_date,
+            notes=data.notes,
+            status="completed",
+            transfer_group_id=group_id,
         )
+        source_txn.category = category
+        session.add(source_txn)
         await session.execute(
             update(Account)
             .where(Account.id == fresh_source.id)
             .values(balance=Account.balance - data.amount, updated_at=utcnow())
         )
 
-        session.add(
-            Transaction(
-                user_id=user_id,
-                account_id=fresh_destination.id,
-                amount=data.amount,
-                type="transfer",
-                merchant=f"Transfer from {source.name}",
-                date=txn_date,
-                notes=data.notes,
-                status="completed",
-                transfer_group_id=group_id,
-            )
+        dest_txn = Transaction(
+            user_id=user_id,
+            account_id=fresh_destination.id,
+            category_id=data.category_id,
+            amount=data.amount,
+            type="transfer",
+            merchant=f"Transfer from {source.name}",
+            date=txn_date,
+            notes=data.notes,
+            status="completed",
+            transfer_group_id=group_id,
         )
+        dest_txn.category = category
+        session.add(dest_txn)
         await session.execute(
             update(Account)
             .where(Account.id == fresh_destination.id)

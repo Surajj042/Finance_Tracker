@@ -27,7 +27,22 @@ vi.mock("@/components/ui/sheet", () => ({
 }));
 
 vi.mock("@/components/ui/select", () => ({
-  Select: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Select: ({ children, name, value, onValueChange }: { children: React.ReactNode; name?: string; value?: string; onValueChange?: (val: string) => void }) => (
+    <div data-testid={name ? `select-${name}` : undefined} data-value={value}>
+      {name === "type" && onValueChange && (
+        <select
+          aria-label="Type Select"
+          value={value}
+          onChange={(e) => onValueChange(e.target.value)}
+        >
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+          <option value="transfer">Transfer</option>
+        </select>
+      )}
+      {children}
+    </div>
+  ),
   SelectTrigger: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SelectValue: () => null,
   SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -49,13 +64,37 @@ function SheetHarness() {
     <AddTransactionSheet
       open={open}
       onOpenChange={setOpen}
-      accounts={[{ id: "acc-1", name: "Cash" }]}
-      categories={[{ id: "cat-1", name: "Food" }]}
+      accounts={[{ id: "acc-1", name: "Cash" }, { id: "acc-2", name: "Bank" }]}
+      categories={[
+        { id: "cat-exp", name: "Food", type: "expense" },
+        { id: "cat-inc", name: "Salary", type: "income" },
+        { id: "cat-tr", name: "Transfer", type: "transfer" },
+      ]}
     />
   );
 }
 
 describe("AddTransactionSheet", () => {
+  it("shows only categories matching the selected transaction type", () => {
+    render(<SheetHarness />);
+
+    const catSelect = screen.getByTestId("select-categoryId");
+    expect(catSelect).toHaveTextContent("Food");
+    expect(catSelect).not.toHaveTextContent("Salary");
+    expect(catSelect).not.toHaveTextContent("Transfer");
+    expect(catSelect).toHaveAttribute("data-value", "cat-exp");
+
+    fireEvent.change(screen.getByLabelText("Type Select"), { target: { value: "income" } });
+    expect(screen.getByTestId("select-categoryId")).toHaveTextContent("Salary");
+    expect(screen.getByTestId("select-categoryId")).not.toHaveTextContent("Food");
+    expect(screen.getByTestId("select-categoryId")).toHaveAttribute("data-value", "cat-inc");
+
+    fireEvent.change(screen.getByLabelText("Type Select"), { target: { value: "transfer" } });
+    expect(screen.getByTestId("select-categoryId")).toHaveTextContent("Transfer");
+    expect(screen.getByTestId("select-categoryId")).not.toHaveTextContent("Food");
+    expect(screen.getByTestId("select-categoryId")).toHaveAttribute("data-value", "cat-tr");
+  });
+
   it("shows Scan Bill icon button and opens ScanReceiptDialog when clicked", () => {
     render(<SheetHarness />);
 

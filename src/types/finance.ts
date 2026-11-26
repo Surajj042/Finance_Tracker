@@ -39,7 +39,7 @@ export interface Category {
   id: string
   userId: string
   name: string
-  type: 'income' | 'expense' | string
+  type: 'income' | 'expense' | 'transfer' | string
   icon?: string | null
   color?: string | null
   createdAt: string

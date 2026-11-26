@@ -143,6 +143,7 @@ export async function createTransfer(formData: FormData) {
   const amountStr = formData.get('amount') as string
   const sourceAccountId = formData.get('sourceAccountId') as string
   const destinationAccountId = formData.get('destinationAccountId') as string
+  const categoryId = formData.get('categoryId') as string | null
   const dateStr = formData.get('date') as string
   const notes = formData.get('notes') as string | null
 
@@ -161,6 +162,7 @@ export async function createTransfer(formData: FormData) {
     amount: toMinorUnits(parsedAmount),
     sourceAccountId,
     destinationAccountId,
+    categoryId: categoryId || undefined,
     date: dateStr,
     notes: notes || undefined,
   })
