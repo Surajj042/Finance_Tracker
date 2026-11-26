@@ -26,6 +26,7 @@ import { RecurringTransactionsGrid } from "@/components/transactions/recurring-t
 import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { RecurringTransactionSheet } from "@/components/transactions/recurring-transaction-sheet";
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
+import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 import { autoCategorizeUncategorized } from "@/app/dashboard/actions/ai-actions";
 
 function getLocalDateString(dateInput?: string | Date | null) {
@@ -411,6 +412,13 @@ export default function TransactionsClient({
 
           {activeTab === "history" && (
             <>
+              <QuickAddBar
+                accounts={accounts}
+                categories={categories}
+                transactions={initialTransactions}
+                className="mb-4"
+              />
+
               <TransactionFilterBar
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}

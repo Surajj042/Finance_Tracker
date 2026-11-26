@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { ApiError } from '@/lib/api/client'
 import { apiDelete, apiPost, getApiToken } from '@/lib/api/server'
 import { toMinorUnits, parseUserAmount } from '@/lib/financial'
+import { QuickAddBatchSchema, type QuickAddTransactionInput } from '@/lib/schemas'
 
 const REVALIDATE_PATHS = ['/dashboard', '/dashboard/transactions', '/dashboard/accounts', '/dashboard/reports', '/dashboard/budgets']
 
@@ -168,4 +169,42 @@ export async function createTransfer(formData: FormData) {
   })
 
   revalidateAll()
+}
+
+export async function quickSaveTransactions(
+  items: QuickAddTransactionInput[]
+): Promise<{ ids: string[]; count: number }> {
+  const token = await getApiToken()
+  if (!token) throw new Error('Unauthorized')
+
+  const parsed = QuickAddBatchSchema.safeParse({ items })
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]
+    throw new Error(first?.message || 'Invalid quick-add transaction data')
+  }
+
+  const ids: string[] = []
+  const chunkSize = 5
+  for (let i = 0; i < parsed.data.items.length; i += chunkSize) {
+    const chunk = parsed.data.items.slice(i, i + chunkSize)
+    const created = await Promise.all(
+      chunk.map((item) =>
+        apiPost<{ id: string }>('/transactions', {
+          amount: item.amountCents,
+          type: item.type,
+          accountId: item.accountId,
+          categoryId: item.categoryId || undefined,
+          merchant: item.merchant.trim(),
+          date: item.date,
+          notes: item.notes?.trim() || undefined,
+        })
+      )
+    )
+    for (const row of created) {
+      if (row?.id) ids.push(row.id)
+    }
+  }
+
+  revalidateAll()
+  return { ids, count: ids.length }
 }

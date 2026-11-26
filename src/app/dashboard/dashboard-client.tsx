@@ -56,6 +56,7 @@ import { MobileCustomizeSheet } from "./components/mobile-customize-sheet";
 import { WidgetLibraryDialog } from "./components/widget-library-dialog";
 import { WidgetConfigDialog } from "./components/widget-config-dialog";
 import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
+import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 
 export default function DashboardClient({ 
   accounts, 
@@ -411,6 +412,14 @@ export default function DashboardClient({
                 Reset to current month
               </button>
             </div>
+          )}
+
+          {!isEditing && (
+            <QuickAddBar
+              accounts={accounts || []}
+              categories={categories || []}
+              transactions={transactions || []}
+            />
           )}
 
           {anomalies?.length > 0 && <AnomalyAlertsCard anomalies={anomalies} />}

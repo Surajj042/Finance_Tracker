@@ -7,9 +7,14 @@ import * as budgetActions from './actions/budget-actions'
 import * as goalActions from './actions/goal-actions'
 import * as profActions from './actions/profile-actions'
 import * as plaidActions from './actions/plaid-actions'
+import type { QuickAddTransactionInput } from '@/lib/schemas'
 
 export async function saveTransaction(formData: FormData) {
   return txActions.saveTransaction(formData)
+}
+
+export async function quickSaveTransactions(items: QuickAddTransactionInput[]) {
+  return txActions.quickSaveTransactions(items)
 }
 
 export async function deleteTransaction(id: string) {

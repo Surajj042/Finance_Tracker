@@ -183,3 +183,40 @@ class ReportSummary(ApiModel):
     period_start: date
     period_end: date
     created_at: datetime
+
+
+# ---------- Optional Quick-Add LLM fallback ----------
+
+class LLMQuickParse(BaseModel):
+    """Strict JSON schema for optional LLM natural-language quick-add fallback."""
+
+    type: str = Field(default="expense", pattern="^(income|expense)$")
+    merchant: str | None = Field(default=None, max_length=255)
+    amount_major: float | None = Field(default=None, gt=0)
+    currency: str | None = Field(default=None, max_length=10)
+    category_name: str | None = None
+    account_name: str | None = None
+    date: str | None = None  # YYYY-MM-DD
+    confidence: float = Field(default=0.5, ge=0, le=1)
+    reasoning: str = ""
+
+
+class QuickParseRequest(ApiModel):
+    text: str = Field(min_length=1, max_length=500)
+    reference_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    default_currency: str = Field(default="USD", max_length=10)
+
+
+class QuickParseResult(ApiModel):
+    type: str
+    merchant: str | None = None
+    amount_cents: int | None = None
+    currency: str
+    category_id: UUID | None = None
+    category_name: str | None = None
+    account_id: UUID | None = None
+    account_name: str | None = None
+    date: str | None = None
+    confidence: float
+    reasoning: str
+    ai_available: bool

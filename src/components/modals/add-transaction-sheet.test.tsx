@@ -15,6 +15,13 @@ vi.mock("@/components/providers/preferences-provider", () => ({
 vi.mock("@/app/dashboard/actions", () => ({
   saveTransaction: vi.fn(),
   createTransfer: vi.fn(),
+  quickSaveTransactions: vi.fn(),
+  deleteTransactions: vi.fn(),
+}));
+
+vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+  recordCategoryCorrection: vi.fn().mockResolvedValue({ success: true }),
+  quickParseWithAi: vi.fn(),
 }));
 
 vi.mock("@/components/ui/sheet", () => ({
@@ -105,5 +112,12 @@ describe("AddTransactionSheet", () => {
 
     expect(screen.queryByTestId("add-tx-sheet")).not.toBeInTheDocument();
     expect(screen.getByTestId("scan-receipt-dialog")).toBeInTheDocument();
+  });
+
+  it("renders Quick Add input as the first field in the sheet", () => {
+    render(<SheetHarness />);
+    expect(screen.getByTestId("quick-add-sheet-bar")).toBeInTheDocument();
+    const inputs = screen.getAllByRole("textbox");
+    expect(inputs[0]).toHaveAttribute("aria-label", "Quick add transaction");
   });
 });

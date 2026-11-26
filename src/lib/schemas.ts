@@ -65,3 +65,24 @@ export const PrivacySettingsSchema = z.object({
 export const PartialPrivacySettingsSchema = PrivacySettingsSchema.partial()
 
 export type PrivacySettingsInput = z.infer<typeof PrivacySettingsSchema>
+
+export const QuickAddTransactionSchema = z.object({
+  amountCents: z
+    .number()
+    .int("Amount must be integer minor units")
+    .positive("Amount must be positive")
+    .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit"),
+  type: z.enum(["income", "expense"]),
+  accountId: z.string().uuid("Invalid account"),
+  categoryId: z.string().uuid("Invalid category").nullable().optional(),
+  merchant: z.string().min(1, "Merchant or description is required").max(255),
+  date: z.string().min(1, "Date is required"),
+  notes: z.string().max(1000).nullable().optional(),
+  currency: z.string().max(8).optional(),
+})
+
+export const QuickAddBatchSchema = z.object({
+  items: z.array(QuickAddTransactionSchema).min(1, "At least one transaction is required").max(100),
+})
+
+export type QuickAddTransactionInput = z.infer<typeof QuickAddTransactionSchema>

@@ -262,3 +262,38 @@ export async function backfillEmbeddings(): Promise<{
     '/ai/embeddings/backfill'
   )
 }
+
+export async function recordCategoryCorrection(
+  merchant: string,
+  categoryId: string
+): Promise<{ success: boolean }> {
+  const cleanMerchant = merchant.trim()
+  if (!cleanMerchant || !categoryId) return { success: false }
+  return apiPost<{ success: boolean }>('/ai/categorize/correction', {
+    merchant: cleanMerchant,
+    categoryId,
+  })
+}
+
+export interface AiQuickParseResult {
+  type: 'expense' | 'income'
+  merchant: string | null
+  amountCents: number | null
+  currency: string
+  categoryId: string | null
+  categoryName: string | null
+  accountId: string | null
+  accountName: string | null
+  date: string | null
+  confidence: number
+  reasoning: string
+  aiAvailable: boolean
+}
+
+export async function quickParseWithAi(input: {
+  text: string
+  referenceDate?: string
+  defaultCurrency?: string
+}): Promise<AiQuickParseResult> {
+  return apiPost<AiQuickParseResult>('/ai/quick-parse', input)
+}

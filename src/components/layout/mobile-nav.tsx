@@ -47,6 +47,7 @@ export function MobileNav() {
           <div className="relative -top-5">
             <Button
               size="icon"
+              aria-label="Add transaction"
               className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background cursor-pointer"
               onClick={openAddTransaction}
             >

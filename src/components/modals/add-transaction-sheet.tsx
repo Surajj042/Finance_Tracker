@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
 import { saveTransaction, createTransfer } from "@/app/dashboard/actions";
-import { usePreferences } from "@/components/providers/preferences-provider";
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
+import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 import { filterCategoriesByType, resolveCategoryIdForType } from "@/lib/transaction-utils";
 
 interface AddTransactionSheetProps {
@@ -33,7 +33,6 @@ export function AddTransactionSheet({
   onSuccess
 }: AddTransactionSheetProps) {
   const router = useRouter();
-  const { currencySymbol } = usePreferences();
   const [isPending, startTransition] = useTransition();
   const isSubmittingRef = useRef(false);
   const [txType, setTxType] = useState<string>("expense");
@@ -141,7 +140,19 @@ export function AddTransactionSheet({
           }}
           className="flex flex-col flex-1 min-h-0"
         >
-          <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-4 min-h-0">
+          <div className="flex-1 overflow-y-auto px-5 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
+            <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-5 max-sm:px-5 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60">
+              <QuickAddBar
+                variant="sheet"
+                accounts={accounts}
+                categories={categories}
+                onSaved={(_ids, keepOpen) => {
+                  if (onSuccess) onSuccess();
+                  if (!keepOpen) handleClose();
+                }}
+              />
+            </div>
+
             <div className="space-y-1.5">
               <label className="block text-sm font-medium">Type</label>
               <Select name="type" value={txType} onValueChange={(val) => handleTypeChange(val as string)}>
