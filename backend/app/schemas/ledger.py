@@ -89,6 +89,7 @@ class TransactionOut(ApiModel):
     status: str
     transfer_group_id: UUID | None = None
     recurring_id: UUID | None = None
+    preset_id: UUID | None = None
     plaid_transaction_id: str | None = None
     created_at: datetime
     updated_at: datetime
@@ -180,3 +181,86 @@ class RecurringOut(ApiModel):
     notes: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+# ---------- One-tap Presets ----------
+
+class PresetSave(ApiModel):
+    id: UUID | None = None
+    label: str = Field(min_length=1, max_length=60)
+    amount_minor: int = Field(gt=0, le=MAX_AMOUNT)
+    currency: str = Field(default="USD", min_length=3, max_length=6)
+    type: str = Field(default="expense", pattern="^(income|expense)$")
+    category_id: UUID | None = None
+    account_id: UUID
+    merchant: str | None = Field(default=None, max_length=255)
+    notes: str | None = Field(default=None, max_length=1000)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    icon: str | None = Field(default=None, max_length=32)
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    sort_order: int = Field(default=0, ge=0)
+    pinned: bool = True
+
+
+class PresetOut(ApiModel):
+    id: UUID
+    user_id: UUID
+    label: str
+    amount_minor: int
+    currency: str
+    type: str
+    category_id: UUID | None = None
+    account_id: UUID
+    merchant: str | None = None
+    notes: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    icon: str | None = None
+    color: str | None = None
+    sort_order: int
+    pinned: bool
+    use_count: int
+    today_count: int = 0
+    last_used_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+    account: AccountRef | None = None
+    category: CategoryRef | None = None
+
+
+class PresetLogRequest(ApiModel):
+    amount_minor: int | None = Field(default=None, gt=0, le=MAX_AMOUNT)
+    notes: str | None = Field(default=None, max_length=1000)
+    date: str | None = None
+
+
+class PresetLogOut(ApiModel):
+    transaction: TransactionOut
+    preset: PresetOut
+    previous_use_count: int
+    previous_last_used_at: datetime | None = None
+
+
+class PresetUndoRequest(ApiModel):
+    transaction_id: UUID
+    previous_use_count: int = Field(ge=0)
+    previous_last_used_at: datetime | None = None
+
+
+class PresetReorderRequest(ApiModel):
+    ordered_ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class PresetSuggestionOut(ApiModel):
+    key: str
+    label: str
+    merchant: str
+    amount_minor: int
+    currency: str
+    type: str
+    category_id: UUID | None = None
+    category_name: str | None = None
+    account_id: UUID
+    account_name: str | None = None
+    icon: str | None = None
+    color: str | None = None
+    occurrence_count: int

@@ -57,6 +57,7 @@ import { WidgetLibraryDialog } from "./components/widget-library-dialog";
 import { WidgetConfigDialog } from "./components/widget-config-dialog";
 import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
+import { PresetStrip } from "@/components/presets/preset-strip";
 
 export default function DashboardClient({ 
   accounts, 
@@ -70,6 +71,7 @@ export default function DashboardClient({
   holdings = [], 
   aggregates = null, 
   anomalies = [],
+  dismissedSuggestions = [],
   initialEditMode = false,
 }: any) {
   const { navPlacement } = useNavPlacement();
@@ -415,11 +417,19 @@ export default function DashboardClient({
           )}
 
           {!isEditing && (
-            <QuickAddBar
-              accounts={accounts || []}
-              categories={categories || []}
-              transactions={transactions || []}
-            />
+            <>
+              <QuickAddBar
+                accounts={accounts || []}
+                categories={categories || []}
+                transactions={transactions || []}
+              />
+              <PresetStrip
+                accounts={accounts || []}
+                categories={categories || []}
+                transactions={transactions || []}
+                dismissedSuggestions={dismissedSuggestions}
+              />
+            </>
           )}
 
           {anomalies?.length > 0 && <AnomalyAlertsCard anomalies={anomalies} />}

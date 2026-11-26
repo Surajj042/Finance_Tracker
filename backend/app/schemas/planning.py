@@ -5,7 +5,7 @@ from uuid import UUID
 
 from app.schemas.base import ApiModel
 from app.schemas.investments import PortfolioHoldingOut
-from app.schemas.ledger import AccountOut, CategoryOut, TransactionOut
+from app.schemas.ledger import AccountOut, CategoryOut, PresetOut, TransactionOut
 from app.schemas.profile import ProfileOut
 
 
@@ -33,3 +33,4 @@ class DashboardDataOut(ApiModel):
     layout_mobile: dict | None = None
     holdings: list[PortfolioHoldingOut] = []
     aggregates: dict
+    presets: list[PresetOut] = []

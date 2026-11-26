@@ -7,7 +7,8 @@ import * as budgetActions from './actions/budget-actions'
 import * as goalActions from './actions/goal-actions'
 import * as profActions from './actions/profile-actions'
 import * as plaidActions from './actions/plaid-actions'
-import type { QuickAddTransactionInput } from '@/lib/schemas'
+import * as presetActions from './actions/preset-actions'
+import type { QuickAddTransactionInput, PresetSaveInput } from '@/lib/schemas'
 
 export async function saveTransaction(formData: FormData) {
   return txActions.saveTransaction(formData)
@@ -102,4 +103,41 @@ export async function exchangePlaidToken(
 
 export async function syncPlaidTransactions() {
   return plaidActions.syncPlaidTransactions()
+}
+
+export async function savePresetAction(input: PresetSaveInput) {
+  return presetActions.savePresetAction(input)
+}
+
+export async function deletePresetAction(presetId: string) {
+  return presetActions.deletePresetAction(presetId)
+}
+
+export async function reorderPresetsAction(orderedIds: string[]) {
+  return presetActions.reorderPresetsAction(orderedIds)
+}
+
+export async function logPresetAction(
+  presetId: string,
+  override?: { amountMinor?: number; notes?: string; date?: string }
+) {
+  return presetActions.logPresetAction(presetId, override)
+}
+
+export async function undoPresetLogAction(
+  presetId: string,
+  transactionId: string,
+  previousUseCount: number,
+  previousLastUsedAt: string | null
+) {
+  return presetActions.undoPresetLogAction(
+    presetId,
+    transactionId,
+    previousUseCount,
+    previousLastUsedAt
+  )
+}
+
+export async function dismissPresetSuggestionAction(key: string) {
+  return presetActions.dismissPresetSuggestionAction(key)
 }

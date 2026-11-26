@@ -225,6 +225,7 @@ export interface DashboardData {
   layoutMobile?: DashboardLayoutPayload | null
   holdings: PortfolioHolding[]
   aggregates: DashboardAggregates
+  presets?: import('@/lib/presets').PresetItem[]
 }
 
 export interface DashboardLayoutPayload {

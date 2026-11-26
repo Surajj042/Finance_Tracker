@@ -27,6 +27,10 @@ import { TransactionFormSheet } from "@/components/transactions/transaction-form
 import { RecurringTransactionSheet } from "@/components/transactions/recurring-transaction-sheet";
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
+import { PresetEditorDialog, type PresetDraft } from "@/components/presets/preset-editor-dialog";
+import { useNavPresets } from "@/components/presets/presets-context";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { toMinorUnits } from "@/lib/financial";
 import { autoCategorizeUncategorized } from "@/app/dashboard/actions/ai-actions";
 
 function getLocalDateString(dateInput?: string | Date | null) {
@@ -93,6 +97,29 @@ export default function TransactionsClient({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isBulkActionBusy, setIsBulkActionBusy] = useState(false);
+
+  const prefsCtx = usePreferences() as Partial<ReturnType<typeof usePreferences>> | undefined;
+  const { presets, setPresets } = useNavPresets();
+  const [presetDraft, setPresetDraft] = useState<Partial<PresetDraft> | null>(null);
+  const [isPresetModalOpen, setIsPresetModalOpen] = useState(false);
+
+  const handleMakePresetFromTx = (tx: any) => {
+    if (!tx || tx.isTransfer) return;
+    const cat = categories.find((c) => c.id === tx.categoryId);
+    setPresetDraft({
+      label: (tx.merchant || tx.category || "Preset").slice(0, 60),
+      amountMinor: toMinorUnits(Math.abs(Number(tx.amount) || 0)),
+      currency: prefsCtx?.preferences?.currency || "USD",
+      type: tx.isIncome ? "income" : "expense",
+      categoryId: tx.categoryId || null,
+      accountId: tx.accountId,
+      merchant: tx.merchant || "",
+      notes: tx.notes || "",
+      icon: cat?.icon || null,
+      color: cat?.color || null,
+    });
+    setIsPresetModalOpen(true);
+  };
 
   // Deep link from the mobile "More" sheet quick action (Scan Receipt)
   useEffect(() => {
@@ -533,6 +560,7 @@ export default function TransactionsClient({
                 selectedIds={activeSelectedIds}
                 onToggleSelect={toggleSelect}
                 onToggleSelectAll={toggleSelectAll}
+                onMakePreset={handleMakePresetFromTx}
               />
             </>
           )}
@@ -558,9 +586,27 @@ export default function TransactionsClient({
         getLocalDateString={getLocalDateString}
         getLocalTimeString={getLocalTimeString}
         allTransactions={initialTransactions}
+        onMakePreset={handleMakePresetFromTx}
         onOpenScan={() => {
           handleClose();
           setIsScanOpen(true);
+        }}
+      />
+
+      <PresetEditorDialog
+        open={isPresetModalOpen}
+        onOpenChange={setIsPresetModalOpen}
+        accounts={accounts}
+        categories={categories}
+        initialDraft={presetDraft}
+        pinnedCount={presets.filter((p) => p.pinned).length}
+        onSaved={(saved) => {
+          setPresets((prev) =>
+            prev.some((p) => p.id === saved.id)
+              ? prev.map((p) => (p.id === saved.id ? saved : p))
+              : [...prev, saved]
+          );
+          router.refresh();
         }}
       />
 

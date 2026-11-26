@@ -15,6 +15,7 @@ export default async function DashboardLayout({
   let dbPrivacy: Record<string, any> | null = null;
   let dbAccounts: any[] = [];
   let dbCategories: any[] = [];
+  let dbPresets: any[] = [];
   let enrichedUser: any = null;
 
   if (user) {
@@ -22,6 +23,7 @@ export default async function DashboardLayout({
     const data = await getDashboardData();
     dbAccounts = data.accounts;
     dbCategories = data.categories;
+    dbPresets = data.presets || [];
 
     const profile = data.profile;
     enrichedUser = {
@@ -59,6 +61,7 @@ export default async function DashboardLayout({
       user={enrichedUser}
       accounts={dbAccounts}
       categories={dbCategories}
+      presets={dbPresets}
     >
       {children}
     </NavShell>

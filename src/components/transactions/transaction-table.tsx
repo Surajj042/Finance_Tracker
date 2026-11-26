@@ -3,8 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, Check, CreditCard, Minus } from "lucide-react";
+import { AlertTriangle, Check, CreditCard, Edit2, Minus, MoreHorizontal, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { 
   formatTransactionAmount, 
   getTransactionColors, 
@@ -29,6 +35,7 @@ interface TransactionTableProps {
   selectedIds?: Set<string>;
   onToggleSelect?: (id: string) => void;
   onToggleSelectAll?: () => void;
+  onMakePreset?: (tx: any) => void;
 }
 
 export function TransactionTable({
@@ -40,6 +47,7 @@ export function TransactionTable({
   selectedIds,
   onToggleSelect,
   onToggleSelectAll,
+  onMakePreset,
 }: TransactionTableProps) {
   const flagged = React.useMemo(() => new Set(flaggedIds), [flaggedIds]);
   const { preferences } = usePreferences();
@@ -152,6 +160,11 @@ export function TransactionTable({
                 <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Account</th>
                 <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Date</th>
                 <th className="px-4 lg:px-6 py-4 font-medium border-b border-border text-right font-sans">Amount</th>
+                {onMakePreset && (
+                  <th className="pr-4 py-4 font-medium border-b border-border w-12 text-right font-sans">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -244,6 +257,37 @@ export function TransactionTable({
                           absolute
                         />
                       </td>
+                      {onMakePreset && (
+                        <td
+                          className="pr-3 py-4 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={`Actions for ${tx.merchant || categoryName || "Transaction"}`}
+                                className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 cursor-pointer"
+                              >
+                                <MoreHorizontal size={16} />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                              <DropdownMenuItem onClick={() => onSelectTransaction(tx)}>
+                                <Edit2 size={14} className="mr-2" />
+                                Edit transaction
+                              </DropdownMenuItem>
+                              {!tx.isTransfer && (
+                                <DropdownMenuItem onClick={() => onMakePreset(tx)}>
+                                  <Zap size={14} className="mr-2 text-primary" />
+                                  Make preset from this transaction
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
+                      )}
                     </motion.tr>
                   );
                 })}
@@ -314,15 +358,44 @@ export function TransactionTable({
                     <p className="text-sm text-muted-foreground truncate">{categoryName} • {tx.date}</p>
                   </div>
                 </div>
-                <div className={`text-right font-medium font-numbers pl-4 shrink-0 ${colors.text}`}>
-                  <Money
-                    cents={amountInfo.cents}
-                    sign={amountInfo.sign as "+" | "-"}
-                    currency={formatOpts.currency || (tx as any)?.currency}
-                    numberFormatting={formatOpts.numberFormatting}
-                    decimalPrecision={formatOpts.decimalPrecision}
-                    absolute
-                  />
+                <div className="flex items-center gap-1 shrink-0 pl-2">
+                  <div className={`text-right font-medium font-numbers ${colors.text}`}>
+                    <Money
+                      cents={amountInfo.cents}
+                      sign={amountInfo.sign as "+" | "-"}
+                      currency={formatOpts.currency || (tx as any)?.currency}
+                      numberFormatting={formatOpts.numberFormatting}
+                      decimalPrecision={formatOpts.decimalPrecision}
+                      absolute
+                    />
+                  </div>
+                  {onMakePreset && (
+                    <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${tx.merchant || categoryName || "Transaction"}`}
+                            className="min-h-[44px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 cursor-pointer"
+                          >
+                            <MoreHorizontal size={16} />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56">
+                          <DropdownMenuItem onClick={() => onSelectTransaction(tx)}>
+                            <Edit2 size={14} className="mr-2" />
+                            Edit transaction
+                          </DropdownMenuItem>
+                          {!tx.isTransfer && (
+                            <DropdownMenuItem onClick={() => onMakePreset(tx)}>
+                              <Zap size={14} className="mr-2 text-primary" />
+                              Make preset from this transaction
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             );

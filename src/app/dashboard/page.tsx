@@ -54,6 +54,10 @@ export default async function DashboardPage(props: {
       holdings={data.holdings}
       aggregates={data.aggregates}
       anomalies={anomalies.anomalies}
+      dismissedSuggestions={
+        ((data.profile?.preferences as Record<string, unknown> | undefined)
+          ?.dismissedPresetSuggestions as string[] | undefined) ?? []
+      }
       initialEditMode={initialEditMode}
     />
   )

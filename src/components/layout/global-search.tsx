@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTheme } from "next-themes";
 import { useNavPlacement, useQuickActions } from "@/components/layout/nav-shell";
 import { usePrivacy } from "@/hooks/use-privacy";
+import { useNavPresets } from "@/components/presets/presets-context";
 import { cn } from "@/lib/utils";
 import { SearchItem, buildSearchItems } from "./global-search-registry";
 
@@ -24,6 +25,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
   const { navPlacement, setNavPlacement } = useNavPlacement();
   const { openAddTransaction, openAddGoal } = useQuickActions();
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
+  const { presets, triggerLogPreset } = useNavPresets();
 
   const handleOpen = useCallback(() => {
     setQuery("");
@@ -58,10 +60,12 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
       togglePrivacyMode,
       openAddTransaction,
       openAddGoal,
+      presets,
+      onLogPreset: (preset) => void triggerLogPreset(preset),
       handleClose,
       router,
     });
-  }, [theme, setTheme, navPlacement, setNavPlacement, isPrivacyMode, togglePrivacyMode, openAddTransaction, openAddGoal, handleClose, router]);
+  }, [theme, setTheme, navPlacement, setNavPlacement, isPrivacyMode, togglePrivacyMode, openAddTransaction, openAddGoal, presets, triggerLogPreset, handleClose, router]);
 
   const filteredItems = useMemo(() => {
     if (!query.trim()) return searchItems;

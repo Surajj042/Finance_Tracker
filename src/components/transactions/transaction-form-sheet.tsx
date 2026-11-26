@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Trash, Sparkles, Loader2, Wallet, ScanLine } from "lucide-react";
+import { Trash, Sparkles, Loader2, Wallet, ScanLine, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ interface TransactionFormSheetProps {
   getLocalTimeString: (dateInput?: string | Date | null) => string;
   allTransactions?: any[];
   onOpenScan?: () => void;
+  onMakePreset?: (tx: any) => void;
 }
 
 export function TransactionFormSheet({
@@ -44,6 +45,7 @@ export function TransactionFormSheet({
   getLocalTimeString,
   allTransactions = [],
   onOpenScan,
+  onMakePreset,
 }: TransactionFormSheetProps) {
   const [isDeleteTxOpen, setIsDeleteTxOpen] = useState(false);
 
@@ -73,6 +75,7 @@ export function TransactionFormSheet({
             getLocalTimeString={getLocalTimeString}
             allTransactions={allTransactions}
             onOpenScan={onOpenScan}
+            onMakePreset={onMakePreset}
           />
         )}
       </SheetContent>
@@ -108,6 +111,7 @@ function TransactionFormContent({
   getLocalTimeString,
   allTransactions = [],
   onOpenScan,
+  onMakePreset,
 }: {
   selectedTx: any | null;
   accounts: any[];
@@ -120,6 +124,7 @@ function TransactionFormContent({
   getLocalTimeString: (dateInput?: string | Date | null) => string;
   allTransactions?: any[];
   onOpenScan?: () => void;
+  onMakePreset?: (tx: any) => void;
 }) {
   const { currencySymbol } = usePreferences();
   const router = useRouter();
@@ -424,6 +429,21 @@ function TransactionFormContent({
           </Button>
         )}
         <div className="flex items-center gap-3 ml-auto">
+          {selectedTx && !selectedTx.isTransfer && onMakePreset && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onMakePreset(selectedTx);
+              }}
+              className="gap-1.5 cursor-pointer"
+            >
+              <Zap size={14} className="text-primary" />
+              Make Preset
+            </Button>
+          )}
           {!selectedTx && onOpenScan && (
             <Button
               type="button"

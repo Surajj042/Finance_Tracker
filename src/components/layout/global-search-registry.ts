@@ -4,10 +4,12 @@ import {
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
   Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles,
   TrendingUp, Briefcase, Bookmark, Bot, Landmark, User, Link as LinkIcon,
-  Eye, EyeOff
+  Eye, EyeOff, Zap
 } from "lucide-react";
 import { toast } from "sonner";
 import { setNavPlacementAction } from "@/app/profile/actions";
+import { formatMoney } from "@/lib/currency";
+import type { PresetItem } from "@/lib/presets";
 
 export interface SearchItem {
   id: string;
@@ -29,6 +31,8 @@ interface BuildSearchItemsParams {
   togglePrivacyMode?: () => void;
   openAddTransaction: () => void;
   openAddGoal: () => void;
+  presets?: PresetItem[];
+  onLogPreset?: (preset: PresetItem) => void;
   handleClose: () => void;
   router: { push: (url: string) => void; refresh: () => void };
 }
@@ -42,10 +46,41 @@ export function buildSearchItems({
   togglePrivacyMode,
   openAddTransaction,
   openAddGoal,
+  presets = [],
+  onLogPreset,
   handleClose,
   router,
 }: BuildSearchItemsParams): SearchItem[] {
+  const presetActions: SearchItem[] = onLogPreset
+    ? presets.map((preset) => {
+        const amountDisplay = isPrivacyMode
+          ? "Amount hidden"
+          : formatMoney(preset.amountMinor, { currency: preset.currency });
+        const acc = preset.account?.name ? ` • ${preset.account.name}` : "";
+        return {
+          id: `preset-log-${preset.id}`,
+          title: `Log: ${preset.label}`,
+          description: `${amountDisplay} • ${preset.category?.name || "Uncategorized"}${acc}`,
+          category: "Actions",
+          icon: Zap,
+          action: () => {
+            onLogPreset(preset);
+            handleClose();
+          },
+          keywords: [
+            "preset",
+            "log",
+            "quick",
+            preset.label,
+            preset.merchant || "",
+            ...(preset.tags || []),
+          ],
+        };
+      })
+    : [];
+
   return [
+    ...presetActions,
     // Navigation
     {
       id: "nav-overview",
@@ -136,6 +171,15 @@ export function buildSearchItems({
       icon: Wallet,
       href: "/dashboard/accounts",
       keywords: ["banks", "wallets", "cards", "balances", "checking"],
+    },
+    {
+      id: "nav-presets",
+      title: "Manage Presets",
+      description: "Reorder, pin, edit, or delete one-tap transaction presets",
+      category: "Navigation",
+      icon: Zap,
+      href: "/dashboard/presets",
+      keywords: ["presets", "one-tap", "shortcuts", "pin", "reorder"],
     },
 
     // Actions

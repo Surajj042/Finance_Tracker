@@ -16,7 +16,7 @@ from app.models.investments import (
     Watchlist,
     WatchlistItem,
 )
-from app.models.ledger import Account, Category, Transaction
+from app.models.ledger import Account, Category, Preset, Transaction
 from app.models.planning import (
     Budget,
     DashboardLayout,
@@ -41,6 +41,7 @@ __all__ = [
     "PortfolioHolding",
     "PortfolioSnapshot",
     "PortfolioTransaction",
+    "Preset",
     "Profile",
     "RecurringExecution",
     "RecurringTransaction",

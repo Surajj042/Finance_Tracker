@@ -34,6 +34,7 @@ from app.routers.integrations import router as integrations_router
 from app.routers.investments import router as investments_router
 from app.routers.ledger import router as ledger_router
 from app.routers.planning import router as planning_router
+from app.routers.presets import router as presets_router
 
 
 class TimingMiddleware(BaseHTTPMiddleware):
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(ledger_router, prefix="/api/v1", tags=["ledger"])
     app.include_router(planning_router, prefix="/api/v1", tags=["planning"])
+    app.include_router(presets_router, prefix="/api/v1", tags=["presets"])
     app.include_router(investments_router, prefix="/api/v1", tags=["investments"])
     app.include_router(integrations_router, prefix="/api/v1", tags=["integrations"])
     app.include_router(cron_router, prefix="/api/v1", tags=["cron"])

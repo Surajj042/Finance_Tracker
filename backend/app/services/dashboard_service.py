@@ -24,7 +24,7 @@ from app.models import (
     SavingsGoal,
     Transaction,
 )
-from app.services import account_service, category_service
+from app.services import account_service, category_service, preset_service
 from app.utils.naive import utcnow
 
 MonthlyFlow = dict  # {year, month (0-11), incomeCents, expenseCents}
@@ -183,12 +183,13 @@ async def get_dashboard_data(
             lambda session: _get_profile(session, user_id),
             lambda session: _get_layouts(session, user_id),
             lambda session: _list_holdings(session, user_id),
+            lambda session: preset_service.list_presets(session, user_id),
             *_aggregate_tasks(user_id),
         ]
     )
-    accounts, categories, transactions, goals, profile, layouts, holdings = results[:7]
+    accounts, categories, transactions, goals, profile, layouts, holdings, presets = results[:8]
     layout, layout_mobile = layouts
-    aggregates = _compose_aggregates(*results[7:])
+    aggregates = _compose_aggregates(*results[8:])
 
     if not category_service.has_all_required_types(categories):
         # Brand-new user or missing a required category type (e.g. transfer):
@@ -209,6 +210,7 @@ async def get_dashboard_data(
         "layoutMobile": layout_mobile,
         "holdings": holdings,
         "aggregates": aggregates,
+        "presets": presets,
     }
     from app.schemas.planning import DashboardDataOut
 

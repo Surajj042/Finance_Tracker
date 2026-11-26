@@ -86,3 +86,37 @@ export const QuickAddBatchSchema = z.object({
 })
 
 export type QuickAddTransactionInput = z.infer<typeof QuickAddTransactionSchema>
+
+export const PresetSaveSchema = z.object({
+  id: z.string().uuid().optional(),
+  label: z.string().trim().min(1, "Preset label is required").max(60, "Label too long"),
+  amountMinor: z
+    .number()
+    .int("Amount must be integer minor units")
+    .positive("Amount must be positive")
+    .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit"),
+  currency: z.string().trim().min(3).max(6).default("USD"),
+  type: z.enum(["expense", "income"]).default("expense"),
+  categoryId: z.string().uuid("Invalid category").nullable().optional(),
+  accountId: z.string().uuid("Please choose an account"),
+  merchant: z.string().trim().max(255).nullable().optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(24)).max(12).default([]),
+  icon: z.string().trim().max(32).nullable().optional(),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Invalid color hex").nullable().optional(),
+  sortOrder: z.number().int().min(0).default(0),
+  pinned: z.boolean().default(true),
+})
+
+export type PresetSaveInput = z.infer<typeof PresetSaveSchema>
+
+export const PresetLogOverrideSchema = z.object({
+  amountMinor: z
+    .number()
+    .int("Amount must be integer minor units")
+    .positive("Amount must be positive")
+    .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit")
+    .optional(),
+  notes: z.string().max(1000).optional(),
+  date: z.string().optional(),
+})

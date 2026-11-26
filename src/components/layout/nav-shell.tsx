@@ -8,6 +8,8 @@ import { AddTransactionSheet } from "@/components/modals/add-transaction-sheet";
 import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
 import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
 import { PrivacyMobilePillBar } from "@/components/layout/privacy-toggle";
+import { PresetsProvider } from "@/components/presets/presets-context";
+import type { PresetItem } from "@/lib/presets";
 import { usePreferences, PRIVACY_STORAGE_KEY, type PrivacySettingsState } from "@/components/providers/preferences-provider";
 
 type NavPlacement = "side" | "top";
@@ -48,6 +50,7 @@ interface NavShellProps {
   user?: any;
   accounts?: any[];
   categories?: any[];
+  presets?: PresetItem[];
   children: React.ReactNode;
 }
 
@@ -57,6 +60,7 @@ export function NavShell({
   user, 
   accounts = [], 
   categories = [], 
+  presets = [],
   children 
 }: NavShellProps) {
   const { updateClientPreferences } = usePreferences();
@@ -147,6 +151,7 @@ export function NavShell({
     <NavUserContext.Provider value={user ?? null}>
     <NavContext.Provider value={navContextValue}>
       <QuickActionsContext.Provider value={quickActionsContextValue}>
+        <PresetsProvider initialPresets={presets}>
         {navPlacement === "top" ? (
           <div className="flex flex-col h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
             <TopNav user={user} />
@@ -181,6 +186,7 @@ export function NavShell({
         />
 
         <FloatingAiAssistant />
+        </PresetsProvider>
       </QuickActionsContext.Provider>
     </NavContext.Provider>
     </NavUserContext.Provider>
