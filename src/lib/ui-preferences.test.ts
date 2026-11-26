@@ -71,4 +71,31 @@ describe('ui-preferences consolidated cookie management', () => {
       expect(mockCookies[legacyName]).toBeUndefined()
     }
   })
+
+  it('deep-merges nested privacy preferences without wiping existing fields', async () => {
+    mockCookies[PREFS_COOKIE_NAME] = {
+      value: encodeURIComponent(JSON.stringify({
+        privacy: {
+          privacyMask: false,
+          startInPrivacyMode: true,
+          inactivityMinutes: 5,
+          peekOnHold: true,
+          blurCharts: false,
+          telemetry: true,
+        },
+      })),
+    }
+
+    await setUiPreferencesCookie({ privacy: { privacyMask: true } })
+
+    const stored = JSON.parse(decodeURIComponent(mockCookies[PREFS_COOKIE_NAME].value))
+    expect(stored.privacy).toEqual({
+      privacyMask: true,
+      startInPrivacyMode: true,
+      inactivityMinutes: 5,
+      peekOnHold: true,
+      blurCharts: false,
+      telemetry: true,
+    })
+  })
 })

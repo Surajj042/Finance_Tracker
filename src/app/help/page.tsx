@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/utils/supabase/server";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PrivacyMobilePillBar, PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { ArrowLeft } from "lucide-react";
 import { HelpClientView } from "@/components/help/help-client-view";
 
@@ -40,17 +41,19 @@ export default async function HelpPage() {
             />
             {backLabel}
           </Link>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <Link
               href={user ? "/dashboard" : "/"}
               className="text-xs font-semibold tracking-widest text-primary uppercase hover:opacity-85 transition-opacity"
             >
               FinSpace
             </Link>
+            <PrivacyToggle />
             <ThemeToggle />
           </div>
         </div>
       </header>
+      <PrivacyMobilePillBar />
 
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">

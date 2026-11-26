@@ -6,7 +6,9 @@ import { Tag, Calendar as CalendarIcon, MoreVertical, Edit2, Trash2, Plus } from
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ResponsiveContainer, PieChart as RechartsPie, Pie, Cell } from "recharts";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { cn } from "cn";
 
 interface GoalCardItemProps {
   goal: any;
@@ -23,7 +25,7 @@ export function GoalCardItem({
   onDelete,
   onAddMoney,
 }: GoalCardItemProps) {
-  const { formatCurrency } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   return (
     <motion.div 
       initial={{ opacity: 0, scale: 0.95 }}
@@ -69,22 +71,24 @@ export function GoalCardItem({
       
       <div className="flex-1 flex flex-col justify-center py-4 relative z-10">
         <div className="h-32 mb-4 relative">
-          <ResponsiveContainer width="100%" height="100%">
-            <RechartsPie>
-              <Pie
-                data={[
-                  { value: goal.saved, color: goal.computedStatus === 'Completed' ? "#10B981" : "var(--primary, #5B8CFF)" },
-                  { value: goal.remaining, color: "var(--border)" }
-                ]}
-                cx="50%" cy="50%" innerRadius={45} outerRadius={55}
-                startAngle={90} endAngle={-270} dataKey="value" stroke="none"
-              >
-                {([0, 1]).map((_, idx) => (
-                  <Cell key={`cell-${idx}`} fill={idx === 0 ? (goal.computedStatus === 'Completed' ? "#10B981" : "var(--primary, #5B8CFF)") : "var(--border)"} />
-                ))}
-              </Pie>
-            </RechartsPie>
-          </ResponsiveContainer>
+          <div className={cn("h-full w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
+            <ResponsiveContainer width="100%" height="100%">
+              <RechartsPie>
+                <Pie
+                  data={[
+                    { value: goal.saved, color: goal.computedStatus === 'Completed' ? "#10B981" : "var(--primary, #5B8CFF)" },
+                    { value: goal.remaining, color: "var(--border)" }
+                  ]}
+                  cx="50%" cy="50%" innerRadius={45} outerRadius={55}
+                  startAngle={90} endAngle={-270} dataKey="value" stroke="none"
+                >
+                  {([0, 1]).map((_, idx) => (
+                    <Cell key={`cell-${idx}`} fill={idx === 0 ? (goal.computedStatus === 'Completed' ? "#10B981" : "var(--primary, #5B8CFF)") : "var(--border)"} />
+                  ))}
+                </Pie>
+              </RechartsPie>
+            </ResponsiveContainer>
+          </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
             <p className="text-2xl font-medium font-numbers tracking-tight">{goal.percent.toFixed(0)}%</p>
           </div>
@@ -92,11 +96,11 @@ export function GoalCardItem({
         
         <div className="space-y-1">
           <div className="flex justify-between items-end">
-            <span className="font-medium font-numbers text-primary text-lg">{formatCurrency(goal.currentAmount || 0)}</span>
-            <span className="text-sm text-muted-foreground font-numbers">Target: {formatCurrency(goal.targetAmount || 0)}</span>
+            <span className="font-medium font-numbers text-primary text-lg"><Money cents={goal.currentAmount || 0} /></span>
+            <span className="text-sm text-muted-foreground font-numbers">Target: <Money cents={goal.targetAmount || 0} /></span>
           </div>
           <div className="flex justify-between text-xs text-muted-foreground font-numbers">
-            <span>Remaining: {formatCurrency(Math.max(0, (goal.targetAmount || 0) - (goal.currentAmount || 0)))}</span>
+            <span>Remaining: <Money cents={Math.max(0, (goal.targetAmount || 0) - (goal.currentAmount || 0))} /></span>
           </div>
         </div>
       </div>

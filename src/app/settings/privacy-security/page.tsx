@@ -35,6 +35,10 @@ export default async function SettingsPrivacySecurityPage() {
         userEmail={user.email || ""}
         initialPrivacy={{
           privacyMask: Boolean(privacyPrefs.privacyMask),
+          startInPrivacyMode: Boolean(privacyPrefs.startInPrivacyMode),
+          inactivityMinutes: Number(privacyPrefs.inactivityMinutes) || 0,
+          peekOnHold: privacyPrefs.peekOnHold !== false,
+          blurCharts: Boolean(privacyPrefs.blurCharts),
           telemetry: privacyPrefs.telemetry !== false,
           autoLockMinutes: Number(privacyPrefs.autoLockMinutes) || 0,
         }}

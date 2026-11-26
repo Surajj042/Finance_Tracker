@@ -7,7 +7,7 @@ import { WidgetConfig } from "../types";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { MarketStatusBadge } from "@/components/investments/market-status-badge";
 import { NepseHomePageData } from "@/types/nepse";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 
 interface NepseTickerWidgetProps {
   widget: WidgetConfig;
@@ -17,7 +17,6 @@ interface NepseTickerWidgetProps {
 }
 
 export function NepseTickerWidget({ widget, marketData = null }: NepseTickerWidgetProps) {
-  const { formatCurrency } = usePreferences();
   if (!marketData || !marketData.marketStatus) {
     return (
       <div className="p-5 h-full flex flex-col items-center justify-center text-center text-muted-foreground">
@@ -79,7 +78,7 @@ export function NepseTickerWidget({ widget, marketData = null }: NepseTickerWidg
               </span>
             </div>
             <p className="text-[11px] font-numbers text-muted-foreground">
-              {formatCurrency(Math.round(stock.ltp * 100))}
+              <Money cents={Math.round(stock.ltp * 100)} />
             </p>
           </Link>
         ))}
@@ -96,7 +95,6 @@ interface PortfolioHoldingsWidgetProps {
 }
 
 export function PortfolioHoldingsWidget({ widget, holdings = [], marketData = null }: PortfolioHoldingsWidgetProps) {
-  const { formatCurrency } = usePreferences();
   const rows = React.useMemo(() => {
     const prices = Array.isArray(marketData?.allStocks) ? marketData!.allStocks : [];
     const priceMap = new Map(prices.map(s => [s.symbol.toUpperCase(), s]));
@@ -164,7 +162,7 @@ export function PortfolioHoldingsWidget({ widget, holdings = [], marketData = nu
 
                 <div className="text-right shrink-0">
                   <p className="font-numbers text-xs font-semibold text-foreground">
-                    {formatCurrency(Math.round(h.totalValue * 100))}
+                    <Money cents={Math.round(h.totalValue * 100)} />
                   </p>
                   <p className={`text-[10px] font-numbers font-semibold ${isPos ? 'text-emerald-500' : 'text-rose-500'}`}>
                     {isPos ? '+' : ''}{h.pctChange.toFixed(2)}%

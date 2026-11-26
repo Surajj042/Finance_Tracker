@@ -10,6 +10,7 @@ import { CompanyLogo } from "@/components/investments/company-logo";
 import { SecuritiesScreenerTable } from "@/components/investments/securities-screener-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { TrendingUp, TrendingDown } from "lucide-react";
+import { Money } from "@/components/ui/money";
 
 export default async function InvestmentsMarketPage() {
   const user = await getCurrentUser();
@@ -103,7 +104,7 @@ export default async function InvestmentsMarketPage() {
               <div className="p-3 rounded-lg bg-accent/30 border border-border/60">
                 <span className="text-[10px] text-muted-foreground uppercase font-semibold">Turnover</span>
                 <p className="text-base font-numbers font-semibold text-foreground mt-0.5">
-                  Rs. {turnoverCrore} <span className="text-xs font-normal text-muted-foreground">Cr</span>
+                  <Money major={Number(turnoverCrore) || 0} currency="NPR" numberFormatting="indian" /> <span className="text-xs font-normal text-muted-foreground">Cr</span>
                 </p>
               </div>
 
@@ -185,7 +186,7 @@ export default async function InvestmentsMarketPage() {
 
                 <div className="text-right shrink-0">
                   <p className="font-numbers text-sm font-medium text-foreground">
-                    Rs. {stock.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                   </p>
                   <p className="font-numbers text-xs font-semibold text-emerald-500">
                     +{stock.percentageChange.toFixed(2)}%
@@ -228,7 +229,7 @@ export default async function InvestmentsMarketPage() {
 
                 <div className="text-right shrink-0">
                   <p className="font-numbers text-sm font-medium text-foreground">
-                    Rs. {stock.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                   </p>
                   <p className="font-numbers text-xs font-semibold text-rose-500">
                     {stock.percentageChange.toFixed(2)}%

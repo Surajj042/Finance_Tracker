@@ -15,9 +15,14 @@ import { updatePassword, signOutOtherSessions, deleteAccount, updatePreferences 
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
 
 export interface PrivacySettings {
   privacyMask: boolean;
+  startInPrivacyMode: boolean;
+  inactivityMinutes: number;
+  peekOnHold: boolean;
+  blurCharts: boolean;
   telemetry: boolean;
   autoLockMinutes: number;
 }
@@ -28,6 +33,10 @@ export function PrivacySecurityForm({
   userEmail = "",
   initialPrivacy = {
     privacyMask: false,
+    startInPrivacyMode: false,
+    inactivityMinutes: 0,
+    peekOnHold: true,
+    blurCharts: false,
     telemetry: true,
     autoLockMinutes: 0,
   }
@@ -38,6 +47,7 @@ export function PrivacySecurityForm({
   initialPrivacy?: Partial<PrivacySettings>;
 }) {
   const { preferences, updateClientPreferences } = usePreferences();
+  const { isPrivacyMode } = usePrivacy();
 
   // Password state
   const [newPassword, setNewPassword] = useState("");
@@ -48,11 +58,29 @@ export function PrivacySecurityForm({
 
   // Privacy state
   const [privacyMask, setPrivacyMask] = useState(
-    initialPrivacy.privacyMask ?? preferences.privacyMask ?? false
+    initialPrivacy.privacyMask ?? preferences.privacyMask ?? isPrivacyMode ?? false
+  );
+  const [startInPrivacyMode, setStartInPrivacyMode] = useState(
+    initialPrivacy.startInPrivacyMode ?? preferences.privacy?.startInPrivacyMode ?? false
+  );
+  const [inactivityMinutes, setInactivityMinutes] = useState(
+    initialPrivacy.inactivityMinutes ?? preferences.privacy?.inactivityMinutes ?? 0
+  );
+  const [peekOnHold, setPeekOnHold] = useState(
+    initialPrivacy.peekOnHold ?? preferences.privacy?.peekOnHold ?? true
+  );
+  const [blurCharts, setBlurCharts] = useState(
+    initialPrivacy.blurCharts ?? preferences.privacy?.blurCharts ?? false
   );
   const [telemetry, setTelemetry] = useState(initialPrivacy.telemetry ?? true);
   const [autoLockMinutes, setAutoLockMinutes] = useState(initialPrivacy.autoLockMinutes ?? 0);
   const [isSavingPrivacy, setIsSavingPrivacy] = useState(false);
+  const [prevPrivacyMode, setPrevPrivacyMode] = useState(isPrivacyMode);
+
+  if (prevPrivacyMode !== isPrivacyMode) {
+    setPrevPrivacyMode(isPrivacyMode);
+    setPrivacyMask(isPrivacyMode);
+  }
 
   // Session state
   const [isRevoking, setIsRevoking] = useState(false);
@@ -106,6 +134,10 @@ export function PrivacySecurityForm({
       setIsSavingPrivacy(true);
       const privacyConfig = {
         privacyMask,
+        startInPrivacyMode,
+        inactivityMinutes,
+        peekOnHold,
+        blurCharts,
         telemetry,
         autoLockMinutes,
       };
@@ -200,17 +232,110 @@ export function PrivacySecurityForm({
                 )}
               </h4>
               <p className="text-xs text-muted-foreground">
-                Conceal total balance numbers and net worth figures with dots on shared screens or public spaces.
+                Conceal balances, transactions, and chart values across every page (shortcut: Shift+P).
               </p>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={privacyMask}
               onClick={() => setPrivacyMask(!privacyMask)}
               className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${privacyMask ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle private mode balance mask"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${privacyMask ? 'translate-x-5' : 'translate-x-0'}`} />
             </button>
+          </div>
+
+          {/* Start in Privacy Mode */}
+          <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
+            <div className="space-y-0.5 max-w-[80%]">
+              <h4 className="text-sm font-semibold text-foreground">
+                Start in Privacy Mode
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Automatically mask all monetary figures when starting a new browser session.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={startInPrivacyMode}
+              onClick={() => setStartInPrivacyMode(!startInPrivacyMode)}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${startInPrivacyMode ? 'bg-primary' : 'bg-muted border border-border'}`}
+              aria-label="Toggle start in privacy mode"
+            >
+              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${startInPrivacyMode ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>
+
+          {/* Hover / Hold to Peek */}
+          <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
+            <div className="space-y-0.5 max-w-[80%]">
+              <h4 className="text-sm font-semibold text-foreground">
+                Hover / Hold to Peek (3s)
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Hover or tap-and-hold a single masked figure to briefly reveal it for 3 seconds.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={peekOnHold}
+              onClick={() => setPeekOnHold(!peekOnHold)}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${peekOnHold ? 'bg-primary' : 'bg-muted border border-border'}`}
+              aria-label="Toggle hover or hold to peek"
+            >
+              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${peekOnHold ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>
+
+          {/* Blur Charts Completely */}
+          <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
+            <div className="space-y-0.5 max-w-[80%]">
+              <h4 className="text-sm font-semibold text-foreground">
+                Blur Charts Completely
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Apply full blur over chart visuals in addition to hiding numeric axis ticks and tooltips.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={blurCharts}
+              onClick={() => setBlurCharts(!blurCharts)}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${blurCharts ? 'bg-primary' : 'bg-muted border border-border'}`}
+              aria-label="Toggle blur charts completely"
+            >
+              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${blurCharts ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </div>
+
+          {/* Auto-Enable Privacy Mode After Inactivity */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between py-3 border-b border-border/60 gap-3">
+            <div className="space-y-0.5 max-w-[75%]">
+              <h4 className="text-sm font-semibold text-foreground">
+                Auto-Enable Privacy After Inactivity
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Automatically switch on Privacy Mode after N minutes without input.
+              </p>
+            </div>
+            <Select value={String(inactivityMinutes)} onValueChange={(val) => setInactivityMinutes(Number(val))}>
+              <SelectTrigger className="w-44 bg-background border-border">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">Disabled (Default)</SelectItem>
+                <SelectItem value="1">1 Minute</SelectItem>
+                <SelectItem value="3">3 Minutes</SelectItem>
+                <SelectItem value="5">5 Minutes</SelectItem>
+                <SelectItem value="15">15 Minutes</SelectItem>
+                <SelectItem value="30">30 Minutes</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Telemetry Toggle */}

@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTheme } from "next-themes";
 import { useNavPlacement, useQuickActions } from "@/components/layout/nav-shell";
+import { usePrivacy } from "@/hooks/use-privacy";
 import { cn } from "@/lib/utils";
 import { SearchItem, buildSearchItems } from "./global-search-registry";
 
@@ -22,6 +23,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
   const { theme, setTheme } = useTheme();
   const { navPlacement, setNavPlacement } = useNavPlacement();
   const { openAddTransaction, openAddGoal } = useQuickActions();
+  const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
 
   const handleOpen = useCallback(() => {
     setQuery("");
@@ -52,12 +54,14 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
       setTheme,
       navPlacement,
       setNavPlacement,
+      isPrivacyMode,
+      togglePrivacyMode,
       openAddTransaction,
       openAddGoal,
       handleClose,
       router,
     });
-  }, [theme, setTheme, navPlacement, setNavPlacement, openAddTransaction, openAddGoal, handleClose, router]);
+  }, [theme, setTheme, navPlacement, setNavPlacement, isPrivacyMode, togglePrivacyMode, openAddTransaction, openAddGoal, handleClose, router]);
 
   const filteredItems = useMemo(() => {
     if (!query.trim()) return searchItems;

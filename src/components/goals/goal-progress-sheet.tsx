@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { updateGoalProgress } from "@/app/dashboard/actions";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 import { toast } from "sonner";
 
 interface GoalProgressSheetProps {
@@ -20,7 +20,6 @@ export function GoalProgressSheet({
   onOpenChange,
   progressGoal,
 }: GoalProgressSheetProps) {
-  const { formatCurrency } = usePreferences();
   const [isPending, startTransition] = useTransition();
 
   const target = (progressGoal?.targetAmount ?? progressGoal?.target_amount ?? 1);
@@ -62,7 +61,7 @@ export function GoalProgressSheet({
             </div>
             <div className="text-right">
               <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Remaining</p>
-              <p className="font-medium font-numbers text-lg">{formatCurrency(Math.round((Number.isFinite(remaining) ? remaining : 0) * 100))}</p>
+              <p className="font-medium font-numbers text-lg"><Money major={Number.isFinite(remaining) ? remaining : 0} /></p>
             </div>
           </div>
           

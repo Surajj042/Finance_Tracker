@@ -12,6 +12,7 @@ import { BuySellStockDialog } from "@/components/investments/buy-sell-stock-dial
 import { StockPrice, StockFundamentals, DividendRecord, Announcement, OHLCVData } from "@/types/nepse";
 import { addWatchlistItem } from "@/app/dashboard/investments/actions";
 import { toast } from "sonner";
+import { Money } from "@/components/ui/money";
 
 interface StockDetailClientProps {
   stock: StockPrice;
@@ -139,7 +140,7 @@ export function StockDetailClient({
           </p>
           <div className="flex items-baseline gap-3 md:justify-end">
             <span className="text-3xl sm:text-4xl font-numbers font-bold text-foreground">
-              Rs. {stock.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              <Money major={stock.ltp} currency="NPR" numberFormatting="indian" variant="display" />
             </span>
             <div className={`inline-flex items-center gap-1 font-numbers text-sm font-semibold ${
               isPositive ? "text-emerald-500" : "text-rose-500"
@@ -157,25 +158,25 @@ export function StockDetailClient({
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">Open</span>
           <p className="text-sm font-numbers font-semibold text-foreground mt-0.5">
-            Rs. {stock.open.toFixed(2)}
+            <Money major={stock.open} currency="NPR" numberFormatting="indian" />
           </p>
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">High</span>
           <p className="text-sm font-numbers font-semibold text-emerald-500 mt-0.5">
-            Rs. {stock.high.toFixed(2)}
+            <Money major={stock.high} currency="NPR" numberFormatting="indian" />
           </p>
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">Low</span>
           <p className="text-sm font-numbers font-semibold text-rose-500 mt-0.5">
-            Rs. {stock.low.toFixed(2)}
+            <Money major={stock.low} currency="NPR" numberFormatting="indian" />
           </p>
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">Prev. Close</span>
           <p className="text-sm font-numbers font-semibold text-foreground mt-0.5">
-            Rs. {stock.previousClose.toFixed(2)}
+            <Money major={stock.previousClose} currency="NPR" numberFormatting="indian" />
           </p>
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
@@ -187,7 +188,7 @@ export function StockDetailClient({
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">Turnover</span>
           <p className="text-sm font-numbers font-semibold text-foreground mt-0.5">
-            Rs. {(stock.turnover / 100000).toFixed(1)}L
+            <Money major={stock.turnover / 100000} currency="NPR" numberFormatting="indian" decimalPrecision={1} />L
           </p>
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
@@ -226,7 +227,7 @@ export function StockDetailClient({
             </CardHeader>
             <CardContent className="px-4 pb-4">
               <p className="text-xl font-numbers font-semibold text-foreground">
-                Rs. {fundamentals.eps.toFixed(2)}
+                <Money major={fundamentals.eps} currency="NPR" numberFormatting="indian" />
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">Annualized TTM</p>
             </CardContent>
@@ -250,7 +251,7 @@ export function StockDetailClient({
             </CardHeader>
             <CardContent className="px-4 pb-4">
               <p className="text-xl font-numbers font-semibold text-foreground">
-                Rs. {fundamentals.bookValue.toFixed(2)}
+                <Money major={fundamentals.bookValue} currency="NPR" numberFormatting="indian" />
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">Net tangible assets</p>
             </CardContent>
@@ -274,7 +275,7 @@ export function StockDetailClient({
             </CardHeader>
             <CardContent className="px-4 pb-4">
               <p className="text-xl font-numbers font-semibold text-foreground">
-                Rs. {(fundamentals.marketCap / 10000000).toFixed(1)} Cr
+                <Money major={fundamentals.marketCap / 10000000} currency="NPR" numberFormatting="indian" decimalPrecision={1} /> Cr
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">Total enterprise equity</p>
             </CardContent>
@@ -286,7 +287,7 @@ export function StockDetailClient({
             </CardHeader>
             <CardContent className="px-4 pb-4">
               <p className="text-sm font-numbers font-semibold text-foreground">
-                Rs. {fundamentals.low52.toFixed(0)} - {fundamentals.high52.toFixed(0)}
+                <Money major={fundamentals.low52} currency="NPR" numberFormatting="indian" decimalPrecision={0} /> - <Money major={fundamentals.high52} currency="NPR" numberFormatting="indian" decimalPrecision={0} />
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">1-year trading boundary</p>
             </CardContent>

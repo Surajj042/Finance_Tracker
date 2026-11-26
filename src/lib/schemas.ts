@@ -51,3 +51,17 @@ export const GoalSchema = z.object({
   categoryId: z.string().uuid().optional().nullable(),
   status: z.enum(['active', 'paused', 'archived', 'completed']).default('active')
 })
+
+export const PrivacySettingsSchema = z.object({
+  privacyMask: z.boolean().default(false),
+  startInPrivacyMode: z.boolean().default(false),
+  inactivityMinutes: z.number().int().min(0).max(120).default(0),
+  peekOnHold: z.boolean().default(true),
+  blurCharts: z.boolean().default(false),
+  telemetry: z.boolean().default(true),
+  autoLockMinutes: z.number().int().min(0).max(240).default(0),
+})
+
+export const PartialPrivacySettingsSchema = PrivacySettingsSchema.partial()
+
+export type PrivacySettingsInput = z.infer<typeof PrivacySettingsSchema>

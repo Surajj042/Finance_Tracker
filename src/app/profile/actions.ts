@@ -9,6 +9,7 @@ import { apiDelete, apiPatch, getApiToken } from '@/lib/api/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { setUiPreferencesCookie } from '@/lib/ui-preferences';
+import { PartialPrivacySettingsSchema } from '@/lib/schemas';
 
 // Update Personal Information
 export async function updatePersonalInfo(formData: FormData) {
@@ -140,14 +141,19 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
   const token = await getApiToken();
   if (!token) throw new Error("Unauthorized");
 
-  if (newPreferences.notifications || newPreferences.privacy) {
+  const payload = { ...newPreferences };
+  if (payload.privacy) {
+    payload.privacy = PartialPrivacySettingsSchema.parse(payload.privacy);
+  }
+
+  if (payload.notifications || payload.privacy) {
     await setUiPreferencesCookie({
-      ...(newPreferences.notifications ? { notifications: newPreferences.notifications } : {}),
-      ...(newPreferences.privacy ? { privacy: newPreferences.privacy } : {}),
+      ...(payload.notifications ? { notifications: payload.notifications } : {}),
+      ...(payload.privacy ? { privacy: payload.privacy } : {}),
     });
   }
 
-  await apiPatch('/profile/preferences', { preferences: newPreferences });
+  await apiPatch('/profile/preferences', { preferences: payload });
 
   revalidatePath('/settings');
   revalidatePath('/profile');
@@ -155,7 +161,24 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
   revalidatePath('/profile/dashboard-preferences');
   revalidatePath('/settings/notifications');
   revalidatePath('/profile/notifications');
+  revalidatePath('/settings/privacy-security');
+  revalidatePath('/profile/privacy-security');
   revalidatePath('/dashboard');
+  return { success: true };
+}
+
+// Lightweight persistence for instant privacy mode toggles (avoids revalidating /dashboard RSC).
+export async function persistPrivacyPreferences(privacyPatch: Record<string, unknown>) {
+  const parsed = PartialPrivacySettingsSchema.parse(privacyPatch);
+  await setUiPreferencesCookie({ privacy: parsed });
+
+  const token = await getApiToken();
+  if (token) {
+    await apiPatch('/profile/preferences', { preferences: { privacy: parsed } });
+  }
+
+  revalidatePath('/settings/privacy-security');
+  revalidatePath('/profile/privacy-security');
   return { success: true };
 }
 

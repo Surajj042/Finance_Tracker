@@ -10,7 +10,7 @@ from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
 from app.schemas.base import ApiBody
 from app.schemas.planning import DashboardDataOut, SavingsGoalOut
-from app.schemas.profile import ProfileOut
+from app.schemas.profile import ProfileOut, ProfilePreferencesPatchIn
 from app.services import (
     budget_service,
     dashboard_service,
@@ -211,13 +211,11 @@ async def patch_profile(
 
 @router.patch("/profile/preferences")
 async def patch_preferences(
-    data: ApiBody,
+    data: ProfilePreferencesPatchIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
-    patch = payload.get("preferences") or {}
-    result = await profile_service.update_preferences(session, user.id, patch)
+    result = await profile_service.update_preferences(session, user.id, data.preferences)
     return {"success": True, "preferences": result}
 
 

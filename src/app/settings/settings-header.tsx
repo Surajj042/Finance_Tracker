@@ -8,6 +8,7 @@ import { useNavPlacement } from "@/components/layout/nav-shell";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { 
   Palette, LayoutDashboard, CreditCard, Tag, Bell, Shield, Link as LinkIcon, Download, SlidersHorizontal
 } from "lucide-react";
@@ -136,7 +137,8 @@ export function SettingsHeader({ user }: { user?: any }) {
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <PrivacyToggle />
             <GlobalSearch />
             <NotificationDropdown />
             <ProfileDropdown user={user} />

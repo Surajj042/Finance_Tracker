@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 
 export function SummaryWidget({ 
   accounts, 
@@ -12,7 +12,6 @@ export function SummaryWidget({
   accounts: any[]; 
   transactions: any[];
 }) {
-  const { formatCurrency } = usePreferences();
   const totalBalanceCents = React.useMemo(() => {
     return accounts.filter(a => !a.isArchived).reduce((acc, a) => {
       const t = a.type?.toLowerCase() || '';
@@ -46,7 +45,7 @@ export function SummaryWidget({
           <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
         </div>
         <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tighter font-numbers group-hover:text-primary transition-colors">
-          {formatCurrency(totalBalanceCents)}
+          <Money cents={totalBalanceCents} variant="display" />
         </h1>
       </Link>
       
@@ -63,7 +62,7 @@ export function SummaryWidget({
             <ArrowUpRight size={11} className="text-muted-foreground/30 group-hover:text-primary transition-colors" />
           </div>
           <p className="text-xl md:text-2xl font-medium font-numbers group-hover:text-primary transition-colors">
-            {formatCurrency(incomeCents)}
+            <Money cents={incomeCents} variant="display" />
           </p>
         </Link>
         <div className="w-px bg-border shrink-0"></div>
@@ -79,7 +78,7 @@ export function SummaryWidget({
             <ArrowUpRight size={11} className="text-muted-foreground/30 group-hover:text-primary transition-colors" />
           </div>
           <p className="text-xl md:text-2xl font-medium font-numbers group-hover:text-primary transition-colors">
-            {formatCurrency(expenseCents)}
+            <Money cents={expenseCents} variant="display" />
           </p>
         </Link>
         <div className="w-px bg-border shrink-0"></div>

@@ -22,12 +22,16 @@ export const SUPPORTED_CURRENCIES: Record<string, CurrencyConfig> = {
   AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', position: 'before', space: false, defaultDecimals: 2 },
 };
 
+export const MASKED_MONEY_INLINE = '••••';
+export const MASKED_MONEY_DISPLAY = '••••••';
+
 export interface FormatMoneyOptions {
   currency?: string;
   numberFormatting?: 'comma' | 'period' | 'space' | 'indian' | string;
   decimalPrecision?: number | string;
   showSign?: boolean;
   absolute?: boolean;
+  privacy?: boolean;
 }
 
 /**
@@ -86,6 +90,10 @@ export function formatMoney(
   cents: number,
   options: FormatMoneyOptions = {}
 ): string {
+  if (options.privacy) {
+    return MASKED_MONEY_INLINE;
+  }
+
   const {
     currency = 'USD',
     numberFormatting = 'comma',
@@ -119,4 +127,31 @@ export function formatMoney(
   }
 
   return majorUnits < 0 ? `-${renderedAmount}` : renderedAmount;
+}
+
+/**
+ * Redacts monetary amounts inside freeform prose (AI insights, forecast narratives,
+ * anomaly explanations, chat responses) while keeping percentages, dates, and small counts intact.
+ */
+export function redactMonetaryText(text: string): string {
+  if (!text) return text;
+  return text
+    // Currency symbol + number (e.g. $185.00, -$47.06, Rs. 1,234.56, रू 500, ₹12,34,567)
+    .replace(
+      /(?:[+-]\s*)?(?:CA\$|A\$|Rs\.?|रू|[$€£¥₹])\s*\d[\d,]*(?:\.\d+)?/gi,
+      MASKED_MONEY_INLINE
+    )
+    // ISO currency code paired with a number (e.g. USD 1,234.56 or 1,234.56 NPR)
+    .replace(
+      /\b(?:USD|EUR|GBP|JPY|NPR|INR|CAD|AUD)\s+\d[\d,]*(?:\.\d+)?\b/gi,
+      MASKED_MONEY_INLINE
+    )
+    .replace(
+      /\b\d[\d,]*(?:\.\d+)?\s+(?:USD|EUR|GBP|JPY|NPR|INR|CAD|AUD)\b/gi,
+      MASKED_MONEY_INLINE
+    )
+    // Comma-grouped monetary totals without currency prefix (e.g. 5,200 or 12,34,567.89)
+    .replace(/(?<![\w.-])[+-]?\d{1,3}(?:,\d{2,3})+(?:\.\d+)?(?![%\wx])/g, MASKED_MONEY_INLINE)
+    // Bare 2-decimal monetary figures (e.g. 450.00 in anomaly explanations), excluding % or x ratios
+    .replace(/(?<![\w.-])[+-]?\d+\.\d{2}(?![%\dx])/g, MASKED_MONEY_INLINE);
 }

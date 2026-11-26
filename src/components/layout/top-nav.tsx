@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "./global-search";
+import { PrivacyToggle } from "./privacy-toggle";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
   Menu, ChevronDown, Plus, Settings, TrendingUp
@@ -175,8 +176,11 @@ export function TopNav({ user }: TopNavProps) {
           </DropdownMenu>
         </nav>
 
-        {/* Right Section: Search, Notifications, Theme, Profile & Mobile Hamburger */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Right Section: Privacy, Search, Notifications, Theme, Profile & Mobile Hamburger */}
+        <div className="flex items-center gap-1 sm:gap-2">
+          {/* Privacy Mode Toggle */}
+          <PrivacyToggle />
+
           {/* Global Search */}
           <GlobalSearch />
 

@@ -18,6 +18,9 @@ import { StockPrice } from "@/types/nepse";
 import { toast } from "sonner";
 import { ArrowDownLeft, ArrowUpRight, Calculator, TrendingUp, TrendingDown } from "lucide-react";
 import { CompanyLogo } from "./company-logo";
+import { Money } from "@/components/ui/money";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { MASKED_MONEY_INLINE } from "@/lib/currency";
 
 interface PortfolioOption {
   id: string;
@@ -66,6 +69,8 @@ export function BuySellStockDialog({
   const [broker, setBroker] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [priceFocused, setPriceFocused] = useState(false);
+  const { isPrivacyMode } = usePrivacy();
   const router = useRouter();
 
   // Set default price when symbol is selected
@@ -262,7 +267,7 @@ export function BuySellStockDialog({
             {activeStock && (
               <p className="text-[11px] text-muted-foreground flex items-center justify-between">
                 <span>{activeStock.companyName}</span>
-                <span className="font-numbers font-medium text-foreground">LTP: Rs. {activeStock.ltp}</span>
+                <span className="font-numbers font-medium text-foreground">LTP: <Money major={activeStock.ltp} currency="NPR" numberFormatting="indian" /></span>
               </p>
             )}
           </div>
@@ -291,10 +296,13 @@ export function BuySellStockDialog({
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-foreground">Price per Share (NPR)</label>
               <Input
-                type="number"
+                type={isPrivacyMode && !priceFocused && price !== "" ? "text" : "number"}
                 min="0.1"
                 step="0.1"
-                value={price}
+                value={isPrivacyMode && !priceFocused && price !== "" ? MASKED_MONEY_INLINE : price}
+                readOnly={isPrivacyMode && !priceFocused && price !== ""}
+                onFocus={() => setPriceFocused(true)}
+                onBlur={() => setPriceFocused(false)}
                 onChange={(e) => setPrice(e.target.value === "" ? "" : parseFloat(e.target.value))}
                 placeholder="580.00"
                 required
@@ -330,13 +338,13 @@ export function BuySellStockDialog({
             <div className="flex justify-between items-center text-muted-foreground">
               <span>Gross Trade Value:</span>
               <span className="font-numbers text-foreground">
-                Rs. {(grossAmountPaisa / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <Money cents={Math.round(grossAmountPaisa)} currency="NPR" numberFormatting="indian" />
               </span>
             </div>
             <div className="flex justify-between items-center text-muted-foreground text-[11px]">
               <span>SEBON & Broker Fees (inc. DP):</span>
               <span className="font-numbers text-foreground">
-                Rs. {totalFeesRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <Money major={totalFeesRupees} currency="NPR" numberFormatting="indian" />
               </span>
             </div>
             <div className="flex justify-between items-center pt-1.5 border-t border-border/50 font-medium">
@@ -344,7 +352,7 @@ export function BuySellStockDialog({
                 {type === 'buy' ? 'Total Payable Amount:' : 'Net Receivable Amount:'}
               </span>
               <span className="font-numbers text-sm font-semibold text-primary">
-                Rs. {netAmountRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <Money major={netAmountRupees} currency="NPR" numberFormatting="indian" />
               </span>
             </div>
 
@@ -353,7 +361,7 @@ export function BuySellStockDialog({
               <div className="mt-2 pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground flex justify-between items-center">
                 <span>Weighted Avg Cost (WAC):</span>
                 <span className="font-numbers font-semibold text-emerald-500">
-                  Rs. {projectedWac.toFixed(2)}
+                  <Money major={projectedWac} currency="NPR" numberFormatting="indian" />
                 </span>
               </div>
             )}
@@ -364,7 +372,7 @@ export function BuySellStockDialog({
                 <span className="text-muted-foreground">Estimated Realized P&L:</span>
                 <span className={`font-numbers font-semibold flex items-center gap-1 ${projectedRealizedPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                   {projectedRealizedPnl >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                  Rs. {projectedRealizedPnl.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  <Money major={projectedRealizedPnl} currency="NPR" numberFormatting="indian" />
                 </span>
               </div>
             )}

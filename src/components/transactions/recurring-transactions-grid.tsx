@@ -3,7 +3,7 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 
 interface RecurringTransactionsGridProps {
   recurringTransactions: any[];
@@ -16,7 +16,6 @@ export function RecurringTransactionsGrid({
   categories,
   onSelectRecurring,
 }: RecurringTransactionsGridProps) {
-  const { formatCurrency } = usePreferences();
 
   return (
     <div className="bg-card/20 border border-border rounded-xl flex-1 overflow-hidden p-6">
@@ -46,7 +45,7 @@ export function RecurringTransactionsGrid({
                   <p className="text-sm">{new Date(rt.nextDate).toLocaleDateString()}</p>
                 </div>
                 <p className={`font-medium font-numbers text-lg ${isIncome ? 'text-emerald-500' : ''}`}>
-                  {isIncome ? '+' : '-'}{formatCurrency(rt.amount, { absolute: true })}
+                  <Money cents={rt.amount} absolute sign={isIncome ? "+" : "-"} />
                 </p>
               </div>
             </div>

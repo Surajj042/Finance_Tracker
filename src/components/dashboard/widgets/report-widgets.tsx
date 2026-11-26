@@ -9,8 +9,11 @@ import {
 import { Zap, TrendingDown, TrendingUp, Layers, ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
 import { buildMonthlySeries } from "./widget-utils";
 import type { DashboardAggregates } from "@/types/finance";
+import { Money } from "@/components/ui/money";
+import { cn } from "cn";
 
 /**
  * 1. Net Worth History Widget (Image 1 Bottom-Left)
@@ -26,6 +29,7 @@ export function NetWorthWidget({
   aggregates?: DashboardAggregates | null;
 }) {
   const { formatCurrency, currencySymbol } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const currentNetWorthCents = React.useMemo(() => {
     return accounts.filter(a => !a.isArchived).reduce((acc, a) => {
       const t = a.type?.toLowerCase() || '';
@@ -52,7 +56,7 @@ export function NetWorthWidget({
       <div className="pb-2">
         <Link href="/dashboard/reports" className="group inline-block cursor-pointer" title="View Net Worth Report">
           <p className="text-2xl sm:text-3xl font-medium font-numbers tracking-tight text-foreground group-hover:text-primary transition-colors flex items-center gap-1.5">
-            {formatCurrency(currentNetWorthCents)}
+            <Money cents={currentNetWorthCents} variant="display" />
             <ArrowUpRight size={16} className="opacity-0 group-hover:opacity-100 transition-opacity text-primary" />
           </p>
           <p className="text-[11px] text-muted-foreground uppercase tracking-widest mt-0.5 font-medium group-hover:text-foreground transition-colors">
@@ -61,7 +65,7 @@ export function NetWorthWidget({
         </Link>
       </div>
 
-      <div className="w-full flex-1 min-h-[180px]">
+      <div className={cn("w-full flex-1 min-h-[180px] transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={yearlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
@@ -81,14 +85,17 @@ export function NetWorthWidget({
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
-              tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val / 1000)}k`} 
+              width={isPrivacyMode ? 8 : undefined}
+              tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }} 
+              tickFormatter={(val) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val / 1000)}k`} 
             />
-            <RechartsTooltip 
-              contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
-              itemStyle={{ color: "var(--foreground)" }}
-              formatter={(value: any) => [formatCurrency(Math.round(Number(value) * 100)), "Net Worth"]}
-            />
+            {!isPrivacyMode && (
+              <RechartsTooltip 
+                contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
+                itemStyle={{ color: "var(--foreground)" }}
+                formatter={(value: any) => [formatCurrency(Math.round(Number(value) * 100)), "Net Worth"]}
+              />
+            )}
             <Area 
               type="monotone" 
               dataKey="netWorth" 
@@ -115,6 +122,7 @@ export function SavingsRateWidget({
   transactions: any[]; 
   aggregates?: DashboardAggregates | null;
 }) {
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const { currentRate, yearlyData } = React.useMemo(() => {
     const months = buildMonthlySeries(transactions, aggregates, 12).map(m => {
       const income = m.incomeCents / 100;
@@ -145,7 +153,7 @@ export function SavingsRateWidget({
         </Link>
       </div>
 
-      <div className="w-full flex-1 min-h-[180px]">
+      <div className={cn("w-full flex-1 min-h-[180px] transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={yearlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
@@ -188,7 +196,6 @@ export function CategoryBreakdownBarsWidget({
   transactions: any[]; 
   categories: any[]; 
 }) {
-  const { formatCurrency } = usePreferences();
   const breakdown = React.useMemo(() => {
     const map = new Map<string, number>();
     let totalCents = 0;
@@ -241,7 +248,7 @@ export function CategoryBreakdownBarsWidget({
               </span>
               <div className="flex items-center gap-2 font-numbers shrink-0">
                 <span className="font-semibold text-foreground">
-                  {formatCurrency(item.amountCents)}
+                  <Money cents={item.amountCents} />
                 </span>
                 <span className="text-xs text-muted-foreground w-9 text-right">
                   {item.percentage.toFixed(0)}%
@@ -279,6 +286,7 @@ export function IncomeVsExpenseWidget({
   aggregates?: DashboardAggregates | null;
 }) {
   const { formatCurrency, currencySymbol } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const data = React.useMemo(() => {
     return buildMonthlySeries(transactions, aggregates, 12).map(m => ({
       ...m,
@@ -289,7 +297,7 @@ export function IncomeVsExpenseWidget({
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
-      <div className="w-full flex-1 min-h-[220px]">
+      <div className={cn("w-full flex-1 min-h-[220px] transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barGap={3}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
@@ -303,14 +311,17 @@ export function IncomeVsExpenseWidget({
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} 
-              tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val / 1000)}k`} 
+              width={isPrivacyMode ? 8 : undefined}
+              tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }} 
+              tickFormatter={(val) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val / 1000)}k`} 
             />
-            <RechartsTooltip 
-              contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
-              itemStyle={{ color: "var(--foreground)" }}
-              formatter={(value: any, name: any) => [formatCurrency(Math.round(Number(value) * 100)), name === 'income' ? 'Income' : 'Expense']}
-            />
+            {!isPrivacyMode && (
+              <RechartsTooltip 
+                contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px" }}
+                itemStyle={{ color: "var(--foreground)" }}
+                formatter={(value: any, name: any) => [formatCurrency(Math.round(Number(value) * 100)), name === 'income' ? 'Income' : 'Expense']}
+              />
+            )}
             <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[3, 3, 0, 0]} maxBarSize={30} />
             <Bar dataKey="expense" name="Expense" fill="var(--muted-foreground)" opacity={0.45} radius={[3, 3, 0, 0]} maxBarSize={30} />
           </BarChart>

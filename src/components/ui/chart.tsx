@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { usePrivacy } from "@/hooks/use-privacy"
+import { MASKED_MONEY_INLINE } from "@/lib/currency"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
 
@@ -144,6 +146,7 @@ function ChartTooltipContent({
     "accessibilityLayer"
   >) {
   const { config } = useChart()
+  const { isPrivacyMode } = usePrivacy()
 
   const tooltipLabel = React.useMemo(() => {
     if (hideLabel || !payload?.length) {
@@ -211,7 +214,7 @@ function ChartTooltipContent({
                   indicator === "dot" && "items-center"
                 )}
               >
-                {formatter && item?.value !== undefined && item.name ? (
+                {!isPrivacyMode && formatter && item?.value !== undefined && item.name ? (
                   formatter(item.value, item.name, item, index, item.payload)
                 ) : (
                   <>
@@ -253,7 +256,9 @@ function ChartTooltipContent({
                       </div>
                       {item.value != null && (
                         <span className="font-mono font-medium text-foreground tabular-nums">
-                          {typeof item.value === "number"
+                          {isPrivacyMode
+                            ? MASKED_MONEY_INLINE
+                            : typeof item.value === "number"
                             ? item.value.toLocaleString()
                             : String(item.value)}
                         </span>

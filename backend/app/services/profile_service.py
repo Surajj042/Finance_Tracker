@@ -72,13 +72,21 @@ async def update_preferences(session: AsyncSession, user_id: UUID, patch: dict) 
             raise NotFoundError("Profile not found")
 
         preferences = dict(profile.preferences or {})
-        preferences.update(patch)
+        for key, val in patch.items():
+            if isinstance(val, dict) and isinstance(preferences.get(key), dict):
+                merged = dict(preferences[key])
+                merged.update(val)
+                preferences[key] = merged
+            else:
+                preferences[key] = val
 
         values: dict = {"preferences": preferences, "updated_at": utcnow()}
         if patch.get("themePreference") is not None:
             values["theme_preference"] = patch["themePreference"]
 
         await session.execute(update(Profile).where(Profile.id == user_id).values(**values))
+    from app.core.cache import app_cache
+    app_cache.invalidate(f"dashboard:{user_id}")
     return preferences
 
 

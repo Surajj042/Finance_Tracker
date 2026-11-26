@@ -17,6 +17,7 @@ import { deleteTransactions, updateTransactionsCategory } from "@/app/dashboard/
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { ImportDialog } from "./import-dialog";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { TransactionFilterBar } from "@/components/transactions/transaction-filter-bar";
@@ -330,7 +331,8 @@ export default function TransactionsClient({
             <h1 className="text-lg font-medium hidden sm:block">Transactions</h1>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <PrivacyToggle />
             <GlobalSearch />
             <NotificationDropdown transactions={initialTransactions} />
             <ProfileDropdown user={user} />

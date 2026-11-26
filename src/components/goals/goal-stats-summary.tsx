@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Wallet, Tag, Check } from "lucide-react";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 
 interface GoalStatsSummaryProps {
   totalTarget: number;
@@ -17,7 +17,6 @@ export function GoalStatsSummary({
   remaining,
   completedCount,
 }: GoalStatsSummaryProps) {
-  const { formatCurrency } = usePreferences();
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -26,7 +25,7 @@ export function GoalStatsSummary({
           <TargetIcon /> Total Target
         </span>
         <span className="text-2xl md:text-3xl font-medium font-numbers truncate">
-          {formatCurrency(Math.round(totalTarget * 100))}
+          <Money major={totalTarget} variant="display" />
         </span>
       </div>
       <div className="bg-card/30 border border-border rounded-xl p-4 md:p-5 flex flex-col">
@@ -34,7 +33,7 @@ export function GoalStatsSummary({
           <Wallet size={14} /> Total Saved
         </span>
         <span className="text-2xl md:text-3xl font-medium font-numbers text-primary truncate">
-          {formatCurrency(Math.round(totalSaved * 100))}
+          <Money major={totalSaved} variant="display" />
         </span>
       </div>
       <div className="bg-card/30 border border-border rounded-xl p-4 md:p-5 flex flex-col">
@@ -42,7 +41,7 @@ export function GoalStatsSummary({
           <Tag size={14} /> Remaining
         </span>
         <span className="text-2xl md:text-3xl font-medium font-numbers truncate">
-          {formatCurrency(Math.round(remaining * 100))}
+          <Money major={remaining} variant="display" />
         </span>
       </div>
       <div className="bg-card/30 border border-border rounded-xl p-4 md:p-5 flex flex-col">

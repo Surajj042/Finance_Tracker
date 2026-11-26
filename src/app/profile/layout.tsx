@@ -41,7 +41,11 @@ export default async function ProfileLayout({
   };
   
   return (
-    <NavShell initialPlacement={placement} user={enrichedUser}>
+    <NavShell
+      initialPlacement={placement}
+      initialPrivacy={(prefs.privacy as Record<string, any>) || null}
+      user={enrichedUser}
+    >
       <ProfileLayoutShell user={enrichedUser}>
         {children}
       </ProfileLayoutShell>

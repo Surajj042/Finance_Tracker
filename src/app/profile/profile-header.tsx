@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { Settings } from "lucide-react";
 
 export function ProfileHeader({ user }: { user?: any }) {
@@ -25,7 +26,7 @@ export function ProfileHeader({ user }: { user?: any }) {
           </>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <Link 
           href="/settings" 
           className="text-xs font-medium text-muted-foreground hover:text-foreground hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border/60 hover:bg-accent transition-colors mr-1"
@@ -33,6 +34,7 @@ export function ProfileHeader({ user }: { user?: any }) {
           <Settings size={14} />
           <span>Settings</span>
         </Link>
+        <PrivacyToggle />
         <GlobalSearch />
         <NotificationDropdown />
         <ProfileDropdown user={user} />

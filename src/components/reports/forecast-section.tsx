@@ -14,6 +14,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getForecast, type AiForecast } from "@/app/dashboard/actions/ai-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { redactMonetaryText } from "@/lib/currency";
+import { cn } from "cn";
 
 const TREND_ICON: Record<string, React.ElementType> = {
   up: TrendingUp,
@@ -31,6 +35,7 @@ export function ForecastSection() {
   const [forecast, setForecast] = useState<AiForecast | null>(null);
   const [loading, setLoading] = useState(false);
   const { preferences } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
 
   const fetchForecast = async () => {
     setLoading(true);
@@ -105,18 +110,18 @@ export function ForecastSection() {
       </div>
 
       <p className="text-sm text-foreground/90 leading-relaxed mb-6 relative z-10 max-w-3xl">
-        {forecast.narrative}
+        {isPrivacyMode ? redactMonetaryText(forecast.narrative) : forecast.narrative}
         {!forecast.aiAvailable && (
           <span className="text-xs text-muted-foreground"> (deterministic summary — set AI_API_KEY for narrative AI)</span>
         )}
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 relative z-10">
-        <StatCard label="Next month forecast" value={fmt(forecast.forecast.amount)} />
-        <StatCard label="Spent this month" value={fmt(forecast.pace.spentSoFar)} />
+        <StatCard label="Next month forecast" value={<Money cents={forecast.forecast.amount} decimalPrecision={0} />} />
+        <StatCard label="Spent this month" value={<Money cents={forecast.pace.spentSoFar} decimalPrecision={0} />} />
         <StatCard
           label="Full-month pace"
-          value={fmt(forecast.pace.projectedTotal)}
+          value={<Money cents={forecast.pace.projectedTotal} decimalPrecision={0} />}
           hint={`${forecast.pace.daysElapsed}/${forecast.pace.daysInMonth} days elapsed`}
         />
         <StatCard
@@ -124,7 +129,7 @@ export function ForecastSection() {
           value={String(forecast.pace.budgetAlerts.length)}
           hint={
             forecast.pace.budgetAlerts[0]
-              ? `${forecast.pace.budgetAlerts[0].name} +${fmt(forecast.pace.budgetAlerts[0].overBy)}`
+              ? <>{forecast.pace.budgetAlerts[0].name} +<Money cents={forecast.pace.budgetAlerts[0].overBy} decimalPrecision={0} /></>
               : "all on track"
           }
         />
@@ -133,24 +138,29 @@ export function ForecastSection() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 relative z-10">
         <div className="h-[300px] w-full bg-card/10 border border-border/50 rounded-xl p-4">
           <p className="text-xs text-muted-foreground mb-2">Historical vs projected monthly expenses</p>
-          <ResponsiveContainer width="100%" height="90%">
-            <BarChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} dy={10} />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                tickFormatter={val => `${preferences.currency === "NPR" ? "रू" : preferences.currency}${Number(val) / 1000}k`}
-              />
-              <RechartsTooltip
-                contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px", color: "var(--foreground)" }}
-                formatter={value => (value == null ? "—" : fmt(Number(value), 2))}
-              />
-              <Bar dataKey="expense" fill="#2563FF" radius={[4, 4, 0, 0]} maxBarSize={40} name="Actual" />
-              <Bar dataKey="forecast" fill="#7c5cff" radius={[4, 4, 0, 0]} maxBarSize={40} name="Forecast" />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className={cn("h-[90%] w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} dy={10} />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  width={isPrivacyMode ? 8 : undefined}
+                  tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }}
+                  tickFormatter={val => isPrivacyMode ? "" : `${preferences.currency === "NPR" ? "रू" : preferences.currency}${Number(val) / 1000}k`}
+                />
+                {!isPrivacyMode && (
+                  <RechartsTooltip
+                    contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", borderRadius: "8px", color: "var(--foreground)" }}
+                    formatter={value => (value == null ? "—" : fmt(Number(value), 2))}
+                  />
+                )}
+                <Bar dataKey="expense" fill="#2563FF" radius={[4, 4, 0, 0]} maxBarSize={40} name="Actual" />
+                <Bar dataKey="forecast" fill="#7c5cff" radius={[4, 4, 0, 0]} maxBarSize={40} name="Forecast" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
 
         <div className="bg-card/10 border border-border/50 rounded-xl p-4">
@@ -167,8 +177,8 @@ export function ForecastSection() {
                     <Icon size={14} className={TREND_COLOR[c.trend]} /> {c.name}
                   </span>
                   <span className="font-numbers text-muted-foreground">
-                    {fmt(c.forecast)}
-                    <span className="text-xs ml-2 opacity-70">({fmt(c.spentThisMonth)} this month)</span>
+                    <Money cents={c.forecast} decimalPrecision={0} />
+                    <span className="text-xs ml-2 opacity-70">(<Money cents={c.spentThisMonth} decimalPrecision={0} /> this month)</span>
                   </span>
                 </div>
               );
@@ -179,7 +189,7 @@ export function ForecastSection() {
               {forecast.pace.budgetAlerts.map(b => (
                 <div key={b.categoryId} className="flex items-center gap-2 text-xs text-amber-500 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2">
                   <CalendarClock size={13} />
-                  On pace to exceed {b.name}: {fmt(b.projectedSpend)} vs budget {fmt(b.budgetAmount)}
+                  <span>On pace to exceed {b.name}: <Money cents={b.projectedSpend} decimalPrecision={0} /> vs budget <Money cents={b.budgetAmount} decimalPrecision={0} /></span>
                 </div>
               ))}
             </div>
@@ -190,7 +200,7 @@ export function ForecastSection() {
   );
 }
 
-function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function StatCard({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
   return (
     <div className="rounded-xl bg-background/50 border border-border/50 p-4">
       <p className="text-xs text-muted-foreground">{label}</p>

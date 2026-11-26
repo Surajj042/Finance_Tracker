@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StockPrice } from "@/types/nepse";
 import { CompanyLogo } from "./company-logo";
 import { Badge } from "@/components/ui/badge";
+import { Money } from "@/components/ui/money";
 
 interface QuickStockSearchProps {
   stocks: StockPrice[];
@@ -102,7 +103,7 @@ export function QuickStockSearch({ stocks, trigger }: QuickStockSearchProps) {
 
                   <div className="text-right shrink-0">
                     <p className="font-numbers text-sm font-medium text-foreground">
-                      Rs. {stock.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                     </p>
                     <div className={`flex items-center justify-end gap-1 text-xs font-medium font-numbers ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
                       {isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight, ChevronRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 import type { DashboardAggregates } from "@/types/finance";
 
 interface KpiCardsWidgetProps {
@@ -383,10 +383,8 @@ export function SingleKpiWidget({
     hasPriorInvestmentData,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod, aggregates);
 
-  const { formatCurrency } = usePreferences();
-
   let label = widget.title;
-  let formattedValue = formatCurrency(0);
+  let valueCents = 0;
   let trend = "+0.0%";
   let isUp = true;
   let hasPrior = true;
@@ -397,7 +395,7 @@ export function SingleKpiWidget({
 
   if (type === "balance") {
     label = widget.title || "Total Balance";
-    formattedValue = formatCurrency(Math.round(totalBalance * 100));
+    valueCents = Math.round(totalBalance * 100);
     trend = balanceTrend;
     isUp = isBalanceUp;
     hasPrior = hasPriorBalanceData;
@@ -407,7 +405,7 @@ export function SingleKpiWidget({
     targetLabel = "Accounts";
   } else if (type === "spending") {
     label = widget.title || "Monthly Spending";
-    formattedValue = formatCurrency(Math.round(currentExpense * 100));
+    valueCents = Math.round(currentExpense * 100);
     trend = expenseTrend;
     isUp = !isExpenseDown;
     hasPrior = hasPriorExpenseData;
@@ -417,7 +415,7 @@ export function SingleKpiWidget({
     targetLabel = "Transactions";
   } else if (type === "income") {
     label = widget.title || "Monthly Income";
-    formattedValue = formatCurrency(Math.round(currentIncome * 100));
+    valueCents = Math.round(currentIncome * 100);
     trend = incomeTrend;
     isUp = isIncomeUp;
     hasPrior = hasPriorIncomeData;
@@ -427,7 +425,7 @@ export function SingleKpiWidget({
     targetLabel = "Reports";
   } else if (type === "investments" || type === "investment") {
     label = widget.title || "Investments";
-    formattedValue = formatCurrency(Math.round(investmentValue * 100));
+    valueCents = Math.round(investmentValue * 100);
     trend = investmentTrend;
     isUp = isInvestmentUp;
     hasPrior = hasPriorInvestmentData;
@@ -452,7 +450,9 @@ export function SingleKpiWidget({
               <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
             )}
           </div>
-          <p className="text-2xl md:text-3xl font-medium tracking-tight font-numbers">{formattedValue}</p>
+          <p className="text-2xl md:text-3xl font-medium tracking-tight font-numbers">
+            <Money cents={valueCents} variant="display" />
+          </p>
         </div>
         <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors hidden sm:block">
           <Icon className="w-5 h-5" />
@@ -496,7 +496,6 @@ export function SingleKpiWidget({
 }
 
 export function KpiCardsWidget({ accounts, transactions, allTransactions, selectedPeriod, aggregates }: KpiCardsWidgetProps) {
-  const { formatCurrency } = usePreferences();
   const {
     totalBalance,
     balanceTrend,
@@ -521,7 +520,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
   const cards = [
     {
       label: "Total Balance",
-      value: formatCurrency(Math.round(totalBalance * 100)),
+      cents: Math.round(totalBalance * 100),
       trend: balanceTrend,
       hasPrior: hasPriorBalanceData,
       isUp: isBalanceUp,
@@ -532,7 +531,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     },
     {
       label: "Monthly Spending",
-      value: formatCurrency(Math.round(currentExpense * 100)),
+      cents: Math.round(currentExpense * 100),
       trend: expenseTrend,
       hasPrior: hasPriorExpenseData,
       isUp: !isExpenseDown,
@@ -543,7 +542,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     },
     {
       label: isInvestCard ? "Investments" : "Monthly Income",
-      value: formatCurrency(Math.round((isInvestCard ? investmentValue : currentIncome) * 100)),
+      cents: Math.round((isInvestCard ? investmentValue : currentIncome) * 100),
       trend: isInvestCard ? investmentTrend : incomeTrend,
       hasPrior: isInvestCard ? hasPriorInvestmentData : hasPriorIncomeData,
       isUp: isInvestCard ? isInvestmentUp : isIncomeUp,
@@ -571,7 +570,9 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
                     <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">{card.label}</p>
                     <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                   </div>
-                  <p className="text-3xl font-medium tracking-tight font-numbers">{card.value}</p>
+                  <p className="text-3xl font-medium tracking-tight font-numbers">
+                    <Money cents={card.cents} variant="display" />
+                  </p>
                 </div>
                 <div className="p-2 rounded-lg bg-background border border-border group-hover:border-primary/50 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
                   <Icon className="w-5 h-5" />

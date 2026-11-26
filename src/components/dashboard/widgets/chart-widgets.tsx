@@ -9,6 +9,8 @@ import { ArrowUpRight } from "lucide-react";
 import { WidgetConfig } from "../types";
 import { CategorySpendingWidget } from "./category-spending-widget";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { cn } from "cn";
 
 /** Match Tailwind's sm breakpoint — used to simplify chart chrome on phones. */
 function useIsCompactViewport() {
@@ -30,6 +32,7 @@ export function BarChartWidget({
   transactions: any[]; 
 }) {
   const { currencySymbol, formatCurrency } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const data = React.useMemo(() => {
     const dataMap = new Map<string, { label: string; incomeCents: number; expenseCents: number }>();
     const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -62,7 +65,7 @@ export function BarChartWidget({
 
   return (
     <div className="w-full h-full min-h-[250px] flex flex-col justify-between">
-      <div className="flex-1 w-full min-h-[190px]">
+      <div className={cn("flex-1 w-full min-h-[190px] transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
@@ -74,16 +77,18 @@ export function BarChartWidget({
               tick={{ fill: 'var(--muted-foreground)', fontSize: isCompact ? 10 : 12 }}
               dy={10}
             />
-            <YAxis axisLine={false} tickLine={false} width={isCompact ? 34 : undefined} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${val}`} />
-            <RechartsTooltip 
-              contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
-              itemStyle={{ color: 'var(--foreground)' }}
-              cursor={{ fill: 'var(--accent)' }}
-              formatter={(value: any, name: any) => [
-                formatCurrency(Math.round(Number(value || 0) * 100)),
-                name === 'income' ? 'Income' : name === 'expense' ? 'Expense' : name
-              ]}
-            />
+            <YAxis axisLine={false} tickLine={false} width={isPrivacyMode ? 8 : isCompact ? 34 : undefined} tick={isPrivacyMode ? false : { fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${val}`} />
+            {!isPrivacyMode && (
+              <RechartsTooltip 
+                contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}
+                itemStyle={{ color: 'var(--foreground)' }}
+                cursor={{ fill: 'var(--accent)' }}
+                formatter={(value: any, name: any) => [
+                  formatCurrency(Math.round(Number(value || 0) * 100)),
+                  name === 'income' ? 'Income' : name === 'expense' ? 'Expense' : name
+                ]}
+              />
+            )}
             <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
             <Bar dataKey="income" name="Income" fill="var(--chart-1, #5B8CFF)" radius={[4, 4, 0, 0]} maxBarSize={40} />
             <Bar dataKey="expense" name="Expense" fill="var(--muted-foreground)" opacity={0.5} radius={[4, 4, 0, 0]} maxBarSize={40} />
@@ -137,6 +142,7 @@ export function PieChartWidget({
   }, [transactions, categories]);
 
   const isCompact = useIsCompactViewport();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
 
   if (data.items.length === 0) {
     return <div className="flex items-center justify-center h-full text-muted-foreground">No expenses found</div>;
@@ -145,7 +151,7 @@ export function PieChartWidget({
   return (
     <div className="flex flex-col h-full overflow-y-auto hide-scrollbar justify-between">
       <div className="relative mb-2 flex-shrink-0">
-        <div className="h-[180px] w-full mx-auto">
+        <div className={cn("h-[180px] w-full mx-auto transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               {/* Full "name %" labels clip on narrow cards — phones get short % labels */}

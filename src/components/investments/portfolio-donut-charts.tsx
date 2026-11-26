@@ -2,6 +2,9 @@
 
 import React, { useState } from "react";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
+import { Money } from "@/components/ui/money";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { cn } from "cn";
 
 interface HoldingItem {
   symbol: string;
@@ -27,6 +30,7 @@ const COLORS = [
 
 export function PortfolioDonutCharts({ holdings }: PortfolioDonutChartsProps) {
   const [view, setView] = useState<"sector" | "stock">("sector");
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
 
   const totalValue = holdings.reduce((sum, h) => sum + h.currentValue, 0);
 
@@ -90,13 +94,13 @@ export function PortfolioDonutCharts({ holdings }: PortfolioDonutChartsProps) {
           </button>
         </div>
         <span className="text-[11px] text-muted-foreground font-numbers">
-          Total: Rs. {totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          Total: <Money major={totalValue} currency="NPR" numberFormatting="indian" />
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
         {/* Donut Chart */}
-        <div className="h-56 w-full">
+        <div className={cn("h-56 w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -113,23 +117,25 @@ export function PortfolioDonutCharts({ holdings }: PortfolioDonutChartsProps) {
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const item = payload[0].payload;
-                  return (
-                    <div className="p-2.5 bg-card/95 border border-border shadow-lg rounded-xl text-xs space-y-1">
-                      <p className="font-semibold text-foreground">{item.name}</p>
-                      <p className="font-numbers text-primary font-medium">
-                        Rs. {item.value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground font-numbers">
-                        {item.percentage}% of portfolio
-                      </p>
-                    </div>
-                  );
-                }}
-              />
+              {!isPrivacyMode && (
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const item = payload[0].payload;
+                    return (
+                      <div className="p-2.5 bg-card/95 border border-border shadow-lg rounded-xl text-xs space-y-1">
+                        <p className="font-semibold text-foreground">{item.name}</p>
+                        <p className="font-numbers text-primary font-medium">
+                          Rs. {item.value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground font-numbers">
+                          {item.percentage}% of portfolio
+                        </p>
+                      </div>
+                    );
+                  }}
+                />
+              )}
             </PieChart>
           </ResponsiveContainer>
         </div>

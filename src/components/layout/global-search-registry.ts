@@ -3,7 +3,8 @@ import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, 
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
   Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles,
-  TrendingUp, Briefcase, Bookmark, Bot, Landmark, User, Link as LinkIcon
+  TrendingUp, Briefcase, Bookmark, Bot, Landmark, User, Link as LinkIcon,
+  Eye, EyeOff
 } from "lucide-react";
 import { toast } from "sonner";
 import { setNavPlacementAction } from "@/app/profile/actions";
@@ -24,6 +25,8 @@ interface BuildSearchItemsParams {
   setTheme: (theme: string) => void;
   navPlacement: "side" | "top";
   setNavPlacement: (placement: "side" | "top") => void;
+  isPrivacyMode?: boolean;
+  togglePrivacyMode?: () => void;
   openAddTransaction: () => void;
   openAddGoal: () => void;
   handleClose: () => void;
@@ -35,6 +38,8 @@ export function buildSearchItems({
   setTheme,
   navPlacement,
   setNavPlacement,
+  isPrivacyMode = false,
+  togglePrivacyMode,
   openAddTransaction,
   openAddGoal,
   handleClose,
@@ -171,6 +176,24 @@ export function buildSearchItems({
       },
       keywords: ["dark mode", "light mode", "color theme", "mode"],
     },
+    ...(togglePrivacyMode
+      ? [
+          {
+            id: "act-toggle-privacy",
+            title: isPrivacyMode ? "Disable Privacy Mode (Shift+P)" : "Enable Privacy Mode (Shift+P)",
+            description: isPrivacyMode
+              ? "Show monetary figures across dashboards and tables"
+              : "Mask all monetary figures with blur and placeholders",
+            category: "Actions" as const,
+            icon: isPrivacyMode ? Eye : EyeOff,
+            action: () => {
+              togglePrivacyMode();
+              handleClose();
+            },
+            keywords: ["privacy", "mask", "hide", "blur", "balance", "shift+p"],
+          },
+        ]
+      : []),
     {
       id: "act-toggle-layout",
       title: `Switch Layout to ${navPlacement === "top" ? "Sidebar" : "Top Navbar"}`,

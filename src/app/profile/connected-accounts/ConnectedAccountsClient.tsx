@@ -18,7 +18,7 @@ import {
   exchangePlaidToken,
   syncPlaidTransactions,
 } from "@/app/dashboard/actions";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 import { toast } from "sonner";
 
 interface ConnectedAccountsClientProps {
@@ -57,7 +57,6 @@ export function ConnectedAccountsClient({
   userAccounts,
 }: ConnectedAccountsClientProps) {
   const router = useRouter();
-  const { formatCurrency, currencySymbol } = usePreferences();
   const [isBankDialogOpen, setIsBankDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedInstitution, setSelectedInstitution] = useState("Chase Bank");
@@ -472,7 +471,7 @@ export function ConnectedAccountsClient({
                       <p className="text-xs text-muted-foreground mt-0.5 truncate">
                         {account.institution || "Bank Account"} • Balance:{" "}
                         <span className="font-numbers font-semibold text-foreground">
-                          {formatCurrency(account.balance || 0)}
+                          <Money cents={account.balance || 0} />
                         </span>
                       </p>
                     </div>

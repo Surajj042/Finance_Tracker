@@ -6,6 +6,8 @@ import {
   Tooltip, BarChart, Bar 
 } from "recharts";
 import { OHLCVData } from "@/types/nepse";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { cn } from "cn";
 
 interface StockPriceChartProps {
   data: OHLCVData[];
@@ -24,6 +26,7 @@ export function StockPriceChart({
 }: StockPriceChartProps) {
   const [chartType, setChartType] = useState<"area" | "line">("area");
   const [selectedTf, setSelectedTf] = useState(activeTimeframe);
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
 
   const handleTfClick = (tf: string) => {
     setSelectedTf(tf);
@@ -90,7 +93,7 @@ export function StockPriceChart({
       </div>
 
       {/* Main Price Area Chart */}
-      <div className="h-72 w-full">
+      <div className={cn("h-72 w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
             <defs>
@@ -113,32 +116,36 @@ export function StockPriceChart({
               fontSize={10} 
               tickLine={false} 
               axisLine={false}
-              tickFormatter={(val) => `Rs.${val}`}
+              width={isPrivacyMode ? 8 : undefined}
+              tick={isPrivacyMode ? false : undefined}
+              tickFormatter={(val) => isPrivacyMode ? "" : `Rs.${val}`}
               orientation="right"
             />
-            <Tooltip
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const d = payload[0].payload as OHLCVData;
-                return (
-                  <div className="p-3 bg-card/95 border border-border shadow-xl rounded-xl text-xs space-y-1.5">
-                    <p className="font-semibold text-foreground">{d.time}</p>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-numbers">
-                      <span className="text-muted-foreground">Close:</span>
-                      <span className="font-semibold text-foreground">Rs. {d.close.toFixed(2)}</span>
-                      <span className="text-muted-foreground">Open:</span>
-                      <span>Rs. {d.open.toFixed(2)}</span>
-                      <span className="text-muted-foreground">High:</span>
-                      <span className="text-emerald-500">Rs. {d.high.toFixed(2)}</span>
-                      <span className="text-muted-foreground">Low:</span>
-                      <span className="text-rose-500">Rs. {d.low.toFixed(2)}</span>
-                      <span className="text-muted-foreground">Volume:</span>
-                      <span>{d.volume.toLocaleString()}</span>
+            {!isPrivacyMode && (
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const d = payload[0].payload as OHLCVData;
+                  return (
+                    <div className="p-3 bg-card/95 border border-border shadow-xl rounded-xl text-xs space-y-1.5">
+                      <p className="font-semibold text-foreground">{d.time}</p>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-numbers">
+                        <span className="text-muted-foreground">Close:</span>
+                        <span className="font-semibold text-foreground">Rs. {d.close.toFixed(2)}</span>
+                        <span className="text-muted-foreground">Open:</span>
+                        <span>Rs. {d.open.toFixed(2)}</span>
+                        <span className="text-muted-foreground">High:</span>
+                        <span className="text-emerald-500">Rs. {d.high.toFixed(2)}</span>
+                        <span className="text-muted-foreground">Low:</span>
+                        <span className="text-rose-500">Rs. {d.low.toFixed(2)}</span>
+                        <span className="text-muted-foreground">Volume:</span>
+                        <span>{d.volume.toLocaleString()}</span>
+                      </div>
                     </div>
-                  </div>
-                );
-              }}
-            />
+                  );
+                }}
+              />
+            )}
             <Area
               type="monotone"
               dataKey="close"
@@ -152,7 +159,7 @@ export function StockPriceChart({
       </div>
 
       {/* Volume Sub-Chart */}
-      <div className="h-16 w-full pt-1">
+      <div className={cn("h-16 w-full pt-1 transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 0, right: 10, left: -15, bottom: 0 }}>
             <XAxis dataKey="time" hide />

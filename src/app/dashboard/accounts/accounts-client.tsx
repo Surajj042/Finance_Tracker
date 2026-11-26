@@ -16,11 +16,12 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { Money } from "@/components/ui/money";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavPlacement } from "@/components/layout/nav-shell";
-import { usePreferences } from "@/components/providers/preferences-provider";
 
 const iconMap: Record<string, React.ElementType> = {
   Building, Landmark, Briefcase, Wallet, CreditCard, Smartphone
@@ -38,7 +39,6 @@ export default function AccountsClient({
   user?: any
 }) {
   const { navPlacement } = useNavPlacement();
-  const { formatCurrency, currencySymbol } = usePreferences();
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
@@ -70,8 +70,9 @@ export default function AccountsClient({
             <h1 className="text-lg font-medium hidden sm:block">Accounts</h1>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <GlobalSearch />
+            <PrivacyToggle />
             <NotificationDropdown />
             <ProfileDropdown user={user} />
           </div>
@@ -119,7 +120,9 @@ export default function AccountsClient({
                 <ArrowUpRight size={16} className="text-emerald-500" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Assets</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">{formatCurrency(Math.round(totalAssets * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">
+                <Money cents={Math.round(totalAssets * 100)} variant="display" />
+              </p>
             </div>
 
             <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32">
@@ -127,7 +130,9 @@ export default function AccountsClient({
                 <ArrowDownRight size={16} className="text-destructive" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Liabilities</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">
+                <Money cents={Math.round(Math.abs(totalLiabilities) * 100)} sign="-" variant="display" />
+              </p>
             </div>
 
             <div className="p-4 sm:p-6 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col justify-between min-h-32 relative overflow-hidden">
@@ -136,7 +141,9 @@ export default function AccountsClient({
                 <Wallet size={16} />
                 <span className="text-xs uppercase tracking-widest font-medium">Net Worth</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary truncate">{formatCurrency(Math.round((totalAssets - Math.abs(totalLiabilities)) * 100))}</p>
+              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary truncate">
+                <Money cents={Math.round((totalAssets - Math.abs(totalLiabilities)) * 100)} variant="display" />
+              </p>
             </div>
           </motion.div>
 
@@ -148,7 +155,7 @@ export default function AccountsClient({
           >
             <section>
               <h3 className="text-lg font-medium border-b border-border pb-4 mb-4 flex justify-between items-center">
-                Assets <span className="text-muted-foreground font-numbers text-sm">{formatCurrency(Math.round(totalAssets * 100))}</span>
+                Assets <span className="text-muted-foreground font-numbers text-sm"><Money cents={Math.round(totalAssets * 100)} /></span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {activeAssets.map((account) => (
@@ -160,7 +167,7 @@ export default function AccountsClient({
 
             <section>
               <h3 className="text-lg font-medium border-b border-border pb-4 mb-4 flex justify-between items-center">
-                Liabilities <span className="text-muted-foreground font-numbers text-sm">-{formatCurrency(Math.round(Math.abs(totalLiabilities) * 100))}</span>
+                Liabilities <span className="text-muted-foreground font-numbers text-sm"><Money cents={Math.round(Math.abs(totalLiabilities) * 100)} sign="-" /></span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {activeLiabilities.map((account) => (
@@ -338,7 +345,6 @@ export default function AccountsClient({
 
 function AccountCard({ account, onClick }: { account: Record<string, any>, onClick: () => void }) {
   const IconComponent = iconMap[account.iconName] || Wallet;
-  const { formatCurrency } = usePreferences();
   const balanceCents = Math.round((account.balance || 0) * 100);
 
   return (
@@ -360,7 +366,7 @@ function AccountCard({ account, onClick }: { account: Record<string, any>, onCli
       <div className="text-right flex items-center gap-4">
         <div>
           <p className={`font-medium font-numbers ${account.isAsset ? 'text-foreground' : 'text-foreground'}`}>
-            {formatCurrency(balanceCents)}
+            <Money cents={balanceCents} />
           </p>
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1 opacity-70">
             Updated {account.lastUpdated}

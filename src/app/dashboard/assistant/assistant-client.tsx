@@ -25,8 +25,12 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { Money } from "@/components/ui/money";
+import { redactMonetaryText } from "@/lib/currency";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
 import { AssistantLogo } from "@/components/ai/assistant-logo";
 import {
   getChatMessages,
@@ -69,7 +73,8 @@ interface DisplayMessage {
 
 export default function AssistantClient({ user }: { user?: any }) {
   const { navPlacement } = useNavPlacement();
-  const { preferences } = usePreferences();
+  const { formatCurrency } = usePreferences();
+  const { isPrivacyMode } = usePrivacy();
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
@@ -152,12 +157,7 @@ export default function AssistantClient({ user }: { user?: any }) {
   }, [sending, sessionId]);
 
   const fmtAmount = (minor: number | null) =>
-    minor == null
-      ? ""
-      : `${preferences?.currency || "$"} ${(minor / 100).toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}`;
+    minor == null ? "" : formatCurrency(minor);
 
   // Shared by the desktop sidebar and the mobile History sheet
   const renderSessionList = () => {
@@ -218,8 +218,9 @@ export default function AssistantClient({ user }: { user?: any }) {
               AI Finance Assistant
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <GlobalSearch />
+            <PrivacyToggle />
             <ProfileDropdown user={user} />
           </div>
         </header>
@@ -369,26 +370,24 @@ export default function AssistantClient({ user }: { user?: any }) {
                           </div>
                         ) : (
                           <>
-                            <p className="text-sm whitespace-pre-wrap leading-relaxed">{m.content}</p>
+                            <p className="text-sm whitespace-pre-wrap leading-relaxed">{isPrivacyMode ? redactMonetaryText(m.content) : m.content}</p>
                             {m.sources && m.sources.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-border/40 dark:border-white/[0.06]">
                                 {m.sources.map((s, si) => (
                                   <span
                                     key={si}
                                     className="inline-flex items-center gap-1 text-[11px] font-mono tabular-nums rounded-md border border-border/60 dark:border-white/[0.08] bg-background/50 dark:bg-white/[0.03] px-2 py-0.5 text-muted-foreground truncate max-w-[240px]"
-                                    title={`${s.merchant ?? "Unknown"} · ${s.date} · ${fmtAmount(s.amount)}`}
+                                    title={isPrivacyMode ? `${s.merchant ?? "Unknown"} · ${s.date}` : `${s.merchant ?? "Unknown"} · ${s.date} · ${fmtAmount(s.amount)}`}
                                   >
                                     <span className="text-foreground/80 font-medium truncate max-w-[120px]">
                                       {s.merchant ?? "Unknown"}
                                     </span>
                                     <span className="opacity-40">·</span>
                                     <span>{s.date}</span>
-                                    {fmtAmount(s.amount) && (
+                                    {s.amount != null && (
                                       <>
                                         <span className="opacity-40">·</span>
-                                        <span className="text-foreground font-semibold">
-                                          {fmtAmount(s.amount)}
-                                        </span>
+                                        <Money cents={s.amount} className="text-foreground font-semibold" />
                                       </>
                                     )}
                                   </span>

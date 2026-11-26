@@ -14,6 +14,8 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { Money } from "@/components/ui/money";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,7 +36,7 @@ export default function PlanningClient({
   user?: any; 
 }) {
   const { navPlacement } = useNavPlacement();
-  const { formatCurrency, currencySymbol, preferences } = usePreferences();
+  const { preferences } = usePreferences();
   const warningThreshold = preferences.budgetWarningThreshold || 80;
   
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
@@ -61,8 +63,9 @@ export default function PlanningClient({
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <GlobalSearch />
+            <PrivacyToggle />
             <NotificationDropdown />
             <ProfileDropdown user={user} />
           </div>
@@ -101,8 +104,12 @@ export default function PlanningClient({
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Overall Budget</p>
                 <div className="flex flex-wrap items-end gap-x-2 gap-y-1 mb-2">
-                  <h1 className="text-4xl sm:text-5xl md:text-6xl font-medium tracking-tighter font-numbers">{formatCurrency(totalSpentCents)}</h1>
-                  <span className="text-lg sm:text-2xl text-muted-foreground font-numbers mb-0.5 sm:mb-1.5">/ {formatCurrency(totalBudgetCents)}</span>
+                  <h1 className="text-4xl sm:text-5xl md:text-6xl font-medium tracking-tighter font-numbers">
+                    <Money cents={totalSpentCents} variant="display" />
+                  </h1>
+                  <span className="text-lg sm:text-2xl text-muted-foreground font-numbers mb-0.5 sm:mb-1.5">
+                    / <Money cents={totalBudgetCents} />
+                  </span>
                 </div>
                 <p className="text-sm text-foreground/80">You have spent {percentSpent.toFixed(0)}% of your monthly budget.</p>
               </div>
@@ -110,12 +117,12 @@ export default function PlanningClient({
               <div className="flex w-full xl:w-auto gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar">
                  <div className="min-w-[120px]">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Spent</p>
-                   <p className="text-3xl font-medium font-numbers">{formatCurrency(totalSpentCents)}</p>
+                   <p className="text-3xl font-medium font-numbers"><Money cents={totalSpentCents} variant="display" /></p>
                  </div>
                  <div className="w-px bg-border shrink-0"></div>
                  <div className="min-w-[120px]">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Remaining</p>
-                   <p className="text-3xl font-medium font-numbers text-primary">{formatCurrency(Math.max(0, totalBudgetCents - totalSpentCents))}</p>
+                   <p className="text-3xl font-medium font-numbers text-primary"><Money cents={Math.max(0, totalBudgetCents - totalSpentCents)} variant="display" /></p>
                  </div>
               </div>
             </div>
@@ -150,8 +157,8 @@ export default function PlanningClient({
                           <span className="font-medium text-sm">{category?.name || 'Unknown'}</span>
                         </div>
                         <div className="text-right">
-                          <span className="font-medium font-numbers">{formatCurrency(budget.spent)}</span>
-                          <span className="text-xs text-muted-foreground font-numbers ml-1">/ {formatCurrency(budget.amount)}</span>
+                          <span className="font-medium font-numbers"><Money cents={budget.spent} /></span>
+                          <span className="text-xs text-muted-foreground font-numbers ml-1">/ <Money cents={budget.amount} /></span>
                         </div>
                       </div>
                       <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden relative">

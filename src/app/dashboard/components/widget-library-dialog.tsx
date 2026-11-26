@@ -5,6 +5,8 @@ import { Search, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { WidgetConfig, DashboardLayout } from "@/components/dashboard/types";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { MASKED_MONEY_INLINE } from "@/lib/currency";
 
 interface WidgetLibraryDialogProps {
   open: boolean;
@@ -23,6 +25,7 @@ export function WidgetLibraryDialog({
 }: WidgetLibraryDialogProps) {
   const [widgetSearch, setWidgetSearch] = useState("");
   const [widgetFilter, setWidgetFilter] = useState("all");
+  const { isPrivacyMode } = usePrivacy();
 
   const filterCategories = [
     { id: 'all', label: 'All' },
@@ -115,7 +118,9 @@ export function WidgetLibraryDialog({
             type: 'goal-card' as const,
             category: 'goal',
             title: g.name,
-            desc: `Goal target: $${target.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} • ${pct.toFixed(0)}% saved`,
+            desc: isPrivacyMode
+              ? `Goal target: ${MASKED_MONEY_INLINE} • ${pct.toFixed(0)}% saved`
+              : `Goal target: $${target.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} • ${pct.toFixed(0)}% saved`,
             size: 'small' as const,
             badge: 'Goal',
             goalId: g.id,

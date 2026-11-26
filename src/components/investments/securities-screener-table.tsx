@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { StockPrice } from "@/types/nepse";
+import { Money } from "@/components/ui/money";
 
 type SortField = "symbol" | "sector" | "ltp" | "pointChange" | "percentageChange" | "volume" | null;
 type SortDirection = "asc" | "desc";
@@ -480,7 +481,7 @@ export function SecuritiesScreenerTable({ stocks = [] }: SecuritiesScreenerTable
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right font-medium text-foreground">
-                        Rs. {stock.ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                       </td>
                       <td className={`py-3 px-4 text-right font-semibold ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
                         {isPositive ? '+' : ''}{stock.pointChange.toFixed(2)}

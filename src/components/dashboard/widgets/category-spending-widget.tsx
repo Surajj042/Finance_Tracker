@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { WidgetConfig } from "../types";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { cn } from "cn";
 
 export function CategorySpendingWidget({ 
   transactions, 
@@ -13,7 +15,7 @@ export function CategorySpendingWidget({
   transactions: any[]; 
   categories: any[];
 }) {
-  const { formatCurrency } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const data = React.useMemo(() => {
     const catMap = new Map<string, { valueCents: number; color: string; name: string }>();
     let totalCents = 0;
@@ -58,7 +60,7 @@ export function CategorySpendingWidget({
     <div className="flex flex-col h-full overflow-y-auto hide-scrollbar justify-between">
       <div>
         <Link href="/dashboard/budgets" className="block relative mb-4 flex-shrink-0 group cursor-pointer" title="View in Budgets">
-          <div className="h-[150px] w-[150px] mx-auto">
+          <div className={cn("h-[150px] w-[150px] mx-auto transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={data.items} cx="50%" cy="50%" innerRadius={50} outerRadius={70} dataKey="value">
@@ -70,7 +72,7 @@ export function CategorySpendingWidget({
             </ResponsiveContainer>
           </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <p className="text-2xl font-medium font-numbers group-hover:text-primary transition-colors">{formatCurrency(data.totalCents)}</p>
+            <p className="text-2xl font-medium font-numbers group-hover:text-primary transition-colors"><Money cents={data.totalCents} variant="display" /></p>
             <span className="text-[10px] text-muted-foreground group-hover:text-primary transition-colors flex items-center gap-0.5">
               Budgets <ArrowUpRight size={10} />
             </span>
@@ -88,7 +90,7 @@ export function CategorySpendingWidget({
                 <span className="text-xs font-medium truncate group-hover/row:text-primary transition-colors">{cat.name}</span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <span className="text-xs font-numbers text-muted-foreground">{formatCurrency(cat.valueCents)}</span>
+                <span className="text-xs font-numbers text-muted-foreground"><Money cents={cat.valueCents} /></span>
                 <ChevronRight size={11} className="text-muted-foreground/40 group-hover/row:text-primary transition-colors" />
               </div>
             </Link>

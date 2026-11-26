@@ -7,7 +7,9 @@ import { Plus, Tag, Calendar as CalendarIcon, Target, ArrowUpRight } from "lucid
 import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
 import { useQuickActions } from "@/components/layout/nav-shell";
-import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { cn } from "cn";
 
 export function GoalCardWidget({ 
   widget, 
@@ -19,7 +21,7 @@ export function GoalCardWidget({
   categories: any[]; 
 }) {
   const { openAddGoal } = useQuickActions();
-  const { formatCurrency } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const goal = React.useMemo(() => {
     if (goals.length === 0) return null;
     if (widget.settings?.goalId) {
@@ -96,24 +98,26 @@ export function GoalCardWidget({
 
       {/* Donut Progress Chart */}
       <div className="h-28 sm:h-32 w-full relative flex items-center justify-center my-auto">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={chartData}
-              cx="50%"
-              cy="50%"
-              innerRadius={42}
-              outerRadius={54}
-              startAngle={90}
-              endAngle={-270}
-              dataKey="value"
-              stroke="none"
-            >
-              <Cell fill={isCompleted ? "#10B981" : "var(--primary, #5B8CFF)"} />
-              <Cell fill="var(--border)" />
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
+        <div className={cn("h-full w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={chartData}
+                cx="50%"
+                cy="50%"
+                innerRadius={42}
+                outerRadius={54}
+                startAngle={90}
+                endAngle={-270}
+                dataKey="value"
+                stroke="none"
+              >
+                <Cell fill={isCompleted ? "#10B981" : "var(--primary, #5B8CFF)"} />
+                <Cell fill="var(--border)" />
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span className="text-2xl font-semibold font-numbers text-foreground tracking-tight">
             {percent.toFixed(0)}%
@@ -125,14 +129,14 @@ export function GoalCardWidget({
       <div className="space-y-1 pt-1">
         <div className="flex justify-between items-baseline">
           <span className="text-lg font-semibold font-numbers text-primary">
-            {formatCurrency(rawSaved)}
+            <Money cents={rawSaved} variant="display" />
           </span>
           <span className="text-xs text-muted-foreground font-numbers">
-            Target: {formatCurrency(rawTarget)}
+            Target: <Money cents={rawTarget} />
           </span>
         </div>
         <div className="flex justify-between text-xs text-muted-foreground font-numbers">
-          <span>Remaining: {formatCurrency(Math.max(0, rawTarget - rawSaved))}</span>
+          <span>Remaining: <Money cents={Math.max(0, rawTarget - rawSaved)} /></span>
           {isCompleted && <span className="text-emerald-500 font-medium">Goal Achieved!</span>}
         </div>
       </div>
@@ -150,7 +154,6 @@ export function GoalCardWidget({
 }
 
 export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: any[] }) {
-  const { formatCurrency } = usePreferences();
   const activeGoals = React.useMemo(() => {
     return goals.filter(g => {
       const cur = g.currentAmount ?? g.current_amount ?? 0;
@@ -194,7 +197,7 @@ export function GoalsWidget({ widget, goals }: { widget: WidgetConfig, goals: an
                   <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                 </span>
                 <span className="text-xs font-numbers text-muted-foreground">
-                  {formatCurrency(cur)} / {formatCurrency(tgt)}
+                  <Money cents={cur} /> / <Money cents={tgt} />
                 </span>
               </div>
               <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden">

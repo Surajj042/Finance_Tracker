@@ -21,6 +21,9 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { redactMonetaryText } from "@/lib/currency";
 import { AssistantLogo } from "@/components/ai/assistant-logo";
 import {
   getChatMessages,
@@ -59,6 +62,7 @@ interface DisplayMessage {
 export function FloatingAiAssistant() {
   const pathname = usePathname();
   const { formatCurrency, preferences } = usePreferences();
+  const { isPrivacyMode } = usePrivacy();
 
   const [isOpen, setIsOpen] = useState(false);
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
@@ -425,7 +429,7 @@ export function FloatingAiAssistant() {
                     m.role === "user" ? (
                       <div key={i} className="flex justify-end">
                         <div className="max-w-[85%] rounded-2xl rounded-br-xs bg-blue-600 text-white px-3.5 py-2 text-xs leading-relaxed break-words shadow-xs">
-                          {m.content}
+                          {isPrivacyMode ? redactMonetaryText(m.content) : m.content}
                         </div>
                       </div>
                     ) : (
@@ -447,24 +451,22 @@ export function FloatingAiAssistant() {
                             </div>
                           ) : (
                             <>
-                              <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
+                              <p className="whitespace-pre-wrap leading-relaxed">{isPrivacyMode ? redactMonetaryText(m.content) : m.content}</p>
                               {m.sources && m.sources.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-border/40 dark:border-white/[0.06]">
                                   {m.sources.map((s, si) => (
                                     <span
                                       key={si}
                                       className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums rounded-md border border-border/60 dark:border-white/[0.08] bg-background/50 dark:bg-white/[0.03] px-1.5 py-0.5 text-muted-foreground truncate max-w-[200px]"
-                                      title={`${s.merchant ?? "Unknown"} · ${s.date} · ${fmtMinor(s.amount)}`}
+                                      title={isPrivacyMode ? `${s.merchant ?? "Unknown"} · ${s.date}` : `${s.merchant ?? "Unknown"} · ${s.date} · ${fmtMinor(s.amount)}`}
                                     >
                                       <span className="text-foreground/80 font-medium truncate max-w-[110px]">
                                         {s.merchant ?? "Tx"}
                                       </span>
-                                      {fmtMinor(s.amount) && (
+                                      {s.amount != null && (
                                         <>
                                           <span className="opacity-40">·</span>
-                                          <span className="text-foreground font-semibold">
-                                            {fmtMinor(s.amount)}
-                                          </span>
+                                          <Money cents={s.amount} className="text-foreground font-semibold" />
                                         </>
                                       )}
                                     </span>

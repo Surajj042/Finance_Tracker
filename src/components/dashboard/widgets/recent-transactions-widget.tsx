@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { Money } from "@/components/ui/money";
 import { 
   formatTransactionAmount, 
   getTransactionColors, 
@@ -66,7 +67,14 @@ export function RecentTransactionsWidget({
                 </div>
               </div>
               <span className={`text-sm font-medium font-numbers shrink-0 pl-2 ${colors.text}`}>
-                {amountInfo.formatted}
+                <Money
+                  cents={amountInfo.cents}
+                  sign={amountInfo.sign as "+" | "-"}
+                  currency={formatOpts.currency || (tx as any)?.currency}
+                  numberFormatting={formatOpts.numberFormatting}
+                  decimalPrecision={formatOpts.decimalPrecision}
+                  absolute
+                />
               </span>
             </Link>
           );

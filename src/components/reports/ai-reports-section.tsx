@@ -21,8 +21,11 @@ import {
   type AiReportFull,
   type AiReportSummary,
 } from "@/app/dashboard/actions/ai-actions";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { redactMonetaryText } from "@/lib/currency";
 
 export function AiReportsSection() {
+  const { isPrivacyMode } = usePrivacy();
   const [reports, setReports] = useState<AiReportSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [periodType, setPeriodType] = useState<"monthly" | "quarterly" | "custom">("monthly");
@@ -172,7 +175,7 @@ export function AiReportsSection() {
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto pr-2 text-sm leading-relaxed">
-            {viewing && <Markdownish content={viewing.content} />}
+            {viewing && <Markdownish content={isPrivacyMode ? redactMonetaryText(viewing.content) : viewing.content} />}
           </div>
           {viewing && (
             <div className="flex gap-2 justify-end">

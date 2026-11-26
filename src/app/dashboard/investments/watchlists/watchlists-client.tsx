@@ -12,6 +12,7 @@ import { StockPrice } from "@/types/nepse";
 import { createWatchlist, addWatchlistItem, removeWatchlistItem, deleteWatchlist } from "../actions";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { toast } from "sonner";
+import { Money } from "@/components/ui/money";
 import {
   Dialog,
   DialogContent,
@@ -241,7 +242,7 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
                         </div>
                       </div>
                       <span className="text-xs font-numbers font-medium text-foreground">
-                        Rs. {stock.ltp.toFixed(2)}
+                        <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                       </span>
                     </div>
                   ))}
@@ -314,7 +315,7 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
                           </Badge>
                         </td>
                         <td className="py-3 px-4 text-right font-medium text-foreground">
-                          Rs. {ltp.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          <Money major={ltp} currency="NPR" numberFormatting="indian" />
                         </td>
                         <td className={`py-3 px-4 text-right font-semibold ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
                           {isPositive ? '+' : ''}{change.toFixed(2)}

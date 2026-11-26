@@ -14,6 +14,7 @@ import { calculateUnrealizedPnl, calculateDayPnl } from "@/lib/nepse-wac";
 import { deleteHolding, deletePortfolio, createPortfolio } from "./../actions";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { toast } from "sonner";
+import { Money } from "@/components/ui/money";
 import {
   Dialog,
   DialogContent,
@@ -308,7 +309,7 @@ export function PortfoliosClient({
           </CardHeader>
           <CardContent>
             <p className="text-xl sm:text-2xl font-numbers font-semibold text-foreground">
-              Rs. {valuation.totalInvestedRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              <Money major={valuation.totalInvestedRupees} currency="NPR" numberFormatting="indian" variant="display" />
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Cost basis across {activeHoldings.length} holdings
@@ -324,7 +325,7 @@ export function PortfoliosClient({
           </CardHeader>
           <CardContent>
             <p className="text-xl sm:text-2xl font-numbers font-semibold text-foreground">
-              Rs. {valuation.currentValueRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              <Money major={valuation.currentValueRupees} currency="NPR" numberFormatting="indian" variant="display" />
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Live NEPSE mark-to-market
@@ -341,8 +342,7 @@ export function PortfoliosClient({
           <CardContent>
             <div className={`flex items-baseline gap-2 font-numbers ${valuation.overallPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
               <span className="text-xl sm:text-2xl font-semibold">
-                {valuation.overallPnlRupees >= 0 ? '+' : ''}
-                Rs. {valuation.overallPnlRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <Money major={valuation.overallPnlRupees} currency="NPR" numberFormatting="indian" showSign variant="display" />
               </span>
             </div>
             <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.overallPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
@@ -360,8 +360,7 @@ export function PortfoliosClient({
           <CardContent>
             <div className={`flex items-baseline gap-2 font-numbers ${valuation.dayPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
               <span className="text-xl sm:text-2xl font-semibold">
-                {valuation.dayPnlRupees >= 0 ? '+' : ''}
-                Rs. {valuation.dayPnlRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <Money major={valuation.dayPnlRupees} currency="NPR" numberFormatting="indian" showSign variant="display" />
               </span>
             </div>
             <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.dayPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
@@ -451,19 +450,19 @@ export function PortfoliosClient({
                             {h.quantity.toLocaleString()}
                           </td>
                           <td className="py-3 px-4 text-right text-muted-foreground">
-                            Rs. {((h.avgBuyPrice ?? (h as any).avg_buy_price ?? 0) / 100).toFixed(2)}
+                            <Money cents={Math.round(h.avgBuyPrice ?? (h as any).avg_buy_price ?? 0)} currency="NPR" numberFormatting="indian" />
                           </td>
                           <td className="py-3 px-4 text-right font-medium text-foreground">
-                            Rs. {h.liveLtp.toFixed(2)}
+                            <Money major={h.liveLtp} currency="NPR" numberFormatting="indian" />
                           </td>
                           <td className="py-3 px-4 text-right font-semibold text-foreground">
-                            Rs. {h.holdingValueRupees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            <Money major={h.holdingValueRupees} currency="NPR" numberFormatting="indian" />
                           </td>
                           <td className={`py-3 px-4 text-right font-medium ${isDayPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
                             {isDayPositive ? '+' : ''}{h.dayReturnPercentage.toFixed(2)}%
                           </td>
                           <td className={`py-3 px-4 text-right font-semibold ${isGain ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            <div>{isGain ? '+' : ''}Rs. {h.unrealizedPnlRupees.toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
+                            <div><Money major={h.unrealizedPnlRupees} currency="NPR" numberFormatting="indian" decimalPrecision={0} showSign /></div>
                             <div className="text-[10px]">{isGain ? '+' : ''}{h.returnPercentage.toFixed(2)}%</div>
                           </td>
                           <td className="py-3 px-4 text-right font-sans">

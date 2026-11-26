@@ -6,6 +6,7 @@ import { useNavPlacement } from "@/components/layout/nav-shell";
 import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 
 interface InvestmentsShellProps {
   user: any;
@@ -32,7 +33,8 @@ export function InvestmentsShell({ user, children }: InvestmentsShellProps) {
             <h1 className="text-lg font-medium hidden sm:block">Investments</h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <PrivacyToggle />
             <GlobalSearch />
             <NotificationDropdown />
             <ProfileDropdown user={user} />

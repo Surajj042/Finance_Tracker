@@ -17,6 +17,10 @@ export interface UiPreferencesCookie {
   };
   privacy?: {
     privacyMask?: boolean;
+    startInPrivacyMode?: boolean;
+    inactivityMinutes?: number;
+    peekOnHold?: boolean;
+    blurCharts?: boolean;
     telemetry?: boolean;
     autoLockMinutes?: number;
   };
@@ -84,7 +88,16 @@ export async function getUiPreferencesFromCookies(): Promise<UiPreferencesCookie
 export async function setUiPreferencesCookie(partial: Partial<UiPreferencesCookie>) {
   const cookieStore = await cookies();
   const current = await getUiPreferencesFromCookies();
-  const updated = { ...current, ...partial };
+  const updated: UiPreferencesCookie = {
+    ...current,
+    ...partial,
+    ...(current.privacy || partial.privacy
+      ? { privacy: { ...(current.privacy || {}), ...(partial.privacy || {}) } }
+      : {}),
+    ...(current.notifications || partial.notifications
+      ? { notifications: { ...(current.notifications || {}), ...(partial.notifications || {}) } }
+      : {}),
+  };
 
   // Write single compact consolidated cookie
   cookieStore.set(PREFS_COOKIE_NAME, encodeURIComponent(JSON.stringify(updated)), {

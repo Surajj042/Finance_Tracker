@@ -19,6 +19,8 @@ import {
   STORAGE_KEY_DYNAMIC
 } from "./notification-data";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { redactMonetaryText } from "@/lib/currency";
 
 export type { NotificationItem };
 
@@ -35,6 +37,7 @@ function subscribeStorage(callback: () => void) {
 
 export function NotificationDropdown({ className, transactions, goals }: NotificationDropdownProps) {
   const { preferences, formatCurrency } = usePreferences();
+  const { isPrivacyMode } = usePrivacy();
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const isClient = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -482,14 +485,14 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
                 <div className="flex-1 min-w-0 pr-6">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <h4 className={cn("text-xs font-semibold truncate", notif.read ? "text-foreground/90" : "text-foreground")}>
-                      {notif.title}
+                      {isPrivacyMode ? redactMonetaryText(notif.title) : notif.title}
                     </h4>
                     {!notif.read && (
                       <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                    {notif.description}
+                    {isPrivacyMode ? redactMonetaryText(notif.description) : notif.description}
                   </p>
                   <div className="flex items-center justify-between mt-2 text-[10px] text-muted-foreground">
                     <span>{notif.timestamp}</span>

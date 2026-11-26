@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicOffering } from "@/types/nepse";
 import { toast } from "sonner";
+import { Money } from "@/components/ui/money";
 
 interface IpoClientProps {
   offerings: PublicOffering[];
@@ -133,7 +134,7 @@ export function IpoClient({ offerings }: IpoClientProps) {
                 <div className="grid grid-cols-2 gap-2 text-xs p-3 rounded-xl bg-card border border-border/50 font-numbers">
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase font-sans font-semibold">Issue Price</span>
-                    <p className="text-sm font-semibold text-foreground">Rs. {offering.price}</p>
+                    <p className="text-sm font-semibold text-foreground"><Money major={offering.price} currency="NPR" numberFormatting="indian" decimalPrecision={0} /></p>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase font-sans font-semibold">Total Units</span>

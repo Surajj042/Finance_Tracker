@@ -108,6 +108,7 @@ export function formatTransactionAmount(
     currency?: string; 
     numberFormatting?: string; 
     decimalPrecision?: number | string; 
+    privacy?: boolean;
   }
 ) {
   const kind = resolveTransactionKind(tx);
@@ -122,13 +123,15 @@ export function formatTransactionAmount(
     numberFormatting: options?.numberFormatting,
     decimalPrecision: options?.decimalPrecision,
     absolute: true,
+    privacy: options?.privacy,
   });
 
-  const formatted = `${sign}${moneyFormatted}`;
+  const formatted = options?.privacy ? moneyFormatted : `${sign}${moneyFormatted}`;
 
   return {
     kind,
     value: rawValue,
+    cents: rawValueCents,
     isPositive,
     sign,
     formatted

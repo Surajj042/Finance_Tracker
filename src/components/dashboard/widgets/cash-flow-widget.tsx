@@ -6,8 +6,10 @@ import {
 } from "recharts";
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
 import { buildDailySeries, buildMonthlySeries } from "./widget-utils";
 import type { DashboardAggregates } from "@/types/finance";
+import { cn } from "cn";
 
 export function CashFlowWidget({ 
   transactions,
@@ -18,6 +20,7 @@ export function CashFlowWidget({
   aggregates?: DashboardAggregates | null;
 }) {
   const { currencySymbol, formatCurrency } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const [timeframe, setTimeframe] = useState<'1M' | '6M' | '1Y'>('6M');
 
   const data = React.useMemo(() => {
@@ -70,6 +73,7 @@ export function CashFlowWidget({
             <p className="text-xs mt-1">Income and expenses for this period will appear here.</p>
           </div>
         ) : (
+        <div className={cn("h-full w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
@@ -89,23 +93,26 @@ export function CashFlowWidget({
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fontSize: 11, fill: "currentColor" }} 
+              width={isPrivacyMode ? 8 : undefined}
+              tick={isPrivacyMode ? false : { fontSize: 11, fill: "currentColor" }} 
               className="text-muted-foreground"
-              tickFormatter={(v) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${v}`}
+              tickFormatter={(v) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${v}`}
             />
-            <RechartsTooltip 
-              contentStyle={{ 
-                backgroundColor: "var(--card)", 
-                borderColor: "var(--border)",
-                borderRadius: "8px",
-                fontSize: "12px",
-                boxShadow: "0 4px 12px rgba(0,0,0,0.1)"
-              }}
-              formatter={(value: any, name: any) => [
-                formatCurrency(Math.round(Number(value || 0) * 100)),
-                name === 'total' ? 'Net Cash Flow' : name === 'income' ? 'Income' : 'Expense'
-              ]}
-            />
+            {!isPrivacyMode && (
+              <RechartsTooltip 
+                contentStyle={{ 
+                  backgroundColor: "var(--card)", 
+                  borderColor: "var(--border)",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.1)"
+                }}
+                formatter={(value: any, name: any) => [
+                  formatCurrency(Math.round(Number(value || 0) * 100)),
+                  name === 'total' ? 'Net Cash Flow' : name === 'income' ? 'Income' : 'Expense'
+                ]}
+              />
+            )}
             <Area 
               type="monotone" 
               dataKey="total" 
@@ -116,6 +123,7 @@ export function CashFlowWidget({
             />
           </AreaChart>
         </ResponsiveContainer>
+        </div>
         )}
       </div>
     </div>

@@ -12,6 +12,9 @@ import {
   getTransactionIcon 
 } from "@/lib/transaction-utils";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { redactMonetaryText } from "@/lib/currency";
 
 const HOLD_DURATION_MS = 450;
 const MOVE_THRESHOLD_PX = 8;
@@ -40,6 +43,7 @@ export function TransactionTable({
 }: TransactionTableProps) {
   const flagged = React.useMemo(() => new Set(flaggedIds), [flaggedIds]);
   const { preferences } = usePreferences();
+  const { isPrivacyMode } = usePrivacy();
   const formatOpts = {
     isMinorUnits: false,
     currency: preferences.currency,
@@ -212,7 +216,7 @@ export function TransactionTable({
                                 </span>
                               )}
                             </p>
-                            {tx.notes && <p className="text-xs text-muted-foreground truncate max-w-[200px] mt-0.5">{tx.notes}</p>}
+                            {tx.notes && <p className="text-xs text-muted-foreground truncate max-w-[200px] mt-0.5">{isPrivacyMode ? redactMonetaryText(tx.notes) : tx.notes}</p>}
                           </div>
                         </div>
                       </td>
@@ -231,7 +235,14 @@ export function TransactionTable({
                         <p className="text-xs opacity-70 mt-0.5">{tx.time}</p>
                       </td>
                       <td className={`px-4 lg:px-6 py-4 text-right font-medium font-numbers text-base ${colors.text}`}>
-                        {amountInfo.formatted}
+                        <Money
+                          cents={amountInfo.cents}
+                          sign={amountInfo.sign as "+" | "-"}
+                          currency={formatOpts.currency || (tx as any)?.currency}
+                          numberFormatting={formatOpts.numberFormatting}
+                          decimalPrecision={formatOpts.decimalPrecision}
+                          absolute
+                        />
                       </td>
                     </motion.tr>
                   );
@@ -304,7 +315,14 @@ export function TransactionTable({
                   </div>
                 </div>
                 <div className={`text-right font-medium font-numbers pl-4 shrink-0 ${colors.text}`}>
-                  {amountInfo.formatted}
+                  <Money
+                    cents={amountInfo.cents}
+                    sign={amountInfo.sign as "+" | "-"}
+                    currency={formatOpts.currency || (tx as any)?.currency}
+                    numberFormatting={formatOpts.numberFormatting}
+                    decimalPrecision={formatOpts.decimalPrecision}
+                    absolute
+                  />
                 </div>
               </motion.div>
             );

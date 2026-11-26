@@ -10,6 +10,10 @@ import { Button } from "@/components/ui/button";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { Money } from "@/components/ui/money";
+import { redactMonetaryText } from "@/lib/currency";
+import { cn } from "cn";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { ForecastSection } from "@/components/reports/forecast-section";
 import { AiReportsSection } from "@/components/reports/ai-reports-section";
@@ -18,6 +22,7 @@ import {
   BarChart, Bar, CartesianGrid, LineChart, Line
 } from "recharts";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
 
 export default function ReportsClient({ yearlyData, categoryRankings, insights, keyMetrics, user }: { 
   yearlyData: any[], 
@@ -28,6 +33,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
 }) {
   const { navPlacement } = useNavPlacement();
   const { formatCurrency, currencySymbol, preferences } = usePreferences();
+  const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   
   const preferredRange = React.useMemo(() => {
     const pref = preferences.defaultReportingPeriod || preferences.reportingPeriod;
@@ -154,8 +160,9 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             <h1 className="text-lg font-medium hidden sm:block">Financial Reports</h1>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <GlobalSearch />
+            <PrivacyToggle />
             <NotificationDropdown />
             <ProfileDropdown user={user} />
           </div>
@@ -191,11 +198,11 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
         </div>
 
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
-          <MetricBlock title="Net Income" value={formatMoney(keyMetrics.netIncome)} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} />
-          <MetricBlock title="Total Spending" value={formatMoney(keyMetrics.totalSpending)} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} />
+          <MetricBlock title="Net Income" value={<Money major={keyMetrics.netIncome} variant="display" />} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} />
+          <MetricBlock title="Total Spending" value={<Money major={keyMetrics.totalSpending} variant="display" />} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} />
           <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} />
-          <MetricBlock title="Avg. Spending" value={formatMoney(keyMetrics.avgSpending)} trend={formatTrend(keyMetrics.avgSpendingTrend)} isPositive={keyMetrics.avgSpendingTrend <= 0} />
-          <MetricBlock title="Net Worth Change" value={formatMoney(keyMetrics.nwChange)} trend={formatTrend(keyMetrics.nwTrend)} isPositive={keyMetrics.nwTrend >= 0} />
+          <MetricBlock title="Avg. Spending" value={<Money major={keyMetrics.avgSpending} variant="display" />} trend={formatTrend(keyMetrics.avgSpendingTrend)} isPositive={keyMetrics.avgSpendingTrend <= 0} />
+          <MetricBlock title="Net Worth Change" value={<Money major={keyMetrics.nwChange} variant="display" />} trend={formatTrend(keyMetrics.nwTrend)} isPositive={keyMetrics.nwTrend >= 0} />
         </motion.div>
 
         <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }} className="mb-10 bg-card/20 border border-border rounded-2xl p-6 relative overflow-hidden">
@@ -219,7 +226,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                   {insight.positive ? <TrendingDown size={18} /> : <TrendingUp size={18} />}
                 </div>
                 <p className="text-sm text-foreground/90 leading-relaxed font-medium">
-                  {insight.text}
+                  {isPrivacyMode ? redactMonetaryText(insight.text) : insight.text}
                 </p>
               </div>
             ))}
@@ -233,20 +240,25 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             </div>
             
             <div className="h-[350px] w-full bg-card/10 border border-border/50 rounded-xl p-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={displayData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} barGap={4}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} width={55} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val/1000)}k`} />
-                  <RechartsTooltip 
-                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
-                    itemStyle={{ color: 'var(--foreground)' }}
-                    cursor={{ fill: 'var(--muted)' }}
-                  />
-                  <Bar dataKey="income" fill="#2563FF" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                  <Bar dataKey="expense" fill="#383838" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className={cn("h-full w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={displayData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} barGap={4}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} width={isPrivacyMode ? 8 : 55} tick={isPrivacyMode ? false : { fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val/1000)}k`} />
+                    {!isPrivacyMode && (
+                      <RechartsTooltip 
+                        contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
+                        itemStyle={{ color: 'var(--foreground)' }}
+                        cursor={{ fill: 'var(--muted)' }}
+                        formatter={(value: any, name: any) => [formatMoney(Number(value || 0)), name === 'income' ? 'Income' : name === 'expense' ? 'Expense' : String(name)]}
+                      />
+                    )}
+                    <Bar dataKey="income" fill="#2563FF" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                    <Bar dataKey="expense" fill="#383838" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </motion.section>
 
@@ -260,18 +272,20 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                 <p className="text-3xl font-medium font-numbers">{keyMetrics.savingsRate.toFixed(1)}%</p>
                 <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">Current Rate</p>
               </div>
-              <ResponsiveContainer width="100%" height="100%" className="mt-auto">
-                <LineChart data={displayData} margin={{ top: 80, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis hide domain={[0, 100]} />
-                  <RechartsTooltip 
-                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
-                    itemStyle={{ color: 'var(--foreground)' }}
-                  />
-                  <Line type="monotone" dataKey="savingsRate" stroke="#34D399" strokeWidth={3} dot={{ r: 4, fill: '#34D399', strokeWidth: 0 }} activeDot={{ r: 6, strokeWidth: 0 }} />
-                </LineChart>
-              </ResponsiveContainer>
+              <div className={cn("h-full w-full mt-auto transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={displayData} margin={{ top: 80, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
+                    <YAxis hide domain={[0, 100]} />
+                    <RechartsTooltip 
+                      contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
+                      itemStyle={{ color: 'var(--foreground)' }}
+                    />
+                    <Line type="monotone" dataKey="savingsRate" stroke="#34D399" strokeWidth={3} dot={{ r: 4, fill: '#34D399', strokeWidth: 0 }} activeDot={{ r: 6, strokeWidth: 0 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </motion.section>
         </div>
@@ -284,26 +298,31 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
             
             <div className="h-[350px] w-full bg-card/10 border border-border/50 rounded-xl p-4 relative">
               <div className="absolute top-6 left-6 z-10">
-                <p className="text-3xl font-medium font-numbers">{formatMoney(yearlyData[yearlyData.length-1]?.netWorth || 0)}</p>
+                <p className="text-3xl font-medium font-numbers"><Money major={yearlyData[yearlyData.length-1]?.netWorth || 0} variant="display" /></p>
                 <p className="text-xs text-muted-foreground uppercase tracking-widest mt-1">Current Net Worth</p>
               </div>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={displayData} margin={{ top: 80, right: 10, left: 10, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorNw" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#818CF8" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#818CF8" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} width={55} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val/1000)}k`} domain={[0, 'auto']} />
-                  <RechartsTooltip 
-                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
-                    itemStyle={{ color: 'var(--foreground)' }}
-                  />
-                  <Area type="monotone" dataKey="netWorth" stroke="#818CF8" strokeWidth={3} fillOpacity={1} fill="url(#colorNw)" />
-                </AreaChart>
-              </ResponsiveContainer>
+              <div className={cn("h-full w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={displayData} margin={{ top: 80, right: 10, left: 10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorNw" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#818CF8" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#818CF8" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} width={isPrivacyMode ? 8 : 55} tick={isPrivacyMode ? false : { fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(val) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${Math.round(val/1000)}k`} domain={[0, 'auto']} />
+                    {!isPrivacyMode && (
+                      <RechartsTooltip 
+                        contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
+                        itemStyle={{ color: 'var(--foreground)' }}
+                        formatter={(value: any) => [formatMoney(Number(value || 0)), "Net Worth"]}
+                      />
+                    )}
+                    <Area type="monotone" dataKey="netWorth" stroke="#818CF8" strokeWidth={3} fillOpacity={1} fill="url(#colorNw)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </motion.section>
 
@@ -318,7 +337,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
                   <div key={i} className="space-y-2">
                     <div className="flex justify-between items-end">
                       <span className="font-medium text-sm">{cat.category}</span>
-                      <span className="font-numbers font-medium">{formatMoney(cat.amount || 0)}</span>
+                      <span className="font-numbers font-medium"><Money major={cat.amount || 0} /></span>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="h-1.5 flex-1 bg-accent/50 rounded-full overflow-hidden">
@@ -348,7 +367,7 @@ export default function ReportsClient({ yearlyData, categoryRankings, insights, 
   );
 }
 
-function MetricBlock({ title, value, trend, isPositive }: { title: string, value: string, trend: string, isPositive: boolean }) {
+function MetricBlock({ title, value, trend, isPositive }: { title: string, value: React.ReactNode, trend: string, isPositive: boolean }) {
   return (
     <div className="bg-card/30 border border-border rounded-xl p-4 sm:p-5 hover:bg-card/50 transition-colors min-w-0">
       <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2 truncate">{title}</p>

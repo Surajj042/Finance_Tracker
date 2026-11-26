@@ -12,6 +12,7 @@ export default async function DashboardLayout({
   const user = await getCurrentUser();
 
   let placement: 'side' | 'top' = 'side';
+  let dbPrivacy: Record<string, any> | null = null;
   let dbAccounts: any[] = [];
   let dbCategories: any[] = [];
   let enrichedUser: any = null;
@@ -33,6 +34,9 @@ export default async function DashboardLayout({
     };
 
     const prefs = (profile?.preferences as Record<string, any>) || {};
+    if (prefs.privacy && typeof prefs.privacy === 'object') {
+      dbPrivacy = prefs.privacy;
+    }
     if (prefs.navPlacement === 'top' || prefs.navPlacement === 'side') {
       placement = prefs.navPlacement;
     } else {
@@ -51,6 +55,7 @@ export default async function DashboardLayout({
   return (
     <NavShell
       initialPlacement={placement}
+      initialPrivacy={dbPrivacy}
       user={enrichedUser}
       accounts={dbAccounts}
       categories={dbCategories}

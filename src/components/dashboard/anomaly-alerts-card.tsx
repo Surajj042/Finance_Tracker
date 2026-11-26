@@ -17,6 +17,9 @@ import { dismissAnomaly, dismissAllAnomalies, deleteAllAnomalyTransactions, type
 import { deleteTransaction } from "@/app/dashboard/actions";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { Money } from "@/components/ui/money";
+import { redactMonetaryText } from "@/lib/currency";
 
 const TYPE_ICON: Record<AiAnomaly["anomalyType"], React.ElementType> = {
   amount_outlier: TrendingUp,
@@ -33,6 +36,7 @@ const SEVERITY_STYLES: Record<AiAnomaly["severity"], string> = {
 export function AnomalyAlertsCard({ anomalies }: { anomalies: AiAnomaly[] }) {
   const router = useRouter();
   const { formatCurrency } = usePreferences();
+  const { isPrivacyMode } = usePrivacy();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   const [txToDelete, setTxToDelete] = useState<AiAnomaly | null>(null);
@@ -195,10 +199,10 @@ export function AnomalyAlertsCard({ anomalies }: { anomalies: AiAnomaly[] }) {
                     {a.merchant ?? "Unknown merchant"}
                     {a.categoryName ? ` · ${a.categoryName}` : ""}
                     <span className="text-muted-foreground font-normal font-numbers">
-                      {" "}— {formatCurrency(a.amount)}
+                      {" "}— <Money cents={a.amount} />
                     </span>
                   </p>
-                  <p className="text-xs text-muted-foreground mt-0.5 break-words">{a.explanation}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 break-words">{isPrivacyMode ? redactMonetaryText(a.explanation) : a.explanation}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0 -mr-1">

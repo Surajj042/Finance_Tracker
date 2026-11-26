@@ -7,6 +7,8 @@ import { MobileNav } from "./mobile-nav";
 import { AddTransactionSheet } from "@/components/modals/add-transaction-sheet";
 import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
 import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
+import { PrivacyMobilePillBar } from "@/components/layout/privacy-toggle";
+import { usePreferences, PRIVACY_STORAGE_KEY, type PrivacySettingsState } from "@/components/providers/preferences-provider";
 
 type NavPlacement = "side" | "top";
 
@@ -42,6 +44,7 @@ export const useNavUser = () => useContext(NavUserContext);
 
 interface NavShellProps {
   initialPlacement?: NavPlacement;
+  initialPrivacy?: Partial<PrivacySettingsState> | null;
   user?: any;
   accounts?: any[];
   categories?: any[];
@@ -49,16 +52,33 @@ interface NavShellProps {
 }
 
 export function NavShell({ 
-  initialPlacement = "side", 
+  initialPlacement = "side",
+  initialPrivacy = null,
   user, 
   accounts = [], 
   categories = [], 
   children 
 }: NavShellProps) {
+  const { updateClientPreferences } = usePreferences();
   const [overridePlacement, setOverridePlacement] = useState<NavPlacement | null>(null);
   const [prevInitial, setPrevInitial] = useState(initialPlacement);
   const [isAddTxOpen, setIsAddTxOpen] = useState(false);
   const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
+
+  // Hydrate DB privacy preferences on first browser visit when localStorage has no local override yet.
+  useEffect(() => {
+    if (!initialPrivacy) return;
+    try {
+      const existing = localStorage.getItem(PRIVACY_STORAGE_KEY);
+      if (!existing) {
+        updateClientPreferences({
+          privacyMask: Boolean(initialPrivacy.privacyMask),
+          privacy: initialPrivacy,
+        });
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (initialPlacement !== prevInitial) {
     setPrevInitial(initialPlacement);
@@ -130,6 +150,7 @@ export function NavShell({
         {navPlacement === "top" ? (
           <div className="flex flex-col h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
             <TopNav user={user} />
+            <PrivacyMobilePillBar />
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
               {children}
             </div>
@@ -139,6 +160,7 @@ export function NavShell({
           <div className="flex h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
             <Sidebar user={user} />
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+              <PrivacyMobilePillBar />
               {children}
             </div>
             <MobileNav />

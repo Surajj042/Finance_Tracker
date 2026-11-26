@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { GoalStatsSummary } from "@/components/goals/goal-stats-summary";
 import { GoalCardItem } from "@/components/goals/goal-card-item";
@@ -100,7 +101,8 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
             <h1 className="text-lg font-medium hidden sm:block">Goals</h1>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <PrivacyToggle />
             <GlobalSearch />
             <NotificationDropdown goals={goals} />
             <ProfileDropdown user={user} />

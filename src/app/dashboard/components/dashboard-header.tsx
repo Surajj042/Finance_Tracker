@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { DashboardDateFilter, PeriodFilter } from "@/components/dashboard/DashboardDateFilter";
 
 interface DashboardHeaderProps {
@@ -40,20 +41,20 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   if (navPlacement === 'side') {
     return (
-      <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-20 sticky top-0 shrink-0">
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-          <div className="md:hidden">
+      <header className="h-16 border-b border-border px-3 sm:px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-20 sticky top-0 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-4 min-w-0">
+          <div className="md:hidden shrink-0">
             <Image src="/brand/icon.svg" alt="FinSpace" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
           </div>
           <h1 className="text-lg font-medium hidden sm:block">Dashboard</h1>
           <DashboardDateFilter 
             selectedPeriod={selectedPeriod} 
             onPeriodChange={onPeriodChange} 
-            className="ml-2" 
+            className="ml-0.5 sm:ml-2" 
           />
         </div>
         
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           {isEditing ? (
             // Header edit controls are desktop-only — phones edit through the
             // customize sheet, which carries its own Cancel / Default / Save.
@@ -84,7 +85,8 @@ export function DashboardHeader({
           {/* While editing on desktop, search/notifications/profile hide — the
               edit header only needs Default/Cancel/Save. Phones keep the normal
               header: the customize sheet owns editing there. */}
-          <div className={`items-center gap-1 sm:gap-2 ${isEditing ? "hidden md:flex" : "flex"}`}>
+          <div className={`items-center gap-0.5 sm:gap-2 ${isEditing ? "hidden md:flex" : "flex"}`}>
+            <PrivacyToggle />
             <GlobalSearch />
             <NotificationDropdown transactions={transactions} goals={goals} />
             <ProfileDropdown user={user} />
