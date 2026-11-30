@@ -457,10 +457,10 @@ export function FinancialPreferencesForm({
                 step="5"
                 value={budgetThreshold}
                 onChange={(e) => setBudgetThreshold(Number(e.target.value))}
-                className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                className="w-full h-2.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary max-sm:h-3"
                 aria-label="Budget Warning Threshold Slider"
               />
-              <div className="h-1.5 w-full bg-muted/60 rounded-full overflow-hidden flex">
+              <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden flex max-sm:h-2.5">
                 <div 
                   className={`h-full transition-all duration-200 ${thresholdBarColor}`} 
                   style={{ width: `${budgetThreshold}%` }} 

@@ -10,7 +10,7 @@
  * existing Save/Cancel pipeline (saveDashboardLayout) persists them.
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Copy, GripVertical, Plus, Settings, Smartphone, Trash, X } from "lucide-react";
 import { Drawer } from "vaul";
 import {
@@ -82,6 +82,24 @@ export function MobileCustomizeSheet({
 
   const [snapPoint, setSnapPoint] = useState<number | string | null>(0.5);
 
+  // Keep the background dashboard scrollable while the sheet is open.
+  // Vaul applies `overflow: hidden` / `position: fixed` to <body> on some
+  // browsers (notably Safari) when a drawer opens; we reset those so the user
+  // can scroll the live dashboard behind the sheet while customizing widgets.
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = 'visible';
+    document.body.style.overflowY = 'auto';
+    document.body.style.position = 'static';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.height = '';
+    document.body.style.touchAction = 'pan-y';
+    return () => {
+      // Let vaul handle its own cleanup on close
+    };
+  }, [open]);
+
   return (
     <Drawer.Root
       open={open}
@@ -89,13 +107,14 @@ export function MobileCustomizeSheet({
       snapPoints={[0.5, 1]}
       activeSnapPoint={snapPoint}
       setActiveSnapPoint={setSnapPoint}
-      shouldScaleBackground
+      disablePreventScroll={false}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        {/* Overlay is pointer-events-none so the background dashboard stays scrollable/interactable while the sheet is open. Sheet content (z-50) captures its own events. */}
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/20 pointer-events-none" />
         <Drawer.Content
-          className="fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl bg-background border-t border-border outline-none"
-          style={{ maxHeight: "92dvh" }}
+          className="fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl bg-background border-t border-border outline-none [touch-action:pan-y]"
+          style={{ maxHeight: "85dvh" }}
         >
           {/* Drag handle pill */}
           <div className="mx-auto mt-3 mb-1 h-1.5 w-10 rounded-full bg-muted-foreground/25 shrink-0" />
@@ -118,7 +137,7 @@ export function MobileCustomizeSheet({
             <Smartphone size={12} className="text-primary shrink-0" />
             <p className="text-[11px] text-muted-foreground">
               <span className="text-foreground font-medium">Mobile & tablet layout</span> — drag{" "}
-              <GripVertical size={11} className="inline -mt-0.5" /> to reorder. Drag this sheet up/down to see your changes.
+              <GripVertical size={11} className="inline -mt-0.5" /> to reorder. Drag this sheet up/down, or scroll the dashboard behind it, to preview your changes.
             </p>
           </div>
 

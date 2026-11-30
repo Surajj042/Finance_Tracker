@@ -345,7 +345,7 @@ export function GeneralSettingsForm({
         </CardHeader>
       </Card>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* Interface & Workspace */}
         <Card className="border-border bg-card h-full">
           <CardHeader className="pb-3">
@@ -434,7 +434,7 @@ export function GeneralSettingsForm({
               </div>
             </div>
 
-            <div className="h-px bg-border/60" />
+            <div className="hidden md:block h-px bg-border/60" />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -468,7 +468,7 @@ export function GeneralSettingsForm({
               </div>
             </div>
 
-            <div className="h-px bg-border/60" />
+            <div className="hidden md:block h-px bg-border/60" />
 
             <div className="flex items-center justify-between gap-4">
               <div>

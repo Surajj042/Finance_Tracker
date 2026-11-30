@@ -374,7 +374,7 @@ export function ConnectedAccountsClient({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Account Type
@@ -480,7 +480,7 @@ export function ConnectedAccountsClient({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+                    className="h-10 w-10 text-muted-foreground hover:text-destructive flex items-center justify-center cursor-pointer shrink-0 max-sm:opacity-100"
                     onClick={() => handleDisconnectAccount(account.id, account.name)}
                     title={`Archive ${account.name}`}
                   >
