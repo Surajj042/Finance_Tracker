@@ -14,7 +14,7 @@ function SubmitButton({ text, loadingText }: { text: string; loadingText: string
     <Button
       type="submit"
       disabled={pending}
-      className="w-full h-12 rounded-xl text-sm font-medium tracking-wide bg-primary text-primary-foreground hover:bg-primary/90 hover-lift shadow-lg shadow-primary/20 hover:shadow-primary/30 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+      className="w-full h-12 rounded-xl text-sm font-medium bg-foreground text-background hover:bg-foreground/90 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
     >
       {pending ? (
         <>
@@ -101,7 +101,7 @@ export function AuthForm({
             placeholder="Suraj Joshi"
             autoComplete="name"
             required
-            className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            className="w-full h-12 rounded-xl border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
         </div>
       )}
@@ -120,7 +120,7 @@ export function AuthForm({
           placeholder="name@example.com"
           autoComplete="email"
           required
-          className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+          className="w-full h-12 rounded-xl border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
         />
       </div>
 
@@ -154,7 +154,7 @@ export function AuthForm({
               if (clientError) setClientError(null)
             }}
             placeholder={isLogin ? "••••••••" : "At least 6 characters"}
-            className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            className="w-full h-12 rounded-xl border border-border bg-card px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
           <button
             type="button"
@@ -193,10 +193,10 @@ export function AuthForm({
                   if (clientError) setClientError(null)
                 }}
                 placeholder="Re-enter your password"
-                className={`w-full h-12 rounded-xl border bg-card/60 dark:bg-card/30 px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:ring-2 ${
+                className={`w-full h-12 rounded-xl border bg-card px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:ring-2 ${
                   confirmPassword && !passwordsMatch
                     ? 'border-destructive/80 focus:border-destructive focus:ring-destructive/20'
-                    : 'border-border/80 focus:border-primary focus:ring-primary/25'
+                    : 'border-border focus:border-primary focus:ring-primary/25'
                 }`}
               />
               <button

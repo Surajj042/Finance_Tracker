@@ -10,16 +10,16 @@ export default async function SignupPage(props: {
 
   return (
     <AuthSplitLayout
-      imageSrc="/images/goals-cinematic.jpg"
-      imageAlt="Cinematic coastal view at twilight"
-      brandKicker="THE NEXT ERA OF FINANCIAL INTELLIGENCE"
-      brandHeading="Know where you stand. Go where you want."
-      brandDescription="Experience total clarity over your net worth, expenses, and milestones. Private, secure, and thoughtfully crafted."
-      brandPill="FINSPACE PRIVATE"
-      heading="Start building your financial future."
-      subheading="A clearer view of your money starts here."
+      lightImageSrc="/images/screenshots/investments-light.webp"
+      darkImageSrc="/images/screenshots/investments-dark.webp"
+      imageAlt="FinSpace NEPSE Investments workspace showing index benchmark, market breadth, and portfolio holdings"
+      brandKicker="Built for Clarity"
+      brandHeading="Know where you stand. Plan where you go."
+      brandDescription="Organize accounts with integer precision, monitor NEPSE portfolios, and keep full control over your financial records."
+      heading="Create your workspace."
+      subheading="Start with a clearer view of your money."
       alternateText="Already have an account?"
-      alternateLinkText="Log in."
+      alternateLinkText="Log in"
       alternateHref="/login"
     >
       <div className="space-y-6">

@@ -1,503 +1,877 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion, useScroll, useTransform, useInView, AnimatePresence } from "framer-motion";
-import { ArrowRight, Activity, Shield, Lock, Menu, X, ArrowUpRight, Sparkles } from "lucide-react";
+import {
+  motion,
+  useScroll,
+  useMotionValueEvent,
+  useReducedMotion,
+  AnimatePresence,
+} from "framer-motion";
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  ArrowUpRight,
+  Calculator,
+  Download,
+  EyeOff,
+  Globe,
+  Lock,
+  Menu,
+  Shield,
+  X,
+} from "lucide-react";
 import { Playfair_Display } from "next/font/google";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const playfair = Playfair_Display({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
 
-const Navigation = () => {
+const WORKSPACE_VIEWS = [
+  {
+    id: "nepse",
+    label: "NEPSE Suite",
+    title: "Live Nepal Stock Exchange & portfolio valuation",
+    description:
+      "Track the NEPSE Composite Index, sector breadth, multiple equity portfolios, weighted average cost basis, and unrealized P&L.",
+    lightSrc: "/images/screenshots/investments-light.webp",
+    darkSrc: "/images/screenshots/investments-dark.webp",
+    alt: "FinSpace NEPSE investments view with composite index, market breadth, and portfolio holdings table",
+  },
+  {
+    id: "budgets",
+    label: "Budgets & Cycles",
+    title: "Salary-aligned budget cycles and daily pace",
+    description:
+      "Monitor category envelopes against your real payday cycle with live safe-to-spend daily limits and threshold warnings.",
+    lightSrc: "/images/screenshots/budgets-light.webp",
+    darkSrc: "/images/screenshots/budgets-dark.webp",
+    alt: "FinSpace Budgets screen with overall cycle pace bar and category spending progress bars",
+  },
+  {
+    id: "goals",
+    label: "Savings Goals",
+    title: "Milestone targets with clear deposit momentum",
+    description:
+      "Track emergency reserves, down payments, and travel funds with completion rings, remaining targets, and target dates.",
+    lightSrc: "/images/screenshots/goals-light.webp",
+    darkSrc: "/images/screenshots/goals-dark.webp",
+    alt: "FinSpace Savings Goals screen showing target totals and progress rings for individual goals",
+  },
+  {
+    id: "overview",
+    label: "Overview",
+    title: "Modular 12-column financial cockpit",
+    description:
+      "Customize KPI cards, 6-month cash flow curves, live NEPSE tickers, category donuts, and recent ledger activity in one view.",
+    lightSrc: "/images/screenshots/dashboard-light.webp",
+    darkSrc: "/images/screenshots/dashboard-dark.webp",
+    alt: "FinSpace Overview dashboard showing balance KPIs, cash flow chart, live NEPSE ticker, and category breakdown",
+  },
+] as const;
+
+type WorkspaceId = (typeof WORKSPACE_VIEWS)[number]["id"];
+
+function ThemeAwareScreenshot({
+  lightSrc,
+  darkSrc,
+  alt,
+  priority = false,
+  sizes,
+  className = "object-cover object-top",
+}: {
+  lightSrc: string;
+  darkSrc: string;
+  alt: string;
+  priority?: boolean;
+  sizes: string;
+  className?: string;
+}) {
+  return (
+    <>
+      <Image
+        src={lightSrc}
+        alt={alt}
+        fill
+        priority={priority}
+        sizes={sizes}
+        className={`${className} dark:hidden`}
+      />
+      <Image
+        src={darkSrc}
+        alt={alt}
+        fill
+        priority={priority}
+        sizes={sizes}
+        className={`${className} hidden dark:block`}
+      />
+    </>
+  );
+}
+
+function Navigation() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { scrollY } = useScroll();
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  useMotionValueEvent(scrollY, "change", (latest) => {
+    const next = latest > 24;
+    if (next !== scrolled) setScrolled(next);
+  });
 
   return (
     <>
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-700 ease-in-out ${scrolled ? 'bg-background/80 backdrop-blur-md border-b border-white/5 py-4' : 'bg-transparent py-8'}`}>
-        <div className="container mx-auto px-6 md:px-12 flex items-center justify-between">
-          <div className="flex items-center gap-3 z-50">
-            <Link href="/" className={`flex items-center transition-colors duration-500 hover:opacity-80 ${scrolled || mobileMenuOpen ? 'text-foreground' : 'text-white'}`}>
-              <svg className="h-12 w-auto shrink-0" viewBox="0 0 600 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M60 30L90 60H68V90H52V60H30L60 30Z" fill="var(--color-primary, #5B8CFF)"/>
-                <rect x="30" y="30" width="15" height="15" fill="currentColor"/>
-                <text x="120" y="80" fontFamily="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" fontWeight="700" fontSize="48" fill="currentColor" letterSpacing="-1.5">FinSpace</text>
-              </svg>
-            </Link>
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ${
+          scrolled
+            ? "bg-background/85 backdrop-blur-md border-b border-border/80"
+            : "bg-background/40 backdrop-blur-sm border-b border-transparent"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 md:h-[72px] flex items-center justify-between gap-4">
+          <div className="flex items-center shrink-0 z-50">
+            <BrandLogo className="h-9 md:h-10 w-auto" href="/" />
           </div>
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-10">
-            <Link href="#experience" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>The Experience</Link>
-            <Link href="#features" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>Philosophy</Link>
-            <Link href="#security" className={`link-underline text-xs uppercase tracking-widest font-medium transition-colors duration-300 ${scrolled ? 'text-foreground/70 hover:text-foreground' : 'text-white/70 hover:text-white'}`}>Trust</Link>
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-7 lg:gap-9 text-sm font-medium text-muted-foreground"
+          >
+            <Link
+              href="#experience"
+              className="hover:text-foreground transition-colors whitespace-nowrap"
+            >
+              Experience
+            </Link>
+            <Link
+              href="#features"
+              className="hover:text-foreground transition-colors whitespace-nowrap"
+            >
+              Capabilities
+            </Link>
+            <Link
+              href="#security"
+              className="hover:text-foreground transition-colors whitespace-nowrap"
+            >
+              Security
+            </Link>
+            <Link
+              href="/help"
+              className="hover:text-foreground transition-colors whitespace-nowrap"
+            >
+              Help
+            </Link>
           </nav>
 
-          <div className="hidden md:flex items-center gap-6">
-            <Link href="/login" className={`link-underline text-sm transition-colors duration-300 ${scrolled ? 'text-foreground/80 hover:text-foreground' : 'text-white/80 hover:text-white'}`}>
-              Login
+          <div className="hidden md:flex items-center gap-3 shrink-0">
+            <Link
+              href="/login"
+              className="px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+            >
+              Log in
             </Link>
             <Link href="/signup">
-              <Button className={`rounded-xl px-6 py-5 hover-lift text-xs uppercase tracking-widest transition-all duration-500 ${scrolled ? 'bg-foreground text-background hover:bg-foreground/90' : 'bg-white text-black hover:bg-white/90'}`}>
+              <Button className="h-10 px-5 rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm font-medium whitespace-nowrap cursor-pointer transition-transform active:scale-[0.98]">
                 Get started
               </Button>
             </Link>
-            <ThemeToggle className={scrolled ? 'text-foreground hover:bg-foreground/10' : 'text-white hover:bg-white/10'} />
+            <ThemeToggle className="text-foreground hover:bg-accent" />
           </div>
 
-          {/* Mobile Menu & Theme Toggle */}
-          <div className="flex md:hidden items-center gap-2 z-50">
-            <ThemeToggle className={scrolled || mobileMenuOpen ? 'text-foreground hover:bg-foreground/10' : 'text-white hover:bg-white/10'} />
+          <div className="flex md:hidden items-center gap-1.5 z-50">
+            <ThemeToggle className="text-foreground hover:bg-accent" />
             <button
-              className={`min-h-11 min-w-11 flex items-center justify-center p-2 rounded-lg transition-colors ${scrolled || mobileMenuOpen ? 'text-foreground' : 'text-white'}`}
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle Menu"
+              type="button"
+              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-foreground hover:bg-accent transition-colors"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
       </header>
-      
-      {/* Mobile Menu Overlay */}
+
       <AnimatePresence>
         {mobileMenuOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
-            className="fixed inset-0 z-40 bg-background flex flex-col pt-32 px-8"
+            transition={{ duration: 0.25 }}
+            className="fixed inset-0 z-40 bg-background flex flex-col pt-24 pb-8 px-6 md:hidden"
           >
-            <nav className="flex flex-col gap-8 text-3xl font-light">
-              <a href="#experience" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>The Experience</a>
-              <a href="#features" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>Philosophy</a>
-              <a href="#security" onClick={() => setMobileMenuOpen(false)} className={`${playfair.className} text-foreground`}>Trust</a>
-              <div className="h-px bg-border my-2" />
-              <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="text-xl link-underline self-start">Login</Link>
-              <Link href="/signup" onClick={() => setMobileMenuOpen(false)}>
-                <Button size="lg" className="w-full rounded-xl hover-lift text-sm uppercase tracking-widest mt-4 h-14">Get started</Button>
+            <nav className="flex flex-col gap-5 text-2xl">
+              <a
+                href="#experience"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`${playfair.className} text-foreground py-1`}
+              >
+                Experience
+              </a>
+              <a
+                href="#features"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`${playfair.className} text-foreground py-1`}
+              >
+                Capabilities
+              </a>
+              <a
+                href="#security"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`${playfair.className} text-foreground py-1`}
+              >
+                Security
+              </a>
+              <Link
+                href="/help"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`${playfair.className} text-foreground py-1`}
+              >
+                Help
               </Link>
-              <div className="flex items-center justify-between pt-4 text-foreground border-t border-border mt-2">
-                <span className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Appearance</span>
-                <ThemeToggle />
-              </div>
+              <div className="h-px bg-border my-2" />
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-base font-medium text-muted-foreground hover:text-foreground py-2"
+              >
+                Log in
+              </Link>
+              <Link href="/signup" onClick={() => setMobileMenuOpen(false)}>
+                <Button className="w-full h-12 rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm font-medium whitespace-nowrap">
+                  Get started
+                </Button>
+              </Link>
             </nav>
           </motion.div>
         )}
       </AnimatePresence>
     </>
   );
-};
+}
 
-const FadeIn = ({ children, delay = 0, className = "" }: { children: React.ReactNode, delay?: number, className?: string }) => {
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-10%" });
-  
+function RevealBlock({
+  children,
+  delay = 0,
+  className = "",
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+}) {
+  const reduceMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+
+  if (reduceMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 30 }}
-      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
-      transition={{ duration: 1.2, delay, ease: [0.16, 1, 0.3, 1] }}
+      initial={{ opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.45, delay, ease: [0.16, 1, 0.3, 1] }}
       className={className}
     >
       {children}
     </motion.div>
   );
-};
+}
 
 export default function LandingPageClient() {
-  const heroRef = useRef(null);
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"]
-  });
-  
-  const y = useTransform(scrollYProgress, [0, 1], ["0%", "40%"]);
-  const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
+  const reduceMotion = useReducedMotion();
+  const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>("nepse");
+
+  const currentView =
+    WORKSPACE_VIEWS.find((v) => v.id === activeWorkspace) ?? WORKSPACE_VIEWS[0];
 
   return (
-    <main className="min-h-screen bg-background text-foreground selection:bg-primary/20">
+    <main className="min-h-[100dvh] bg-background text-foreground selection:bg-primary/20 overflow-x-hidden">
       <Navigation />
-      
-      {/* 4. Hero — Cinematic Lifestyle First */}
-      <section ref={heroRef} className="relative h-screen min-h-[850px] flex items-end pb-32 overflow-hidden bg-[#080A0F] hover-zoom-image-container">
-        <motion.div style={{ y, opacity }} className="absolute inset-0 z-0">
-          <Image 
-            src="/images/hero-cinematic.jpg" 
-            alt="Cinematic luxury penthouse overlooking city at blue hour" 
-            fill 
-            sizes="100vw"
-            className="object-cover hover-zoom-image" 
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#080A0F] via-[#080A0F]/40 to-transparent opacity-90" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#080A0F]/80 via-transparent to-transparent opacity-60 pointer-events-none" />
-        </motion.div>
 
-        <div className="container mx-auto px-6 md:px-12 relative z-10">
-          <div className="max-w-2xl">
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
+      {/* 1. Asymmetric Split Hero with Real FinSpace App Screenshot */}
+      <section className="relative min-h-[100dvh] flex items-center pt-24 pb-14 lg:pt-24 lg:pb-16">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-16 right-[8%] w-[36rem] h-[28rem] rounded-full bg-primary/[0.08] dark:bg-primary/[0.14] blur-[110px]"
+        />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 w-full relative z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <motion.div
+              initial={reduceMotion ? false : { opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-5 space-y-6"
             >
-              <p className="text-white/60 uppercase tracking-[0.3em] text-xs font-semibold mb-8">Your money. Your next chapter.</p>
-            </motion.div>
-            
-            <motion.h1 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className={`${playfair.className} text-5xl md:text-7xl text-white leading-[1.05] mb-8 font-normal tracking-tight`}
-            >
-              Build a life that<br />feels like yours.
-            </motion.h1>
-            
-            <motion.p 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="text-lg text-white/70 max-w-lg font-light leading-relaxed mb-12"
-            >
-              Bring your finances into focus, make intentional decisions, and turn your goals into progress you can see.
-            </motion.p>
-            
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1.2, delay: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col sm:flex-row gap-6 items-center"
-            >
-              <Link href="/signup" className="w-full sm:w-auto">
-                <Button size="lg" className="w-full sm:w-auto h-14 px-10 rounded-xl hover-lift bg-white text-black hover:bg-white/90 text-sm uppercase tracking-widest font-medium flex items-center justify-center gap-2">
-                  <Sparkles className="w-4 h-4 text-primary" />
-                  <span>Get Started with FinSpace</span>
-                </Button>
-              </Link>
-              <Link href="#experience" className="w-full sm:w-auto">
-                <Button size="lg" variant="ghost" className="w-full sm:w-auto h-14 px-8 rounded-xl text-white hover:bg-white/10 hover:text-white text-sm tracking-wide font-light transition-all link-underline">
-                  Explore the experience
-                </Button>
-              </Link>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. Editorial Product Showcase */}
-      <section id="experience" className="py-32 bg-background relative z-10 border-b border-border/50">
-        <div className="container mx-auto px-6 md:px-12">
-          <div className="grid lg:grid-cols-12 gap-16 items-center">
-            <FadeIn className="lg:col-span-4 lg:pr-8">
-              <span className="text-primary/80 uppercase tracking-[0.2em] text-xs font-semibold mb-6 block">Clarity changes everything</span>
-              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6`}>Know where<br />you stand.</h2>
-              <p className="text-muted-foreground font-light leading-relaxed text-lg mb-8">
-                See the bigger picture, understand your spending, and make your next financial decision with greater clarity.
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                Personal Wealth &amp; NEPSE Intelligence
               </p>
-              <div className="h-px w-12 bg-foreground/20" />
-            </FadeIn>
-            
-            <FadeIn delay={0.2} className="lg:col-span-8">
-              <div className="relative overflow-hidden border border-border/50 bg-secondary/30 p-2 md:p-4 shadow-2xl rounded-2xl hover-lift">
-                <div className="relative aspect-[16/10] overflow-hidden bg-background rounded-xl">
-                  <Image 
-                    src="/dashboard-mockup.jpg" 
-                    alt="Finance Tracker Dashboard" 
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 66vw"
-                    className="object-cover object-top opacity-95 transition-opacity duration-700"
-                  />
-                  {/* Subtle overlay to blend into the cinematic vibe */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-background/40 to-transparent pointer-events-none" />
-                </div>
-              </div>
-            </FadeIn>
-          </div>
-        </div>
-      </section>
 
-      {/* 7. Lifestyle-Driven Feature Storytelling */}
-      {/* Section A — Understand Your Money */}
-      <section id="features" className="py-32 bg-background/50">
-        <div className="container mx-auto px-6 md:px-12">
-          <div className="grid lg:grid-cols-2 gap-20 items-center">
-            <FadeIn className="order-2 lg:order-1 relative">
-              <div className="aspect-[4/3] relative border border-border/50 bg-secondary/20 p-8 flex flex-col justify-between overflow-hidden rounded-2xl hover-lift">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px]" />
-                
-                <div className="relative z-10 mb-8">
-                  <p className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Monthly Analytics</p>
-                  <h3 className="text-3xl font-light">$6,450.00</h3>
-                </div>
+              <h1
+                className={`${playfair.className} text-4xl sm:text-5xl xl:text-[3.5rem] font-normal tracking-tight leading-[1.08] text-foreground`}
+              >
+                Wealth clarity,
+                <br />
+                without the noise.
+              </h1>
 
-                <div className="relative z-10 flex-1 flex items-end gap-1 h-32">
-                  {[30, 45, 25, 60, 40, 75, 50, 90, 55, 80].map((height, i) => (
-                    <motion.div 
-                      key={i}
-                      initial={{ height: 0 }}
-                      whileInView={{ height: `${height}%` }}
-                      transition={{ duration: 1.2, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                      viewport={{ once: true }}
-                      className="flex-1 bg-primary/40 hover:bg-primary/80 transition-colors cursor-pointer rounded-t-[4px]"
-                    />
-                  ))}
-                </div>
-                <div className="relative z-10 mt-8 pt-6 border-t border-border/50 flex justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Top Category</p>
-                    <p className="text-sm font-medium">Housing</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs text-muted-foreground mb-1">Trend</p>
-                    <p className="text-sm font-medium text-emerald-500">-4.2%</p>
-                  </div>
-                </div>
-              </div>
-            </FadeIn>
-
-            <FadeIn delay={0.2} className="order-1 lg:order-2 max-w-lg">
-              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6`}>See your money clearly.</h2>
-              <p className="text-lg text-muted-foreground font-light leading-relaxed mb-8">
-                Communicate clarity and awareness, not financial perfection. Our analytics engine seamlessly categorizes your habits, giving you a precise understanding of your financial reality.
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-md">
+                Track accounts, run custom budget cycles, monitor live NEPSE
+                portfolios, and turn financial plans into steady progress.
               </p>
-              <ul className="space-y-4">
-                <li className="flex items-start gap-4">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
-                  <span className="text-foreground/80 font-light">Automatic intelligent categorization</span>
-                </li>
-                <li className="flex items-start gap-4">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
-                  <span className="text-foreground/80 font-light">Historical spending comparisons</span>
-                </li>
-              </ul>
-            </FadeIn>
-          </div>
-        </div>
-      </section>
 
-      {/* Section B — Make Your Goals Real */}
-      <section className="py-32 bg-[#10141D] text-[#F5F5F2]">
-        <div className="container mx-auto px-6 md:px-12">
-          <div className="grid lg:grid-cols-12 gap-16 items-center">
-            <FadeIn className="lg:col-span-5 max-w-lg">
-              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6 text-white`}>Give your goals a destination.</h2>
-              <p className="text-lg text-[#A6ACB8] font-light leading-relaxed mb-10">
-                Track your progress toward the objectives that actually matter. Whether it&apos;s a coastal escape or a new foundation, watch your intentions become reality.
-              </p>
-              <Link href="/signup" className="inline-flex items-center gap-3 text-sm uppercase tracking-widest text-white hover:text-primary transition-colors group link-underline self-start">
-                Define your goals <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </FadeIn>
-
-            <FadeIn delay={0.2} className="lg:col-span-7 relative">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl hover-zoom-image-container">
-                <Image 
-                  src="/images/goals-cinematic.jpg" 
-                  alt="Cinematic coastal view at dusk" 
-                  fill 
-                  sizes="(max-width: 1024px) 100vw, 58vw"
-                  className="object-cover hover-zoom-image" 
-                />
-                <div className="absolute inset-0 bg-black/30" />
-                
-                {/* Embedded UI */}
-                <motion.div 
-                  initial={{ y: 30, opacity: 0 }}
-                  whileInView={{ y: 0, opacity: 1 }}
-                  transition={{ duration: 1, delay: 0.5 }}
-                  viewport={{ once: true }}
-                  className="absolute bottom-0 left-0 right-0 md:bottom-8 md:left-8 md:right-8 bg-[#080A0F]/90 backdrop-blur-md border border-white/10 p-6 md:p-8 rounded-t-2xl md:rounded-2xl"
-                >
-                  <div className="flex justify-between items-end mb-6">
-                    <div>
-                      <p className="text-xs uppercase tracking-widest text-[#A6ACB8] mb-2">Target</p>
-                      <h4 className="font-normal text-xl text-white">Amalfi Coast</h4>
-                    </div>
-                    <div className="text-right">
-                      <span className="font-light text-2xl text-white">$4,200</span>
-                      <span className="text-[#A6ACB8] text-sm ml-2">/ $8,000</span>
-                    </div>
-                  </div>
-                  <div className="w-full h-1 bg-white/10 overflow-hidden">
-                    <motion.div 
-                      initial={{ width: 0 }}
-                      whileInView={{ width: "52.5%" }}
-                      transition={{ duration: 1.5, delay: 0.8, ease: "easeOut" }}
-                      viewport={{ once: true }}
-                      className="h-full bg-primary"
-                    />
-                  </div>
-                </motion.div>
-              </div>
-            </FadeIn>
-          </div>
-        </div>
-      </section>
-
-      {/* Section C & D — Customization & Transactions */}
-      <section className="py-32 bg-background border-t border-border/50">
-        <div className="container mx-auto px-6 md:px-12">
-          <div className="grid md:grid-cols-2 gap-24">
-            <FadeIn>
-              <div className="space-y-6">
-                <h2 className={`${playfair.className} text-3xl md:text-4xl font-normal tracking-tight mb-4`}>A clearer view,<br />built around you.</h2>
-                <p className="text-muted-foreground font-light leading-relaxed">
-                  Every financial life is unique. Customize your dashboard with the widgets and charts that matter to your specific situation. Discard the noise, keep the signal.
-                </p>
-              </div>
-            </FadeIn>
-            
-            <FadeIn delay={0.2}>
-              <div className="space-y-6">
-                <h2 className={`${playfair.className} text-3xl md:text-4xl font-normal tracking-tight mb-4`}>Built around<br />everyday decisions.</h2>
-                <p className="text-muted-foreground font-light leading-relaxed">
-                  Seamlessly organize transactions and monitor your habits. The platform acts as a quiet companion, bringing structure to your daily financial activity without overwhelming you.
-                </p>
-              </div>
-            </FadeIn>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Security and Trust — A Dedicated, Elegant Section */}
-      <section id="security" className="py-32 bg-[#080A0F] text-[#F5F5F2] border-t border-white/5 relative overflow-hidden">
-        {/* Subtle abstract background element */}
-        <div className="absolute top-0 right-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/5 via-[#080A0F] to-[#080A0F] pointer-events-none" />
-        
-        <div className="container mx-auto px-6 md:px-12 relative z-10">
-          <div className="max-w-2xl mb-24">
-            <FadeIn>
-              <span className="text-primary/80 uppercase tracking-[0.2em] text-xs font-semibold mb-6 block">Privacy matters</span>
-              <h2 className={`${playfair.className} text-4xl md:text-5xl font-normal tracking-tight mb-6 text-white`}>Your finances are personal.<br />Your trust matters.</h2>
-              <p className="text-lg text-[#A6ACB8] font-light leading-relaxed">
-                Financial clarity starts with confidence in the tools you use. We believe privacy, responsible data handling, and transparent security practices should be part of the experience.
-              </p>
-            </FadeIn>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-12 lg:gap-16">
-            <FadeIn delay={0.1}>
-              <div className="border-t border-white/10 pt-8">
-                <Shield className="w-5 h-5 text-primary mb-6" strokeWidth={1.5} />
-                <h3 className="text-lg font-normal mb-3 text-white">Privacy by design</h3>
-                <p className="text-[#A6ACB8] font-light leading-relaxed text-sm">
-                  We handle your personal financial information with restraint and care, prioritizing secure architecture over unnecessary data collection.
-                </p>
-              </div>
-            </FadeIn>
-            <FadeIn delay={0.2}>
-              <div className="border-t border-white/10 pt-8">
-                <Lock className="w-5 h-5 text-primary mb-6" strokeWidth={1.5} />
-                <h3 className="text-lg font-normal mb-3 text-white">Protected access</h3>
-                <p className="text-[#A6ACB8] font-light leading-relaxed text-sm">
-                  Access to your account is safeguarded through modern authentication standards, ensuring only you have visibility into your financial life.
-                </p>
-              </div>
-            </FadeIn>
-            <FadeIn delay={0.3}>
-              <div className="border-t border-white/10 pt-8">
-                <Activity className="w-5 h-5 text-primary mb-6" strokeWidth={1.5} />
-                <h3 className="text-lg font-normal mb-3 text-white">Transparency matters</h3>
-                <p className="text-[#A6ACB8] font-light leading-relaxed text-sm mb-4">
-                  We believe in clear communication about how your information is managed. No hidden policies, no convoluted terms.
-                </p>
-                <Link href="#" className="text-xs uppercase tracking-widest text-primary hover:text-white transition-colors inline-flex items-center gap-1 link-underline self-start">
-                  View Privacy Policy <ArrowUpRight className="w-3 h-3" />
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link href="/signup">
+                  <Button className="h-12 px-6 rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm font-medium whitespace-nowrap inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-[0.98]">
+                    <span>Get started</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="#experience">
+                  <Button
+                    variant="outline"
+                    className="h-12 px-6 rounded-xl border-border bg-card/60 hover:bg-card text-foreground text-sm font-medium whitespace-nowrap cursor-pointer transition-transform active:scale-[0.98]"
+                  >
+                    Explore workspace
+                  </Button>
                 </Link>
               </div>
-            </FadeIn>
-          </div>
-        </div>
-      </section>
+            </motion.div>
 
-      {/* 10. Final Cinematic Call to Action */}
-      <section className="relative h-[80vh] min-h-[600px] flex items-center justify-center overflow-hidden bg-[#080A0F] hover-zoom-image-container">
-        <div className="absolute inset-0 z-0">
-          <Image 
-            src="/images/cta-cinematic.jpg" 
-            alt="Abstract architecture at night" 
-            fill 
-            sizes="100vw"
-            className="object-cover opacity-60 hover-zoom-image" 
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#080A0F] via-transparent to-[#080A0F]/50" />
-        </div>
-        
-        <div className="container mx-auto px-6 relative z-10">
-          <div className="max-w-2xl">
-            <FadeIn>
-              <h2 className={`${playfair.className} text-5xl md:text-6xl font-normal tracking-tight text-white mb-6 drop-shadow-xl`}>
-                The future is yours<br />to shape.
-              </h2>
-              <p className="text-lg text-white/70 font-light leading-relaxed mb-10 max-w-md">
-                Start with a clearer view of your money. Take the next step on your own terms.
-              </p>
-              <Link href="/signup">
-                <Button size="lg" className="h-14 px-10 rounded-xl hover-lift bg-white text-black hover:bg-white/90 text-sm uppercase tracking-widest font-medium">
-                  Start your journey
-                </Button>
-              </Link>
-            </FadeIn>
-          </div>
-        </div>
-      </section>
-
-      {/* 14. Footer and Legal Links */}
-      <footer className="bg-background pt-24 pb-12 border-t border-border/30">
-        <div className="container mx-auto px-6 md:px-12">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-12 lg:gap-20 mb-20">
-            <div className="md:col-span-2">
-              <div className="mb-6">
-                <svg className="h-14 w-auto shrink-0" viewBox="0 0 600 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M60 30L90 60H68V90H52V60H30L60 30Z" fill="var(--color-primary, #5B8CFF)"/>
-                  <rect x="30" y="30" width="15" height="15" fill="currentColor"/>
-                  <text x="120" y="80" fontFamily="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" fontWeight="700" fontSize="48" fill="currentColor" letterSpacing="-1.5">FinSpace</text>
-                </svg>
+            <motion.div
+              initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-7"
+            >
+              <div className="rounded-2xl border border-border bg-card p-1.5 sm:p-2.5 shadow-[0_24px_70px_-24px_rgba(23,25,30,0.18)] dark:shadow-[0_28px_80px_-24px_rgba(0,0,0,0.85)]">
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/60 bg-background">
+                  <ThemeAwareScreenshot
+                    lightSrc="/images/screenshots/dashboard-light.webp"
+                    darkSrc="/images/screenshots/dashboard-dark.webp"
+                    alt="FinSpace Overview workspace with net worth KPIs, cash flow curve, live NEPSE ticker, and category breakdown"
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 58vw"
+                  />
+                </div>
               </div>
-              <p className="text-muted-foreground text-sm max-w-sm leading-relaxed font-light">
-                The premium financial experience designed for clarity, intention, and building the life you want.
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Interactive Workspace Tour (Tabbed Real Screenshots) */}
+      <section
+        id="experience"
+        className="scroll-mt-20 py-20 md:py-28 border-t border-border/70 bg-secondary/25 dark:bg-card/20"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <RevealBlock className="max-w-2xl mx-auto text-center space-y-4 mb-10 md:mb-12">
+            <h2
+              className={`${playfair.className} text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight leading-[1.12] text-foreground`}
+            >
+              Every corner of your finances, in one calm space.
+            </h2>
+            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+              Switch through FinSpace screens to see how daily cash flow,
+              NEPSE holdings, budgets, and goals stay connected.
+            </p>
+          </RevealBlock>
+
+          <div className="flex justify-center mb-8">
+            <div
+              role="tablist"
+              aria-label="FinSpace workspace views"
+              className="inline-flex flex-wrap justify-center gap-1 p-1.5 rounded-2xl border border-border bg-card/80 shadow-xs"
+            >
+              {WORKSPACE_VIEWS.map((view) => {
+                const isActive = view.id === activeWorkspace;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveWorkspace(view.id)}
+                    className={`relative px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? "text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="activeWorkspaceTab"
+                        transition={
+                          reduceMotion
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 320, damping: 28 }
+                        }
+                        className="absolute inset-0 rounded-xl bg-secondary dark:bg-secondary/90 border border-border/80 -z-0"
+                      />
+                    )}
+                    <span className="relative z-10">{view.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="max-w-6xl mx-auto">
+            <div className="rounded-2xl border border-border bg-card p-1.5 sm:p-2.5 shadow-[0_20px_60px_-24px_rgba(23,25,30,0.14)] dark:shadow-[0_24px_70px_-24px_rgba(0,0,0,0.8)]">
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/60 bg-background">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentView.id}
+                    initial={reduceMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={reduceMotion ? undefined : { opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="absolute inset-0"
+                  >
+                    <ThemeAwareScreenshot
+                      lightSrc={currentView.lightSrc}
+                      darkSrc={currentView.darkSrc}
+                      alt={currentView.alt}
+                      sizes="(max-width: 1280px) 100vw, 1152px"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 px-1">
+              <h3 className="text-base sm:text-lg font-medium text-foreground">
+                {currentView.title}
+              </h3>
+              <p className="text-sm text-muted-foreground max-w-xl">
+                {currentView.description}
               </p>
             </div>
-            
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Asymmetric Bento Grid: Core Capabilities + Real Product Screens */}
+      <section id="features" className="scroll-mt-20 py-20 md:py-28 border-t border-border/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <RevealBlock className="max-w-2xl mb-12 md:mb-16 space-y-4">
+            <h2
+              className={`${playfair.className} text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight leading-[1.12] text-foreground`}
+            >
+              Built for precision, speed, and real life.
+            </h2>
+            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+              Every surface combines editorial restraint with institutional
+              accounting rules and AI-assisted insights.
+            </p>
+          </RevealBlock>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+            {/* Bento Cell 1 (7 cols): Transactions + Quick Add + Anomaly Alerts */}
+            <RevealBlock className="md:col-span-7">
+              <div className="h-full rounded-2xl border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="space-y-2 max-w-lg">
+                  <h3 className="text-xl font-medium tracking-tight text-foreground">
+                    Transactions, Quick Add &amp; Receipt Scan
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Enter expenses in natural language, scan bills into
+                    reviewable drafts, link double-entry transfers, and surface
+                    flagged charges automatically.
+                  </p>
+                </div>
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/80 bg-background">
+                  <ThemeAwareScreenshot
+                    lightSrc="/images/screenshots/transactions-light.webp"
+                    darkSrc="/images/screenshots/transactions-dark.webp"
+                    alt="FinSpace Transactions ledger with Quick Add, Scan Bill, and anomaly warning indicators"
+                    sizes="(max-width: 768px) 100vw, 58vw"
+                  />
+                </div>
+              </div>
+            </RevealBlock>
+
+            {/* Bento Cell 2 (5 cols): Accounting Engine */}
+            <RevealBlock delay={0.08} className="md:col-span-5">
+              <div className="h-full rounded-2xl border border-border bg-secondary/45 dark:bg-card/85 p-6 sm:p-8 flex flex-col justify-between gap-8 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none -top-16 -right-16 absolute w-56 h-56 rounded-full bg-primary/[0.08] blur-2xl"
+                />
+                <div className="space-y-2 relative z-10">
+                  <h3 className="text-xl font-medium tracking-tight text-foreground">
+                    Deterministic Ledger Math
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Designed so account balances, transfers, and portfolio cost
+                    basis never drift by a single cent or paisa.
+                  </p>
+                </div>
+
+                <div className="space-y-5 relative z-10">
+                  <div className="flex items-start gap-3.5 pt-4 border-t border-border/70">
+                    <Calculator
+                      className="w-5 h-5 text-primary shrink-0 mt-0.5"
+                      strokeWidth={1.6}
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Integer minor-unit precision
+                      </p>
+                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                        All amounts compute in integer cents and paisa to avoid
+                        floating-point rounding errors.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 pt-4 border-t border-border/70">
+                    <ArrowRightLeft
+                      className="w-5 h-5 text-primary shrink-0 mt-0.5"
+                      strokeWidth={1.6}
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Atomic double-entry transfers
+                      </p>
+                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                        Moving money between accounts updates both legs inside a
+                        single database transaction.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3.5 pt-4 border-t border-border/70">
+                    <Globe
+                      className="w-5 h-5 text-primary shrink-0 mt-0.5"
+                      strokeWidth={1.6}
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        Global &amp; Lakh/Crore formatting
+                      </p>
+                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                        Configure USD, NPR, EUR, or GBP with US, European, or
+                        Indian/Nepali number grouping.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </RevealBlock>
+
+            {/* Bento Cell 3 (5 cols): Dual Theme + Privacy Mask */}
+            <RevealBlock delay={0.12} className="md:col-span-5">
+              <div className="h-full rounded-2xl border border-border bg-secondary/45 dark:bg-card/85 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="space-y-2">
+                  <h3 className="text-xl font-medium tracking-tight text-foreground">
+                    Light Linen, Dark Obsidian &amp; Privacy Mode
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Work in warm editorial paper by day or obsidian slate at
+                    night, and mask every balance or chart with one tap.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-border/80 bg-background overflow-hidden">
+                    <div className="relative aspect-[16/10] w-full">
+                      <Image
+                        src="/images/screenshots/budgets-light.webp"
+                        alt="FinSpace Budgets in Light Linen theme"
+                        fill
+                        sizes="(max-width: 768px) 50vw, 20vw"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                    <p className="px-3 py-2 text-xs font-medium text-foreground border-t border-border/60">
+                      Editorial Light
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border/80 bg-[#080A0F] overflow-hidden">
+                    <div className="relative aspect-[16/10] w-full">
+                      <Image
+                        src="/images/screenshots/budgets-dark.webp"
+                        alt="FinSpace Budgets in Dark Obsidian theme"
+                        fill
+                        sizes="(max-width: 768px) 50vw, 20vw"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                    <p className="px-3 py-2 text-xs font-medium text-[#F5F5F2] border-t border-white/10">
+                      Dark Obsidian
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </RevealBlock>
+
+            {/* Bento Cell 4 (7 cols): Analytics & AI Intelligence */}
+            <RevealBlock delay={0.16} className="md:col-span-7">
+              <div className="h-full rounded-2xl border border-border bg-card p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="space-y-2 max-w-lg">
+                  <h3 className="text-xl font-medium tracking-tight text-foreground">
+                    Analytics, Forecasts &amp; AI Finance Assistant
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Inspect 12-month net worth curves, savings velocity,
+                    quantitative expense projections, and chat with your own
+                    verified ledger history.
+                  </p>
+                </div>
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/80 bg-background">
+                  <ThemeAwareScreenshot
+                    lightSrc="/images/screenshots/reports-light.webp"
+                    darkSrc="/images/screenshots/reports-dark.webp"
+                    alt="FinSpace Financial Reports showing net income, savings rate, financial intelligence insights, and income vs expenses chart"
+                    sizes="(max-width: 768px) 100vw, 58vw"
+                  />
+                </div>
+              </div>
+            </RevealBlock>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Security & Data Sovereignty (Editorial Hairline Columns) */}
+      <section
+        id="security"
+        className="scroll-mt-20 py-20 md:py-28 border-t border-border/70 bg-secondary/25 dark:bg-card/20"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <RevealBlock className="max-w-2xl mb-14 md:mb-16 space-y-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+              Privacy &amp; Data Sovereignty
+            </p>
+            <h2
+              className={`${playfair.className} text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight leading-[1.12] text-foreground`}
+            >
+              Your finances are personal.
+              <br />
+              Your architecture reflects it.
+            </h2>
+            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+              Clarity starts with knowing who controls your records. FinSpace is
+              built around tenant isolation, clear defaults, and portable
+              exports.
+            </p>
+          </RevealBlock>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 lg:gap-14">
+            <RevealBlock delay={0.05}>
+              <div className="border-t border-border pt-7 space-y-3">
+                <Shield className="w-5 h-5 text-primary" strokeWidth={1.6} />
+                <h3 className="text-lg font-medium text-foreground">
+                  Tenant isolation &amp; RLS
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Every query and PostgreSQL table enforces strict per-user
+                  ownership with Row Level Security and verified session tokens.
+                </p>
+              </div>
+            </RevealBlock>
+
+            <RevealBlock delay={0.1}>
+              <div className="border-t border-border pt-7 space-y-3">
+                <EyeOff className="w-5 h-5 text-primary" strokeWidth={1.6} />
+                <h3 className="text-lg font-medium text-foreground">
+                  Instant Privacy Mode
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Mask balances, blur charts, and redact monetary text across
+                  the interface whenever you open FinSpace in public.
+                </p>
+              </div>
+            </RevealBlock>
+
+            <RevealBlock delay={0.15}>
+              <div className="border-t border-border pt-7 space-y-3">
+                <Download className="w-5 h-5 text-primary" strokeWidth={1.6} />
+                <h3 className="text-lg font-medium text-foreground">
+                  Full data portability
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Download sanitized RFC-4180 CSV transaction ledgers or a
+                  complete JSON archive of your accounts, budgets, and goals.
+                </p>
+                <Link
+                  href="/privacy"
+                  className="inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-primary hover:underline pt-1"
+                >
+                  <span>Read Privacy Policy</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </RevealBlock>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Closing Architectural CTA */}
+      <section className="py-20 md:py-28 border-t border-border/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <RevealBlock>
+            <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-8 sm:p-12 md:p-16">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none hidden dark:block absolute inset-0 opacity-20"
+              >
+                <Image
+                  src="/images/cta-cinematic.jpg"
+                  alt=""
+                  fill
+                  sizes="100vw"
+                  className="object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-card/60" />
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-primary/[0.08] dark:bg-primary/[0.14] blur-[90px]"
+              />
+
+              <div className="relative z-10 max-w-2xl space-y-6">
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <Lock className="w-3.5 h-3.5 text-primary" />
+                  <span>Private workspace, ready in minutes</span>
+                </div>
+                <h2
+                  className={`${playfair.className} text-3xl sm:text-5xl font-normal tracking-tight leading-[1.1] text-foreground`}
+                >
+                  Bring calm clarity to your next financial chapter.
+                </h2>
+                <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-lg">
+                  Set up your accounts, tailor your dashboard widgets, and track
+                  every budget cycle and NEPSE holding in one place.
+                </p>
+                <div className="flex flex-wrap items-center gap-4 pt-2">
+                  <Link href="/signup">
+                    <Button className="h-12 px-7 rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm font-medium whitespace-nowrap inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-[0.98]">
+                      <span>Get started</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Button>
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-2 whitespace-nowrap"
+                  >
+                    Log in to existing account
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </RevealBlock>
+        </div>
+      </section>
+
+      {/* 6. Footer */}
+      <footer className="border-t border-border/70 py-16 bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-10 lg:gap-16 mb-14">
+            <div className="md:col-span-2 space-y-4">
+              <BrandLogo className="h-10 w-auto" href="/" />
+              <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
+                Personal wealth, cash-flow intelligence, custom budget cycles,
+                and NEPSE portfolio tracking designed for lasting clarity.
+              </p>
+            </div>
+
             <div>
-              <h4 className="font-medium mb-6 text-xs uppercase tracking-widest text-foreground">Platform</h4>
-              <ul className="space-y-4 text-sm text-muted-foreground font-light">
-                <li><Link href="#experience" className="hover:text-foreground transition-colors link-underline">The Experience</Link></li>
-                <li><Link href="#features" className="hover:text-foreground transition-colors link-underline">Philosophy</Link></li>
-                <li><Link href="#security" className="hover:text-foreground transition-colors link-underline">Trust</Link></li>
-                <li><Link href="/help" className="hover:text-foreground transition-colors link-underline">Help & Support</Link></li>
-                <li><Link href="/login" className="hover:text-foreground transition-colors link-underline">Login</Link></li>
+              <h4 className="font-medium mb-4 text-xs uppercase tracking-widest text-foreground">
+                Platform
+              </h4>
+              <ul className="space-y-3 text-sm text-muted-foreground">
+                <li>
+                  <Link
+                    href="#experience"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Experience
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="#features"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Capabilities
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="#security"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Security
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/help"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Help &amp; Support
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/login"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Log in
+                  </Link>
+                </li>
               </ul>
             </div>
-            
+
             <div>
-              <h4 className="font-medium mb-6 text-xs uppercase tracking-widest text-foreground">Legal</h4>
-              <ul className="space-y-4 text-sm text-muted-foreground font-light">
-                <li><Link href="/privacy" className="hover:text-foreground transition-colors link-underline">Privacy Policy</Link></li>
-                <li><Link href="/terms" className="hover:text-foreground transition-colors link-underline">Terms of Service</Link></li>
+              <h4 className="font-medium mb-4 text-xs uppercase tracking-widest text-foreground">
+                Legal &amp; Access
+              </h4>
+              <ul className="space-y-3 text-sm text-muted-foreground">
+                <li>
+                  <Link
+                    href="/signup"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Get started
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/privacy"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/terms"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    Terms of Service
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
-          
-          <div className="pt-8 border-t border-border/50 flex flex-col md:flex-row items-center justify-between gap-6 text-xs font-light text-muted-foreground">
+
+          <div className="pt-8 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <p>© 2026 FinSpace. All rights reserved.</p>
-            <div className="flex gap-8">
-              <Link href="#" className="hover:text-foreground transition-colors uppercase tracking-wider link-underline">Twitter</Link>
-              <Link href="#" className="hover:text-foreground transition-colors uppercase tracking-wider link-underline">LinkedIn</Link>
-            </div>
+            <p>Personal Wealth, Cash Flow &amp; NEPSE Intelligence</p>
           </div>
         </div>
       </footer>

@@ -10,16 +10,16 @@ export default async function LoginPage(props: {
 
   return (
     <AuthSplitLayout
-      imageSrc="/images/hero-cinematic.jpg"
-      imageAlt="Cinematic penthouse overlooking city at blue hour"
-      brandKicker="THE DISCIPLINE OF WEALTH"
-      brandHeading="Build a life that feels like yours."
-      brandDescription="Bring intentional clarity to your financial picture. Every asset, account, and ambition in unified alignment."
-      brandPill="FINSPACE PRIVATE"
+      lightImageSrc="/images/screenshots/dashboard-light.webp"
+      darkImageSrc="/images/screenshots/dashboard-dark.webp"
+      imageAlt="FinSpace Overview dashboard showing balance KPIs, cash flow curve, live NEPSE ticker, and category breakdown"
+      brandKicker="Personal Wealth Workspace"
+      brandHeading="Your financial picture, ready when you are."
+      brandDescription="Pick up right where you left off across accounts, custom budget cycles, live NEPSE holdings, and AI insights."
       heading="Welcome back."
-      subheading="Your financial picture, all in one place."
-      alternateText="New here?"
-      alternateLinkText="Create an account."
+      subheading="Log in to open your FinSpace workspace."
+      alternateText="New to FinSpace?"
+      alternateLinkText="Create an account"
       alternateHref="/signup"
     >
       <div className="space-y-6">
