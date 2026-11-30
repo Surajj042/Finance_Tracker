@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { resolveLandingPath } from '@/lib/landing'
 
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -95,9 +96,20 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse
   }
 
-  if (user && (pathname === '/' || isAuthRoute)) {
+  // Let `/` pass through to LandingPage so DB preferences always resolve
+  // defaultLandingPage; only bounce auth pages when already signed in.
+  if (user && isAuthRoute) {
+    let cookieLanding: string | undefined
+    const rawPrefs = request.cookies.get('finspace_ui_prefs')?.value
+    if (rawPrefs) {
+      try {
+        cookieLanding = JSON.parse(decodeURIComponent(rawPrefs))?.defaultLandingPage
+      } catch {
+        cookieLanding = undefined
+      }
+    }
     const url = request.nextUrl.clone()
-    url.pathname = '/dashboard'
+    url.pathname = cookieLanding ? resolveLandingPath(cookieLanding) : '/'
     url.search = ''
     const redirectResponse = NextResponse.redirect(url)
     response.cookies.getAll().forEach((cookie) => {

@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
+import { resolveLandingPath } from '@/lib/landing'
+import { setUiPreferencesCookie } from '@/lib/ui-preferences'
 
 export async function login(prevState: any, formData: FormData) {
   try {
@@ -37,12 +39,11 @@ export async function login(prevState: any, formData: FormData) {
       try {
         const { apiGet } = await import('@/lib/api/server')
         const profile = await apiGet<import('@/types/finance').Profile | null>('/profile')
-        const prefs = profile?.preferences as any
+        const prefs = profile?.preferences as Record<string, any> | undefined
         const landing = prefs?.defaultLandingPage
-        if (landing === 'transactions') {
-          targetPath = '/dashboard/transactions'
-        } else if (landing === 'budgets') {
-          targetPath = '/dashboard/budgets'
+        targetPath = resolveLandingPath(landing)
+        if (typeof landing === 'string') {
+          await setUiPreferencesCookie({ defaultLandingPage: landing })
         }
       } catch (err) {
         console.error('Error fetching landing page preference on login:', err)

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { cn } from "cn";
 import { Sidebar } from "./sidebar";
 import { TopNav } from "./top-nav";
 import { MobileNav } from "./mobile-nav";
@@ -158,25 +159,19 @@ export function NavShell({
     <NavContext.Provider value={navContextValue}>
       <QuickActionsContext.Provider value={quickActionsContextValue}>
         <PresetsProvider initialPresets={presets}>
-        {navPlacement === "top" ? (
-          <div className="flex flex-col h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
-            <TopNav user={user} />
-            <PrivacyMobilePillBar />
-            <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-              {children}
-            </div>
-            <MobileNav />
-          </div>
-        ) : (
-          <div className="flex h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground">
-            <Sidebar user={user} />
+          <div
+            className={cn(
+              "flex h-dvh bg-background text-foreground overflow-hidden selection:bg-primary/30 selection:text-primary-foreground",
+              navPlacement === "top" && "flex-col"
+            )}
+          >
+            {navPlacement === "top" ? <TopNav user={user} /> : <Sidebar user={user} />}
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
               <PrivacyMobilePillBar />
               {children}
             </div>
             <MobileNav />
           </div>
-        )}
 
         <TransactionFormSheet
           open={isAddTxOpen}

@@ -1,7 +1,7 @@
 import React from "react";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
-import { apiGet } from '@/lib/api/server';
+import { apiGet, getDashboardDevice } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
 import { DashboardPreferencesForm } from "@/app/profile/dashboard-preferences/DashboardPreferencesForm";
 
@@ -19,7 +19,8 @@ export default async function SettingsDashboardPreferencesPage() {
     defaultAccountFilter: preferences.defaultAccountFilter || "all",
   };
 
-  const savedLayout = await apiGet<unknown | null>('/dashboard/layout');
+  const device = await getDashboardDevice();
+  const savedLayout = await apiGet<unknown | null>(`/dashboard/layout?device=${device}`);
   const hasCustomLayout = savedLayout !== null;
 
   return (

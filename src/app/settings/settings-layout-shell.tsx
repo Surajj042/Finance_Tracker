@@ -86,25 +86,26 @@ export function SettingsLayoutShell({ children, user }: { children: React.ReactN
       <SettingsHeader user={user} />
 
       <div className="flex-1 overflow-y-auto w-full min-w-0">
-        {navPlacement === "top" ? (
-          <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row min-h-full">
-            {renderSidebar("pr-6 mr-2")}
-            <main className="flex-1 min-w-0 py-6 px-0 md:px-8">
-              <div className="w-full pb-28 md:pb-12">
-                {children}
-              </div>
-            </main>
-          </div>
-        ) : (
-          <div className="w-full flex flex-col md:flex-row min-h-full">
-            {renderSidebar("px-4")}
-            <main className="flex-1 min-w-0 py-6 px-4 md:px-8">
-              <div className="w-full pb-28 md:pb-12">
-                {children}
-              </div>
-            </main>
-          </div>
-        )}
+        <div
+          className={cn(
+            "flex flex-col md:flex-row min-h-full",
+            navPlacement === "top"
+              ? "max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8"
+              : "w-full"
+          )}
+        >
+          {renderSidebar(navPlacement === "top" ? "pr-6 mr-2" : "px-4")}
+          <main
+            className={cn(
+              "flex-1 min-w-0 py-6",
+              navPlacement === "top" ? "px-0 md:px-8" : "px-4 md:px-8"
+            )}
+          >
+            <div className="w-full pb-28 md:pb-12">
+              {children}
+            </div>
+          </main>
+        </div>
       </div>
     </div>
   );

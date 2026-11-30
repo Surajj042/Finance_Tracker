@@ -28,6 +28,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useQuickActions } from "@/components/layout/nav-shell";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { resolveLandingPath } from "@/lib/landing";
 
 interface TopNavProps {
   user?: any;
@@ -46,6 +48,8 @@ export const primaryNavItems = [
 
 export function TopNav({ user }: TopNavProps) {
   const { openAddTransaction } = useQuickActions();
+  const { preferences } = usePreferences();
+  const homeHref = resolveLandingPath(preferences?.defaultLandingPage);
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -77,7 +81,7 @@ export function TopNav({ user }: TopNavProps) {
         {/* Left Section: Brand Logo & Application Name */}
         <div className="flex items-center gap-6 shrink-0">
           <Link 
-            href="/dashboard" 
+            href={homeHref} 
             className="flex items-center gap-2.5 hover:opacity-90 transition-opacity group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
           >
             <div className="relative">

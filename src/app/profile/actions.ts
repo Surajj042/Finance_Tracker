@@ -159,16 +159,20 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
     payload.budgetCycle = BudgetCycleSettingsSchema.parse(payload.budgetCycle);
   }
 
-  if (payload.notifications || payload.privacy || payload.budgetCycle) {
+  if (payload.notifications || payload.privacy || payload.budgetCycle || payload.defaultLandingPage) {
     await setUiPreferencesCookie({
       ...(payload.notifications ? { notifications: payload.notifications } : {}),
       ...(payload.privacy ? { privacy: payload.privacy } : {}),
       ...(payload.budgetCycle ? { budgetCycle: payload.budgetCycle } : {}),
+      ...(typeof payload.defaultLandingPage === 'string'
+        ? { defaultLandingPage: payload.defaultLandingPage }
+        : {}),
     });
   }
 
   await apiPatch('/profile/preferences', { preferences: payload });
 
+  revalidatePath('/');
   revalidatePath('/settings');
   revalidatePath('/profile');
   revalidatePath('/settings/dashboard-preferences');

@@ -232,7 +232,7 @@ export function PrivacySecurityForm({
                 )}
               </h4>
               <p className="text-xs text-muted-foreground">
-                Conceal balances, transactions, and chart values across every page (shortcut: Shift+P).
+                Conceal balances, transactions, and chart values across every page<span className="hidden md:inline"> (shortcut: Shift+P)</span>.
               </p>
             </div>
             <button

@@ -14,6 +14,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { resolveLandingPath } from "@/lib/landing";
 
 function subscribeStorage(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -31,6 +33,8 @@ function subscribeTablet(callback: () => void) {
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
   const pathname = usePathname();
   const { openAddTransaction } = useQuickActions();
+  const { preferences } = usePreferences();
+  const homeHref = resolveLandingPath(preferences?.defaultLandingPage);
   const isSettingsPage = pathname.startsWith('/settings');
 
   const [overrideCollapsed, setOverrideCollapsed] = useState<boolean | null>(null);
@@ -114,7 +118,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         )}
       >
         <Link 
-          href="/dashboard" 
+          href={homeHref} 
           className="flex items-center gap-2.5 hover:opacity-85 transition-opacity group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg min-w-0"
           title="FinSpace"
         >

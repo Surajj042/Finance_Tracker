@@ -314,12 +314,12 @@ export function buildSearchItems({
     // Settings
     {
       id: "set-overview",
-      title: "Settings Overview",
-      description: "System overview, preferences, and workspace configuration",
+      title: "General Settings",
+      description: "Profile, theme, navigation, privacy defaults, and base currency",
       category: "Settings",
       icon: Settings,
       href: "/settings",
-      keywords: ["settings", "preferences", "config", "options"],
+      keywords: ["settings", "general", "preferences", "config", "options", "currency", "theme"],
     },
     {
       id: "set-appearance",

@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
+import { resolveLandingPath } from '@/lib/landing'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
   
   // Validate and sanitize the redirect destination to prevent Open Redirect attacks
-  const rawNext = searchParams.get('next') ?? '/dashboard'
+  const explicitNext = searchParams.get('next')
   const isSafeRelativeUrl =
-    rawNext.startsWith('/') &&
-    !rawNext.startsWith('//') &&
-    !rawNext.includes('\\') &&
-    !rawNext.includes(':')
-  const next = isSafeRelativeUrl ? rawNext : '/dashboard'
+    !!explicitNext &&
+    explicitNext.startsWith('/') &&
+    !explicitNext.startsWith('//') &&
+    !explicitNext.includes('\\') &&
+    !explicitNext.includes(':')
+  let next = isSafeRelativeUrl && explicitNext ? explicitNext : '/dashboard'
 
   // Check if provider returned an OAuth error directly (e.g. user cancelled prompt)
   const oauthError = searchParams.get('error_description') || searchParams.get('error')
@@ -27,8 +29,13 @@ export async function GET(request: Request) {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
-          const { apiPost } = await import('@/lib/api/server')
+          const { apiGet, apiPost } = await import('@/lib/api/server')
           await apiPost('/categories/ensure-defaults')
+          if (!isSafeRelativeUrl) {
+            const profile = await apiGet<import('@/types/finance').Profile | null>('/profile')
+            const prefs = profile?.preferences as Record<string, any> | undefined
+            next = resolveLandingPath(prefs?.defaultLandingPage)
+          }
         }
       } catch (e) {
         console.error('Error seeding profile and categories in auth callback:', e)

@@ -134,7 +134,10 @@ export default function DashboardClient({
   // sheet owns editing there; tablets/desktops use the inline edit header.
   const headerIsEditing = isEditing && !isMobileViewport;
 
-  const userAccountFilter = (profile?.preferences as Record<string, any>)?.defaultAccountFilter || 'all';
+  const userAccountFilter =
+    (profile?.preferences as Record<string, any>)?.defaultAccountFilter ??
+    prefs?.preferences?.defaultAccountFilter ??
+    'all';
   const filteredAccounts = useMemo(() => {
     if (!accounts || accounts.length === 0) return [];
     if (userAccountFilter === 'checking') {
@@ -152,9 +155,25 @@ export default function DashboardClient({
     return accounts;
   }, [accounts, userAccountFilter]);
 
+  const filteredAccountIds = useMemo(
+    () => new Set(filteredAccounts.map((a: any) => a.id)),
+    [filteredAccounts]
+  );
+
+  const accountScopedTransactions = useMemo(() => {
+    if (!transactions || transactions.length === 0) return [];
+    if (userAccountFilter === 'all') return transactions;
+    return transactions.filter((t: any) => filteredAccountIds.has(t.accountId));
+  }, [transactions, userAccountFilter, filteredAccountIds]);
+
+  const scopedAggregates = userAccountFilter === 'all' ? aggregates : null;
+
   const cycleSignature = `${effectiveBudgetCycle.cycleStartDay}:${effectiveBudgetCycle.shiftWeekendToFriday}`;
   const defaultPeriod = useMemo<PeriodFilter>(() => {
-    const defaultRange = (profile?.preferences as Record<string, any>)?.defaultDateRange || 'this-month';
+    const defaultRange =
+      (profile?.preferences as Record<string, any>)?.defaultDateRange ??
+      prefs?.preferences?.defaultDateRange ??
+      'this-month';
     const currentCycle = getCurrentCycle(effectiveBudgetCycle);
 
     if (defaultRange === 'last-30-days') {
@@ -176,7 +195,7 @@ export default function DashboardClient({
     }
 
     return createCyclePeriod(currentCycle, "cycle", effectiveBudgetCycle);
-  }, [profile?.preferences, effectiveBudgetCycle]);
+  }, [profile?.preferences, prefs?.preferences?.defaultDateRange, effectiveBudgetCycle]);
 
   const [manualSelection, setManualSelection] = useState<{
     signature: string;
@@ -193,14 +212,14 @@ export default function DashboardClient({
   };
 
   const filteredTransactions = useMemo(() => {
-    if (!transactions || transactions.length === 0) return [];
-    if (selectedPeriod.type === "all") return transactions;
+    if (!accountScopedTransactions || accountScopedTransactions.length === 0) return [];
+    if (selectedPeriod.type === "all") return accountScopedTransactions;
     if (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") {
       if (selectedPeriod.start && selectedPeriod.end) {
         const range = { start: selectedPeriod.start, end: selectedPeriod.end };
-        return transactions.filter((t: any) => isDateInCycle(t.date, range));
+        return accountScopedTransactions.filter((t: any) => isDateInCycle(t.date, range));
       }
-      return transactions.filter((t: any) => {
+      return accountScopedTransactions.filter((t: any) => {
         const d = new Date(t.date);
         return d.getFullYear() === selectedPeriod.year && d.getMonth() === selectedPeriod.month;
       });
@@ -209,7 +228,7 @@ export default function DashboardClient({
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const cutoff = toLocalDateString(thirtyDaysAgo);
-      return transactions.filter((t: any) => {
+      return accountScopedTransactions.filter((t: any) => {
         try {
           return toLocalDateString(t.date) >= cutoff;
         } catch {
@@ -219,7 +238,7 @@ export default function DashboardClient({
     }
     if (selectedPeriod.type === "ytd") {
       const ytdPrefix = `${selectedPeriod.year}-`;
-      return transactions.filter((t: any) => {
+      return accountScopedTransactions.filter((t: any) => {
         try {
           return toLocalDateString(t.date).startsWith(ytdPrefix);
         } catch {
@@ -227,8 +246,8 @@ export default function DashboardClient({
         }
       });
     }
-    return transactions;
-  }, [transactions, selectedPeriod]);
+    return accountScopedTransactions;
+  }, [accountScopedTransactions, selectedPeriod]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -350,14 +369,14 @@ export default function DashboardClient({
 
   const renderWidget = (widget: WidgetConfig) => {
     switch (widget.type) {
-      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
-      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
-      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
-      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
-      case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
+      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
+      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
+      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
+      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
+      case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
       case 'text': return <TextWidget widget={widget} isEditing={isEditing} onEdit={() => setConfigWidget(widget)} />;
       case 'summary': return <SummaryWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} />;
-      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
+      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
       case 'category-spending': return <CategorySpendingWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'recent-transactions': return <RecentTransactionsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'active-goals': return <GoalsWidget widget={widget} goals={goals} />;
@@ -365,10 +384,10 @@ export default function DashboardClient({
       case 'pie-chart': return <PieChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'donut-chart': return <DonutChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'goal-card': return <GoalCardWidget widget={widget} goals={goals} categories={categories} />;
-      case 'net-worth': return <NetWorthWidget widget={widget} accounts={accounts} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
-      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
+      case 'net-worth': return <NetWorthWidget widget={widget} accounts={filteredAccounts} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
+      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
       case 'category-breakdown-bars': return <CategoryBreakdownBarsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
+      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
       case 'insights': return <InsightsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'divider': return <DividerWidget widget={widget} isEditing={isEditing} />;
       case 'section-header': return <SectionHeaderWidget widget={widget} />;

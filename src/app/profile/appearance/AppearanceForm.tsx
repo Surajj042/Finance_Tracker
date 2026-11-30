@@ -320,8 +320,8 @@ export function AppearanceForm({
         </CardContent>
       </Card>
 
-      {/* Navigation Placement Option */}
-      <Card>
+      {/* Navigation Placement Option (desktop-only; mobile always uses MobileNav) */}
+      <Card className="hidden md:block">
         <CardHeader>
           <CardTitle>Navigation Placement</CardTitle>
           <CardDescription>Choose between a classic sidebar on the left or a top horizontal navbar.</CardDescription>

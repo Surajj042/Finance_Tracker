@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Edit2, RefreshCw, LayoutDashboard, Calendar, Wallet } from "lucide-react";
 import { updatePreferences, resetDashboardLayout } from "../actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -22,9 +23,11 @@ export function DashboardPreferencesForm({
   },
   hasCustomLayout: boolean
 }) {
+  const router = useRouter();
   const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const [isCustomLayout, setIsCustomLayout] = useState(hasCustomLayout);
 
   const [landingPage, setLandingPage] = useState(initialData.defaultLandingPage || "overview");
   const [dateRange, setDateRange] = useState(initialData.defaultDateRange || "this-month");
@@ -34,6 +37,8 @@ export function DashboardPreferencesForm({
     try {
       setIsResetting(true);
       await resetDashboardLayout();
+      setIsCustomLayout(false);
+      router.refresh();
       toast.success("Dashboard layout reset to default order");
     } catch {
       toast.error("Failed to reset layout");
@@ -58,7 +63,8 @@ export function DashboardPreferencesForm({
         defaultDateRange: dateRange,
         defaultAccountFilter: accountFilter
       });
-      
+
+      router.refresh();
       toast.success("Dashboard preferences saved successfully");
     } catch {
       toast.error("Failed to update preferences");
@@ -80,12 +86,12 @@ export function DashboardPreferencesForm({
             <Badge 
               variant="outline" 
               className={`text-[10px] font-semibold uppercase ${
-                hasCustomLayout 
+                isCustomLayout 
                   ? "border-primary/40 text-primary bg-primary/10" 
                   : "border-border text-muted-foreground"
               }`}
             >
-              {hasCustomLayout ? "Customized Arrangement" : "Default Order"}
+              {isCustomLayout ? "Customized Arrangement" : "Default Order"}
             </Badge>
           </div>
           <CardDescription>
@@ -97,13 +103,13 @@ export function DashboardPreferencesForm({
             <div className="space-y-0.5">
               <p className="text-sm font-semibold text-foreground">Interactive Grid Canvas</p>
               <p className="text-xs text-muted-foreground">
-                {hasCustomLayout 
+                {isCustomLayout 
                   ? "Your dashboard uses a personalized widget order and sizing configuration." 
                   : "Using standard FinSpace 6-widget analytical layout."}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              {hasCustomLayout && (
+              {isCustomLayout && (
                 <Button 
                   type="button"
                   variant="outline" 
@@ -173,7 +179,7 @@ export function DashboardPreferencesForm({
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Baseline time filter pre-selected in transaction lists and spending breakdowns.
+                  Baseline time filter pre-selected in your Overview dashboard.
                 </p>
               </div>
             </div>

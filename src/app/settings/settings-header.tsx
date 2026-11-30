@@ -31,9 +31,9 @@ export const SETTINGS_CATEGORIES = [
 export const settingsTabs: SettingsTabItem[] = [
   { 
     href: "/settings", 
-    label: "Overview", 
-    shortLabel: "Overview", 
-    description: "Workspace configuration index & system status", 
+    label: "General", 
+    shortLabel: "General", 
+    description: "Profile, theme, navigation, privacy, and currency defaults", 
     category: "workspace", 
     icon: SlidersHorizontal 
   },

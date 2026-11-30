@@ -10,6 +10,7 @@ export interface UiPreferencesCookie {
   decimalPrecision?: string;
   budgetWarningThreshold?: number;
   defaultReportingPeriod?: string;
+  defaultLandingPage?: string;
   notifications?: {
     toggles?: Record<string, { email: boolean; push: boolean }>;
     timeZone?: string;

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import React from "react";
-import { render, screen } from "@testing-library/react";
+import React, { useEffect } from "react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { ProfileDropdown } from "./ProfileDropdown";
-import { NavShell } from "./nav-shell";
+import { NavShell, useNavPlacement } from "./nav-shell";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
@@ -86,5 +86,36 @@ describe("ProfileDropdown", () => {
       "src",
       "https://example.com/a.png"
     );
+  });
+
+  it("keeps children mounted when switching navPlacement between side and top", () => {
+    const onMount = vi.fn();
+    const onUnmount = vi.fn();
+
+    function ChildProbe() {
+      const { navPlacement, previewNavPlacement } = useNavPlacement();
+      useEffect(() => {
+        onMount();
+        return () => onUnmount();
+      }, []);
+      return (
+        <button type="button" onClick={() => previewNavPlacement("top")}>
+          Current: {navPlacement}
+        </button>
+      );
+    }
+
+    render(
+      <NavShell initialPlacement="side">
+        <ChildProbe />
+      </NavShell>
+    );
+
+    expect(screen.getByRole("button")).toHaveTextContent("Current: side");
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.getByRole("button")).toHaveTextContent("Current: top");
+    expect(onMount).toHaveBeenCalledTimes(1);
+    expect(onUnmount).not.toHaveBeenCalled();
   });
 });
