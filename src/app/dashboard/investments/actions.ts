@@ -11,6 +11,9 @@ function revalidateInvestments(symbol?: string) {
   revalidatePath("/dashboard/investments/portfolios");
   if (symbol) revalidatePath(`/dashboard/investments/stocks/${symbol}`);
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/accounts");
+  revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/reports");
 }
 
 export async function ensureDefaultPortfolio() {
@@ -68,7 +71,8 @@ export async function recordStockTransaction(formData: FormData) {
 
   const portfolioId = formData.get("portfolioId") as string;
   const symbol = (formData.get("symbol") as string || "").trim().toUpperCase();
-  const type = (formData.get("type") as string || "buy").toLowerCase() as "buy" | "sell";
+  const type = (formData.get("type") as string || "buy").toLowerCase() as "buy" | "sell" | "add";
+  const accountId = ((formData.get("accountId") as string | null) || "").trim() || undefined;
   const quantity = parseInt(formData.get("quantity") as string, 10);
   const priceRupees = parseUserAmount(formData.get("price") as string);
   const rawFees = formData.get("fees") as string | null;
@@ -76,6 +80,12 @@ export async function recordStockTransaction(formData: FormData) {
   const broker = formData.get("broker") as string | null;
   const notes = formData.get("notes") as string | null;
 
+  if (!["buy", "sell", "add"].includes(type)) {
+    throw new Error("Invalid transaction type");
+  }
+  if ((type === "buy" || type === "sell") && !accountId) {
+    throw new Error("Please select an account for this order");
+  }
   if (!portfolioId || !symbol || !quantity || isNaN(quantity) || quantity <= 0 || !priceRupees || priceRupees <= 0) {
     throw new Error("Invalid transaction parameters");
   }
@@ -87,6 +97,7 @@ export async function recordStockTransaction(formData: FormData) {
     quantity,
     price: toMinorUnits(priceRupees), // paisa
     fees: customFeesRupees !== null && !isNaN(customFeesRupees) ? toMinorUnits(customFeesRupees) : undefined,
+    accountId: type === "add" ? undefined : accountId,
     broker: broker || undefined,
     notes: notes || undefined,
   });

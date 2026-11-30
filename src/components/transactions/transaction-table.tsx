@@ -280,13 +280,13 @@ export function TransactionTable({
                                 <Edit2 size={14} className="mr-2" />
                                 Edit transaction
                               </DropdownMenuItem>
-                              {onMakePreset && !tx.isTransfer && !tx.isIou && (
+                              {onMakePreset && !tx.isTransfer && !tx.isIou && !tx.isInvestment && (
                                 <DropdownMenuItem onClick={() => onMakePreset(tx)}>
                                   <Zap size={14} className="mr-2 text-primary" />
                                   Make preset from this transaction
                                 </DropdownMenuItem>
                               )}
-                              {onSplitToIou && !tx.isTransfer && !tx.isIou && !tx.isIncome && (
+                              {onSplitToIou && !tx.isTransfer && !tx.isIou && !tx.isInvestment && !tx.isIncome && (
                                 <DropdownMenuItem onClick={() => onSplitToIou(tx)}>
                                   <Users size={14} className="mr-2 text-primary" />
                                   Split &amp; Create IOUs
@@ -394,13 +394,13 @@ export function TransactionTable({
                             <Edit2 size={14} className="mr-2" />
                             Edit transaction
                           </DropdownMenuItem>
-                          {onMakePreset && !tx.isTransfer && !tx.isIou && (
+                          {onMakePreset && !tx.isTransfer && !tx.isIou && !tx.isInvestment && (
                             <DropdownMenuItem onClick={() => onMakePreset(tx)}>
                               <Zap size={14} className="mr-2 text-primary" />
                               Make preset from this transaction
                             </DropdownMenuItem>
                           )}
-                          {onSplitToIou && !tx.isTransfer && !tx.isIou && !tx.isIncome && (
+                          {onSplitToIou && !tx.isTransfer && !tx.isIou && !tx.isInvestment && !tx.isIncome && (
                             <DropdownMenuItem onClick={() => onSplitToIou(tx)}>
                               <Users size={14} className="mr-2 text-primary" />
                               Split &amp; Create IOUs

@@ -10,10 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import app_cache
 from app.core.errors import NotFoundError, ValidationError
 from app.models import (
+    Account,
     Portfolio,
     PortfolioHolding,
     PortfolioSnapshot,
     PortfolioTransaction,
+    Transaction,
     Watchlist,
     WatchlistItem,
 )
@@ -135,13 +137,21 @@ async def list_holdings(session: AsyncSession, user_id: UUID) -> list[PortfolioH
     )
 
 
+def _is_liability_account(account_type: str | None) -> bool:
+    t = (account_type or "").lower()
+    return "credit" in t or "loan" in t or "liab" in t
+
+
 async def record_stock_transaction(
     session: AsyncSession, user_id: UUID, data: dict
 ) -> dict:
-    """Parity port of recordStockTransaction: WAC on buys, realized P&L on sells.
+    """Record buy, sell, or existing-share ('add') stock entries.
 
-    Amounts arrive in paisa (minor units); fees auto-calculated per SEBON when
-    omitted. Prices/quantities already validated at the schema boundary.
+    Amounts arrive in paisa (minor units); SEBON fees are auto-calculated for
+    buy/sell when omitted, while 'add' defaults fees to 0 and skips cash
+    movement. When `account_id` is supplied on buy/sell, Account.balance and a
+    linked ledger Transaction (type='investment_buy'|'investment_sell') update
+    atomically in the same DB transaction.
     """
     raw_portfolio_id = data.get("portfolio_id")
     try:
@@ -153,20 +163,28 @@ async def record_stock_transaction(
     if not symbol:
         raise ValidationError("Stock symbol is required")
     tx_type = (data.get("type") or "").strip().lower()
-    if tx_type not in ("buy", "sell"):
-        raise ValidationError("Transaction type must be 'buy' or 'sell'")
+    if tx_type not in ("buy", "sell", "add"):
+        raise ValidationError("Transaction type must be 'buy', 'sell', or 'add'")
     quantity = int(data["quantity"])
     price_paisa = int(data["price"])
     fees_paisa = data.get("fees")
     broker = data.get("broker")
     notes = data.get("notes")
 
+    account_id: UUID | None = None
+    raw_account_id = data.get("account_id")
+    if tx_type in ("buy", "sell") and raw_account_id:
+        try:
+            account_id = UUID(str(raw_account_id))
+        except (ValueError, AttributeError) as exc:
+            raise ValidationError("Invalid account ID") from exc
+
     if quantity <= 0 or price_paisa <= 0:
         raise ValidationError("Quantity and price must be greater than zero")
 
     gross_amount = quantity * price_paisa
     if fees_paisa is None:
-        fees_paisa = calculate_total_transaction_fees_paisa(gross_amount)
+        fees_paisa = 0 if tx_type == "add" else calculate_total_transaction_fees_paisa(gross_amount)
 
     stock_info = await sharehub_service.get_stock_by_symbol(symbol)
     company_name = stock_info["companyName"] if stock_info else f"{symbol} Limited"
@@ -183,6 +201,20 @@ async def record_stock_transaction(
         if not portfolio:
             raise NotFoundError("Portfolio not found or access denied")
 
+        account: Account | None = None
+        if account_id is not None:
+            account = (
+                await session.execute(
+                    select(Account)
+                    .where(Account.id == account_id, Account.user_id == user_id)
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if not account:
+                raise NotFoundError("Account not found or access denied")
+            if account.is_archived:
+                raise ValidationError("Cannot use an archived account")
+
         holding = (
             await session.execute(
                 select(PortfolioHolding)
@@ -195,8 +227,11 @@ async def record_stock_transaction(
             )
         ).scalar_one_or_none()
 
-        if tx_type == "buy":
+        cash_delta = 0
+        if tx_type in ("buy", "add"):
             total_cost = gross_amount + fees_paisa
+            if tx_type == "buy":
+                cash_delta = -total_cost
             if holding:
                 holding_id = holding.id
                 new_wac = calculate_new_wac(
@@ -231,7 +266,7 @@ async def record_stock_transaction(
                     holding_id=holding_id,
                     portfolio_id=portfolio_id,
                     user_id=user_id,
-                    type="buy",
+                    type=tx_type,
                     symbol=symbol,
                     quantity=quantity,
                     price=price_paisa,
@@ -248,6 +283,8 @@ async def record_stock_transaction(
                     f"Insufficient shares to execute sell. Available: {available}"
                 )
 
+            net_proceeds = gross_amount - fees_paisa
+            cash_delta = net_proceeds
             realized = calculate_realized_pnl(
                 quantity, price_paisa, holding.avg_buy_price, fees_paisa
             )
@@ -274,12 +311,47 @@ async def record_stock_transaction(
                     quantity=quantity,
                     price=price_paisa,
                     fees=fees_paisa,
-                    total_amount=gross_amount - fees_paisa,
+                    total_amount=net_proceeds,
                     realized_pnl=realized,
                     notes=notes,
                 )
             )
 
+        if account is not None and cash_delta != 0:
+            projected_balance = account.balance + cash_delta
+            if cash_delta < 0:
+                if not _is_liability_account(account.type) and projected_balance < 0:
+                    raise ValidationError(f"Insufficient balance in {account.name}")
+                if (
+                    _is_liability_account(account.type)
+                    and account.credit_limit is not None
+                    and abs(projected_balance) > account.credit_limit
+                ):
+                    raise ValidationError(f"Credit limit exceeded on {account.name}")
+
+            await session.execute(
+                update(Account)
+                .where(Account.id == account.id)
+                .values(balance=Account.balance + cash_delta, updated_at=utcnow())
+            )
+            ledger_type = "investment_buy" if tx_type == "buy" else "investment_sell"
+            action_word = "Bought" if tx_type == "buy" else "Sold"
+            session.add(
+                Transaction(
+                    user_id=user_id,
+                    account_id=account.id,
+                    category_id=None,
+                    amount=cash_delta,
+                    type=ledger_type,
+                    merchant=f"{action_word} {quantity} {symbol}",
+                    date=utcnow(),
+                    notes=notes,
+                    status="completed",
+                )
+            )
+
+    if account_id is not None:
+        app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
     return {"success": True}
 

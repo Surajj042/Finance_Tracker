@@ -100,6 +100,7 @@ async def record_transaction(
             "quantity": data.quantity,
             "price": data.price,  # paisa
             "fees": data.fees,
+            "account_id": data.account_id,
             "broker": data.broker,
             "notes": data.notes,
         },

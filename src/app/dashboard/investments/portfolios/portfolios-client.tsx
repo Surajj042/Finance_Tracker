@@ -290,9 +290,9 @@ export function PortfoliosClient({
               avgBuyPrice: h.avgBuyPrice,
             }))}
             trigger={
-              <Button size="sm" className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs gap-1.5 h-8">
+              <Button size="sm" className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs gap-1.5 h-8 cursor-pointer">
                 <Plus size={14} />
-                <span>Buy / Sell Stock</span>
+                <span>Trade / Add Stock</span>
               </Button>
             }
           />

@@ -20,10 +20,11 @@ class PortfolioSaveIn(ApiModel):
 class StockTransactionIn(ApiModel):
     portfolio_id: UUID
     symbol: str = Field(min_length=1, max_length=32)
-    type: Literal["buy", "sell"] = "buy"
+    type: Literal["buy", "sell", "add"] = "buy"
     quantity: int = Field(gt=0, le=1_000_000_000)
     price: int = Field(gt=0, le=MAX_AMOUNT)
     fees: int | None = Field(default=None, ge=0, le=MAX_AMOUNT)
+    account_id: UUID | None = None
     broker: str | None = Field(default=None, max_length=100)
     notes: str | None = Field(default=None, max_length=1000)
 

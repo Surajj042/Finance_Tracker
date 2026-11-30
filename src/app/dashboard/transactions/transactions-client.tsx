@@ -154,7 +154,7 @@ export default function TransactionsClient({
   }, [searchParams, router, setIsScanOpen]);
 
   const uncategorizedCount = useMemo(
-    () => initialTransactions.filter(tx => !tx.categoryId && !tx.isTransfer && !tx.isIou).length,
+    () => initialTransactions.filter(tx => !tx.categoryId && !tx.isTransfer && !tx.isIou && !tx.isInvestment).length,
     [initialTransactions]
   );
 

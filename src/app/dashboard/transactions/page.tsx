@@ -33,18 +33,28 @@ export default async function TransactionsPage() {
     const txDate = new Date(tx.date)
     const isValidDate = !isNaN(txDate.getTime())
     const isIou = tx.type === 'iou_lend' || tx.type === 'iou_borrow' || tx.type === 'iou_repayment'
+    const isInvestment = tx.type === 'investment_buy' || tx.type === 'investment_sell'
     const iouLabel =
       tx.type === 'iou_lend'
         ? 'IOU • Lent'
         : tx.type === 'iou_borrow'
           ? 'IOU • Borrowed'
           : 'IOU • Repayment'
+    const investmentLabel = tx.type === 'investment_buy' ? 'Investment • Buy' : 'Investment • Sell'
     return {
       id: tx.id,
       merchant: tx.merchant,
       categoryId: tx.categoryId,
-      category: tx.category?.name || (tx.type === 'transfer' ? 'Transfer' : isIou ? iouLabel : 'Uncategorized'),
-      icon: tx.type === 'transfer' || isIou ? 'Transfer' : (tx.category?.icon || 'Tag'),
+      category:
+        tx.category?.name ||
+        (tx.type === 'transfer'
+          ? 'Transfer'
+          : isIou
+            ? iouLabel
+            : isInvestment
+              ? investmentLabel
+              : 'Uncategorized'),
+      icon: tx.type === 'transfer' || isIou ? 'Transfer' : isInvestment ? 'TrendingUp' : (tx.category?.icon || 'Tag'),
       date: isValidDate ? txDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
       time: isValidDate ? txDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '',
       dateStr: isValidDate ? txDate.toISOString() : '',
@@ -57,6 +67,7 @@ export default async function TransactionsPage() {
       isIncome: tx.type === 'income',
       isTransfer: tx.type === 'transfer',
       isIou,
+      isInvestment,
       transferGroupId: tx.transferGroupId,
       tags: []
     }

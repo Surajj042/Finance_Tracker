@@ -30,7 +30,9 @@ export type TransactionKind =
   | 'transfer-income'
   | 'iou-lend'
   | 'iou-borrow'
-  | 'iou-repayment';
+  | 'iou-repayment'
+  | 'investment-buy'
+  | 'investment-sell';
 
 export interface BaseTransaction {
   id?: string;
@@ -87,6 +89,8 @@ export function resolveTransactionKind(tx: BaseTransaction): TransactionKind {
   if (tx.type === 'iou_lend') return 'iou-lend';
   if (tx.type === 'iou_borrow') return 'iou-borrow';
   if (tx.type === 'iou_repayment') return 'iou-repayment';
+  if (tx.type === 'investment_buy') return 'investment-buy';
+  if (tx.type === 'investment_sell') return 'investment-sell';
 
   const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
 
@@ -130,6 +134,7 @@ export function formatTransactionAmount(
     kind === 'income' ||
     kind === 'transfer-income' ||
     kind === 'iou-borrow' ||
+    kind === 'investment-sell' ||
     (kind === 'iou-repayment' && (tx.amount > 0 || tx.isIncome === true));
   const sign = isPositive ? '+' : '-';
   
@@ -212,6 +217,22 @@ export function getTransactionColors(tx: BaseTransaction) {
         iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover/item:bg-amber-500/20 group-hover/tx:bg-amber-500/20',
         hoverBorder: 'group-hover/item:border-amber-500/50 group-hover/tx:border-amber-500/50',
         dot: 'bg-amber-500'
+      };
+    }
+
+    case 'investment-buy':
+    case 'investment-sell': {
+      const isSell = kind === 'investment-sell';
+      return {
+        kind,
+        text: isSell
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : 'text-blue-600 dark:text-blue-400',
+        border: 'border-blue-500/20',
+        badge: 'border-blue-500/30 text-blue-700 dark:text-blue-300 bg-blue-500/10',
+        iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 group-hover/item:bg-blue-500/20 group-hover/tx:bg-blue-500/20',
+        hoverBorder: 'group-hover/item:border-blue-500/50 group-hover/tx:border-blue-500/50',
+        dot: 'bg-blue-500'
       };
     }
 
