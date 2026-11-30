@@ -22,14 +22,6 @@ function subscribeStorage(callback: () => void) {
   return () => window.removeEventListener("storage", callback);
 }
 
-// Tablets (md–lg) keep the rail collapsed by default — a full 256px sidebar
-// eats a third of a 768px screen and squeezes every page.
-function subscribeTablet(callback: () => void) {
-  const mq = window.matchMedia("(max-width: 1023px)");
-  mq.addEventListener("change", callback);
-  return () => mq.removeEventListener("change", callback);
-}
-
 export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: string; avatar_url?: string }; email?: string } | null }) {
   const pathname = usePathname();
   const { openAddTransaction } = useQuickActions();
@@ -58,18 +50,10 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
     },
     () => false
   );
-  const isTablet = useSyncExternalStore(
-    subscribeTablet,
-    () => window.matchMedia("(max-width: 1023px)").matches,
-    () => false
-  );
-
   // On settings/profile, default to collapsed so the secondary nav has room,
   // but allow the user to explicitly expand or collapse it.
   const defaultCollapsed = isSettingsPage ? true : storedCollapsed;
-  const userCollapsed = overrideCollapsed !== null ? overrideCollapsed : defaultCollapsed;
-
-  const isCollapsed = isTablet || userCollapsed;
+  const isCollapsed = overrideCollapsed !== null ? overrideCollapsed : defaultCollapsed;
 
   const toggleCollapsed = () => {
     const next = !isCollapsed;
@@ -104,7 +88,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
   return (
     <aside 
       className={cn(
-        "hidden md:flex flex-col border-r border-border bg-card/30 shrink-0 select-none transition-all duration-300 ease-in-out",
+        "hidden lg:flex flex-col border-r border-border bg-card/30 shrink-0 select-none transition-all duration-300 ease-in-out",
         isCollapsed ? "w-[68px]" : "w-64"
       )}
     >
@@ -135,18 +119,15 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
           )}
         </Link>
 
-        {/* Toggle to hide / show letters — desktop only; tablets stay collapsed */}
-        {!isTablet && (
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer shrink-0"
-            title={isCollapsed ? "Show letters (Expand sidebar)" : "Hide letters (Collapse sidebar)"}
-            aria-label={isCollapsed ? "Show letters" : "Hide letters"}
-          >
-            {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer shrink-0"
+          title={isCollapsed ? "Show letters (Expand sidebar)" : "Hide letters (Collapse sidebar)"}
+          aria-label={isCollapsed ? "Show letters" : "Hide letters"}
+        >
+          {isCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
 
       {/* Navigation Links */}

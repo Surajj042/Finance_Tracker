@@ -90,18 +90,13 @@ export function SettingsLayoutShell({ children, user }: { children: React.ReactN
           className={cn(
             "flex flex-col md:flex-row min-h-full",
             navPlacement === "top"
-              ? "max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8"
+              ? "max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-0 lg:px-8"
               : "w-full"
           )}
         >
           {renderSidebar(navPlacement === "top" ? "pr-6 mr-2" : "px-4")}
-          <main
-            className={cn(
-              "flex-1 min-w-0 py-6",
-              navPlacement === "top" ? "px-0 md:px-8" : "px-4 md:px-8"
-            )}
-          >
-            <div className="w-full pb-28 md:pb-12">
+          <main className="flex-1 min-w-0 py-6 px-4 sm:px-6 md:px-8">
+            <div className="w-full pb-28 lg:pb-12">
               {children}
             </div>
           </main>

@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { apiGet } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
-import { PrivacySecurityForm } from "@/app/profile/privacy-security/PrivacySecurityForm";
+import { PrivacySecurityForm } from "@/components/settings/PrivacySecurityForm";
 
 export default async function SettingsPrivacySecurityPage() {
   const user = await getCurrentUser();

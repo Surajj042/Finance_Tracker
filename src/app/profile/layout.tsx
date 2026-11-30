@@ -4,8 +4,7 @@ import { redirect } from 'next/navigation';
 import { NavShell } from "@/components/layout/nav-shell";
 import { ProfileLayoutShell } from "./profile-layout-shell";
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
-import { apiGet } from '@/lib/api/server';
-import type { Profile } from '@/types/finance';
+import { getDashboardData } from '@/lib/api/server';
 
 export default async function ProfileLayout({
   children,
@@ -20,7 +19,8 @@ export default async function ProfileLayout({
 
   let placement: 'side' | 'top' = 'side';
 
-  const userProfile = await apiGet<Profile | null>('/profile');
+  const data = await getDashboardData();
+  const userProfile = data.profile;
   const prefs = (userProfile?.preferences as Record<string, any>) || {};
   if (prefs.navPlacement === 'top' || prefs.navPlacement === 'side') {
     placement = prefs.navPlacement;
@@ -44,6 +44,9 @@ export default async function ProfileLayout({
     <NavShell
       initialPlacement={placement}
       initialPrivacy={(prefs.privacy as Record<string, any>) || null}
+      accounts={data.accounts}
+      categories={data.categories}
+      presets={data.presets || []}
       user={enrichedUser}
     >
       <ProfileLayoutShell user={enrichedUser}>

@@ -351,7 +351,7 @@ export function DashboardDateFilter({
         title={isCustomCycle ? "Previous cycle" : "Previous month"}
         aria-label={isCustomCycle ? "Previous cycle" : "Previous month"}
         className={cn(
-          compactArrowsOnNarrow ? "hidden min-[430px]:flex" : "flex",
+          compactArrowsOnNarrow ? "hidden lg:flex" : "flex",
           "p-1.5 rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
         )}
       >
@@ -366,7 +366,7 @@ export function DashboardDateFilter({
         title={isCustomCycle ? "Next cycle" : "Next month"}
         aria-label={isCustomCycle ? "Next cycle" : "Next cycle"}
         className={cn(
-          compactArrowsOnNarrow ? "hidden min-[430px]:flex" : "flex",
+          compactArrowsOnNarrow ? "hidden lg:flex" : "flex",
           "p-1.5 rounded-full hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
         )}
       >

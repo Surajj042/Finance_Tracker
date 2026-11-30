@@ -1,13 +1,9 @@
-import { redirect } from 'next/navigation';
-import { getCurrentUser } from '@/utils/supabase/server';
+import { redirect } from "next/navigation";
 
-export default async function WelcomePage() {
-  const user = await getCurrentUser();
-
-  if (!user) {
-    redirect('/login?next=%2Fdashboard');
-  }
-
-  redirect('/dashboard');
+/**
+ * Legacy onboarding entry point. The real first-run flow now lives at
+ * `/onboarding/[step]`; keep this redirect so old links do not 404.
+ */
+export default function WelcomePage() {
+  redirect("/onboarding/welcome");
 }
-

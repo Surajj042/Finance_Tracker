@@ -156,7 +156,7 @@ AI_EMBEDDING_MODEL=text-embedding-3-small  # must emit 1536-dim vectors (pgvecto
 No schema changes are required for Phase 1 — the backend connects to the exact same tables. Run migrations when initializing a fresh database or after pulling new ones (e.g. `0015_ai_intelligence.sql` for the AI layer):
 
 ```bash
-npx tsx scripts/migrate-db.ts     # SQL migrations in supabase/migrations/ (tracked in _migrations)
+cd backend && .venv/bin/python scripts/run_migrations.py   # SQL migrations in supabase/migrations/ (tracked in _migrations)
 ```
 
 ### 4. Running the App (two processes)
@@ -181,6 +181,7 @@ npm run dev
 | `npm run start` | Runs the production frontend server |
 | `npm run lint` | Runs ESLint 9 validation across frontend files |
 | `npm test` | Runs the frontend unit test suite via Vitest |
+| `npm run test:e2e` | Playwright responsive smoke tests at 320/390/768px (needs Google Chrome). Set `E2E_FULL_STACK=1`, `E2E_EMAIL` and `E2E_PASSWORD` with the FastAPI backend running to include the authenticated dashboard/settings checks. |
 | `uvicorn app.main:app --reload` | Starts the FastAPI backend on `http://localhost:8000` (run inside `backend/`) |
 | `pytest` | Runs the backend test suite (run inside `backend/`) |
 
@@ -234,8 +235,8 @@ If latency still feels high, prove whether Supabase is the remaining bottleneck:
 │   ├── app/                # App Router (pages, layouts; Server Components call FastAPI)
 │   │   ├── dashboard/      # Protected dashboard workspaces
 │   │   ├── settings/       # Application settings hubs
-│   │   ├── profile/        # User profile routes
-│   │   └── proxy.ts        # Session interceptor & route protection (Supabase Auth cookies)
+│   │   └── profile/        # User profile routes
+│   ├── proxy.ts            # Session interceptor & route protection (Supabase Auth cookies)
 │   ├── components/         # Reusable UI components & dashboard widgets
 │   ├── lib/                # Presentation helpers, formatting, API client, shared types
 │   └── types/              # TypeScript types mirroring backend Pydantic schemas

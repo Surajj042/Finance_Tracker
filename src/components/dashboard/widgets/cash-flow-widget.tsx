@@ -48,11 +48,11 @@ export function CashFlowWidget({
     <div className="flex flex-col h-full justify-between">
       {/* No internal title — WidgetWrapper already renders the widget title
           (it was duplicated before). Subtitle + timeframe toggle remain. */}
-      <div className="flex items-center justify-between pb-2 border-b border-border/50">
+      <div className="flex flex-col gap-2 pb-2 border-b border-border/50 sm:flex-row sm:items-center sm:justify-between">
         <Link href="/dashboard/reports" className="group/cf cursor-pointer min-w-0" title="View in Financial Reports">
           <p className="text-xs text-muted-foreground truncate">Net cash generated over time</p>
         </Link>
-        <div className="flex items-center gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40 shrink-0">
+        <div className="flex items-center gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40 shrink-0 self-end sm:self-auto">
           {(['1M', '6M', '1Y'] as const).map(tf => (
             <button
               key={tf}

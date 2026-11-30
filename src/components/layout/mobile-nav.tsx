@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useQuickActions } from "@/components/layout/nav-shell";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 
 // Destinations that don't fit the primary tab bar live in the "More" sheet
 // so every page stays reachable on phones (bottom nav keeps ≤5 slots).
@@ -19,7 +20,8 @@ const MORE_LINKS = [
   { href: "/dashboard/goals", label: "Goals", icon: Target },
   { href: "/dashboard/reports", label: "Reports", icon: FileText },
   { href: "/dashboard/accounts", label: "Accounts", icon: Wallet },
-  { href: "/profile", label: "Profile & Settings", icon: Settings },
+  { href: "/profile", label: "Profile", icon: Users },
+  { href: "/settings", label: "Settings", icon: Settings },
   { href: "/help", label: "Help & Support", icon: HelpCircle },
 ];
 
@@ -40,30 +42,35 @@ export function MobileNav() {
 
   return (
     <>
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50">
-        <nav className="bg-background border-t border-border flex items-center justify-between px-4 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
-          <MobileNavButton href="/dashboard" icon={<LayoutDashboard size={24} />} label="Overview" isActive={pathname === "/dashboard"} />
-          <MobileNavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={24} />} label="Activity" isActive={pathname.startsWith("/dashboard/transactions")} />
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50">
+        <nav
+          aria-label="Primary navigation"
+          className="bg-background border-t border-border shadow-[0_-6px_24px_-16px_rgba(0,0,0,0.35)]"
+        >
+          <div className="mx-auto flex w-full max-w-lg items-center justify-between px-3 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
+            <MobileNavButton href="/dashboard" icon={<LayoutDashboard size={24} />} label="Overview" isActive={pathname === "/dashboard"} />
+            <MobileNavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={24} />} label="Activity" isActive={pathname.startsWith("/dashboard/transactions")} />
 
-          <div className="relative -top-5">
-            <Button
-              size="icon"
-              aria-label="Add transaction"
-              className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background cursor-pointer"
-              onClick={openAddTransaction}
-            >
-              <Plus size={28} />
-            </Button>
+            <div className="relative -top-5">
+              <Button
+                size="icon"
+                aria-label="Add transaction"
+                className="w-16 h-16 rounded-full shadow-[0_8px_30px_rgba(37,99,255,0.4)] bg-primary text-primary-foreground border-[6px] border-background cursor-pointer active:scale-95 transition-transform"
+                onClick={openAddTransaction}
+              >
+                <Plus size={28} />
+              </Button>
+            </div>
+
+            <MobileNavButton href="/dashboard/budgets" icon={<PieChart size={24} />} label="Budgets" isActive={pathname.startsWith("/dashboard/budgets")} />
+            <MobileNavButton
+              asButton
+              icon={<MoreHorizontal size={24} />}
+              label="More"
+              isActive={isMoreActive}
+              onClick={() => setMoreOpen(true)}
+            />
           </div>
-
-          <MobileNavButton href="/dashboard/budgets" icon={<PieChart size={24} />} label="Budgets" isActive={pathname.startsWith("/dashboard/budgets")} />
-          <MobileNavButton
-            asButton
-            icon={<MoreHorizontal size={24} />}
-            label="More"
-            isActive={isMoreActive}
-            onClick={() => setMoreOpen(true)}
-          />
         </nav>
       </div>
 
@@ -74,6 +81,15 @@ export function MobileNav() {
           className="rounded-t-2xl max-h-[85dvh] overflow-y-auto hide-scrollbar px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]"
         >
           <SheetTitle className="text-sm uppercase tracking-wider text-muted-foreground px-1 mb-3">More</SheetTitle>
+
+          {/* Privacy stays reachable on phones without crowding the page header */}
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-accent/30 px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Privacy mode</p>
+              <p className="text-xs text-muted-foreground">Mask amounts across the app</p>
+            </div>
+            <PrivacyToggle />
+          </div>
 
           {/* High-frequency quick actions, one thumb tap away */}
           <div className="grid grid-cols-2 gap-2 mb-4">
@@ -146,17 +162,27 @@ function MobileNavButton({
 
   if (asButton) {
     return (
-      <button type="button" onClick={onClick} className={className}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        className={className}
+      >
         {icon}
-        <span className="text-[10px] font-medium">{label}</span>
+        <span className="text-[11px] font-medium">{label}</span>
       </button>
     );
   }
 
   return (
-    <Link href={href!} prefetch={true} className={className}>
+    <Link
+      href={href!}
+      prefetch={true}
+      aria-current={isActive ? "page" : undefined}
+      className={className}
+    >
       {icon}
-      <span className="text-[10px] font-medium">{label}</span>
+      <span className="text-[11px] font-medium">{label}</span>
     </Link>
   );
 }

@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { apiGet } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
-import { NotificationsForm } from "@/app/profile/notifications/NotificationsForm";
+import { NotificationsForm } from "@/components/settings/NotificationsForm";
 import { DEFAULT_NOTIFICATION_TOGGLES } from "@/components/providers/preferences-provider";
 
 export default async function SettingsNotificationsPage() {

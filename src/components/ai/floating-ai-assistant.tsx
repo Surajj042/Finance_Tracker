@@ -302,7 +302,7 @@ export function FloatingAiAssistant() {
                 <Link
                   href="/dashboard/assistant"
                   onClick={() => setIsOpen(false)}
-                  className="size-8 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] transition-colors"
+                  className="size-8 hidden sm:inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/[0.06] transition-colors"
                   title="Open full page"
                   aria-label="Open full page"
                 >

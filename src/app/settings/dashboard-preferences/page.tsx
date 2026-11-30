@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { apiGet, getDashboardDevice } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
-import { DashboardPreferencesForm } from "@/app/profile/dashboard-preferences/DashboardPreferencesForm";
+import { DashboardPreferencesForm } from "@/components/settings/DashboardPreferencesForm";
 
 export default async function SettingsDashboardPreferencesPage() {
   const user = await getCurrentUser();

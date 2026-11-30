@@ -102,8 +102,10 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
   ]);
   const halfOnMobile = widget.size === "small" && COMPACT_HALF_TYPES.has(widget.type);
   const sizeClasses = {
+    // Half-width compact cards need ~160px to stay legible; at 320px phones
+    // they go full-width and only split into two columns from 380px up.
     small: halfOnMobile
-      ? "col-span-1 md:col-span-6 lg:col-span-4"
+      ? "col-span-2 min-[380px]:col-span-1 md:col-span-6 lg:col-span-4"
       : "col-span-2 md:col-span-6 lg:col-span-4",
     medium: "col-span-2 md:col-span-6 lg:col-span-6",
     large: "col-span-2 md:col-span-12 lg:col-span-8",

@@ -1,5 +1,7 @@
 "use client";
 
+import { CompactHeader } from "@/components/layout/compact-header";
+
 /**
  * Feature 6 — AI Finance Assistant: hybrid SQL + RAG chat over the user's own
  * financial history. The backend answers from exact PostgreSQL aggregates and
@@ -208,8 +210,7 @@ export default function AssistantClient({ user }: { user?: any }) {
 
   return (
     <>
-      {navPlacement === "side" && (
-        <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
+      <CompactHeader placement={navPlacement} className={`h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-lg:bg-background max-lg:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0 ${navPlacement === "top" ? "lg:hidden" : ""}`}>
           <div className="flex items-center gap-3">
             <div className="size-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
               <AssistantLogo size={18} />
@@ -223,11 +224,10 @@ export default function AssistantClient({ user }: { user?: any }) {
             <PrivacyToggle />
             <ProfileDropdown user={user} />
           </div>
-        </header>
-      )}
+      </CompactHeader>
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 lg:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6">
             <div>
               <div className="flex items-center gap-2.5 mb-1.5">

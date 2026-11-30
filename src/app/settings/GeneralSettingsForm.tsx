@@ -19,6 +19,7 @@ import {
   Database,
   LogOut,
   Shield,
+  RotateCcw,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -495,6 +496,21 @@ export function GeneralSettingsForm({
                 onToggle={handleReducedMotionToggle}
                 ariaLabel="Reduced Motion"
               />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">First-run setup</p>
+                <p className="text-xs text-muted-foreground">
+                  Pre-filled with your current values. Nothing is deleted.
+                </p>
+              </div>
+              <Link href="/onboarding/welcome?replay=1">
+                <Button type="button" variant="outline" size="sm" className="gap-1.5 cursor-pointer text-xs">
+                  <RotateCcw size={13} />
+                  Replay onboarding
+                </Button>
+              </Link>
             </div>
 
             <div className="pt-1">

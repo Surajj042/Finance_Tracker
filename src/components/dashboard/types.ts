@@ -72,13 +72,13 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
 };
 
 /**
- * Phone-optimized default: KPI trio pairs 2-up in the mobile grid, then
- * full-width trend, activity, intelligence, and top categories — everything
- * needed for a one-glance money check on a phone. Desktop keeps DEFAULT_LAYOUT.
+ * Phone & tablet-friendly default: Total Balance spans full width as the hero
+ * metric, Spending & Income pair 2-up underneath (no orphan 3rd card), followed
+ * by full-width Cash Flow, Recent Activity, Financial Intelligence, and Top Categories.
  */
 export const DEFAULT_LAYOUT_MOBILE: DashboardLayout = {
   widgets: [
-    { id: 'kpi-balance-1', type: 'kpi-balance', size: 'small', title: 'Total Balance' },
+    { id: 'kpi-balance-1', type: 'kpi-balance', size: 'full', title: 'Total Balance' },
     { id: 'kpi-spending-1', type: 'kpi-spending', size: 'small', title: 'Monthly Spending' },
     { id: 'kpi-income-1', type: 'kpi-income', size: 'small', title: 'Monthly Income' },
     { id: 'cash-flow-1', type: 'cash-flow', size: 'full', title: 'Cash Flow', settings: { dateRange: '6M', chartType: 'area' } },

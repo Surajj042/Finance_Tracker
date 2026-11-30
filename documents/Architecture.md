@@ -109,7 +109,7 @@ flowchart TB
 - **Modules**: `backend/app/core/database.py`, `backend/app/models/*`.
 - **Responsibilities**:
   - SQLAlchemy 2.0 async engine over **asyncpg**, connection pooling tuned for Supabase (see §7.4).
-  - ORM models mirror the **existing** Drizzle/Postgres tables exactly (same names, columns, integer minor-unit semantics). No schema changes in Phase 1.
+  - ORM models mirror the **existing** Postgres tables exactly (same names, columns, integer minor-unit semantics). No schema changes in Phase 1.
   - Aggregate/report queries executed as SQL with `text()` / `select()` — including the monthly/daily flow aggregations currently in `src/lib/data/dashboard-aggregates.ts`, which move server-side into the backend.
 
 #### 1.5 Persistence & Security Tier (Supabase — unchanged)

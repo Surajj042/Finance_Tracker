@@ -6,7 +6,7 @@ import { renderHook } from "@testing-library/react";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { DashboardDateFilter, createCyclePeriod } from "./DashboardDateFilter";
 import { CycleProgressCard, computeCyclePace } from "./CycleProgressCard";
-import { FinancialPreferencesForm } from "@/app/profile/financial-preferences/FinancialPreferencesForm";
+import { FinancialPreferencesForm } from "@/components/settings/FinancialPreferencesForm";
 import { buildMonthlySeries } from "./widgets/widget-utils";
 import { useKpiCalculations } from "./widgets/kpi-cards";
 import { getCycleFor } from "@/lib/budget-cycle";

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveCategory } from "@/app/dashboard/actions";
-import { CategoriesListClient } from "@/app/profile/categories/CategoriesListClient";
+import { CategoriesListClient } from "@/components/settings/CategoriesListClient";
 import { Plus } from "lucide-react";
 
 export default async function SettingsCategoriesPage() {

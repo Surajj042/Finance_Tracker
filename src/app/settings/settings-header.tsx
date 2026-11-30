@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import { CompactHeader } from "@/components/layout/compact-header";
+
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -108,14 +110,20 @@ export function SettingsHeader({ user }: { user?: any }) {
   const pathname = usePathname();
 
   const currentTab = settingsTabs.find((t) => t.href === pathname) || settingsTabs[0];
+  const activeTabRef = useRef<HTMLAnchorElement | null>(null);
+
+  // Keep the active mobile tab visible in the horizontally scrolling strip.
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   return (
     <>
-      {/* Sidebar Layout: Standard top header bar */}
-      {navPlacement === "side" && (
-        <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
+      {/* Compact header for phones/tablets and desktop sidebar mode. In desktop
+          top-nav mode the global TopNav replaces it. */}
+      <CompactHeader placement={navPlacement} className={`h-16 flex items-center justify-between px-4 md:px-8 border-b border-border max-lg:bg-background max-lg:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0 ${navPlacement === "top" ? "lg:hidden" : ""}`}>
           <div className="flex items-center gap-4">
-            <div className="md:hidden">
+            <div className="lg:hidden">
               <Image 
                 src="/brand/icon.svg" 
                 alt="FinSpace Logo" 
@@ -143,12 +151,14 @@ export function SettingsHeader({ user }: { user?: any }) {
             <NotificationDropdown />
             <ProfileDropdown user={user} />
           </div>
-        </header>
-      )}
+      </CompactHeader>
 
-      {/* Mobile Settings Navigation Bar (visible on < md) */}
-      <div className="lg:hidden border-b border-border bg-card px-4 py-2.5 overflow-x-auto hide-scrollbar shrink-0">
-        <div className="flex items-center gap-1.5 w-max">
+      {/* Section navigation for phones/tablets (desktop uses the sidebar) */}
+      <nav
+        aria-label="Settings sections"
+        className="lg:hidden border-b border-border bg-card px-3 sm:px-4 py-2 overflow-x-auto hide-scrollbar shrink-0 scroll-smooth"
+      >
+        <div className="flex items-center gap-1.5 w-max snap-x snap-mandatory">
           {settingsTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = pathname === tab.href;
@@ -157,7 +167,9 @@ export function SettingsHeader({ user }: { user?: any }) {
                 key={tab.href}
                 href={tab.href}
                 prefetch={true}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                ref={isActive ? activeTabRef : undefined}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap snap-start transition-colors ${
                   isActive
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
@@ -169,7 +181,7 @@ export function SettingsHeader({ user }: { user?: any }) {
             );
           })}
         </div>
-      </div>
+      </nav>
     </>
   );
 }

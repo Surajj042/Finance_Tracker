@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import { apiGet } from '@/lib/api/server';
 import type { Account } from '@/types/finance';
-import { ConnectedAccountsClient } from "@/app/profile/connected-accounts/ConnectedAccountsClient";
+import { ConnectedAccountsClient } from "@/components/settings/ConnectedAccountsClient";
 
 export default async function SettingsConnectedAccountsPage() {
   const user = await getCurrentUser();

@@ -30,44 +30,57 @@ describe('updateSession auth & landing page routing', () => {
   const unauthenticated = () =>
     mockGetClaims.mockResolvedValue({ data: null, error: null })
 
-  it('redirects logged-in users from landing page (/) to /dashboard', async () => {
+  it('lets logged-in users through to the landing page (/) so DB preferences resolve', async () => {
     authenticated()
     const request = new NextRequest('http://localhost:3000/')
 
     const response = await updateSession(request)
 
-    expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('location')).toBeNull()
   })
 
-  it('redirects logged-in users from /login to /dashboard', async () => {
+  it('redirects logged-in users from /login to the landing page', async () => {
     authenticated()
     const request = new NextRequest('http://localhost:3000/login')
 
     const response = await updateSession(request)
 
     expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard')
+    expect(response.headers.get('location')).toBe('http://localhost:3000/')
   })
 
-  it('redirects logged-in users from /signup to /dashboard', async () => {
+  it('honours the preferred landing page when bouncing logged-in users off auth routes', async () => {
+    authenticated()
+    const prefs = encodeURIComponent(JSON.stringify({ defaultLandingPage: 'budgets' }))
+    const request = new NextRequest('http://localhost:3000/login', {
+      headers: { cookie: `finspace_ui_prefs=${prefs}` },
+    })
+
+    const response = await updateSession(request)
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard/budgets')
+  })
+
+  it('redirects logged-in users from /signup to the landing page', async () => {
     authenticated()
     const request = new NextRequest('http://localhost:3000/signup')
 
     const response = await updateSession(request)
 
     expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard')
+    expect(response.headers.get('location')).toBe('http://localhost:3000/')
   })
 
-  it('redirects logged-in users from /forgot-password to /dashboard', async () => {
+  it('redirects logged-in users from /forgot-password to the landing page', async () => {
     authenticated()
     const request = new NextRequest('http://localhost:3000/forgot-password')
 
     const response = await updateSession(request)
 
     expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard')
+    expect(response.headers.get('location')).toBe('http://localhost:3000/')
   })
 
   it('allows logged-in users on /dashboard', async () => {

@@ -155,16 +155,16 @@ flowchart TD
 - **Dual Navigation Mode**: Seamless switching between collapsible vertical Sidebar and horizontal Top Navigation.
 - **Global Search Palette (`Cmd+K` / `Ctrl+K`)**: Rapid navigation across all pages, quick actions, stock lookup, theme toggles, and navigation layout toggling.
 
-#### 5.12 Comprehensive Profile & Settings Suite (`/profile/*`)
+#### 5.12 Comprehensive Profile & Settings Suite (`/profile` + `/settings`)
 1. **Personal Information (`/profile/personal-information`)**: Name, phone, country, timezone, bio, and avatar.
-2. **Appearance & Theming (`/profile/appearance`)**: Theme Mode (System, Light, Dark), 6 Dynamic Accent Colors with live preview and unmount rollback, Density Mode, Motion Preferences, and Navigation Placement.
-3. **Financial Preferences (`/profile/financial-preferences`)**: Primary Currency (NPR, USD, EUR, etc.), Number Grouping (Indian/Nepali Lakh & Crore, US Comma, European Period, Space), Decimal Precision, Fiscal Year Start, Default Reporting Period, Budget Warning Threshold.
-4. **Dashboard Preferences (`/profile/dashboard-preferences`)**: Default landing view, default date range, default account filter, and "Reset Layout to Default" button.
-5. **Custom Categories (`/profile/categories`)**: List, create, and safely delete custom income and expense categories.
-6. **Connected Accounts & Banking (`/profile/connected-accounts`)**: List accounts, connect manual banks, archive/disconnect accounts, and view OAuth providers.
-7. **Notification Preferences (`/profile/notifications`)**: Granular Email and In-App push toggles for budgets, large spending, recurring bills, savings goals, security sign-ins, and summaries; Quiet Hours configuration.
-8. **Privacy & Security (`/profile/privacy-security`)**: Password change with validation, session termination across other devices, and atomic account deletion cascade.
-9. **Data Export & Sovereignty (`/profile/data-export`)**: Sanitized CSV transaction export and complete JSON backup archive download.
+2. **Appearance & Theming (`/settings/appearance`)**: Theme Mode (System, Light, Dark), 6 Dynamic Accent Colors with live preview and unmount rollback, Density Mode, Motion Preferences, and Navigation Placement.
+3. **Financial Preferences (`/settings/financial-preferences`)**: Primary Currency (NPR, USD, EUR, etc.), Number Grouping (Indian/Nepali Lakh & Crore, US Comma, European Period, Space), Decimal Precision, Fiscal Year Start, Default Reporting Period, Budget Warning Threshold.
+4. **Dashboard Preferences (`/settings/dashboard-preferences`)**: Default landing view, default date range, default account filter, and "Reset Layout to Default" button.
+5. **Custom Categories (`/settings/categories`)**: List, create, and safely delete custom income and expense categories.
+6. **Connected Accounts & Banking (`/settings/connected-accounts`)**: List accounts, connect manual banks, archive/disconnect accounts, and view OAuth providers.
+7. **Notification Preferences (`/settings/notifications`)**: Granular Email and In-App push toggles for budgets, large spending, recurring bills, savings goals, security sign-ins, and summaries; Quiet Hours configuration.
+8. **Privacy & Security (`/settings/privacy-security`)**: Password change with validation, session termination across other devices, and atomic account deletion cascade.
+9. **Data Export & Sovereignty (`/settings/data-export`)**: Sanitized CSV transaction export and complete JSON backup archive download.
 
 #### 5.13 Legal & Compliance Pages
 - **Privacy Policy (`/privacy`)**: Informative legal overview covering data retention, zero third-party broker sales, encryption, and deletion rights.

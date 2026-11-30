@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import { apiGet } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
-import { FinancialPreferencesForm } from "@/app/profile/financial-preferences/FinancialPreferencesForm";
+import { FinancialPreferencesForm } from "@/components/settings/FinancialPreferencesForm";
 
 export default async function SettingsFinancialPreferencesPage() {
   const user = await getCurrentUser();

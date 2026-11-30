@@ -1,8 +1,10 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { NavShell } from "@/components/layout/nav-shell";
 import { getCurrentUser } from '@/utils/supabase/server';
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { getDashboardData } from '@/lib/api/server';
+import { isOnboardingRequired } from '@/lib/onboarding/state';
 
 export default async function DashboardLayout({
   children,
@@ -21,6 +23,19 @@ export default async function DashboardLayout({
   if (user) {
     // Shared (cached) backend call — layout + page render one request.
     const data = await getDashboardData();
+
+    // First-run guard: only genuinely new accounts (created after the cutover,
+    // with no ledger data and no completion marker) are routed into onboarding.
+    if (
+      isOnboardingRequired({
+        profile: data.profile,
+        accounts: data.accounts,
+        transactions: data.transactions,
+      })
+    ) {
+      redirect('/onboarding/welcome');
+    }
+
     dbAccounts = data.accounts;
     dbCategories = data.categories;
     dbPresets = data.presets || [];

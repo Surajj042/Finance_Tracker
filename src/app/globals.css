@@ -173,7 +173,7 @@
    Vertical growth is preferred over shrinking tap areas — content reflows,
    nothing overflows. */
 @media (pointer: coarse) {
-  button:not(:disabled),
+  button:not(:disabled):not([role="switch"]),
   [role="button"]:not(:disabled),
   [data-slot="select-trigger"],
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),

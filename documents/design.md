@@ -145,9 +145,9 @@ Full neutralization of animations and layout springs when `html[data-reduced-mot
 
 ---
 
-### 8. Settings Suite & Profile UI/UX Specifications (`/profile/*`)
+### 8. Settings Suite UI/UX Specifications (`/settings/*`)
 
-Two-column layout featuring `ProfileSidebar` on the left and full-width form panels on the right:
+Two-column layout featuring the settings sidebar on the left and full-width form panels on the right:
 - Instant feedback toasts via Sonner.
 - Live preview for themes and dynamic accent colors with automatic rollback if unmounted unsaved.
 - Clean toggle switches for notification alerts.

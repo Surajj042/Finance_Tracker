@@ -24,12 +24,11 @@
 | **Backend Data Access** | SQLAlchemy 2.0 async + asyncpg | `>=2.0` | Async ORM/SQL over the same Supabase Postgres; pooled engine; maps existing tables with zero schema changes. |
 | **Backend Validation** | Pydantic v2 | `>=2.9` | Request/response schemas and settings; mirrors former Zod bounds (`MAX_AMOUNT = 20_000_000`). |
 | **Styling & Design** | Tailwind CSS | `^4.0.0` | CSS-first configuration via `@import "tailwindcss";`, `@theme inline`, and dynamic custom properties. |
-| **Legacy ORM (transition)** | Drizzle ORM | `^0.45.4` | Present in `src/` only until a domain's data access is migrated; deleted domain-by-domain. |
-| **Database Driver (legacy)** | postgres (Postgres.js) | `^3.4.9` | Superseded by asyncpg for backend access; retained only for `scripts/migrate-db.ts`. |
+| **Database Migrations** | Python runner (`backend/scripts/run_migrations.py`) | — | Applies `supabase/migrations/*.sql` with a `_migrations` ledger; the frontend holds no database driver. |
 | **Database & Auth** | Supabase PostgreSQL / Auth | — | Unchanged: same instance, schema, RLS, GoTrue JWT issuance. FastAPI validates JWTs; Next.js keeps cookie session UX. |
 | **Market Data Feeds** | ShareHub Nepal API | Hybrid Dual-Tier | Official Commercial NEPSE Data API + zero-auth Public Live fallback layer (now fetched by FastAPI services). |
 | **Asset CDN** | Arthakendra CDN | `cdn.arthakendra.com` | Official logos for NEPSE listed companies. |
-| **AI Intelligence** | Google Gemini API | `@google/genai` | Intelligent transaction categorization, predictive cash flow, and command search (migrates to FastAPI; future AI features build on `app/services/ai/`). |
+| **AI Intelligence** | OpenAI-compatible API | `openai` SDK | Provider-agnostic AI layer in `backend/app/ai/` (categorization, OCR, anomaly detection, forecasts, reports, RAG chat); the provider is selected via `AI_BASE_URL`. |
 | **Component Primitives** | Base UI / Shadcn UI | `@base-ui/react ^1.8.0`, `shadcn ^4.21.4` | Unstyled, accessible UI primitives styled with Tailwind CSS. |
 | **Drag & Drop** | @dnd-kit | `@dnd-kit/core ^6.3.1`, `@dnd-kit/sortable ^10.0.0` | Pointer & keyboard accessible layout grid for dashboard widgets. |
 | **Data Visualization** | Recharts | `^3.10.1` | Declarative SVG charting for cash flow, trend lines, and stock OHLCV charts. |
@@ -96,7 +95,7 @@
 
 #### ADR-014: NEPSE Stock Market Integration via ShareHub Nepal APIs
 - **Context**: Users tracking wealth in Nepal need real-time portfolio valuation based on Nepal Stock Exchange (NEPSE) prices.
-- **Decision**: Implemented a hybrid dual-layer service layer (`src/lib/services/sharehub-service.ts`):
+- **Decision**: Implemented a hybrid dual-layer service layer (`backend/app/services/market/sharehub_service.py`):
   1. *Commercial Tier*: Official ShareHub NEPSE Data API (`https://sharehubnepal.com/data/api/v1/nepse-data`) with Bearer token authentication and automated refresh tokens.
   2. *Public Fallback Tier*: Zero-auth public endpoints (`/live/api/v2/nepselive/home-page-data`, `/data/api/v1/security/mini-screener`, `/live/api/v1/nepselive/market-status`) for immediate, out-of-the-box functionality without requiring commercial API keys.
   3. *Cache Strategy*: 25–30 seconds during market hours (Sun–Thu 11:00 AM – 3:00 PM NPT), 5–10 minutes after market close.
@@ -109,7 +108,7 @@
   3. *Functional Preferences*: Connected `defaultReportingPeriod` directly to `ReportsClient` (`"month"`, `"quarter"`, `"year"`), wired `budgetWarningThreshold` to `PlanningClient`, and connected notification toggles (`budgetLimits`, `savingsGoals`, `upcomingBills`, `largeSpending`, `newSignins`) to `NotificationDropdown` to filter in-app alerts dynamically.
   4. *KPI Baseline Validation*: Updated `useKpiCalculations` to verify `hasPriorData` (prior month account existence or historical transactions) before computing month-over-month trends, rendering `— No prior data` when no historical baseline exists.
 
-#### ADR-015: Investment Portfolio Cost-Basis Architecture & WAC Calculation
+#### ADR-015b: Investment Portfolio Cost-Basis Architecture & WAC Calculation
 - **Context**: Partial stock sales in NEPSE require precise capital gains tax and cost-basis tracking under Securities Board of Nepal (SEBON) guidelines.
 - **Decision**: Implemented Weighted Average Cost (WAC) tracking in `portfolio_holdings`. When recording a sell order in `portfolio_transactions`, the realized gain/loss is computed against the holding's current WAC, and the remaining shares retain that same average cost basis.
 
@@ -170,7 +169,7 @@
 
 #### ADR-025: Versioned API Surface & AI Readiness
 - **Context**: AI features (categorization, insights, chat) are planned post-migration; the finance API must evolve without breaking the frontend.
-- **Decision**: All backend endpoints are versioned under `/api/v1` with routers per domain and a strict routers→services→models layering. AI lives in `app/services/ai/` behind dedicated routers, consuming `GEMINI_API_KEY`, never inline in finance routers. The frontend consumes FastAPI through a single typed client (`src/lib/api/`).
+- **Decision**: All backend endpoints are versioned under `/api/v1` with routers per domain and a strict routers→services→models layering. AI lives in `backend/app/ai/` behind dedicated `ai_*` routers, configured through the provider-agnostic `AI_*` env vars, never inline in finance routers. The frontend consumes FastAPI through a single typed client (`src/lib/api/`).
 
 ---
 
@@ -218,14 +217,12 @@
 │   │   ├── api/                           # Typed FastAPI client (server + browser), token forwarding, error mapping
 │   │   ├── currency.ts                    # Client-side formatting helpers
 │   │   └── schemas.ts                     # Client-side Zod form validation (backend re-validates via Pydantic)
-│   ├── db/                                # Drizzle client — DELETED at end of migration (no frontend DB access)
 │   ├── proxy.ts                           # Session interceptor & route protection (Supabase cookies)
 │   ├── types/                             # TS types mirroring backend Pydantic schemas
 │   └── utils/supabase/                    # Auth-only Supabase clients (browser/server/middleware)
 ├── supabase/
 │   └── migrations/                        # SQL migrations (unchanged; same database)
-├── scripts/
-│   └── migrate-db.ts                      # Database migration runner script
+├── scripts/                               # One-off legacy utilities (schema migrations run from backend/scripts)
 └── package.json                           # Frontend dependencies & scripts
 ```
 
@@ -269,19 +266,19 @@ Vitest test suite runs automated tests across dedicated test suites:
 
 ### 6b. AI Finance & Expense Intelligence — ADRs (Phase 11, 2026-11-22)
 
-#### ADR-011: Provider-Agnostic AI Client
+#### ADR-026: Provider-Agnostic AI Client
 - **Context**: The legacy Gemini copilot (`app/services/ai_service.py`, raw httpx) is hard-wired to one provider; the AI upgrade needs OpenAI/Vision/Embedding models that can be swapped freely.
 - **Decision**: One OpenAI-compatible `AsyncOpenAI` singleton in `backend/app/ai/client.py`, configured via `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_VISION_MODEL`/`AI_EMBEDDING_MODEL`. Structured outputs: strict `json_schema` → `json_object` fallback → one Pydantic-repair round. The legacy copilot endpoint stays untouched (zero regression).
 
-#### ADR-012: LLMs Never Do Raw Math
+#### ADR-027: LLMs Never Do Raw Math
 - **Context**: LLM arithmetic silently drifts; finance numbers must be exact and auditable.
 - **Decision**: Quantitative engines are pure Python/SQL (`anomaly.py` leave-one-out z-scores/IQR/spikes/duplicates, `forecasting.py` least-squares + WMA + pace, `reports.py` SQL metrics, `chat.py` deterministic aggregates). LLMs receive exact figures for extraction/classification/narration only; every narrative is grounded in numbers the app computed.
 
-#### ADR-013: pgvector Semantic Path with Raw-SQL Casts
+#### ADR-028: pgvector Semantic Path with Raw-SQL Casts
 - **Context**: asyncpg cannot bind pgvector `vector` params without registering the type.
 - **Decision**: `transaction_embeddings` upserts/searches go through SQLAlchemy `text()` with explicit `CAST(:x AS vector)` literals; the ORM model intentionally omits the embedding column. Every search adds a `user_id` filter (HNSW index spans users). `vector(1536)` matches `text-embedding-3-small`; changing `AI_EMBEDDING_MODEL` requires re-backfilling (dimension is fixed by migration 0015).
 
-#### ADR-014: Background AI Hooks on Transaction Save
+#### ADR-029: Background AI Hooks on Transaction Save
 - **Context**: Categorization learning, anomaly checks, and embedding refresh must not add latency to ledger mutations (§7b latency model).
 - **Decision**: `POST /transactions` schedules three `BackgroundTasks` (each opening its own `SessionLocal`, never raising): correction-learn/auto-categorize, deterministic anomaly check, embedding upsert. Verified medians unchanged (transactions ~170ms, categories ~5ms cached).
 

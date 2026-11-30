@@ -44,7 +44,7 @@ export function SummaryWidget({
           </h2>
           <ArrowUpRight size={13} className="text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
         </div>
-        <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tighter font-numbers group-hover:text-primary transition-colors">
+        <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-medium tracking-tighter font-numbers break-words group-hover:text-primary transition-colors">
           <Money cents={totalBalanceCents} variant="display" />
         </h1>
       </Link>

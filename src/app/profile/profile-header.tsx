@@ -1,5 +1,7 @@
 "use client";
 
+import { CompactHeader } from "@/components/layout/compact-header";
+
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -15,12 +17,8 @@ export function ProfileHeader({ user }: { user?: any }) {
   const pathname = usePathname();
   const isPersonalInfo = pathname === "/profile/personal-information";
 
-  if (navPlacement === "top") {
-    return null;
-  }
-
   return (
-    <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
+    <CompactHeader placement={navPlacement} className={`h-16 flex items-center justify-between px-4 md:px-8 border-b border-border max-lg:bg-background max-lg:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0 ${navPlacement === "top" ? "lg:hidden" : ""}`}>
       <div className="flex items-center gap-2">
         <Link href="/profile" className="text-lg font-medium text-foreground hover:text-primary transition-colors">
           Profile
@@ -45,6 +43,6 @@ export function ProfileHeader({ user }: { user?: any }) {
         <NotificationDropdown />
         <ProfileDropdown user={user} />
       </div>
-    </header>
+    </CompactHeader>
   );
 }

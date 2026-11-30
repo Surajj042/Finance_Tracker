@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -8,9 +7,9 @@ import { ProfileDropdown } from "./ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { GlobalSearch } from "./global-search";
 import { PrivacyToggle } from "./privacy-toggle";
-import { 
+import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
-  Menu, ChevronDown, Plus, Settings, TrendingUp, Users
+  ChevronDown, TrendingUp, Users
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -18,16 +17,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useQuickActions } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { resolveLandingPath } from "@/lib/landing";
 
@@ -47,11 +36,9 @@ export const primaryNavItems = [
 ];
 
 export function TopNav({ user }: TopNavProps) {
-  const { openAddTransaction } = useQuickActions();
   const { preferences } = usePreferences();
   const homeHref = resolveLandingPath(preferences?.defaultLandingPage);
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const isItemActive = (href: string, exact: boolean) => {
     if (exact) {
@@ -60,22 +47,12 @@ export function TopNav({ user }: TopNavProps) {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const getInitials = (email?: string, name?: string) => {
-    if (name) return name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
-    if (email) return email[0].toUpperCase();
-    return "U";
-  };
-
-  const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
-  const email = user?.email || "";
-  const avatarUrl = user?.user_metadata?.avatar_url;
-
   // Secondary items for medium/tablet responsive collapse
   const secondaryItems = primaryNavItems.slice(4); // Reports, Accounts
   const isSecondaryActive = secondaryItems.some((item) => isItemActive(item.href, item.exact));
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 max-md:bg-background max-md:backdrop-blur-none bg-background/85 backdrop-blur-xl supports-backdrop-filter:bg-background/70 shrink-0">
+    <header className="hidden lg:block sticky top-0 z-40 w-full border-b border-border/80 bg-background/85 backdrop-blur-xl supports-backdrop-filter:bg-background/70 shrink-0">
       <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-4">
         
         {/* Left Section: Brand Logo & Application Name */}
@@ -194,112 +171,6 @@ export function TopNav({ user }: TopNavProps) {
 
           {/* Profile Dropdown with Theme Toggle */}
           <ProfileDropdown user={user} />
-
-          {/* Mobile Drawer Trigger (< md) — md+ has the sidebar (side) or bottom nav (top) */}
-          <div className="md:hidden">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full w-9 h-9 text-muted-foreground hover:text-foreground hover:bg-accent/60 cursor-pointer ml-1"
-                  aria-label="Open navigation menu"
-                >
-                  <Menu size={20} />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-[300px] sm:w-[340px] p-0 flex flex-col justify-between">
-                <div className="p-5 flex flex-col h-full overflow-y-auto">
-                  {/* Drawer Header */}
-                  <SheetHeader className="text-left pb-4 border-b border-border/70">
-                    <div className="flex items-center gap-3">
-                      <Image 
-                        src="/brand/icon.svg" 
-                        alt="FinSpace Logo" 
-                        width={32} 
-                        height={32} 
-                        className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.35)]" 
-                      />
-                      <div>
-                        <SheetTitle className="text-base font-semibold leading-none">FinSpace</SheetTitle>
-                        <p className="text-xs text-muted-foreground mt-1">Financial Intelligence</p>
-                      </div>
-                    </div>
-                  </SheetHeader>
-
-                  {/* Navigation Links */}
-                  <div className="py-4 space-y-1">
-                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-2 mb-2">
-                      Navigation
-                    </p>
-                    {primaryNavItems.map((item) => {
-                      const Icon = item.icon;
-                      const active = isItemActive(item.href, item.exact);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          prefetch={true}
-                          onClick={() => setMobileOpen(false)}
-                          className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                            active
-                              ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                              : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                          }`}
-                        >
-                          <Icon size={18} className={active ? "text-primary-foreground" : "text-muted-foreground"} />
-                          <span>{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-
-                  {/* Quick Action */}
-                  <div className="py-3 border-t border-border/60">
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setMobileOpen(false);
-                        openAddTransaction();
-                      }}
-                      className="w-full bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all cursor-pointer"
-                    >
-                      <Plus size={16} className="mr-2" />
-                      <span>Add Transaction</span>
-                    </Button>
-                  </div>
-
-                  {/* Profile & Settings Summary in Drawer */}
-                  <div className="mt-auto pt-4 border-t border-border/70 space-y-1">
-                    <Link 
-                      href="/profile" 
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 p-2 rounded-xl hover:bg-accent/60 transition-colors"
-                    >
-                      <Avatar className="h-9 w-9 border border-border">
-                        {avatarUrl && <AvatarImage src={avatarUrl} />}
-                        <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
-                          {getInitials(email, displayName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold truncate text-foreground">{displayName}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">{email}</p>
-                      </div>
-                    </Link>
-                    <Link
-                      href="/settings"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 p-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
-                    >
-                      <Settings size={16} />
-                      <span>Workspace Settings</span>
-                    </Link>
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
         </div>
 
       </div>

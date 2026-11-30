@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { apiGet } from '@/lib/api/server';
 import type { Profile } from '@/types/finance';
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
-import { AppearanceForm } from "@/app/profile/appearance/AppearanceForm";
+import { AppearanceForm } from "@/components/settings/AppearanceForm";
 
 export default async function SettingsAppearancePage() {
   const user = await getCurrentUser();

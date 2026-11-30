@@ -47,7 +47,7 @@ export function TextWidget({ widget, isEditing, onEdit }: TextWidgetProps) {
 
         <div className="flex-1 overflow-y-auto">
           {content.trim() ? (
-            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap font-normal">
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap break-words font-normal">
               {content}
             </p>
           ) : (

@@ -11,6 +11,7 @@ import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
 import { PresetsProvider } from "@/components/presets/presets-context";
 import type { PresetItem } from "@/lib/presets";
 import { usePreferences, PRIVACY_STORAGE_KEY, type PrivacySettingsState } from "@/components/providers/preferences-provider";
+import { useIsDesktopViewport } from "@/hooks/use-viewport";
 
 type NavPlacement = "side" | "top";
 
@@ -68,6 +69,7 @@ export function NavShell({
   children 
 }: NavShellProps) {
   const { updateClientPreferences } = usePreferences();
+  const isDesktop = useIsDesktopViewport();
   const [overridePlacement, setOverridePlacement] = useState<NavPlacement | null>(null);
   const [prevInitial, setPrevInitial] = useState(initialPlacement);
   const [isAddTxOpen, setIsAddTxOpen] = useState(false);
@@ -164,7 +166,7 @@ export function NavShell({
               navPlacement === "top" && "flex-col"
             )}
           >
-            {navPlacement === "top" ? <TopNav user={user} /> : <Sidebar user={user} />}
+            {navPlacement === "top" ? isDesktop && <TopNav user={user} /> : <Sidebar user={user} />}
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
               {children}
             </div>

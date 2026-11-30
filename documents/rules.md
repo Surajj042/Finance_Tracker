@@ -103,13 +103,13 @@
 
 #### 4.2 ShareHub Nepal Dual-Tier API Architecture & Caching
 - **Official Commercial API vs. Public Fallback**:
-  - The API service (`src/lib/services/sharehub-service.ts`) must support both tiers.
+  - The API service (`backend/app/services/market/sharehub_service.py`) must support both tiers.
   - If `SHAREHUB_API_KEY` is configured in environment variables, use the commercial endpoint `https://sharehubnepal.com/data/api/v1/nepse-data` with Bearer auth and token refresh.
   - If credentials are not supplied or rate-limited, fail over seamlessly to public endpoints (`/live/api/v2/nepselive/home-page-data` and `/data/api/v1/security/mini-screener`).
 - **Cache Strategy & Rate-Limit Prevention**:
   - During NEPSE Trading Hours (Sun–Thu, 11:00 AM – 3:00 PM NPT): Cache live market data for **25–30 seconds**.
   - Outside Trading Hours (evenings, weekends, holidays): Cache market data for **5–10 minutes**.
-  - Cache results in server-side memory or Next.js `unstable_cache` with tags `['nepse-live', 'nepse-market']`.
+  - Cache results in the FastAPI in-process TTL cache inside `backend/app/services/market/sharehub_service.py`.
 - **Company Logos**:
   - Use company logo URLs from Arthakendra CDN (`https://cdn.arthakendra.com/...`).
   - Always implement an `onError` fallback to a styled ticker initials badge (e.g., `NABIL` -> `NA`).
@@ -166,7 +166,7 @@
 - Database writes preserve user preferences across different browsers and devices.
 
 #### 6.2 Appearance Live Preview & Revert Rule
-- When a user modifies themes, accent colors, or navigation placement in `/profile/appearance`:
+  - When a user modifies themes, accent colors, or navigation placement in `/settings/appearance`:
   - Changes must preview instantly in the client DOM (via CSS variables or client state).
   - Use an `isSavedRef` ref and `useEffect` unmount cleanup to revert DOM modifications back to initial state if the user navigates away without clicking "Save Changes".
 
