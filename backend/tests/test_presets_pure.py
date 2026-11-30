@@ -101,7 +101,9 @@ def test_compute_preset_suggestions_detects_4x_in_30_days_and_respects_filters()
         ],
     ]
 
-    suggestions = compute_preset_suggestions(txns, presets=[], dismissed_keys=set(), default_currency="NPR", now=now)
+    suggestions = compute_preset_suggestions(
+        txns, presets=[], dismissed_keys=set(), default_currency="NPR", now=now
+    )
     assert len(suggestions) == 1
     assert suggestions[0]["merchant"] == "Morning Coffee"
     assert suggestions[0]["amount_minor"] == 12000

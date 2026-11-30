@@ -60,7 +60,11 @@ async def export_transactions_csv(session: AsyncSession, user_id: UUID) -> str:
                     escape_csv_field(account_names.get(txn.account_id, "Unknown")),
                     escape_csv_field(
                         category_names.get(txn.category_id, "")
-                        or ("Transfer" if txn.type == "transfer" else "Uncategorized")
+                        or (
+                            "Transfer"
+                            if txn.type == "transfer"
+                            else ("IOU / Lending" if txn.type.startswith("iou_") else "Uncategorized")
+                        )
                     ),
                     escape_csv_field(txn.type),
                     escape_csv_field(amount_major),
@@ -85,6 +89,8 @@ async def export_archive(session: AsyncSession, user_id: UUID, email: str) -> di
             stmt = stmt.order_by(order_by)
         return list((await session.execute(stmt)).scalars().all())
 
+    from app.models.ious import Iou, IouPayment, Person
+
     return {
         "generatedAt": datetime.now(UTC).isoformat(),
         "user": {"id": str(user_id), "email": email, "profile": profile},
@@ -97,6 +103,9 @@ async def export_archive(session: AsyncSession, user_id: UUID, email: str) -> di
             "portfolios": await fetch_all(Portfolio),
             "holdings": await fetch_all(PortfolioHolding),
             "watchlists": await fetch_all(Watchlist),
+            "people": await fetch_all(Person),
+            "ious": await fetch_all(Iou, Iou.date.desc()),
+            "iouPayments": await fetch_all(IouPayment, IouPayment.date.desc()),
         },
     }
 

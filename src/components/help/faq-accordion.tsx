@@ -62,7 +62,7 @@ export function FaqAccordion({
         <button
           type="button"
           onClick={() => onSelectCategory("all")}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+          className={`min-h-11 px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 ${
             selectedCategory === "all"
               ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25"
               : "border border-border/80 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -79,7 +79,7 @@ export function FaqAccordion({
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(cat.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+              className={`min-h-11 px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 ${
                 active
                   ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25"
                   : "border border-border/80 bg-card/60 text-muted-foreground hover:text-foreground hover:bg-muted/40"

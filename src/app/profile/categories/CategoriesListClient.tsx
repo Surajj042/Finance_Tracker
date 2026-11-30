@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,9 +59,11 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
   const [editColor, setEditColor] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
+  const [prevCategories, setPrevCategories] = useState(categories);
+  if (categories !== prevCategories) {
+    setPrevCategories(categories);
     setLocalCategories(categories);
-  }, [categories]);
+  }
 
   const stats = useMemo(() => {
     const expenses = localCategories.filter((c) => c.type === "expense").length;

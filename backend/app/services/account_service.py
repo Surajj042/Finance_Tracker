@@ -35,16 +35,19 @@ async def save_account(session: AsyncSession, user_id: UUID, data: AccountSave) 
     """Upsert — mirrors saveAccount (id present -> update)."""
     async with session.begin():
         if data.id:
+            values = {
+                "name": data.name,
+                "type": data.type,
+                "institution": data.institution,
+                "balance": data.balance,
+                "updated_at": utcnow(),
+            }
+            if "credit_limit" in data.model_fields_set:
+                values["credit_limit"] = data.credit_limit
             result = await session.execute(
                 update(Account)
                 .where(Account.id == data.id, Account.user_id == user_id)
-                .values(
-                    name=data.name,
-                    type=data.type,
-                    institution=data.institution,
-                    balance=data.balance,
-                    updated_at=utcnow(),
-                )
+                .values(**values)
             )
             if result.rowcount == 0:
                 raise NotFoundError("Account not found or access denied")
@@ -58,6 +61,7 @@ async def save_account(session: AsyncSession, user_id: UUID, data: AccountSave) 
                 type=data.type,
                 balance=data.balance,
                 institution=data.institution,
+                credit_limit=data.credit_limit,
             )
             session.add(account)
     app_cache.invalidate(f"accounts:{user_id}")

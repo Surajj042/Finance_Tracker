@@ -4,7 +4,15 @@ import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PeriodFilter } from "@/components/dashboard/DashboardDateFilter";
+import { PeriodFilter, createCyclePeriod } from "@/components/dashboard/DashboardDateFilter";
+import { CycleProgressCard } from "@/components/dashboard/CycleProgressCard";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import {
+  getCurrentCycle,
+  isDateInCycle,
+  normalizeBudgetCycleConfig,
+  toLocalDateString,
+} from "@/lib/budget-cycle";
 import {
   DndContext,
   closestCenter,
@@ -58,6 +66,7 @@ import { WidgetConfigDialog } from "./components/widget-config-dialog";
 import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 import { PresetStrip } from "@/components/presets/preset-strip";
+import { IouRemindersCard } from "@/components/ious/iou-reminders-card";
 
 export default function DashboardClient({ 
   accounts, 
@@ -70,11 +79,23 @@ export default function DashboardClient({
   nepseMarket = null, 
   holdings = [], 
   aggregates = null, 
+  budgets = [],
+  ious = [],
   anomalies = [],
   dismissedSuggestions = [],
   initialEditMode = false,
 }: any) {
   const { navPlacement } = useNavPlacement();
+  const prefs = usePreferences();
+  const effectiveBudgetCycle = useMemo(
+    () =>
+      normalizeBudgetCycleConfig(
+        (profile?.preferences as Record<string, any>)?.budgetCycle ?? prefs?.budgetCycle
+      ),
+    [profile?.preferences, prefs?.budgetCycle]
+  );
+  const isCustomCycle =
+    effectiveBudgetCycle.cycleStartDay !== 1 || effectiveBudgetCycle.shiftWeekendToFriday;
 
   // Which layout bucket saves apply to. Uses the same UA signal as the
   // server-side render (getDashboardDevice) so a save always lands in the
@@ -103,11 +124,10 @@ export default function DashboardClient({
   const [configWidget, setConfigWidget] = useState<WidgetConfig | null>(null);
 
   useEffect(() => {
-    if (initialEditMode) {
-      if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
-        setIsMobileCustomizeOpen(true);
-      }
-    }
+    if (!initialEditMode || typeof window === "undefined") return;
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    const rafId = window.requestAnimationFrame(() => setIsMobileCustomizeOpen(true));
+    return () => window.cancelAnimationFrame(rafId);
   }, [initialEditMode]);
 
   // Header shows the normal (non-edit) appearance on phones — the customize
@@ -132,43 +152,54 @@ export default function DashboardClient({
     return accounts;
   }, [accounts, userAccountFilter]);
 
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>(() => {
+  const cycleSignature = `${effectiveBudgetCycle.cycleStartDay}:${effectiveBudgetCycle.shiftWeekendToFriday}`;
+  const defaultPeriod = useMemo<PeriodFilter>(() => {
     const defaultRange = (profile?.preferences as Record<string, any>)?.defaultDateRange || 'this-month';
-    const d = new Date();
-    const monthNames = [
-      "January", "February", "March", "April", "May", "June",
-      "July", "August", "September", "October", "November", "December"
-    ];
+    const currentCycle = getCurrentCycle(effectiveBudgetCycle);
 
     if (defaultRange === 'last-30-days') {
       return {
         type: 'last30days',
-        year: d.getFullYear(),
-        month: d.getMonth(),
+        year: currentCycle.anchorYear,
+        month: currentCycle.anchorMonth,
         label: 'Last 30 Days'
       };
     }
     if (defaultRange === 'this-year') {
+      const now = new Date();
       return {
         type: 'ytd',
-        year: d.getFullYear(),
-        month: d.getMonth(),
-        label: `YTD ${d.getFullYear()}`
+        year: now.getFullYear(),
+        month: now.getMonth(),
+        label: `YTD ${now.getFullYear()}`
       };
     }
 
-    return {
-      type: "month",
-      year: d.getFullYear(),
-      month: d.getMonth(),
-      label: `${monthNames[d.getMonth()]} ${d.getFullYear()}`
-    };
-  });
+    return createCyclePeriod(currentCycle, "cycle", effectiveBudgetCycle);
+  }, [profile?.preferences, effectiveBudgetCycle]);
+
+  const [manualSelection, setManualSelection] = useState<{
+    signature: string;
+    period: PeriodFilter;
+  } | null>(null);
+
+  const selectedPeriod =
+    manualSelection && manualSelection.signature === cycleSignature
+      ? manualSelection.period
+      : defaultPeriod;
+
+  const setSelectedPeriod = (period: PeriodFilter) => {
+    setManualSelection({ signature: cycleSignature, period });
+  };
 
   const filteredTransactions = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
     if (selectedPeriod.type === "all") return transactions;
-    if (selectedPeriod.type === "month") {
+    if (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") {
+      if (selectedPeriod.start && selectedPeriod.end) {
+        const range = { start: selectedPeriod.start, end: selectedPeriod.end };
+        return transactions.filter((t: any) => isDateInCycle(t.date, range));
+      }
       return transactions.filter((t: any) => {
         const d = new Date(t.date);
         return d.getFullYear() === selectedPeriod.year && d.getMonth() === selectedPeriod.month;
@@ -177,12 +208,23 @@ export default function DashboardClient({
     if (selectedPeriod.type === "last30days") {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      return transactions.filter((t: any) => new Date(t.date) >= thirtyDaysAgo);
+      const cutoff = toLocalDateString(thirtyDaysAgo);
+      return transactions.filter((t: any) => {
+        try {
+          return toLocalDateString(t.date) >= cutoff;
+        } catch {
+          return false;
+        }
+      });
     }
     if (selectedPeriod.type === "ytd") {
+      const ytdPrefix = `${selectedPeriod.year}-`;
       return transactions.filter((t: any) => {
-        const d = new Date(t.date);
-        return d.getFullYear() === selectedPeriod.year;
+        try {
+          return toLocalDateString(t.date).startsWith(ytdPrefix);
+        } catch {
+          return false;
+        }
       });
     }
     return transactions;
@@ -217,15 +259,6 @@ export default function DashboardClient({
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
       setIsMobileCustomizeOpen(true);
     }
-  };
-
-  const moveWidget = (id: string, direction: -1 | 1) => {
-    setLayout(prev => {
-      const from = prev.widgets.findIndex(w => w.id === id);
-      const to = from + direction;
-      if (from < 0 || to < 0 || to >= prev.widgets.length) return prev;
-      return { widgets: arrayMove(prev.widgets, from, to) };
-    });
   };
 
   const reorderWidget = (from: number, to: number) => {
@@ -324,7 +357,7 @@ export default function DashboardClient({
       case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={transactions} selectedPeriod={selectedPeriod} aggregates={aggregates} isEditing={isEditing} />;
       case 'text': return <TextWidget widget={widget} isEditing={isEditing} onEdit={() => setConfigWidget(widget)} />;
       case 'summary': return <SummaryWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} />;
-      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
+      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
       case 'category-spending': return <CategorySpendingWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'recent-transactions': return <RecentTransactionsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'active-goals': return <GoalsWidget widget={widget} goals={goals} />;
@@ -332,15 +365,44 @@ export default function DashboardClient({
       case 'pie-chart': return <PieChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'donut-chart': return <DonutChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'goal-card': return <GoalCardWidget widget={widget} goals={goals} categories={categories} />;
-      case 'net-worth': return <NetWorthWidget widget={widget} accounts={accounts} transactions={transactions} aggregates={aggregates} />;
-      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
+      case 'net-worth': return <NetWorthWidget widget={widget} accounts={accounts} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
+      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
       case 'category-breakdown-bars': return <CategoryBreakdownBarsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={transactions} aggregates={aggregates} />;
+      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={transactions} aggregates={aggregates} budgetCycle={effectiveBudgetCycle} />;
       case 'insights': return <InsightsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
       case 'divider': return <DividerWidget widget={widget} isEditing={isEditing} />;
       case 'section-header': return <SectionHeaderWidget widget={widget} />;
       case 'quick-links': return <QuickLinksWidget />;
-      case 'milestone-countdown': return <MilestoneCountdownWidget widget={widget} />;
+      case 'quick-add':
+        return (
+          <QuickAddBar
+            accounts={accounts || []}
+            categories={categories || []}
+            transactions={transactions || []}
+            className="mb-0"
+          />
+        );
+      case 'one-tap-presets':
+        return (
+          <PresetStrip
+            accounts={accounts || []}
+            categories={categories || []}
+            transactions={transactions || []}
+            dismissedSuggestions={dismissedSuggestions}
+            className="mb-0"
+          />
+        );
+      case 'cycle-progress':
+        return (
+          <CycleProgressCard
+            transactions={transactions || []}
+            budgets={budgets || []}
+            aggregates={aggregates}
+            selectedPeriod={selectedPeriod}
+            className="mb-0 sm:mb-0"
+          />
+        );
+      case 'milestone-countdown': return <MilestoneCountdownWidget widget={widget} budgetCycle={effectiveBudgetCycle} />;
       case 'nepse-ticker': return <NepseTickerWidget widget={widget} marketData={nepseMarket} />;
       case 'portfolio-top-holdings':
       case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} holdings={holdings} marketData={nepseMarket} />;
@@ -355,6 +417,7 @@ export default function DashboardClient({
           navPlacement={navPlacement}
           selectedPeriod={selectedPeriod}
           onPeriodChange={setSelectedPeriod}
+          cycleConfig={effectiveBudgetCycle}
           isEditing={headerIsEditing}
           isSaving={isSaving}
           onStartEditing={startCustomize}
@@ -374,6 +437,7 @@ export default function DashboardClient({
               navPlacement={navPlacement}
               selectedPeriod={selectedPeriod}
               onPeriodChange={setSelectedPeriod}
+              cycleConfig={effectiveBudgetCycle}
               isEditing={headerIsEditing}
               isSaving={isSaving}
               onStartEditing={startCustomize}
@@ -396,40 +460,18 @@ export default function DashboardClient({
               <span>No transactions recorded for <strong>{selectedPeriod.label}</strong>.</span>
               <button 
                 type="button" 
-                onClick={() => {
-                  const d = new Date();
-                  const monthNames = [
-                    "January", "February", "March", "April", "May", "June",
-                    "July", "August", "September", "October", "November", "December"
-                  ];
-                  setSelectedPeriod({
-                    type: "month",
-                    year: d.getFullYear(),
-                    month: d.getMonth(),
-                    label: `${monthNames[d.getMonth()]} ${d.getFullYear()}`
-                  });
-                }} 
+                onClick={() => setSelectedPeriod(createCyclePeriod(getCurrentCycle(effectiveBudgetCycle), "cycle", effectiveBudgetCycle))} 
                 className="text-primary hover:underline font-medium cursor-pointer"
               >
-                Reset to current month
+                Reset to current {isCustomCycle ? "cycle" : "month"}
               </button>
             </div>
           )}
 
-          {!isEditing && (
-            <>
-              <QuickAddBar
-                accounts={accounts || []}
-                categories={categories || []}
-                transactions={transactions || []}
-              />
-              <PresetStrip
-                accounts={accounts || []}
-                categories={categories || []}
-                transactions={transactions || []}
-                dismissedSuggestions={dismissedSuggestions}
-              />
-            </>
+          {!isEditing && ious?.length > 0 && (
+            <div className="mb-6">
+              <IouRemindersCard initialIous={ious} accounts={accounts || []} />
+            </div>
           )}
 
           {anomalies?.length > 0 && <AnomalyAlertsCard anomalies={anomalies} />}
@@ -439,7 +481,7 @@ export default function DashboardClient({
               <div>
                 <h2 className="font-medium text-sm text-foreground">Edit Mode Active</h2>
                 <p className="text-xs text-muted-foreground">
-                  Drag cards by the header (⠿ grip) to reorder — use the ⤢ handle in a card's
+                  Drag cards by the header (⠿ grip) to reorder — use the ⤢ handle in a card&apos;s
                   bottom-right corner to resize. This layout saves for{" "}
                   <span className="text-foreground font-medium">desktop only</span>; your phone
                   keeps its own.

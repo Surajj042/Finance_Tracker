@@ -83,6 +83,10 @@ describe("Multi-layer Rate Limiter", () => {
     const realIpHeaders = new Headers();
     realIpHeaders.set("x-real-ip", "198.51.100.1");
     expect(extractClientIp(realIpHeaders)).toBe("198.51.100.1");
+
+    const hostileHeaders = new Headers();
+    hostileHeaders.set("x-forwarded-for", "1.2.3.4)or(email.neq.x");
+    expect(extractClientIp(hostileHeaders)).toBe("127.0.0.1");
   });
 
   it("allows up to 3 requests in 15 minutes, then blocks with 429 Retry-After info", async () => {

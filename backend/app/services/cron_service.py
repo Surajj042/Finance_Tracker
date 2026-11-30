@@ -18,19 +18,21 @@ async def process_recurring(session: AsyncSession) -> dict:
     double-process a schedule (parity with the Next.js implementation)."""
     now = utcnow()
 
-    due_rows = (
-        (
-            await session.execute(
-                select(
-                    RecurringTransaction.id, RecurringTransaction.next_date
-                ).where(
-                    RecurringTransaction.status == "active",
-                    RecurringTransaction.next_date <= now,
+    # Close the scan transaction before per-item processing opens its own begin().
+    async with session.begin():
+        due_rows = (
+            (
+                await session.execute(
+                    select(
+                        RecurringTransaction.id, RecurringTransaction.next_date
+                    ).where(
+                        RecurringTransaction.status == "active",
+                        RecurringTransaction.next_date <= now,
+                    )
                 )
             )
+            .all()
         )
-        .all()
-    )
 
     results: list[dict] = []
 
@@ -96,8 +98,9 @@ async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> di
             .values(balance=Account.balance + locked.amount, updated_at=utcnow())
         )
 
+        scheduled_for = locked.next_date
         next_date = calculate_next_recurring_date(
-            locked.next_date.replace(tzinfo=UTC),
+            scheduled_for.replace(tzinfo=UTC),
             locked.frequency,
             locked.start_date.replace(tzinfo=UTC) if locked.start_date else None,
         )
@@ -111,7 +114,7 @@ async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> di
         # begin block closes (nested Session.begin() raises).
         result = {"id": str(locked.id), "status": "success"}
 
-    await _log_execution(session, locked.id, "success", None, locked.next_date)
+    await _log_execution(session, locked.id, "success", None, scheduled_for)
     app_cache.invalidate(f"accounts:{locked.user_id}")
     app_cache.invalidate(f"dashboard:{locked.user_id}")
     return result
@@ -138,6 +141,15 @@ async def _log_execution(
     if ignore_conflicts:
         stmt = stmt.on_conflict_do_nothing(
             index_elements=["recurring_id", "scheduled_for"]
+        )
+    else:
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["recurring_id", "scheduled_for"],
+            set_={
+                "status": status,
+                "error_message": error_message,
+                "executed_at": utcnow(),
+            },
         )
     async with session.begin():
         await session.execute(stmt)

@@ -329,7 +329,7 @@ export function HelpClientView({ user }: HelpClientViewProps) {
                   <button
                     type="button"
                     onClick={() => setActiveGuide(guide)}
-                    className="w-full py-2 px-3 rounded-xl bg-secondary/80 hover:bg-secondary text-foreground text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full min-h-11 py-2.5 px-3 rounded-xl bg-secondary/80 hover:bg-secondary text-foreground text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>Read Guide</span>
                     <ArrowRight size={12} className="text-primary" />

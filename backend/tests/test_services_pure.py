@@ -1,8 +1,10 @@
 """Pure-function tests for the AI copilot and market normalization services
 (no DB / network required)."""
 
-import pytest
 from uuid import uuid4
+
+import pytest
+
 from app.services.ai_service import parse_natural_language_query
 from app.services.market import sharehub_service
 
@@ -82,6 +84,7 @@ class TestShareHubNormalization:
 class TestTransactionSaveValidation:
     def test_transaction_save_accepts_optional_or_omitted_merchant(self):
         from uuid import uuid4
+
         from app.schemas.ledger import TransactionSave
 
         # Omitted merchant defaults to None
@@ -105,8 +108,9 @@ class TestTransactionSaveValidation:
 
 class TestGoalAndBudgetPlanningValidation:
     def test_savings_goal_out_camel_case_serialization(self):
-        from uuid import uuid4
         from datetime import datetime
+        from uuid import uuid4
+
         from app.routers.planning import SavingsGoalOut
 
         gid = uuid4()
@@ -131,7 +135,8 @@ class TestGoalAndBudgetPlanningValidation:
         assert dumped["createdAt"] == now
 
     def test_goal_date_and_uuid_parsing(self):
-        from uuid import uuid4, UUID
+        from uuid import UUID, uuid4
+
         from app.utils.dates import parse_date_input
         from app.utils.naive import to_naive_utc
 
@@ -147,10 +152,12 @@ class TestGoalAndBudgetPlanningValidation:
 
     @pytest.mark.asyncio
     async def test_budget_validation_missing_category(self):
-        import pytest
         from unittest.mock import AsyncMock
-        from app.services.budget_service import save_budget
+
+        import pytest
+
         from app.core.errors import ValidationError
+        from app.services.budget_service import save_budget
 
         mock_session = AsyncMock()
         with pytest.raises(ValidationError, match="Category is required"):
@@ -158,10 +165,12 @@ class TestGoalAndBudgetPlanningValidation:
 
     @pytest.mark.asyncio
     async def test_goal_validation_positive_target(self):
-        import pytest
         from unittest.mock import AsyncMock
-        from app.services.goal_service import contribute_to_goal
+
+        import pytest
+
         from app.core.errors import ValidationError
+        from app.services.goal_service import contribute_to_goal
 
         mock_session = AsyncMock()
         with pytest.raises(ValidationError, match="positive number"):
@@ -185,6 +194,7 @@ class TestCategoryDefaultsAndTransferValidation:
 
     def test_category_save_accepts_transfer_and_transfer_save_accepts_category(self):
         from pydantic import ValidationError as PydanticValidationError
+
         from app.schemas.ledger import CategorySave, TransferSave
 
         cat = CategorySave(name="Account Transfer", type="transfer")
@@ -207,6 +217,7 @@ class TestCategoryDefaultsAndTransferValidation:
     async def test_delete_last_category_of_type_is_blocked(self):
         from types import SimpleNamespace
         from unittest.mock import AsyncMock, MagicMock
+
         from app.core.errors import ValidationError
         from app.services.category_service import delete_category
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus,
-  TrendingUp, FileText, Target, Wallet, Settings, ScanLine, HelpCircle
+  TrendingUp, FileText, Target, Wallet, Settings, ScanLine, HelpCircle, Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -14,6 +14,7 @@ import { useQuickActions } from "@/components/layout/nav-shell";
 // Destinations that don't fit the primary tab bar live in the "More" sheet
 // so every page stays reachable on phones (bottom nav keeps ≤5 slots).
 const MORE_LINKS = [
+  { href: "/dashboard/ious", label: "People & IOUs", icon: Users },
   { href: "/dashboard/investments", label: "Investments", icon: TrendingUp },
   { href: "/dashboard/goals", label: "Goals", icon: Target },
   { href: "/dashboard/reports", label: "Reports", icon: FileText },

@@ -23,7 +23,7 @@ export function SummaryWidget({
   let incomeCents = 0;
   let expenseCents = 0;
   for (const t of transactions) {
-    if (t.type === 'transfer' || Boolean(t.transferGroupId)) continue;
+    if (t.type === 'transfer' || Boolean(t.transferGroupId) || t.type?.startsWith('iou_')) continue;
     if (t.type === 'income') incomeCents += Math.abs(t.amount);
     else if (t.type === 'expense') expenseCents += Math.abs(t.amount);
   }

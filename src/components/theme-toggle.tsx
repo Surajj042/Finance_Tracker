@@ -26,7 +26,7 @@ export function ThemeToggle({ className }: { className?: string } = {}) {
       type="button"
       onClick={toggleTheme}
       className={cn(
-        "rounded-full relative hover:bg-accent hover:text-primary transition-all duration-300 cursor-pointer select-none",
+        "min-h-11 min-w-11 rounded-full relative hover:bg-accent hover:text-primary transition-all duration-300 cursor-pointer select-none",
         className
       )}
       aria-label="Toggle light or dark theme"

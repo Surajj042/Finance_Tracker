@@ -56,8 +56,25 @@ async def save_goal(
         except (ValueError, TypeError):
             goal_id = None
 
-    target_amount = int(data.get("target_amount") or data.get("targetAmount") or 0)
-    current_amount = int(data.get("current_amount") or data.get("currentAmount") or 0)
+    name = (data.get("name") or "").strip() if isinstance(data.get("name"), str) else ""
+    if not name:
+        raise ValidationError("Goal name is required")
+
+    try:
+        raw_target = data.get("target_amount") if "target_amount" in data else data.get("targetAmount")
+        target_amount = int(raw_target)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Target amount must be a positive integer") from exc
+    if target_amount <= 0:
+        raise ValidationError("Target amount must be positive")
+
+    raw_current = data.get("current_amount") if "current_amount" in data else data.get("currentAmount")
+    try:
+        current_amount = int(raw_current) if raw_current is not None else 0
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Current amount must be a non-negative integer") from exc
+    if current_amount < 0:
+        raise ValidationError("Current amount cannot be negative")
 
     async with session.begin():
         if category_id:
@@ -76,7 +93,7 @@ async def save_goal(
                 update(SavingsGoal)
                 .where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
                 .values(
-                    name=data["name"],
+                    name=name,
                     target_amount=target_amount,
                     deadline=deadline,
                     description=data.get("description"),
@@ -90,7 +107,7 @@ async def save_goal(
             session.add(
                 SavingsGoal(
                     user_id=user_id,
-                    name=data["name"],
+                    name=name,
                     target_amount=target_amount,
                     current_amount=current_amount,
                     deadline=deadline,
@@ -117,9 +134,9 @@ async def contribute_to_goal(
     async with session.begin():
         goal = (
             await session.execute(
-                select(SavingsGoal).where(
-                    SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id
-                )
+                select(SavingsGoal)
+                .where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
+                .with_for_update()
             )
         ).scalar_one_or_none()
         if not goal:

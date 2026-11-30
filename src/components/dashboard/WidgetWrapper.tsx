@@ -65,6 +65,12 @@ export function getWidgetTarget(widget: WidgetConfig): { href: string; label: st
     case 'portfolio-top-holdings':
     case 'portfolio-holdings':
       return { href: '/dashboard/investments/portfolios', label: 'Portfolios' };
+    case 'quick-add':
+      return { href: '/dashboard/transactions', label: 'Transactions' };
+    case 'one-tap-presets':
+      return { href: '/dashboard/presets', label: 'Presets' };
+    case 'cycle-progress':
+      return { href: '/dashboard/budgets', label: 'Budgets' };
     default:
       return null;
   }
@@ -108,8 +114,9 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
   const isSingleKpi = widget.type === 'kpi-balance' || widget.type === 'kpi-spending' || widget.type === 'kpi-income';
   const isDivider = widget.type === 'divider';
   const isSectionHeader = widget.type === 'section-header';
+  const isUtilityStrip = widget.type === 'quick-add' || widget.type === 'one-tap-presets' || widget.type === 'cycle-progress';
   const isCompact = isKpiGroup || isSingleKpi || widget.type === 'text' || widget.type === 'quick-links' || widget.type === 'milestone-countdown';
-  const minHeight = isDivider ? 44 : isSectionHeader ? 50 : isCompact ? 140 : 240;
+  const minHeight = isDivider ? 44 : isSectionHeader ? 50 : isUtilityStrip ? 88 : isCompact ? 140 : 240;
   const target = getWidgetTarget(widget);
 
   const [resizeDirection, setResizeDirection] = useState<string | null>(null);
@@ -219,15 +226,15 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
       style={style}
       className={cn(
         "relative group/widget flex",
-        isDivider ? "min-h-[44px] py-1" : isSectionHeader ? "min-h-[50px] py-1" : isCompact ? "min-h-[160px]" : "min-h-[300px]",
-        !widget.height && (isDivider || isSectionHeader ? "h-auto" : "h-full"),
+        isDivider ? "min-h-[44px] py-1" : isSectionHeader ? "min-h-[50px] py-1" : isUtilityStrip ? "min-h-0" : isCompact ? "min-h-[160px]" : "min-h-[300px]",
+        !widget.height && (isDivider || isSectionHeader || (isUtilityStrip && !isEditing) ? "h-auto" : "h-full"),
         sizeClasses[widget.size],
         isDragging && "opacity-50 z-50 scale-[1.02]",
         (!!resizeDirection) && "z-50"
       )}
     >
-      {(isKpiGroup || isSingleKpi || widget.type === 'text' || isDivider || isSectionHeader) && !isEditing ? (
-        <div className="flex flex-col w-full h-full justify-center">
+      {(isKpiGroup || isSingleKpi || widget.type === 'text' || isDivider || isSectionHeader || isUtilityStrip) && !isEditing ? (
+        <div className={cn("flex flex-col w-full justify-center", isUtilityStrip ? "h-auto" : "h-full")}>
           {isKpiGroup && (
             <div className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-1">
               {widget.title || "Financial Views"}

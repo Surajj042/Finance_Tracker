@@ -85,11 +85,13 @@ export function AppearanceForm({
   }, [previewNavPlacement]);
 
   // Sync localThemePref when theme changes externally (e.g. from header ThemeToggle)
-  useEffect(() => {
-    if (theme && (theme === 'light' || theme === 'dark' || theme === 'system')) {
+  const [prevTheme, setPrevTheme] = useState(theme);
+  if (theme !== prevTheme) {
+    setPrevTheme(theme);
+    if (theme === 'light' || theme === 'dark' || theme === 'system') {
       setLocalThemePref(theme);
     }
-  }, [theme]);
+  }
 
   // Sync state if server initialData updates
   const [prevProps, setPrevProps] = useState({ initialNavPlacement, initialTheme, initialAccent });

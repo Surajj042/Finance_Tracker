@@ -1,32 +1,28 @@
-"""Reports service — parity port of the computation in reports/page.tsx:
-12-month trailing buckets, backward net-worth reconstruction, category rankings,
-key metrics, and insights. All accumulation in integer minor units."""
+"""Reports service — 12-cycle trailing buckets (defaulting to calendar months),
+backward net-worth reconstruction, category rankings, key metrics, and insights.
+All accumulation in integer minor units."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import read_parallel
-from app.models import Account, Category, Transaction
+from app.models import Account, Category, Profile, Transaction
+from app.utils.dates import (
+    get_previous_cycles,
+    parse_budget_cycle_config,
+)
 from app.utils.jscompat import js_round
 from app.utils.naive import utcnow
-
-_MONTH_NAMES = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-]
 
 
 async def get_report(user_id: UUID) -> dict:
     now = utcnow()
-    # 12-month window start (11 months back from the current month's 1st).
-    start_year, start_month = now.year, now.month - 11
-    if start_month < 1:
-        start_year -= 1
-        start_month += 12
-    report_start = datetime(start_year, start_month, 1)
+    # Fetch ~14 months so trailing 12 custom cycles (even startDay=31 + weekend shift)
+    # never miss boundary transactions.
+    report_start = datetime(now.year, now.month, now.day) - timedelta(days=410)
 
     def accounts_task():
         async def run(session: AsyncSession):
@@ -67,36 +63,61 @@ async def get_report(user_id: UUID) -> dict:
 
         return run
 
-    accounts, transactions, category_rows = await read_parallel(
-        [accounts_task(), transactions_task(), categories_task()]
+    def profile_prefs_task():
+        async def run(session: AsyncSession):
+            return (
+                await session.execute(
+                    select(Profile.preferences).where(Profile.id == user_id)
+                )
+            ).scalar_one_or_none()
+
+        return run
+
+    results = await read_parallel(
+        [accounts_task(), transactions_task(), categories_task(), profile_prefs_task()]
     )
+    accounts, transactions, category_rows = results[0], results[1], results[2]
+    profile_prefs = results[3] if len(results) > 3 else None
+    cycle_cfg = parse_budget_cycle_config(profile_prefs)
+
     categories: dict[UUID, str] = dict(category_rows)
 
     # Current net worth in minor units (exclude archived accounts)
     current_net_worth_minor = sum(a.balance for a in accounts if not a.is_archived)
 
-    # Month buckets for the trailing 12 months
-    months: list[dict] = []
-    for i in range(11, -1, -1):
-        year, month = now.year, now.month - i
-        while month < 1:
-            month += 12
-            year -= 1
-        months.append(
-            {
-                "year": year,
-                "month0": month - 1,
-                "monthName": _MONTH_NAMES[month - 1],
-                "incomeMinor": 0,
-                "expenseMinor": 0,
-            }
-        )
-    bucket_by_key = {(m["year"], m["month0"]): m for m in months}
+    # Build 12 chronological cycle buckets ending at current cycle
+    raw_cycles = get_previous_cycles(12, cycle_cfg, now.date())
+    cycles: list[dict] = [
+        {
+            "start": c["start"],
+            "end": c["end"],
+            "startStr": c["startStr"],
+            "endStr": c["endStr"],
+            "year": c["anchorYear"],
+            "monthName": c["shortLabel"],
+            "periodLabel": (
+                c["rangeLabel"]
+                if cycle_cfg.is_custom
+                else f"{c['shortLabel']} {c['anchorYear']}"
+            ),
+            "label": c["label"],
+            "incomeMinor": 0,
+            "expenseMinor": 0,
+        }
+        for c in raw_cycles
+    ]
+
+    window_start_date = cycles[0]["start"]
 
     for row in transactions:
-        if row.type == "transfer" or row.transfer_group_id:
+        if row.type not in ("income", "expense") or row.transfer_group_id:
             continue
-        bucket = bucket_by_key.get((row.date.year, row.date.month - 1))
+        tx_d = row.date.date()
+        bucket = None
+        for c in cycles:
+            if c["start"] <= tx_d <= c["end"]:
+                bucket = c
+                break
         if not bucket:
             continue
         if row.type == "income":
@@ -106,7 +127,7 @@ async def get_report(user_id: UUID) -> dict:
 
     # Backward net-worth reconstruction (integer minor units throughout)
     running_minor = current_net_worth_minor
-    for bucket in reversed(months):
+    for bucket in reversed(cycles):
         bucket["income"] = bucket["incomeMinor"] / 100
         bucket["expense"] = bucket["expenseMinor"] / 100
         bucket["netWorth"] = running_minor / 100
@@ -127,13 +148,14 @@ async def get_report(user_id: UUID) -> dict:
             else 0
         )
 
-    # Category rankings over the trailing 12 months (future-dated excluded)
+    # Category rankings over the trailing 12 cycles (future-dated excluded)
     category_totals: dict[str, int] = {}
     total_expense_minor = 0
     for row in transactions:
         if row.type != "expense" or not row.category_id:
             continue
-        if row.date < report_start or row.date > now:
+        tx_d = row.date.date()
+        if tx_d < window_start_date or row.date > now:
             continue
         cat_name = categories.get(row.category_id)
         if not cat_name:
@@ -157,8 +179,8 @@ async def get_report(user_id: UUID) -> dict:
         key=lambda item: -item["amount"],
     )[:6]
 
-    current = months[11]
-    last = months[10] if len(months) > 10 else {
+    current = cycles[11]
+    last = cycles[10] if len(cycles) > 10 else {
         "income": 0, "expense": 0, "netWorth": 0, "savingsRate": 0,
         "incomeMinor": 0, "expenseMinor": 0,
     }
@@ -178,7 +200,7 @@ async def get_report(user_id: UUID) -> dict:
     )
     savings_rate_trend = current["savingsRate"] - last["savingsRate"]
 
-    avg_minor = js_round(sum(m["expenseMinor"] for m in months) / 12)
+    avg_minor = js_round(sum(m["expenseMinor"] for m in cycles) / 12)
     avg_spending = avg_minor / 100
     avg_spending_trend = (
         ((current["expenseMinor"] - avg_minor) / avg_minor) * 100 if avg_minor > 0 else 0
@@ -200,27 +222,28 @@ async def get_report(user_id: UUID) -> dict:
         "nwTrend": nw_trend,
     }
 
+    unit = "cycle" if cycle_cfg.is_custom else "month"
     insights: list[dict] = []
     if expense_trend < 0:
         insights.append({
-            "text": f"Your spending decreased {abs(expense_trend):.1f}% this month.",
+            "text": f"Your spending decreased {abs(expense_trend):.1f}% this {unit}.",
             "positive": True,
         })
     elif expense_trend > 0:
         insights.append({
-            "text": f"Your spending increased {expense_trend:.1f}% this month.",
+            "text": f"Your spending increased {expense_trend:.1f}% this {unit}.",
             "positive": False,
         })
     if current["savingsRate"] > 20:
         insights.append({
-            "text": f"You saved a healthy {current['savingsRate']:.1f}% of your income this month.",
+            "text": f"You saved a healthy {current['savingsRate']:.1f}% of your income this {unit}.",
             "positive": True,
         })
     if avg_spending_trend > 10:
         insights.append({
             "text": (
                 f"Your expenses are trending {avg_spending_trend:.1f}% higher than "
-                "your 12-month average."
+                f"your 12-{unit} average."
             ),
             "positive": False,
         })
@@ -228,7 +251,7 @@ async def get_report(user_id: UUID) -> dict:
         insights.append({
             "text": (
                 f"Great job! Your expenses are {abs(avg_spending_trend):.1f}% below "
-                "your 12-month average."
+                f"your 12-{unit} average."
             ),
             "positive": True,
         })
@@ -239,14 +262,15 @@ async def get_report(user_id: UUID) -> dict:
         {
             "month": m["monthName"],
             "year": m["year"],
-            "period": f"{m['monthName']} {m['year']}",
+            "period": m["periodLabel"],
             "income": m["income"],
             "expense": m["expense"],
             "netSavings": round(m["income"] - m["expense"], 2),
             "netWorth": m["netWorth"],
             "savingsRate": m["savingsRate"],
+            **({"cycleStart": m["startStr"], "cycleEnd": m["endStr"]} if cycle_cfg.is_custom else {}),
         }
-        for m in months
+        for m in cycles
     ]
 
     return {
@@ -254,4 +278,7 @@ async def get_report(user_id: UUID) -> dict:
         "categoryRankings": category_rankings,
         "insights": insights[:3],
         "keyMetrics": key_metrics,
+        "isCustomCycle": cycle_cfg.is_custom,
+        "cycleStartDay": cycle_cfg.cycle_start_day,
+        "activeCycleLabel": current["label"],
     }

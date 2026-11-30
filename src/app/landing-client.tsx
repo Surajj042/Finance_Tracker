@@ -59,8 +59,8 @@ const Navigation = () => {
           {/* Mobile Menu & Theme Toggle */}
           <div className="flex md:hidden items-center gap-2 z-50">
             <ThemeToggle className={scrolled || mobileMenuOpen ? 'text-foreground hover:bg-foreground/10' : 'text-white hover:bg-white/10'} />
-            <button 
-              className={`p-2 transition-colors ${scrolled || mobileMenuOpen ? 'text-foreground' : 'text-white'}`}
+            <button
+              className={`min-h-11 min-w-11 flex items-center justify-center p-2 rounded-lg transition-colors ${scrolled || mobileMenuOpen ? 'text-foreground' : 'text-white'}`}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle Menu"
             >

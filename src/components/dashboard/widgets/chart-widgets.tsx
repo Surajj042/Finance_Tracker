@@ -38,7 +38,7 @@ export function BarChartWidget({
     const sorted = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
     for (const t of sorted) {
-      if (t.type === 'transfer' || Boolean(t.transferGroupId)) continue;
+      if (t.type === 'transfer' || Boolean(t.transferGroupId) || t.type?.startsWith('iou_')) continue;
       const d = new Date(t.date);
       if (isNaN(d.getTime())) continue;
       // Full ISO date keeps same-day transactions from different years apart.

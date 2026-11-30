@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { GoalsWidget, GoalCardWidget } from "./goal-widget";
 import { CategorySpendingWidget } from "./category-spending-widget";
+import { WidgetLibraryDialog } from "@/app/dashboard/components/widget-library-dialog";
+import { DEFAULT_LAYOUT } from "@/components/dashboard/types";
 
 vi.mock("@/components/providers/preferences-provider", () => ({
   usePreferences: () => ({
@@ -112,5 +114,44 @@ describe("Dashboard Widgets Data Binding", () => {
     expect(screen.getByText("Utilities")).toBeInTheDocument();
     expect(screen.getAllByText("$45.00").length).toBeGreaterThan(0);
     expect(screen.queryByText("No expenses found")).not.toBeInTheDocument();
+  });
+
+  it("offers quick-add, one-tap-presets, and cycle-progress in WidgetLibraryDialog", () => {
+    const onAddWidget = vi.fn();
+    render(
+      <WidgetLibraryDialog
+        open={true}
+        onOpenChange={() => {}}
+        goals={[]}
+        layout={DEFAULT_LAYOUT}
+        onAddWidget={onAddWidget}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Quick Add Transaction Bar"));
+    fireEvent.click(screen.getByText("One-Tap Presets"));
+    fireEvent.click(screen.getByText("Budget Cycle Pace"));
+
+    expect(onAddWidget).toHaveBeenNthCalledWith(
+      1,
+      "quick-add",
+      "full",
+      "Quick Add Transaction Bar",
+      undefined
+    );
+    expect(onAddWidget).toHaveBeenNthCalledWith(
+      2,
+      "one-tap-presets",
+      "full",
+      "One-Tap Presets",
+      undefined
+    );
+    expect(onAddWidget).toHaveBeenNthCalledWith(
+      3,
+      "cycle-progress",
+      "full",
+      "Budget Cycle Pace",
+      undefined
+    );
   });
 });

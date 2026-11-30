@@ -17,7 +17,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/comp
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -57,32 +57,32 @@ export default function DesignSystem() {
               <span className="font-semibold text-lg tracking-tight">FinSpace</span>
             </div>
             
-            <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
+            <nav className="hidden md:flex items-center gap-4 lg:gap-8 text-sm font-medium text-muted-foreground">
               <a href="#" className="text-foreground transition-colors">Dashboard</a>
               <a href="#" className="hover:text-foreground transition-colors">Transactions</a>
               <a href="#" className="hover:text-foreground transition-colors">Analytics</a>
               <a href="#" className="hover:text-foreground transition-colors">Cards</a>
             </nav>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 lg:gap-4">
               <div className="hidden md:flex relative group">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input 
                   type="text" 
                   placeholder="Search..." 
-                  className="w-64 pl-9 bg-accent/50 border-transparent focus-visible:ring-1 focus-visible:ring-primary/50 transition-all duration-300 rounded-full"
+                  aria-label="Search components"
+                  className="md:w-44 lg:w-64 pl-9 bg-accent/50 border-transparent focus-visible:ring-1 focus-visible:ring-primary/50 transition-all duration-300 rounded-full"
                 />
               </div>
               
-              <Button variant="ghost" size="icon" className="rounded-full hover:bg-accent hover:text-primary transition-colors">
+              <Button variant="ghost" size="icon" aria-label="Notifications" className="min-h-11 min-w-11 rounded-full hover:bg-accent hover:text-primary transition-colors">
                 <Bell className="w-5 h-5" />
               </Button>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <Button variant="ghost" aria-label="Open profile menu" className="relative min-h-11 min-w-11 h-11 w-11 rounded-full">
                     <Avatar className="h-8 w-8 ring-1 ring-border">
-                      <AvatarImage src="/placeholder-avatar.jpg" alt="@user" />
                       <AvatarFallback className="bg-primary/10 text-primary">JD</AvatarFallback>
                     </Avatar>
                   </Button>
@@ -116,7 +116,7 @@ export default function DesignSystem() {
               {/* Mobile Menu */}
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="md:hidden rounded-full">
+                  <Button variant="ghost" size="icon" aria-label="Toggle mobile menu" className="md:hidden min-h-11 min-w-11 rounded-full">
                     <Menu className="w-5 h-5" />
                   </Button>
                 </SheetTrigger>
@@ -152,7 +152,7 @@ export default function DesignSystem() {
               <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-widest border-b border-border pb-2">Typography Hierarchy</h2>
               <div className="space-y-6">
                 <div>
-                  <h1 className="text-5xl font-medium tracking-tighter">Heading 1</h1>
+                  <p className="text-5xl font-medium tracking-tighter">Heading 1</p>
                   <p className="text-sm text-muted-foreground mt-1">5xl / Medium / Tighter tracking</p>
                 </div>
                 <div>
@@ -211,17 +211,17 @@ export default function DesignSystem() {
                   <CardDescription>Hover, active, and focus states.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex flex-wrap gap-4">
-                    <Button className="shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all">Primary Action</Button>
-                    <Button variant="secondary">Secondary</Button>
-                    <Button variant="outline" className="border-border hover:bg-accent hover:text-foreground">Outline</Button>
-                    <Button variant="ghost">Ghost</Button>
+                  <div className="flex flex-wrap gap-3">
+                    <Button className="min-h-11 shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all">Primary Action</Button>
+                    <Button variant="secondary" className="min-h-11">Secondary</Button>
+                    <Button variant="outline" className="min-h-11 border-border hover:bg-accent hover:text-foreground">Outline</Button>
+                    <Button variant="ghost" className="min-h-11">Ghost</Button>
                   </div>
-                  <div className="flex flex-wrap gap-4">
-                    <Button className="gap-2">
+                  <div className="flex flex-wrap gap-3">
+                    <Button className="min-h-11 gap-2">
                       <CreditCard className="w-4 h-4" /> With Icon
                     </Button>
-                    <Button variant="outline" size="icon" className="rounded-full border-border">
+                    <Button variant="outline" size="icon" aria-label="Add showcase item" className="min-h-11 min-w-11 rounded-full border-border">
                       <Plus className="w-4 h-4" />
                     </Button>
                   </div>
@@ -235,16 +235,16 @@ export default function DesignSystem() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Input placeholder="Email address" className="bg-background border-border focus-visible:ring-1 focus-visible:ring-primary/50" />
+                    <Input placeholder="Email address" aria-label="Email address" className="bg-background border-border focus-visible:ring-1 focus-visible:ring-primary/50" />
                   </div>
                   <div className="space-y-2">
                     <div className="relative">
                       <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                      <Input placeholder="0.00" className="pl-9 bg-background border-border font-numbers focus-visible:ring-1 focus-visible:ring-primary/50" />
+                      <Input placeholder="0.00" aria-label="Dollar amount" className="pl-9 bg-background border-border font-numbers focus-visible:ring-1 focus-visible:ring-primary/50" />
                     </div>
                   </div>
                   <Select>
-                    <SelectTrigger className="w-full bg-background border-border">
+                    <SelectTrigger aria-label="Select account" className="w-full min-h-11 bg-background border-border">
                       <SelectValue placeholder="Select account" />
                     </SelectTrigger>
                     <SelectContent>
@@ -264,7 +264,7 @@ export default function DesignSystem() {
                 <CardContent className="space-y-4 flex flex-col items-start">
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button variant="outline" className="w-full justify-between">
+                      <Button variant="outline" className="w-full min-h-11 justify-between">
                         Open Modal <ArrowRight className="w-4 h-4" />
                       </Button>
                     </DialogTrigger>
@@ -276,17 +276,17 @@ export default function DesignSystem() {
                         </DialogDescription>
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
-                        <Input placeholder="Amount" type="number" className="font-numbers bg-background" />
+                        <Input placeholder="Amount" aria-label="Transfer amount" type="number" className="font-numbers bg-background" />
                       </div>
                       <DialogFooter>
-                        <Button type="submit" className="w-full">Confirm Transfer</Button>
+                        <Button type="submit" className="w-full min-h-11">Confirm Transfer</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
 
                   <Button 
                     variant="secondary" 
-                    className="w-full justify-between"
+                    className="w-full min-h-11 justify-between"
                     onClick={() => toast.success("Payment scheduled successfully", { 
                       description: "Your transfer of $500 to Vanguard will occur on Oct 12.",
                       icon: <CheckCircle2 className="w-4 h-4 text-primary" />
@@ -298,7 +298,7 @@ export default function DesignSystem() {
                   <div className="w-full flex justify-center pt-2">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full">
+                        <Button variant="ghost" size="icon" aria-label="More information" className="min-h-11 min-w-11 rounded-full">
                           <AlertCircle className="w-5 h-5 text-muted-foreground" />
                         </Button>
                       </TooltipTrigger>
@@ -355,10 +355,10 @@ export default function DesignSystem() {
                     <CardDescription>Income vs Expenses over time</CardDescription>
                   </div>
                   <Tabs defaultValue="6m" className="w-auto">
-                    <TabsList className="bg-background border border-border">
-                      <TabsTrigger value="1m">1M</TabsTrigger>
-                      <TabsTrigger value="6m">6M</TabsTrigger>
-                      <TabsTrigger value="1y">1Y</TabsTrigger>
+                    <TabsList className="bg-background border border-border h-auto p-1">
+                      <TabsTrigger value="1m" className="min-h-11 min-w-11">1M</TabsTrigger>
+                      <TabsTrigger value="6m" className="min-h-11 min-w-11">6M</TabsTrigger>
+                      <TabsTrigger value="1y" className="min-h-11 min-w-11">1Y</TabsTrigger>
                     </TabsList>
                   </Tabs>
                 </CardHeader>
@@ -443,7 +443,7 @@ export default function DesignSystem() {
                   </div>
                 </CardContent>
                 <CardFooter className="pt-4 border-t border-border/50">
-                  <Button variant="ghost" className="w-full text-muted-foreground hover:text-foreground">
+                  <Button variant="ghost" className="w-full min-h-11 text-muted-foreground hover:text-foreground">
                     View All Transactions
                   </Button>
                 </CardFooter>
@@ -479,7 +479,7 @@ export default function DesignSystem() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Button variant="ghost" size="icon" aria-label="More actions for Apple Inc." className="min-h-11 min-w-11">
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -496,7 +496,7 @@ export default function DesignSystem() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Button variant="ghost" size="icon" aria-label="More actions for Microsoft" className="min-h-11 min-w-11">
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -531,7 +531,7 @@ export default function DesignSystem() {
                     </div>
                     <h3 className="text-sm font-medium">No Cards Found</h3>
                     <p className="text-xs text-muted-foreground mt-1 mb-4">You haven&apos;t added any cards yet.</p>
-                    <Button variant="outline" size="sm" className="border-border">Add Card</Button>
+                    <Button variant="outline" size="sm" className="min-h-11 border-border">Add Card</Button>
                   </CardContent>
                 </Card>
               </div>

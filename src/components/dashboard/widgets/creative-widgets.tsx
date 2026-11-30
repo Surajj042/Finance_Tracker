@@ -13,6 +13,9 @@ import {
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { getCurrentCycle, toLocalDateString } from "@/lib/budget-cycle";
 
 /** Parses a date-only setting as a local calendar date, not UTC midnight. */
 function parseMilestoneDate(value: string): Date {
@@ -178,34 +181,38 @@ export function QuickLinksWidget() {
  * Shows days remaining to financial targets, paydays, or milestones
  */
 export function MilestoneCountdownWidget({ 
-  widget 
+  widget,
+  budgetCycle: propBudgetCycle,
 }: { 
   widget: WidgetConfig; 
+  budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
+  const prefs = usePreferences();
+  const budgetCycle = propBudgetCycle ?? prefs?.budgetCycle;
   const targetDateStr = widget.settings?.targetDate || "";
   
   const { daysRemaining, isPassed, formattedTarget } = React.useMemo(() => {
+    const todayLocal = parseISO(toLocalDateString(new Date()));
     if (!targetDateStr) {
-      // Default to end of current month
-      const now = new Date();
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      const diff = Math.ceil((endOfMonth.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      // Default to end of active budget cycle
+      const activeCycle = getCurrentCycle(budgetCycle);
+      const cycleEnd = parseISO(activeCycle.end);
+      const diff = differenceInCalendarDays(cycleEnd, todayLocal);
       return {
         daysRemaining: Math.max(0, diff),
         isPassed: false,
-        formattedTarget: endOfMonth.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+        formattedTarget: format(cycleEnd, "MMM d, yyyy"),
       };
     }
 
-    const now = new Date();
-    const target = parseMilestoneDate(targetDateStr);
-    const diff = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    const target = parseISO(toLocalDateString(parseMilestoneDate(targetDateStr)));
+    const diff = differenceInCalendarDays(target, todayLocal);
     return {
       daysRemaining: Math.abs(diff),
       isPassed: diff < 0,
-      formattedTarget: target.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+      formattedTarget: format(target, "MMM d, yyyy"),
     };
-  }, [targetDateStr]);
+  }, [targetDateStr, budgetCycle]);
 
   return (
     <Link 

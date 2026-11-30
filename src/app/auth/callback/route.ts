@@ -34,12 +34,22 @@ export async function GET(request: Request) {
         console.error('Error seeding profile and categories in auth callback:', e)
       }
 
-      const forwardedHost = request.headers.get('x-forwarded-host')
+      const rawForwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+      const requestHost = new URL(origin).host
+      let siteHost: string | null = null
+      try {
+        if (process.env.NEXT_PUBLIC_SITE_URL) {
+          siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL).host
+        }
+      } catch {
+        siteHost = null
+      }
+      const allowedHosts = new Set([requestHost, ...(siteHost ? [siteHost] : [])])
       const isLocalEnv = process.env.NODE_ENV === 'development'
       if (isLocalEnv) {
         return NextResponse.redirect(`${origin}${next}`)
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`)
+      } else if (rawForwardedHost && allowedHosts.has(rawForwardedHost)) {
+        return NextResponse.redirect(`https://${rawForwardedHost}${next}`)
       } else {
         return NextResponse.redirect(`${origin}${next}`)
       }

@@ -13,9 +13,12 @@ Guarantees (documents/rules.md + the AI upgrade spec):
 - Non-blocking: everything is async over the SDK's httpx client.
 """
 
+import asyncio
 import base64
+from typing import Any
+from weakref import WeakKeyDictionary
 
-from openai import APIError, AsyncOpenAI
+from openai import APIError, APIStatusError, AsyncOpenAI
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
@@ -30,6 +33,7 @@ class AIResponseError(RuntimeError):
 
 
 _CLIENT: AsyncOpenAI | None = None
+_CLIENTS: WeakKeyDictionary[asyncio.AbstractEventLoop, AsyncOpenAI] = WeakKeyDictionary()
 
 
 def ai_enabled() -> bool:
@@ -37,19 +41,23 @@ def ai_enabled() -> bool:
 
 
 def _client() -> AsyncOpenAI:
-    global _CLIENT
-    if _CLIENT is None:
-        settings = get_settings()
-        if not settings.ai_api_key:
-            raise AIUnavailableError("AI_API_KEY is not configured")
-        # Module-level singleton: one httpx pool for the process.
-        _CLIENT = AsyncOpenAI(
+    if _CLIENT is not None:
+        return _CLIENT
+    settings = get_settings()
+    if not settings.ai_api_key:
+        raise AIUnavailableError("AI_API_KEY is not configured")
+    loop = asyncio.get_running_loop()
+    client = _CLIENTS.get(loop)
+    if client is None:
+        # One httpx pool per running event loop so loop teardown never stales another loop.
+        client = AsyncOpenAI(
             base_url=settings.ai_base_url,
             api_key=settings.ai_api_key,
             timeout=60,
             max_retries=1,
         )
-    return _CLIENT
+        _CLIENTS[loop] = client
+    return client
 
 
 def _strict_schema(schema: type[BaseModel]) -> dict:
@@ -123,51 +131,56 @@ async def chat_structured[ModelT: BaseModel](
     round (with the validation error fed back) if the payload still fails."""
 
     async def complete(extra_messages: list[dict], response_format: dict) -> str:
-        try:
-            response = await _client().chat.completions.create(
-                model=model or get_settings().ai_model,
-                messages=[*messages, *extra_messages],  # type: ignore[arg-type]
-                temperature=temperature,
-                max_tokens=max_tokens,
-                response_format=response_format,  # type: ignore[arg-type]
-            )
-        except APIError as exc:
-            # Normalize provider outages/limits (see chat_text).
-            raise AIResponseError(f"Provider error: {exc}") from exc
+        req_messages: Any = [*messages, *extra_messages]
+        req_format: Any = response_format
+        response = await _client().chat.completions.create(
+            model=model or get_settings().ai_model,
+            messages=req_messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            response_format=req_format,
+        )
         content = response.choices[0].message.content
         if not content:
             raise AIResponseError("Empty completion")
         return content
 
     try:
-        raw = await complete([], _schema_response_format(schema))
-    except APIError:
-        # Gateway without json_schema support — portable json_object fallback.
-        raw = await complete([], {"type": "json_object"})
-
-    try:
-        return schema.model_validate_json(raw)
-    except ValidationError as exc:
-        # One repair round: show the model its output + the validation errors.
-        raw2 = await complete(
-            [
-                {"role": "assistant", "content": raw},
-                {
-                    "role": "user",
-                    "content": (
-                        "Your JSON failed schema validation: "
-                        f"{exc.errors()[:4]}. Return corrected JSON only, no prose."
-                    ),
-                },
-            ],
-            {"type": "json_object"},
-        )
         try:
-            return schema.model_validate_json(raw2)
-        except ValidationError as exc2:
-            raise AIResponseError(
-                f"{schema.__name__} failed validation after repair: {exc2.errors()[:2]}"
-            ) from exc2
+            raw = await complete([], _schema_response_format(schema))
+        except APIStatusError as exc:
+            if exc.status_code not in (400, 422):
+                raise
+            # Gateway without json_schema support — portable json_object fallback.
+            raw = await complete([], {"type": "json_object"})
+
+        try:
+            return schema.model_validate_json(raw)
+        except ValidationError as exc:
+            # One repair round: show the model its output + the validation errors.
+            raw2 = await complete(
+                [
+                    {"role": "assistant", "content": raw},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your JSON failed schema validation: "
+                            f"{exc.errors()[:4]}. Return corrected JSON only, no prose."
+                        ),
+                    },
+                ],
+                {"type": "json_object"},
+            )
+            try:
+                return schema.model_validate_json(raw2)
+            except ValidationError as exc2:
+                raise AIResponseError(
+                    f"{schema.__name__} failed validation after repair: {exc2.errors()[:2]}"
+                ) from exc2
+    except APIError as exc:
+        # Provider outages/limits surface as APIError — normalize so every caller's
+        # `except (AIUnavailableError, AIResponseError)` degrades gracefully.
+        raise AIResponseError(f"Provider error: {exc}") from exc
 
 
 async def vision_structured[ModelT: BaseModel](

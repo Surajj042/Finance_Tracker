@@ -1,6 +1,5 @@
 """Router: budgets, goals, dashboard, reports, profile."""
 
-from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -8,9 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
-from app.schemas.base import ApiBody
-from app.schemas.planning import DashboardDataOut, SavingsGoalOut
-from app.schemas.profile import ProfileOut, ProfilePreferencesPatchIn
+from app.schemas.planning import (
+    BudgetSaveIn,
+    DashboardDataOut,
+    GoalContributeIn,
+    GoalSaveIn,
+    GoalStatusIn,
+    SavingsGoalOut,
+)
+from app.schemas.profile import ProfileOut, ProfilePatchIn, ProfilePreferencesPatchIn
 from app.services import (
     budget_service,
     dashboard_service,
@@ -26,27 +31,33 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 
 @router.get("/budgets", response_model=list[budget_service.BudgetOut])
 async def get_budgets(
-    session: AsyncSession = Depends(get_read_db),
+    cycle_offset: int = 0,
+    start_date: str | None = None,
+    end_date: str | None = None,
     user: AuthUser = Depends(get_current_user),
 ):
-    return await budget_service.list_budgets_with_spent(user.id)
+    return await budget_service.list_budgets_with_spent(
+        user.id,
+        cycle_offset=cycle_offset,
+        start_date=start_date,
+        end_date=end_date,
+    )
 
 
 @router.post("/budgets")
 async def post_budget(
-    data: ApiBody,
+    data: BudgetSaveIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
     await budget_service.save_budget(
         session,
         user.id,
         {
-            "id": payload.get("id"),
-            "category_id": payload.get("categoryId") or payload.get("category_id"),
-            "amount": payload.get("amount"),
-            "period": payload.get("period") or "monthly",
+            "id": data.id,
+            "category_id": data.category_id,
+            "amount": data.amount,
+            "period": data.period,
         },
     )
     return {"success": True}
@@ -74,22 +85,21 @@ async def get_goals(
 
 @router.post("/goals")
 async def post_goal(
-    data: ApiBody,
+    data: GoalSaveIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
     await goal_service.save_goal(
         session,
         user.id,
         {
-            "id": payload.get("id"),
-            "name": payload.get("name"),
-            "target_amount": payload.get("targetAmount") or payload.get("target_amount"),
-            "current_amount": payload.get("currentAmount") or payload.get("current_amount") or 0,
-            "deadline": payload.get("deadline"),
-            "description": payload.get("description"),
-            "category_id": payload.get("categoryId") or payload.get("category_id"),
+            "id": data.id,
+            "name": data.name,
+            "target_amount": data.target_amount,
+            "current_amount": data.current_amount,
+            "deadline": data.deadline,
+            "description": data.description,
+            "category_id": data.category_id,
         },
     )
     return {"success": True}
@@ -98,25 +108,22 @@ async def post_goal(
 @router.post("/goals/{goal_id}/contribute")
 async def contribute(
     goal_id: UUID,
-    data: ApiBody,
+    data: GoalContributeIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
-    amount = payload.get("addAmount") or payload.get("add_amount")
-    await goal_service.contribute_to_goal(session, user.id, goal_id, int(amount))
+    await goal_service.contribute_to_goal(session, user.id, goal_id, data.add_amount)
     return {"success": True}
 
 
 @router.patch("/goals/{goal_id}/status")
 async def change_status(
     goal_id: UUID,
-    data: ApiBody,
+    data: GoalStatusIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
-    await goal_service.change_goal_status(session, user.id, goal_id, payload["status"])
+    await goal_service.change_goal_status(session, user.id, goal_id, data.status)
     return {"success": True}
 
 
@@ -201,11 +208,11 @@ async def get_profile(
 
 @router.patch("/profile")
 async def patch_profile(
-    data: ApiBody,
+    data: ProfilePatchIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    await profile_service.update_profile(session, user.id, data.model_dump(by_alias=False))
+    await profile_service.update_profile(session, user.id, data.model_dump(by_alias=True, exclude_none=True))
     return {"success": True}
 
 

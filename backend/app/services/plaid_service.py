@@ -225,6 +225,8 @@ async def exchange_and_store_token(
             )
             saved += 1
 
+    app_cache.invalidate(f"accounts:{user_id}")
+    app_cache.invalidate(f"dashboard:{user_id}")
     return {
         "success": True,
         "message": "Bank account connection established successfully",
@@ -237,22 +239,22 @@ async def sync_user_transactions(session: AsyncSession, user_id: UUID) -> dict:
     """Port of /api/plaid/sync: cursor-paged transaction sync + balance reset."""
     from sqlalchemy import delete as sa_delete
 
-    items = list(
-        (
-            await session.execute(select(PlaidItem).where(PlaidItem.user_id == user_id))
-        )
-        .scalars()
-        .all()
-    )
-    if not items:
-        raise ValidationError("No linked Plaid items")
-
     imported = updated = removed = 0
     errors: list[str] = []
 
-    # Everything below runs on the request session with no explicit commit —
-    # wrap it in one transaction or the whole sync rolls back at session close.
+    # Open begin() before the initial SELECT so SQLAlchemy's autobegin doesn't
+    # collide with an explicit nested session.begin().
     async with session.begin():
+      items = list(
+          (
+              await session.execute(select(PlaidItem).where(PlaidItem.user_id == user_id))
+          )
+          .scalars()
+          .all()
+      )
+      if not items:
+          raise ValidationError("No linked Plaid items")
+
       for item in items:
         try:
             access_token = decrypt_token(item.access_token_encrypted)

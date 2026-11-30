@@ -2,7 +2,7 @@ import { getCurrentUser } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import PlanningClient from './planning-client'
 import { apiGet } from '@/lib/api/server'
-import type { Budget, Category } from '@/types/finance'
+import type { Budget, Category, Profile } from '@/types/finance'
 
 export default async function PlanningPage() {
   const user = await getCurrentUser()
@@ -10,18 +10,22 @@ export default async function PlanningPage() {
     redirect('/login')
   }
 
-  // Budgets + UTC-month spending per category are computed by the backend in
-  // one aggregate query (single round trip).
-  const [budgets, categories] = await Promise.all([
+  // Budgets + cycle-aligned spending per category + categories + profile cycle prefs
+  const [budgets, categories, profile] = await Promise.all([
     apiGet<Budget[]>('/budgets'),
     apiGet<Category[]>('/categories'),
+    apiGet<Profile | null>('/profile').catch(() => null),
   ])
+
+  const prefs = (profile?.preferences as Record<string, any> | undefined) ?? undefined
+  const budgetCycle = prefs?.budgetCycle ?? undefined
 
   return (
     <PlanningClient
       budgets={budgets}
       categories={categories}
       user={user}
+      budgetCycle={budgetCycle}
     />
   )
 }

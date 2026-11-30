@@ -45,6 +45,7 @@ export default async function RootLayout({
   const defaultReportingPeriod = uiPrefs.defaultReportingPeriod || 'month';
   const notifications = uiPrefs.notifications;
   const privacy = uiPrefs.privacy;
+  const budgetCycle = uiPrefs.budgetCycle;
 
   const initialPreferences = {
     accentColor,
@@ -58,6 +59,7 @@ export default async function RootLayout({
     notifications,
     privacy,
     privacyMask: Boolean(uiPrefs.privacy?.privacyMask),
+    budgetCycle,
   };
 
   return (

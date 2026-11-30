@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, Check, CreditCard, Edit2, Minus, MoreHorizontal, Zap } from "lucide-react";
+import { AlertTriangle, Check, CreditCard, Edit2, Minus, MoreHorizontal, Users, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -36,6 +36,7 @@ interface TransactionTableProps {
   onToggleSelect?: (id: string) => void;
   onToggleSelectAll?: () => void;
   onMakePreset?: (tx: any) => void;
+  onSplitToIou?: (tx: any) => void;
 }
 
 export function TransactionTable({
@@ -48,6 +49,7 @@ export function TransactionTable({
   onToggleSelect,
   onToggleSelectAll,
   onMakePreset,
+  onSplitToIou,
 }: TransactionTableProps) {
   const flagged = React.useMemo(() => new Set(flaggedIds), [flaggedIds]);
   const { preferences } = usePreferences();
@@ -160,7 +162,7 @@ export function TransactionTable({
                 <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Account</th>
                 <th className="px-4 lg:px-6 py-4 font-medium border-b border-border font-sans">Date</th>
                 <th className="px-4 lg:px-6 py-4 font-medium border-b border-border text-right font-sans">Amount</th>
-                {onMakePreset && (
+                {(onMakePreset || onSplitToIou) && (
                   <th className="pr-4 py-4 font-medium border-b border-border w-12 text-right font-sans">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -257,7 +259,7 @@ export function TransactionTable({
                           absolute
                         />
                       </td>
-                      {onMakePreset && (
+                      {(onMakePreset || onSplitToIou) && (
                         <td
                           className="pr-3 py-4 text-right"
                           onClick={(e) => e.stopPropagation()}
@@ -278,10 +280,16 @@ export function TransactionTable({
                                 <Edit2 size={14} className="mr-2" />
                                 Edit transaction
                               </DropdownMenuItem>
-                              {!tx.isTransfer && (
+                              {onMakePreset && !tx.isTransfer && !tx.isIou && (
                                 <DropdownMenuItem onClick={() => onMakePreset(tx)}>
                                   <Zap size={14} className="mr-2 text-primary" />
                                   Make preset from this transaction
+                                </DropdownMenuItem>
+                              )}
+                              {onSplitToIou && !tx.isTransfer && !tx.isIou && !tx.isIncome && (
+                                <DropdownMenuItem onClick={() => onSplitToIou(tx)}>
+                                  <Users size={14} className="mr-2 text-primary" />
+                                  Split &amp; Create IOUs
                                 </DropdownMenuItem>
                               )}
                             </DropdownMenuContent>
@@ -369,7 +377,7 @@ export function TransactionTable({
                       absolute
                     />
                   </div>
-                  {onMakePreset && (
+                  {(onMakePreset || onSplitToIou) && (
                     <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -386,10 +394,16 @@ export function TransactionTable({
                             <Edit2 size={14} className="mr-2" />
                             Edit transaction
                           </DropdownMenuItem>
-                          {!tx.isTransfer && (
+                          {onMakePreset && !tx.isTransfer && !tx.isIou && (
                             <DropdownMenuItem onClick={() => onMakePreset(tx)}>
                               <Zap size={14} className="mr-2 text-primary" />
                               Make preset from this transaction
+                            </DropdownMenuItem>
+                          )}
+                          {onSplitToIou && !tx.isTransfer && !tx.isIou && !tx.isIncome && (
+                            <DropdownMenuItem onClick={() => onSplitToIou(tx)}>
+                              <Users size={14} className="mr-2 text-primary" />
+                              Split &amp; Create IOUs
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>

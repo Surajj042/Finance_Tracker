@@ -6,7 +6,9 @@ import { getAnomalies } from './actions/ai-actions'
 import type { AiAnomaly } from './actions/ai-actions'
 import { DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE } from '@/components/dashboard/types'
 import type { DashboardLayout } from '@/components/dashboard/types'
+import type { Budget } from '@/types/finance'
 import type { NepseHomePageData } from '@/types/nepse'
+import type { IouOverviewData } from '@/lib/ious'
 
 export default async function DashboardPage(props: {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
@@ -30,10 +32,12 @@ export default async function DashboardPage(props: {
   // One FastAPI round trip (request-deduplicated via React cache) replaces the
   // previous 8 parallel Postgres queries + layout fetch + seeding logic. AI
   // anomaly alerts + NEPSE market data load alongside; both degrade gracefully.
-  const [data, anomalies, nepseMarket] = await Promise.all([
+  const [data, anomalies, nepseMarket, budgets, iouOverview] = await Promise.all([
     getDashboardData(),
     getAnomalies().catch(() => ({ anomalies: [] as AiAnomaly[] })),
     apiGet<NepseHomePageData>('/investments/market').catch(() => null),
+    apiGet<Budget[]>('/budgets').catch(() => [] as Budget[]),
+    apiGet<IouOverviewData>('/ious').catch(() => ({ people: [], ious: [] })),
   ])
 
   const initialLayout: DashboardLayout =
@@ -53,6 +57,8 @@ export default async function DashboardPage(props: {
       nepseMarket={nepseMarket}
       holdings={data.holdings}
       aggregates={data.aggregates}
+      budgets={budgets}
+      ious={iouOverview.ious || []}
       anomalies={anomalies.anomalies}
       dismissedSuggestions={
         ((data.profile?.preferences as Record<string, unknown> | undefined)

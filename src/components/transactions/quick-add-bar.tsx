@@ -1036,21 +1036,11 @@ export function QuickAddBar({
             </p>
           )}
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span>
-            <kbd className="rounded border border-border bg-muted px-1 py-0.5 text-[10px]">Enter</kbd> saves{" "}
-            •{" "}
-            <kbd className="rounded border border-border bg-muted px-1 py-0.5 text-[10px]">Cmd/Ctrl+Enter</kbd> batch entry{" "}
-            • Paste multiple lines
-          </span>
-          {batchSessionCount > 0 && (
-            <span className="text-primary font-medium">
-              {batchSessionCount} saved this batch
-            </span>
-          )}
+      ) : batchSessionCount > 0 ? (
+        <div className="flex items-center justify-end text-[11px] text-primary font-medium">
+          <span>{batchSessionCount} saved this batch</span>
         </div>
-      )}
+      ) : null}
 
       {/* Mobile Bottom Sheet for chip editing */}
       {isMobile && (

@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, InternalError, OperationalError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # Import models so Base.metadata knows every table.
 import app.models
@@ -32,6 +33,7 @@ from app.routers.ai_reports import router as ai_reports_router
 from app.routers.integrations import cron_router
 from app.routers.integrations import router as integrations_router
 from app.routers.investments import router as investments_router
+from app.routers.ious import router as ious_router
 from app.routers.ledger import router as ledger_router
 from app.routers.planning import router as planning_router
 from app.routers.presets import router as presets_router
@@ -49,23 +51,51 @@ class TimingMiddleware(BaseHTTPMiddleware):
         return response
 
 
-class StaleConnectionRetryMiddleware(BaseHTTPMiddleware):
-    """pool_pre_ping is disabled (measured ~450ms/request), so a pooled
-    connection that died during an idle gap surfaces as a connection error on
-    first use. Idempotent GETs retry once on a fresh connection instead of
-    failing; the pool drops the dead socket automatically."""
+class StaleConnectionRetryMiddleware:
+    """Pure ASGI retry middleware for idempotent methods (GET/HEAD/OPTIONS).
+
+    pool_pre_ping is disabled (measured ~450ms/request), so a pooled connection
+    that died during an idle gap surfaces as a connection error on first use.
+    Starlette's BaseHTTPMiddleware closes its internal send_stream after a
+    failed call_next(), which broke retries; a pure ASGI wrapper can safely
+    re-run self.app whenever no response headers have been sent yet.
+    """
 
     RETRY_METHODS: ClassVar[set[str]] = {"GET", "HEAD", "OPTIONS"}
+    RETRY_EXCEPTIONS: ClassVar[tuple[type[BaseException], ...]] = (
+        OperationalError,
+        InterfaceError,
+        InternalError,
+        ConnectionError,
+    )
+    MAX_ATTEMPTS: ClassVar[int] = 4
 
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        try:
-            return await call_next(request)
-        except (OperationalError, InterfaceError, InternalError):
-            # InternalError covers the pooler's EMAXCONNSESSION (rare keeper /
-            # request collision) — idempotent methods may retry once.
-            if request.method not in self.RETRY_METHODS:
-                raise
-            return await call_next(request)
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("method", "").upper() not in self.RETRY_METHODS:
+            await self.app(scope, receive, send)
+            return
+
+        for attempt in range(self.MAX_ATTEMPTS):
+            response_started = False
+
+            async def guarded_send(message: Message) -> None:
+                nonlocal response_started
+                if message["type"] == "http.response.start":
+                    response_started = True
+                await send(message)
+
+            try:
+                await self.app(scope, receive, guarded_send)
+                return
+            except TimeoutError:
+                if response_started or attempt >= 1:
+                    raise
+            except self.RETRY_EXCEPTIONS:
+                if response_started or attempt + 1 >= self.MAX_ATTEMPTS:
+                    raise
 
 
 @asynccontextmanager
@@ -96,6 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(ledger_router, prefix="/api/v1", tags=["ledger"])
     app.include_router(planning_router, prefix="/api/v1", tags=["planning"])
     app.include_router(presets_router, prefix="/api/v1", tags=["presets"])
+    app.include_router(ious_router, prefix="/api/v1", tags=["ious"])
     app.include_router(investments_router, prefix="/api/v1", tags=["investments"])
     app.include_router(integrations_router, prefix="/api/v1", tags=["integrations"])
     app.include_router(cron_router, prefix="/api/v1", tags=["cron"])

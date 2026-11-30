@@ -61,6 +61,14 @@ export async function deleteCategory(id: string) {
   return catActions.deleteCategory(id)
 }
 
+export async function getBudgetsForCycle(params?: {
+  startDate?: string
+  endDate?: string
+  cycleOffset?: number
+}) {
+  return budgetActions.getBudgetsForCycle(params)
+}
+
 export async function saveBudget(formData: FormData) {
   return budgetActions.saveBudget(formData)
 }

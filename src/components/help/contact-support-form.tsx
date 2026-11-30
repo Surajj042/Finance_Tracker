@@ -219,7 +219,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center gap-1 text-[11px]"
+                  className="min-h-11 min-w-11 px-3 py-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center gap-1 text-[11px] cursor-pointer"
                   title="Copy email address"
                   aria-label="Copy email address"
                 >
@@ -303,7 +303,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleSubmit} noValidate className="space-y-5">
                 {/* Honeypot anti-spam trap (invisible to human visitors) */}
                 <div
                   style={{
@@ -481,7 +481,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                   <button
                     type="submit"
                     disabled={loading || (retryAfterSeconds !== null && retryAfterSeconds > 0)}
-                    className="w-full sm:w-auto px-8 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-xs uppercase tracking-wider hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                    className="w-full sm:w-auto min-h-11 px-8 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-xs uppercase tracking-wider hover:bg-primary/90 transition-all hover-lift shadow-md shadow-primary/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
                   >
                     {loading ? (
                       <>

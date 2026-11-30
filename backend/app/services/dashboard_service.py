@@ -43,9 +43,10 @@ def _aggregate_tasks(user_id: UUID) -> list:
 
     now = utcnow()
     # Columns are timestamp-without-tz — bind naive UTC values only.
-    daily_start = datetime(now.year, now.month, now.day) - timedelta(days=30)
+    # Cover ~13 months of daily totals so client widgets can re-bucket across arbitrary custom budget cycles.
+    daily_start = datetime(now.year, now.month, now.day) - timedelta(days=400)
 
-    exclude = "type <> 'transfer' AND transfer_group_id IS NULL"
+    exclude = "type IN ('income', 'expense') AND transfer_group_id IS NULL"
     flow_select = (
         "COALESCE(SUM(CASE WHEN type = 'income' THEN ABS(amount) ELSE 0 END), 0)::bigint AS income, "
         "COALESCE(SUM(CASE WHEN type = 'expense' THEN ABS(amount) ELSE 0 END), 0)::bigint AS expense"
@@ -80,7 +81,7 @@ def _aggregate_tasks(user_id: UUID) -> list:
                         "ELSE 0 END), 0)::bigint AS expense "
                         "FROM transactions t JOIN accounts a ON a.id = t.account_id "
                         "WHERE t.user_id = :uid AND LOWER(a.type) IN ('investment', 'savings') "
-                        "AND t.type <> 'transfer' AND t.transfer_group_id IS NULL "
+                        "AND t.type IN ('income', 'expense') AND t.transfer_group_id IS NULL "
                         "GROUP BY 1, 2 ORDER BY 1, 2"
                     ),
                     {"uid": str(user_id)},

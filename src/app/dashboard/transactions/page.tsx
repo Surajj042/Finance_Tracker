@@ -9,6 +9,7 @@ import type {
   RecurringTransaction,
   Transaction,
 } from '@/types/finance'
+import type { IouOverviewData } from '@/lib/ious'
 
 export default async function TransactionsPage() {
   const user = await getCurrentUser()
@@ -18,24 +19,32 @@ export default async function TransactionsPage() {
 
   // Fetch ledger, cached reference data, recurring schedules, and open AI
   // anomaly flags concurrently from the FastAPI backend.
-  const [dbTransactions, dbAccounts, dbCategories, dbRecurring, anomalies] = await Promise.all([
+  const [dbTransactions, dbAccounts, dbCategories, dbRecurring, anomalies, iouOverview] = await Promise.all([
     apiGet<Transaction[]>('/transactions?limit=100'),
     apiGet<Account[]>('/accounts'),
     apiPost<Category[]>('/categories/ensure-defaults'),
     apiGet<RecurringTransaction[]>('/recurring'),
     getAnomalies().catch(() => ({ anomalies: [] })),
+    apiGet<IouOverviewData>('/ious').catch(() => ({ people: [], ious: [] })),
   ])
 
   // Map to the format expected by the client UI
   const formattedTransactions = dbTransactions.map(tx => {
     const txDate = new Date(tx.date)
     const isValidDate = !isNaN(txDate.getTime())
+    const isIou = tx.type === 'iou_lend' || tx.type === 'iou_borrow' || tx.type === 'iou_repayment'
+    const iouLabel =
+      tx.type === 'iou_lend'
+        ? 'IOU • Lent'
+        : tx.type === 'iou_borrow'
+          ? 'IOU • Borrowed'
+          : 'IOU • Repayment'
     return {
       id: tx.id,
       merchant: tx.merchant,
       categoryId: tx.categoryId,
-      category: tx.category?.name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized'),
-      icon: tx.type === 'transfer' ? 'Transfer' : (tx.category?.icon || 'Tag'),
+      category: tx.category?.name || (tx.type === 'transfer' ? 'Transfer' : isIou ? iouLabel : 'Uncategorized'),
+      icon: tx.type === 'transfer' || isIou ? 'Transfer' : (tx.category?.icon || 'Tag'),
       date: isValidDate ? txDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
       time: isValidDate ? txDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '',
       dateStr: isValidDate ? txDate.toISOString() : '',
@@ -45,8 +54,9 @@ export default async function TransactionsPage() {
       type: tx.type,
       status: tx.status,
       notes: tx.notes || '',
-      isIncome: tx.amount > 0,
+      isIncome: tx.type === 'income',
       isTransfer: tx.type === 'transfer',
+      isIou,
       transferGroupId: tx.transferGroupId,
       tags: []
     }
@@ -60,6 +70,7 @@ export default async function TransactionsPage() {
       recurringTransactions={dbRecurring}
       user={user}
       flaggedIds={anomalies.anomalies.map(a => a.transactionId)}
+      initialPeople={iouOverview.people || []}
     />
   )
 }

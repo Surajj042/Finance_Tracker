@@ -6,7 +6,7 @@ import {
   canManageHousehold,
   canEditTransactions
 } from './household';
-import { DEFAULT_LAYOUT } from '@/components/dashboard/types';
+import { DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE } from '@/components/dashboard/types';
 
 /**
  * Phase 7 (Open Banking) and Phase 8 (AI Copilot) logic migrated to the
@@ -72,6 +72,15 @@ describe('Phase 9: Widget Contract Stability', () => {
       expect(widget.id).toBeTruthy();
       expect(typeof widget.type).toBe('string');
       expect(['small', 'medium', 'large', 'full']).toContain(widget.size);
+    }
+  });
+
+  it('keeps quick-add, one-tap-presets, and cycle-progress out of default layouts', () => {
+    const optionalTypes = new Set(['quick-add', 'one-tap-presets', 'cycle-progress']);
+    for (const layout of [DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE]) {
+      for (const widget of layout.widgets) {
+        expect(optionalTypes.has(widget.type)).toBe(false);
+      }
     }
   });
 });

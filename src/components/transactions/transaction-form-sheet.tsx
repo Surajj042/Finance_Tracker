@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Trash, Sparkles, Loader2, Wallet, ScanLine, Zap } from "lucide-react";
+import { Trash, Sparkles, Loader2, Wallet, ScanLine, Users, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ interface TransactionFormSheetProps {
   allTransactions?: any[];
   onOpenScan?: () => void;
   onMakePreset?: (tx: any) => void;
+  onSplitToIou?: (tx: any) => void;
 }
 
 export function TransactionFormSheet({
@@ -46,6 +47,7 @@ export function TransactionFormSheet({
   allTransactions = [],
   onOpenScan,
   onMakePreset,
+  onSplitToIou,
 }: TransactionFormSheetProps) {
   const [isDeleteTxOpen, setIsDeleteTxOpen] = useState(false);
 
@@ -76,6 +78,7 @@ export function TransactionFormSheet({
             allTransactions={allTransactions}
             onOpenScan={onOpenScan}
             onMakePreset={onMakePreset}
+            onSplitToIou={onSplitToIou}
           />
         )}
       </SheetContent>
@@ -112,6 +115,7 @@ function TransactionFormContent({
   allTransactions = [],
   onOpenScan,
   onMakePreset,
+  onSplitToIou,
 }: {
   selectedTx: any | null;
   accounts: any[];
@@ -125,6 +129,7 @@ function TransactionFormContent({
   allTransactions?: any[];
   onOpenScan?: () => void;
   onMakePreset?: (tx: any) => void;
+  onSplitToIou?: (tx: any) => void;
 }) {
   const { currencySymbol } = usePreferences();
   const router = useRouter();
@@ -429,7 +434,22 @@ function TransactionFormContent({
           </Button>
         )}
         <div className="flex items-center gap-3 ml-auto">
-          {selectedTx && !selectedTx.isTransfer && onMakePreset && (
+          {selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && !selectedTx.isIncome && onSplitToIou && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onSplitToIou(selectedTx);
+              }}
+              className="gap-1.5 cursor-pointer"
+            >
+              <Users size={14} className="text-primary" />
+              Split
+            </Button>
+          )}
+          {selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && onMakePreset && (
             <Button
               type="button"
               variant="outline"

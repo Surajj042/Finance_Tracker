@@ -8,8 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { updateFinancialPreferences } from "../actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { formatMoney } from "@/lib/currency";
+import {
+  daysLeftInCycle,
+  getCurrentCycle,
+  normalizeBudgetCycleConfig,
+  shiftCycle,
+} from "@/lib/budget-cycle";
 import { toast } from "sonner";
-import { Sparkles, Calendar, TrendingDown, Gauge } from "lucide-react";
+import { Sparkles, Calendar, TrendingDown, Gauge, CalendarRange } from "lucide-react";
 
 const CURRENCIES = [
   { code: "USD", symbol: "$", name: "US Dollar", flag: "🇺🇸" },
@@ -39,6 +45,10 @@ export function FinancialPreferencesForm({
     fiscalYearStart: string;
     defaultReportingPeriod: string;
     budgetWarningThreshold: number;
+    budgetCycle?: {
+      cycleStartDay: number;
+      shiftWeekendToFriday: boolean;
+    };
   } 
 }) {
   const { updateClientPreferences } = usePreferences();
@@ -51,6 +61,17 @@ export function FinancialPreferencesForm({
   const [budgetThreshold, setBudgetThreshold] = useState(initialData.budgetWarningThreshold || 80);
   const [fiscalYearStart, setFiscalYearStart] = useState(initialData.fiscalYearStart || "1");
   const [defaultReportingPeriod, setDefaultReportingPeriod] = useState(initialData.defaultReportingPeriod || "month");
+  const initialCycle = normalizeBudgetCycleConfig(initialData.budgetCycle);
+  const [cycleStartDay, setCycleStartDay] = useState<number>(initialCycle.cycleStartDay);
+  const [shiftWeekendToFriday, setShiftWeekendToFriday] = useState<boolean>(initialCycle.shiftWeekendToFriday);
+
+  const cyclePreview = useMemo(() => {
+    const cfg = { cycleStartDay, shiftWeekendToFriday };
+    const current = getCurrentCycle(cfg);
+    const next = shiftCycle(current, 1, cfg);
+    const daysLeft = daysLeftInCycle(cfg);
+    return { current, next, daysLeft };
+  }, [cycleStartDay, shiftWeekendToFriday]);
 
   // Format samples in real time
   const sampleBalanceFormatted = useMemo(() => {
@@ -94,13 +115,15 @@ export function FinancialPreferencesForm({
     try {
       setIsLoading(true);
 
+      const nextBudgetCycle = { cycleStartDay, shiftWeekendToFriday };
       await updateFinancialPreferences(
         currency,
         numberFormatting,
         decimalPrecision,
         fiscalYearStart,
         defaultReportingPeriod,
-        budgetThreshold
+        budgetThreshold,
+        nextBudgetCycle
       );
 
       updateClientPreferences({
@@ -110,6 +133,7 @@ export function FinancialPreferencesForm({
         fiscalYearStart,
         defaultReportingPeriod,
         budgetWarningThreshold: budgetThreshold,
+        budgetCycle: nextBudgetCycle,
       });
 
       toast.success("Financial preferences saved successfully");
@@ -240,6 +264,119 @@ export function FinancialPreferencesForm({
                 Sets the default number of decimal places across tables and cards.
               </p>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Budget Cycle Dates */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <CalendarRange className="w-5 h-5 text-primary" />
+              <CardTitle>Budget Cycle</CardTitle>
+            </div>
+            <Badge variant="outline" className="border-primary/40 text-primary font-mono text-xs">
+              Starts Day {cycleStartDay}{shiftWeekendToFriday ? " • Fri Shift" : ""}
+            </Badge>
+          </div>
+          <CardDescription>
+            Anchor your monthly budgets, dashboard stats, and reports to your payday instead of the 1st calendar day.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {/* Live Cycle Preview Banner */}
+          <div
+            data-testid="budget-cycle-preview"
+            className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          >
+            <div className="space-y-0.5">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                Live Cycle Preview
+              </p>
+              <p className="text-sm font-semibold text-foreground">
+                Current cycle will become <span className="text-primary">{cyclePreview.current.rangeLabel}</span>
+              </p>
+            </div>
+            <div className="text-xs text-muted-foreground sm:text-right">
+              <p className="font-medium text-foreground">
+                {cyclePreview.daysLeft} {cyclePreview.daysLeft === 1 ? "day" : "days"} left in cycle
+              </p>
+              <p>Next: {cyclePreview.next.rangeLabel}</p>
+            </div>
+          </div>
+
+          {/* Interactive 1-31 Day-of-Month Grid */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-sm font-medium">Cycle Start Day (1–31)</label>
+              {cycleStartDay !== 1 && (
+                <button
+                  type="button"
+                  onClick={() => setCycleStartDay(1)}
+                  className="text-xs text-primary hover:underline cursor-pointer"
+                >
+                  Reset to 1st
+                </button>
+              )}
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Budget cycle start day"
+              className="grid grid-cols-7 gap-1.5 sm:gap-2"
+            >
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
+                const isSelected = cycleStartDay === day;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-label={`Day ${day}`}
+                    onClick={() => setCycleStartDay(day)}
+                    className={`min-h-[40px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm font-medium font-numbers transition-colors duration-75 cursor-pointer border ${
+                      isSelected
+                        ? "bg-primary text-primary-foreground border-primary shadow-xs font-semibold"
+                        : "bg-card/60 border-border hover:bg-accent hover:border-primary/40 text-foreground"
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              In shorter months (e.g., 30-day months or February), start day 29–31 automatically begins on the last day of that month. Stored transactions are never altered.
+            </p>
+          </div>
+
+          {/* Weekend Shift Toggle */}
+          <div className="flex items-center justify-between pt-4 border-t border-border/60 gap-4">
+            <div className="space-y-0.5 max-w-[80%]">
+              <h4 className="text-sm font-medium text-foreground">
+                If start day falls on a weekend, shift to previous Friday
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Matches payroll deposits that clear early on Friday when payday lands on Saturday or Sunday.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={shiftWeekendToFriday}
+              aria-label="Shift weekend start day to previous Friday"
+              onClick={() => setShiftWeekendToFriday((v) => !v)}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${
+                shiftWeekendToFriday ? "bg-primary" : "bg-muted border border-border"
+              }`}
+            >
+              <div
+                className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                  shiftWeekendToFriday ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
           </div>
         </CardContent>
       </Card>

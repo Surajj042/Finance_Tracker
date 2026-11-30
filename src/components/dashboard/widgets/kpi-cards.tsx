@@ -6,6 +6,17 @@ import { Wallet, CreditCard, Activity, ArrowUpRight, ArrowDownRight, ChevronRigh
 import { WidgetConfig } from "../types";
 import { cn } from "cn";
 import { Money } from "@/components/ui/money";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { isIouTransactionType } from "@/lib/ious";
+import {
+  DEFAULT_BUDGET_CYCLE,
+  getCurrentCycle,
+  getCycleFor,
+  isDateInCycle,
+  normalizeBudgetCycleConfig,
+  shiftCycle,
+  type BudgetCycle,
+} from "@/lib/budget-cycle";
 import type { DashboardAggregates } from "@/types/finance";
 
 interface KpiCardsWidgetProps {
@@ -25,28 +36,62 @@ export function useKpiCalculations(
   selectedPeriod?: any,
   aggregates?: DashboardAggregates | null
 ) {
-  // Use allTransactions if provided so historical months are accessible
+  const prefs = usePreferences();
+  const budgetCycle = useMemo(
+    () =>
+      normalizeBudgetCycleConfig(
+        selectedPeriod?.cycleConfig ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE
+      ),
+    [selectedPeriod?.cycleConfig, prefs?.budgetCycle]
+  );
+  const isCustomCycle =
+    budgetCycle.cycleStartDay !== 1 ||
+    budgetCycle.shiftWeekendToFriday ||
+    (selectedPeriod?.type === "cycle" && Boolean(selectedPeriod?.start));
+
+  // Use allTransactions if provided so historical cycles are accessible
   const fullTxList = allTransactions && allTransactions.length > 0 ? allTransactions : transactions;
 
-  // Determine target month & year (from selectedPeriod or current date)
-  const { currentMonth, currentYear, prevMonth, prevYear } = useMemo(() => {
-    let m: number;
-    let y: number;
-
-    if (selectedPeriod && selectedPeriod.type === "month" && typeof selectedPeriod.month === "number") {
-      m = selectedPeriod.month;
-      y = selectedPeriod.year;
+  // Resolve target & previous cycles cleanly (supports legacy month objects & explicit cycle start/end bounds)
+  const { currentCycle, prevCycle, currentMonth, currentYear, prevMonth, prevYear } = useMemo(() => {
+    let cur: BudgetCycle;
+    if (
+      selectedPeriod &&
+      (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") &&
+      typeof selectedPeriod.month === "number" &&
+      typeof selectedPeriod.year === "number"
+    ) {
+      if (selectedPeriod.start && selectedPeriod.end) {
+        cur = {
+          start: selectedPeriod.start,
+          end: selectedPeriod.end,
+          label: selectedPeriod.label || "",
+          rangeLabel: selectedPeriod.label || "",
+          shortLabel: selectedPeriod.label || "",
+          anchorYear: selectedPeriod.year,
+          anchorMonth: selectedPeriod.month,
+          totalDays: 30,
+        };
+      } else {
+        const anchorRef = new Date(Date.UTC(selectedPeriod.year, selectedPeriod.month, 15));
+        const anchorDateStr = anchorRef.toISOString().slice(0, 10);
+        cur = getCycleFor(anchorDateStr, isCustomCycle ? budgetCycle : 1);
+      }
     } else {
-      const now = new Date();
-      m = now.getMonth();
-      y = now.getFullYear();
+      cur = getCurrentCycle(budgetCycle);
     }
 
-    const pm = m === 0 ? 11 : m - 1;
-    const py = m === 0 ? y - 1 : y;
+    const prev = shiftCycle(cur, -1, budgetCycle);
 
-    return { currentMonth: m, currentYear: y, prevMonth: pm, prevYear: py };
-  }, [selectedPeriod]);
+    return {
+      currentCycle: cur,
+      prevCycle: prev,
+      currentMonth: cur.anchorMonth,
+      currentYear: cur.anchorYear,
+      prevMonth: prev.anchorMonth,
+      prevYear: prev.anchorYear,
+    };
+  }, [selectedPeriod, budgetCycle, isCustomCycle]);
 
   // 1. Total Balance Calculation
   const totalBalance = useMemo(() => {
@@ -61,12 +106,12 @@ export function useKpiCalculations(
     return totalCents / 100;
   }, [accounts]);
 
-  // Target month boundary for baseline check (start of current target month in UTC)
+  // Target cycle boundary for baseline check (start of target cycle in UTC)
   const startOfTargetMonth = useMemo(() => {
-    return new Date(Date.UTC(currentYear, currentMonth, 1, 0, 0, 0, 0));
-  }, [currentYear, currentMonth]);
+    return new Date(`${currentCycle.start}T00:00:00.000Z`);
+  }, [currentCycle.start]);
 
-  // Check if any non-archived account existed before the target month
+  // Check if any non-archived account existed before the target cycle
   const hasPriorAccount = useMemo(() => {
     return (accounts || []).some((a) => {
       if (a.isArchived) return false;
@@ -76,7 +121,7 @@ export function useKpiCalculations(
     });
   }, [accounts, startOfTargetMonth]);
 
-  // Check if any transaction exists prior to the target month
+  // Check if any transaction exists prior to the target cycle
   const hasPriorTx = useMemo(() => {
     if (aggregates) {
       if (!aggregates.earliestTransactionDate) return false;
@@ -90,11 +135,11 @@ export function useKpiCalculations(
     });
   }, [fullTxList, startOfTargetMonth, aggregates]);
 
-  // If all accounts were created this month and there are no prior transactions,
-  // there is no true historical baseline for "vs last month".
+  // If all accounts were created this cycle and there are no prior transactions,
+  // there is no true historical baseline for "vs last month/cycle".
   const hasPriorData = hasPriorAccount || hasPriorTx;
 
-  // 2. Aggregate Income & Expense for Target Month and Previous Month
+  // 2. Aggregate Income & Expense for Target Cycle and Previous Cycle
   const {
     currExp,
     prevExp,
@@ -106,7 +151,7 @@ export function useKpiCalculations(
     let ciCents = 0;
     let piCents = 0;
 
-    if (aggregates) {
+    if (!isCustomCycle && aggregates?.monthlyFlows?.length) {
       const current = aggregates.monthlyFlows.find((f) => f.year === currentYear && f.month === currentMonth);
       const previous = aggregates.monthlyFlows.find((f) => f.year === prevYear && f.month === prevMonth);
       return {
@@ -117,25 +162,40 @@ export function useKpiCalculations(
       };
     }
 
+    if (aggregates?.dailyFlows?.length) {
+      for (const f of aggregates.dailyFlows) {
+        if (f.date >= currentCycle.start && f.date <= currentCycle.end) {
+          ceCents += f.expenseCents;
+          ciCents += f.incomeCents;
+        } else if (f.date >= prevCycle.start && f.date <= prevCycle.end) {
+          peCents += f.expenseCents;
+          piCents += f.incomeCents;
+        }
+      }
+      return {
+        currExp: ceCents / 100,
+        prevExp: peCents / 100,
+        currInc: ciCents / 100,
+        prevInc: piCents / 100,
+      };
+    }
+
     if (fullTxList && fullTxList.length > 0) {
       for (const t of fullTxList) {
-        if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId)) continue;
-        const d = new Date(t.date);
-        const m = d.getUTCMonth();
-        const y = d.getUTCFullYear();
+        if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId) || isIouTransactionType(t.type)) continue;
         const amtCents = Math.abs(t.amount);
 
-        if (m === currentMonth && y === currentYear) {
+        if (isDateInCycle(t.date, currentCycle)) {
           if (t.type === "expense") ceCents += amtCents;
           if (t.type === "income") ciCents += amtCents;
-        } else if (m === prevMonth && y === prevYear) {
+        } else if (isDateInCycle(t.date, prevCycle)) {
           if (t.type === "expense") peCents += amtCents;
           if (t.type === "income") piCents += amtCents;
         }
       }
     }
 
-    // Ensure current month values capture filtered transactions if passed
+    // Ensure current cycle values capture filtered transactions if passed
     if (ceCents === 0 && transactions && transactions.length > 0) {
       const expInFilteredCents = transactions
         .filter((t: any) => t.type === "expense" && !t.transferGroupId)
@@ -156,7 +216,7 @@ export function useKpiCalculations(
       currInc: ciCents / 100, 
       prevInc: piCents / 100 
     };
-  }, [fullTxList, transactions, currentMonth, currentYear, prevMonth, prevYear, aggregates]);
+  }, [fullTxList, transactions, currentCycle, prevCycle, currentMonth, currentYear, prevMonth, prevYear, aggregates, isCustomCycle]);
 
   // 3. Balance Trend (vs start of month / end of last month)
   const { balanceTrend, isBalanceUp, hasPriorBalanceData } = useMemo(() => {
@@ -254,16 +314,15 @@ export function useKpiCalculations(
       }
 
       let netInvChangeCents = 0;
-      if (aggregates) {
+      if (aggregates && !isCustomCycle) {
         const currentInv = aggregates.investmentFlows.find(
           (f) => f.year === currentYear && f.month === currentMonth
         );
         netInvChangeCents = (currentInv?.incomeCents || 0) - (currentInv?.expenseCents || 0);
       } else if (fullTxList) {
         for (const t of fullTxList) {
-          if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId)) continue;
-          const d = new Date(t.date);
-          if (d.getUTCMonth() === currentMonth && d.getUTCFullYear() === currentYear) {
+          if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId) || isIouTransactionType(t.type)) continue;
+          if (isDateInCycle(t.date, currentCycle)) {
             const acc = accounts.find((a) => a.id === t.accountId);
             if (acc && (acc.type?.toLowerCase().includes("invest") || acc.type?.toLowerCase().includes("saving"))) {
               const amtCents = Math.abs(t.amount);
@@ -318,7 +377,7 @@ export function useKpiCalculations(
       isInvestmentUp: isUp,
       hasPriorInvestmentData: true,
     };
-  }, [accounts, hasPriorData, fullTxList, currentMonth, currentYear, currInc, prevInc, aggregates]);
+  }, [accounts, hasPriorData, fullTxList, currentMonth, currentYear, currInc, prevInc, aggregates, currentCycle, isCustomCycle]);
 
   return {
     totalBalance,
@@ -339,6 +398,7 @@ export function useKpiCalculations(
     isInvestmentUp,
     hasPriorInvestmentData,
     hasPriorData,
+    isCustomCycle,
   };
 }
 
@@ -381,7 +441,9 @@ export function SingleKpiWidget({
     investmentTrend,
     isInvestmentUp,
     hasPriorInvestmentData,
+    isCustomCycle,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod, aggregates);
+  const vsPrevLabel = isCustomCycle ? "vs last cycle" : "vs last month";
 
   let label = widget.title;
   let valueCents = 0;
@@ -404,7 +466,7 @@ export function SingleKpiWidget({
     targetHref = "/dashboard/accounts";
     targetLabel = "Accounts";
   } else if (type === "spending") {
-    label = widget.title || "Monthly Spending";
+    label = widget.title || (isCustomCycle ? "Cycle Spending" : "Monthly Spending");
     valueCents = Math.round(currentExpense * 100);
     trend = expenseTrend;
     isUp = !isExpenseDown;
@@ -414,7 +476,7 @@ export function SingleKpiWidget({
     targetHref = "/dashboard/transactions";
     targetLabel = "Transactions";
   } else if (type === "income") {
-    label = widget.title || "Monthly Income";
+    label = widget.title || (isCustomCycle ? "Cycle Income" : "Monthly Income");
     valueCents = Math.round(currentIncome * 100);
     trend = incomeTrend;
     isUp = isIncomeUp;
@@ -470,7 +532,7 @@ export function SingleKpiWidget({
                 )}
                 {trend}
               </span>
-              <span className="text-muted-foreground text-xs">vs last month</span>
+              <span className="text-muted-foreground text-xs">{vsPrevLabel}</span>
             </>
           ) : (
             <span className="text-muted-foreground text-xs flex items-center gap-1.5 font-medium">
@@ -514,7 +576,9 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
     investmentTrend,
     isInvestmentUp,
     hasPriorInvestmentData,
+    isCustomCycle,
   } = useKpiCalculations(accounts, transactions, allTransactions, selectedPeriod, aggregates);
+  const vsPrevLabel = isCustomCycle ? "vs last cycle" : "vs last month";
 
   const isInvestCard = investmentLabel === "Investments";
   const cards = [
@@ -530,7 +594,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
       actionLabel: "Accounts",
     },
     {
-      label: "Monthly Spending",
+      label: isCustomCycle ? "Cycle Spending" : "Monthly Spending",
       cents: Math.round(currentExpense * 100),
       trend: expenseTrend,
       hasPrior: hasPriorExpenseData,
@@ -541,7 +605,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
       actionLabel: "Transactions",
     },
     {
-      label: isInvestCard ? "Investments" : "Monthly Income",
+      label: isInvestCard ? "Investments" : isCustomCycle ? "Cycle Income" : "Monthly Income",
       cents: Math.round((isInvestCard ? investmentValue : currentIncome) * 100),
       trend: isInvestCard ? investmentTrend : incomeTrend,
       hasPrior: isInvestCard ? hasPriorInvestmentData : hasPriorIncomeData,
@@ -590,7 +654,7 @@ export function KpiCardsWidget({ accounts, transactions, allTransactions, select
                         )}
                         {card.trend}
                       </span>
-                      <span className="text-muted-foreground text-xs">vs last month</span>
+                      <span className="text-muted-foreground text-xs">{vsPrevLabel}</span>
                     </>
                   ) : (
                     <span className="text-muted-foreground text-xs flex items-center gap-1.5 font-medium">

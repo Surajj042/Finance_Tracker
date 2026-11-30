@@ -1,9 +1,19 @@
 import type { DashboardAggregates } from "@/types/finance";
+import {
+  BudgetCycleConfig,
+  getPreviousCycles,
+  isDateInCycle,
+  normalizeBudgetCycleConfig,
+  toLocalDateString,
+} from "@/lib/budget-cycle";
 
 export interface MonthlyBucket {
   year: number;
   month: number; // 0-11
   monthName: string;
+  start: string;
+  end: string;
+  periodLabel: string;
   incomeCents: number;
   expenseCents: number;
   netWorth?: number;
@@ -16,39 +26,47 @@ export interface DailyBucket {
   expenseCents: number;
 }
 
-const isTransfer = (t: any) => t.type === "transfer" || Boolean(t.transferGroupId);
+import { isIouTransactionType } from "@/lib/ious";
+
+const isTransfer = (t: any) =>
+  t.type === "transfer" || Boolean(t.transferGroupId) || isIouTransactionType(t.type);
 
 /**
- * Builds chronological monthly income/expense buckets. Uses SQL aggregates when
- * available so old transactions beyond the 150-row fetch are included.
+ * Builds chronological cycle/monthly income/expense buckets.
+ * Uses SQL monthlyFlows for standard calendar cycles, and SQL dailyFlows (400-day window)
+ * or transactions for custom payday cycles so historical data beyond 150 rows is included.
  */
 export function buildMonthlySeries(
   transactions: any[] = [],
   aggregates?: DashboardAggregates | null,
   count = 12,
   now: Date = new Date(),
-  crossYearLabel = false
+  crossYearLabel = false,
+  budgetCycle?: Partial<BudgetCycleConfig> | null
 ): MonthlyBucket[] {
-  const buckets: MonthlyBucket[] = [];
+  const cfg = normalizeBudgetCycleConfig(budgetCycle);
+  const isCustom = cfg.cycleStartDay !== 1 || cfg.shiftWeekendToFriday;
+  const cycles = getPreviousCycles(count, cfg, now);
+  const refYear = now.getFullYear();
 
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-    const short = d.toLocaleString("default", { month: "short", timeZone: "UTC" });
-    buckets.push({
-      year: d.getUTCFullYear(),
-      month: d.getUTCMonth(),
-      monthName:
-        crossYearLabel && d.getUTCFullYear() !== now.getUTCFullYear()
-          ? `${short} '${String(d.getUTCFullYear()).slice(-2)}`
-          : short,
-      incomeCents: 0,
-      expenseCents: 0,
-    });
-  }
+  const buckets: MonthlyBucket[] = cycles.map((c) => ({
+    year: c.anchorYear,
+    month: c.anchorMonth,
+    monthName:
+      crossYearLabel && c.anchorYear !== refYear
+        ? isCustom
+          ? `${c.shortLabel} '${String(c.anchorYear).slice(-2)}`
+          : `${c.shortLabel} '${String(c.anchorYear).slice(-2)}`
+        : c.shortLabel,
+    start: c.start,
+    end: c.end,
+    periodLabel: c.rangeLabel,
+    incomeCents: 0,
+    expenseCents: 0,
+  }));
 
-  const byMonth = new Map(buckets.map((b) => [`${b.year}-${b.month}`, b]));
-
-  if (aggregates?.monthlyFlows?.length) {
+  if (!isCustom && aggregates?.monthlyFlows?.length) {
+    const byMonth = new Map(buckets.map((b) => [`${b.year}-${b.month}`, b]));
     for (const flow of aggregates.monthlyFlows) {
       const bucket = byMonth.get(`${flow.year}-${flow.month}`);
       if (!bucket) continue;
@@ -58,21 +76,35 @@ export function buildMonthlySeries(
     return buckets;
   }
 
+  if (aggregates?.dailyFlows?.length) {
+    for (const flow of aggregates.dailyFlows) {
+      for (const bucket of buckets) {
+        if (flow.date >= bucket.start && flow.date <= bucket.end) {
+          bucket.incomeCents += flow.incomeCents;
+          bucket.expenseCents += flow.expenseCents;
+          break;
+        }
+      }
+    }
+    return buckets;
+  }
+
   for (const t of transactions) {
-    if (isTransfer(t)) continue;
-    const d = new Date(t.date);
-    if (isNaN(d.getTime())) continue;
-    const bucket = byMonth.get(`${d.getUTCFullYear()}-${d.getUTCMonth()}`);
-    if (!bucket) continue;
-    if (t.type === "income") bucket.incomeCents += Math.abs(t.amount);
-    else if (t.type === "expense") bucket.expenseCents += Math.abs(t.amount);
+    if (!t.date || isTransfer(t)) continue;
+    for (const bucket of buckets) {
+      if (isDateInCycle(t.date, bucket)) {
+        if (t.type === "income") bucket.incomeCents += Math.abs(t.amount);
+        else if (t.type === "expense") bucket.expenseCents += Math.abs(t.amount);
+        break;
+      }
+    }
   }
 
   return buckets;
 }
 
 /**
- * Builds daily buckets for the last `count` days (inclusive of today, UTC).
+ * Builds daily buckets for the last `count` days (inclusive of today).
  */
 export function buildDailySeries(
   transactions: any[] = [],
@@ -105,10 +137,14 @@ export function buildDailySeries(
   }
 
   for (const t of transactions) {
-    if (isTransfer(t)) continue;
-    const d = new Date(t.date);
-    if (isNaN(d.getTime())) continue;
-    const bucket = byDate.get(d.toISOString().slice(0, 10));
+    if (!t.date || isTransfer(t)) continue;
+    let key = "";
+    try {
+      key = toLocalDateString(t.date);
+    } catch {
+      continue;
+    }
+    const bucket = byDate.get(key);
     if (!bucket) continue;
     if (t.type === "income") bucket.incomeCents += Math.abs(t.amount);
     else if (t.type === "expense") bucket.expenseCents += Math.abs(t.amount);

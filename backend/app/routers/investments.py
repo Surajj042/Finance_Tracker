@@ -7,13 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
-from app.schemas.base import ApiBody
 from app.schemas.investments import (
     PortfolioHoldingOut,
-    PortfolioOut,
+    PortfolioSaveIn,
     PortfolioSaveResult,
     PortfoliosPayloadOut,
-    WatchlistOut,
+    StockTransactionIn,
+    WatchlistCreateIn,
+    WatchlistItemAddIn,
     WatchlistSaveResult,
     WatchlistsPayloadOut,
 )
@@ -56,19 +57,18 @@ async def portfolios(
 
 @router.post("/portfolios", response_model=PortfolioSaveResult)
 async def post_portfolio(
-    data: ApiBody,
+    data: PortfolioSaveIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
     portfolio = await investment_service.save_portfolio(
         session,
         user.id,
         {
-            "id": payload.get("id"),
-            "name": payload.get("name"),
-            "description": payload.get("description"),
-            "is_default": bool(payload.get("isDefault") or payload.get("is_default")),
+            "id": data.id,
+            "name": data.name,
+            "description": data.description,
+            "is_default": data.is_default,
         },
     )
     return {"success": True, "portfolio": portfolio}
@@ -86,24 +86,22 @@ async def delete_portfolio(
 
 @router.post("/transactions")
 async def record_transaction(
-    data: ApiBody,
+    data: StockTransactionIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
-    fees = payload.get("fees")
     result = await investment_service.record_stock_transaction(
         session,
         user.id,
         {
-            "portfolio_id": payload.get("portfolioId") or payload.get("portfolio_id"),
-            "symbol": payload.get("symbol"),
-            "type": payload.get("type") or "buy",
-            "quantity": int(payload.get("quantity") or 0),
-            "price": int(payload.get("price") or 0),  # paisa
-            "fees": int(fees) if fees is not None else None,
-            "broker": payload.get("broker"),
-            "notes": payload.get("notes"),
+            "portfolio_id": data.portfolio_id,
+            "symbol": data.symbol,
+            "type": data.type,
+            "quantity": data.quantity,
+            "price": data.price,  # paisa
+            "fees": data.fees,
+            "broker": data.broker,
+            "notes": data.notes,
         },
     )
     return result
@@ -133,13 +131,12 @@ async def watchlists(
 
 @router.post("/watchlists", response_model=WatchlistSaveResult)
 async def post_watchlist(
-    data: ApiBody,
+    data: WatchlistCreateIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
     watchlist = await investment_service.create_watchlist(
-        session, user.id, {"name": payload.get("name"), "description": payload.get("description")}
+        session, user.id, {"name": data.name, "description": data.description}
     )
     return {"success": True, "watchlist": watchlist}
 
@@ -157,13 +154,11 @@ async def delete_watchlist(
 @router.post("/watchlists/{watchlist_id}/items")
 async def add_watchlist_item(
     watchlist_id: UUID,
-    data: ApiBody,
+    data: WatchlistItemAddIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
-    symbol = payload.get("symbol")
-    return await investment_service.add_watchlist_item(session, user.id, watchlist_id, symbol)
+    return await investment_service.add_watchlist_item(session, user.id, watchlist_id, data.symbol)
 
 
 @router.delete("/watchlists/items/{item_id}")

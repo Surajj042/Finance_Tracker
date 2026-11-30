@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useMemo, useState, useTransition } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { toast } from "sonner";
 import { 
-  Calendar, ChevronDown, Plus, Coffee, ShoppingBag, 
+  Plus, Coffee, ShoppingBag, 
   Zap, Car, Film, Smartphone, Shield, Plane, Tag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
@@ -19,8 +18,20 @@ import { Money } from "@/components/ui/money";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { saveBudget, deleteBudget } from "../actions";
+import { saveBudget, deleteBudget, getBudgetsForCycle } from "../actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import {
+  DashboardDateFilter,
+  PeriodFilter,
+  createCyclePeriod,
+} from "@/components/dashboard/DashboardDateFilter";
+import {
+  BudgetCycleConfig,
+  DEFAULT_BUDGET_CYCLE,
+  daysLeftInCycle,
+  getCurrentCycle,
+  normalizeBudgetCycleConfig,
+} from "@/lib/budget-cycle";
 
 const iconMap: Record<string, any> = {
   Coffee, ShoppingBag, Zap, Car, Film, Smartphone, Shield, Plane, Tag
@@ -29,38 +40,90 @@ const iconMap: Record<string, any> = {
 export default function PlanningClient({ 
   budgets, 
   categories, 
-  user 
+  user,
+  budgetCycle: propBudgetCycle,
 }: { 
   budgets: any[]; 
   categories: any[]; 
   user?: any; 
+  budgetCycle?: Partial<BudgetCycleConfig> | null;
 }) {
   const { navPlacement } = useNavPlacement();
-  const { preferences } = usePreferences();
-  const warningThreshold = preferences.budgetWarningThreshold || 80;
+  const prefs = usePreferences();
+  const warningThreshold = prefs?.preferences?.budgetWarningThreshold || 80;
+  const resolvedCycle = useMemo(
+    () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
+    [propBudgetCycle, prefs?.budgetCycle]
+  );
+  const isCustomCycle =
+    resolvedCycle.cycleStartDay !== 1 || resolvedCycle.shiftWeekendToFriday;
+
+  const initialCycle = useMemo(() => getCurrentCycle(resolvedCycle), [resolvedCycle]);
+  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>(() =>
+    createCyclePeriod(initialCycle)
+  );
+  const [fetchedCycle, setFetchedCycle] = useState<{
+    key: string;
+    rows: any[];
+  } | null>(null);
+  const [isLoadingCycle, setIsLoadingCycle] = useState(false);
+
+  const isViewingCurrentCycle =
+    selectedPeriod.start === initialCycle.start &&
+    selectedPeriod.end === initialCycle.end;
+
+  const selectedKey = `${selectedPeriod.start ?? ""}..${selectedPeriod.end ?? ""}`;
+  const activeBudgets =
+    !isViewingCurrentCycle && fetchedCycle?.key === selectedKey
+      ? fetchedCycle.rows
+      : budgets;
+
+  const refreshActiveCycle = async (startDate: string, endDate: string) => {
+    try {
+      setIsLoadingCycle(true);
+      const rows = await getBudgetsForCycle({ startDate, endDate });
+      setFetchedCycle({ key: `${startDate}..${endDate}`, rows });
+    } catch {
+      toast.error("Failed to load cycle spending");
+    } finally {
+      setIsLoadingCycle(false);
+    }
+  };
+
+  const handleCycleChange = async (nextPeriod: PeriodFilter) => {
+    setSelectedPeriod(nextPeriod);
+    if (!nextPeriod.start || !nextPeriod.end) return;
+    if (nextPeriod.start === initialCycle.start && nextPeriod.end === initialCycle.end) {
+      setFetchedCycle(null);
+      return;
+    }
+    await refreshActiveCycle(nextPeriod.start, nextPeriod.end);
+  };
   
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [selectedBudget, setSelectedBudget] = useState<any>(null);
   const [isPending, startTransition] = useTransition();
 
-  const totalBudgetCents = budgets.reduce((acc, b) => acc + (b.amount || 0), 0);
-  const totalSpentCents = budgets.reduce((acc, b) => acc + (b.spent || 0), 0);
+  const totalBudgetCents = activeBudgets.reduce((acc, b) => acc + (b.amount || 0), 0);
+  const totalSpentCents = activeBudgets.reduce((acc, b) => acc + (b.spent || 0), 0);
   const percentSpent = totalBudgetCents > 0 ? Math.min((totalSpentCents / totalBudgetCents) * 100, 100) : 0;
-  const currentMonthFormatted = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const daysLeft = daysLeftInCycle(resolvedCycle);
 
   return (
     <>
       {navPlacement === 'side' && (
         <header className="h-16 border-b border-border px-4 md:px-8 flex items-center justify-between max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">
-          <div className="flex items-center gap-4">
-            <div className="md:hidden">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+            <div className="md:hidden shrink-0">
               <Image src="/brand/icon.svg" alt="FinSpace Logo" width={32} height={32} className="rounded-full shadow-[0_0_15px_rgba(37,99,255,0.4)]" />
             </div>
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-accent/30 text-sm cursor-pointer hover:bg-accent transition-colors">
-              <Calendar size={14} className="text-muted-foreground" />
-              <span>{currentMonthFormatted}</span>
-              <ChevronDown size={14} className="text-muted-foreground" />
-            </div>
+            <DashboardDateFilter
+              selectedPeriod={selectedPeriod}
+              onPeriodChange={handleCycleChange}
+              cycleConfig={resolvedCycle}
+              showRangePresets={false}
+              compactArrowsOnNarrow={false}
+            />
           </div>
           
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -76,17 +139,23 @@ export default function PlanningClient({
         <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
             <div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">Budgets</h1>
                 {navPlacement === 'top' && (
-                  <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-border/80 bg-accent/30 text-xs font-medium cursor-pointer hover:bg-accent transition-colors">
-                    <Calendar size={13} className="text-muted-foreground" />
-                    <span>{currentMonthFormatted}</span>
-                    <ChevronDown size={13} className="text-muted-foreground" />
-                  </div>
+                  <DashboardDateFilter
+                    selectedPeriod={selectedPeriod}
+                    onPeriodChange={handleCycleChange}
+                    cycleConfig={resolvedCycle}
+                    showRangePresets={false}
+                    compactArrowsOnNarrow={false}
+                  />
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">Manage monthly spending targets and category limits.</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {isCustomCycle
+                  ? `Cycle targets (${selectedPeriod.label}) • ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in cycle`
+                  : `Manage monthly spending targets (${selectedPeriod.label}) • ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in cycle`}
+              </p>
             </div>
             
             <div className="flex items-center w-full md:w-auto">
@@ -111,7 +180,9 @@ export default function PlanningClient({
                     / <Money cents={totalBudgetCents} />
                   </span>
                 </div>
-                <p className="text-sm text-foreground/80">You have spent {percentSpent.toFixed(0)}% of your monthly budget.</p>
+                <p className="text-sm text-foreground/80">
+                  You have spent {percentSpent.toFixed(0)}% of your {isCustomCycle ? "cycle" : "monthly"} budget{isLoadingCycle ? " (updating…)" : ""}.
+                </p>
               </div>
               
               <div className="flex w-full xl:w-auto gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar">
@@ -132,7 +203,7 @@ export default function PlanningClient({
             <div>
               <h3 className="text-lg font-medium mb-6">Categories</h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-8">
-                {budgets.map((budget, i) => {
+                {activeBudgets.map((budget, i) => {
                   const category = categories.find(c => c.id === budget.categoryId);
                   const bTotal = budget.amount / 100;
                   const bSpent = budget.spent / 100;
@@ -172,10 +243,10 @@ export default function PlanningClient({
                     </motion.div>
                   );
                 })}
-                {budgets.length === 0 && (
+                {activeBudgets.length === 0 && (
                   <div className="flex flex-col items-center justify-center text-center text-muted-foreground p-8 mt-12 bg-card/30 rounded-xl border border-border">
                     <Image src="/illustrations/empty-budgets.svg" alt="No budgets" width={160} height={160} className="mb-4 opacity-80" />
-                    <p>No budgets found for this month.</p>
+                    <p>No budgets found for this {isCustomCycle ? "cycle" : "month"}.</p>
                   </div>
                 )}
               </div>

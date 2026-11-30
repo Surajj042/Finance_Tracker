@@ -13,11 +13,13 @@ vi.mock("@/lib/email/send-support-email", () => ({
   sendSupportEmails: (args: any) => mockSendSupportEmails(args),
 }));
 
+const mockInsert = vi.fn().mockResolvedValue({ error: null });
+
 vi.mock("@/utils/supabase/server", () => ({
   getCurrentUser: vi.fn().mockResolvedValue(null),
   createClient: vi.fn().mockResolvedValue({
     from: () => ({
-      insert: vi.fn().mockResolvedValue({ error: null }),
+      insert: mockInsert,
       select: () => ({
         or: () => ({
           gte: vi.fn().mockResolvedValue({ data: [], error: null }),
@@ -172,5 +174,28 @@ describe("Support API Route (/api/support)", () => {
     const data = await res4.json();
     expect(data.error).toContain("submission limit");
     expect(data.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it("logs a warning when Supabase insert returns { error } instead of throwing", async () => {
+    mockInsert.mockResolvedValueOnce({ error: { message: "RLS insert denied" } });
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const req = new NextRequest("http://localhost:3000/api/support", {
+      method: "POST",
+      headers: { "x-forwarded-for": "198.51.100.77" },
+      body: JSON.stringify({
+        name: "Saurav Sharma",
+        email: "db-warn@example.com",
+        category: "bug",
+        subject: "Checking DB insert error logging",
+        description: "Verify returned Supabase insert error is not silently ignored.",
+        _mountedAt: Date.now() - 3000,
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
   });
 });

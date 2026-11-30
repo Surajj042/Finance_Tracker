@@ -6,6 +6,11 @@ import { toast } from "sonner";
 import { formatMoney, getCurrencySymbol, redactMonetaryText, FormatMoneyOptions } from "@/lib/currency";
 import { PartialPrivacySettingsSchema } from "@/lib/schemas";
 import { persistPrivacyPreferences } from "@/app/profile/actions";
+import {
+  BudgetCycleConfig,
+  DEFAULT_BUDGET_CYCLE,
+  normalizeBudgetCycleConfig,
+} from "@/lib/budget-cycle";
 
 export interface PrivacySettingsState {
   privacyMask: boolean;
@@ -33,6 +38,7 @@ export interface UserPreferences {
   defaultAccountFilter: string;
   privacyMask?: boolean;
   privacy?: Partial<PrivacySettingsState>;
+  budgetCycle?: Partial<BudgetCycleConfig>;
   notifications?: {
     toggles?: Record<string, { email: boolean; push: boolean }>;
     timeZone?: string;
@@ -79,6 +85,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   defaultAccountFilter: 'all',
   privacyMask: false,
   privacy: DEFAULT_PRIVACY_SETTINGS,
+  budgetCycle: DEFAULT_BUDGET_CYCLE,
   notifications: {
     toggles: DEFAULT_NOTIFICATION_TOGGLES,
     timeZone: 'local',
@@ -92,6 +99,7 @@ interface PreferencesContextType {
   preferences: UserPreferences;
   currency: string;
   currencySymbol: string;
+  budgetCycle: BudgetCycleConfig;
   isPrivacyMode: boolean;
   privacySettings: PrivacySettingsState;
   setPrivacyMode: (enabled: boolean, options?: { persistDb?: boolean }) => void;
@@ -105,6 +113,7 @@ const PreferencesContext = createContext<PreferencesContextType>({
   preferences: DEFAULT_PREFERENCES,
   currency: 'USD',
   currencySymbol: '$',
+  budgetCycle: DEFAULT_BUDGET_CYCLE,
   isPrivacyMode: false,
   privacySettings: DEFAULT_PRIVACY_SETTINGS,
   setPrivacyMode: () => {},
@@ -174,11 +183,13 @@ export function PreferencesProvider({
 }) {
   const [preferences, setPreferences] = useState<UserPreferences>(() => {
     const mergedPrivacy = normalizePrivacy(initialPreferences?.privacy, initialPreferences?.privacyMask);
+    const mergedBudgetCycle = normalizeBudgetCycleConfig(initialPreferences?.budgetCycle);
     return {
       ...DEFAULT_PREFERENCES,
       ...initialPreferences,
       privacyMask: mergedPrivacy.privacyMask,
       privacy: mergedPrivacy,
+      budgetCycle: mergedBudgetCycle,
     };
   });
 
@@ -187,6 +198,10 @@ export function PreferencesProvider({
   const privacySettings = useMemo(
     () => normalizePrivacy(preferences.privacy, preferences.privacyMask),
     [preferences.privacy, preferences.privacyMask]
+  );
+  const budgetCycle = useMemo(
+    () => normalizeBudgetCycleConfig(preferences.budgetCycle),
+    [preferences.budgetCycle]
   );
   const privacyRef = useRef<PrivacySettingsState>(privacySettings);
   useEffect(() => {
@@ -431,11 +446,15 @@ export function PreferencesProvider({
       if (partial.privacy || partial.privacyMask !== undefined) {
         writePrivacyToClientStorageAndCookie(mergedPrivacy);
       }
+      const mergedBudgetCycle = partial.budgetCycle
+        ? normalizeBudgetCycleConfig({ ...(prev.budgetCycle || {}), ...partial.budgetCycle })
+        : normalizeBudgetCycleConfig(prev.budgetCycle);
       return {
         ...prev,
         ...partial,
         privacyMask: mergedPrivacy.privacyMask,
         privacy: mergedPrivacy,
+        budgetCycle: mergedBudgetCycle,
       };
     });
   }, []);
@@ -444,6 +463,7 @@ export function PreferencesProvider({
     preferences,
     currency: preferences.currency,
     currencySymbol,
+    budgetCycle,
     isPrivacyMode,
     privacySettings,
     setPrivacyMode,
@@ -454,6 +474,7 @@ export function PreferencesProvider({
   }), [
     preferences,
     currencySymbol,
+    budgetCycle,
     isPrivacyMode,
     privacySettings,
     setPrivacyMode,

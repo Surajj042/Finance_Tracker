@@ -18,18 +18,34 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai import client
 from app.ai.client import AIResponseError, AIUnavailableError
 from app.core.errors import NotFoundError, ValidationError
-from app.models import AiReport, Category, Transaction
+from app.models import AiReport, Category, Profile, Transaction
 from app.schemas.ai import FinancialReport
+from app.utils.dates import (
+    BudgetCycleConfig,
+    get_current_cycle,
+    parse_budget_cycle_config,
+    shift_cycle,
+)
 from app.utils.money import calculate_savings_rate
 
 TOP_N = 5
 
 
-def resolve_period(period_type: str, start_date: str | None, end_date: str | None) -> tuple[date, date]:
-    """Monthly/quarterly resolve to the LAST COMPLETE period (clean report
-    boundaries); custom takes explicit YYYY-MM-DD dates."""
+def resolve_period(
+    period_type: str,
+    start_date: str | None,
+    end_date: str | None,
+    budget_cycle: BudgetCycleConfig | None = None,
+) -> tuple[date, date]:
+    """Monthly/quarterly resolve to the LAST COMPLETE period (respecting custom
+    budget cycle dates when configured); custom takes explicit YYYY-MM-DD dates."""
     today = date.today()
     if period_type == "monthly":
+        if budget_cycle and budget_cycle.is_custom:
+            prev_cycle = shift_cycle(
+                get_current_cycle(budget_cycle, today), -1, budget_cycle
+            )
+            return prev_cycle["start"], prev_cycle["end"]
         first_of_current = today.replace(day=1)
         last_month_end = first_of_current - timedelta(days=1)
         return last_month_end.replace(day=1), last_month_end
@@ -297,7 +313,11 @@ async def generate_report(
     start_date: str | None = None,
     end_date: str | None = None,
 ) -> dict:
-    start, end = resolve_period(period_type, start_date, end_date)
+    profile_prefs = (
+        await session.execute(select(Profile.preferences).where(Profile.id == user_id))
+    ).scalar_one_or_none()
+    cycle_cfg = parse_budget_cycle_config(profile_prefs)
+    start, end = resolve_period(period_type, start_date, end_date, budget_cycle=cycle_cfg)
     metrics = await _period_metrics(session, user_id, start, end)
 
     from app.core.config import get_settings

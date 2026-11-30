@@ -9,11 +9,13 @@ import { NotificationDropdown } from "@/components/notifications/NotificationDro
 import { GlobalSearch } from "@/components/layout/global-search";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { DashboardDateFilter, PeriodFilter } from "@/components/dashboard/DashboardDateFilter";
+import type { BudgetCycleConfig } from "@/lib/budget-cycle";
 
 interface DashboardHeaderProps {
   navPlacement: "side" | "top";
   selectedPeriod: PeriodFilter;
   onPeriodChange: (period: PeriodFilter) => void;
+  cycleConfig?: Partial<BudgetCycleConfig> | null;
   isEditing: boolean;
   isSaving: boolean;
   onStartEditing: () => void;
@@ -29,6 +31,7 @@ export function DashboardHeader({
   navPlacement,
   selectedPeriod,
   onPeriodChange,
+  cycleConfig,
   isEditing,
   isSaving,
   onStartEditing,
@@ -50,6 +53,7 @@ export function DashboardHeader({
           <DashboardDateFilter 
             selectedPeriod={selectedPeriod} 
             onPeriodChange={onPeriodChange} 
+            cycleConfig={cycleConfig}
             className="ml-0.5 sm:ml-2" 
           />
         </div>
@@ -106,6 +110,7 @@ export function DashboardHeader({
         <DashboardDateFilter 
           selectedPeriod={selectedPeriod} 
           onPeriodChange={onPeriodChange} 
+          cycleConfig={cycleConfig}
         />
         {isEditing ? (
           // Desktop-only: phones drive editing from the customize sheet

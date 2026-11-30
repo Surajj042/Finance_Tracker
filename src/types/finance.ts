@@ -258,4 +258,7 @@ export interface ReportData {
     nwChange: number
     nwTrend: number
   }
+  isCustomCycle?: boolean
+  cycleStartDay?: number
+  activeCycleLabel?: string
 }

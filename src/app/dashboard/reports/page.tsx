@@ -21,6 +21,8 @@ export default async function ReportsPage() {
       insights={report.insights}
       keyMetrics={report.keyMetrics}
       user={user}
+      isCustomCycle={report.isCustomCycle}
+      activeCycleLabel={report.activeCycleLabel}
     />
   )
 }

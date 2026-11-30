@@ -94,6 +94,8 @@ export function formatMoney(
     return MASKED_MONEY_INLINE;
   }
 
+  const safeCents = Number.isFinite(cents) ? cents : 0;
+
   const {
     currency = 'USD',
     numberFormatting = 'comma',
@@ -107,7 +109,7 @@ export function formatMoney(
     ? Number(decimalPrecision) 
     : config.defaultDecimals;
 
-  const majorUnits = cents / 100;
+  const majorUnits = safeCents / 100;
   const absValue = Math.abs(majorUnits);
   const numPart = formatNumberPart(absValue, numberFormatting, decimals);
 

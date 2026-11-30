@@ -14,19 +14,22 @@ import { cn } from "cn";
 export function CashFlowWidget({ 
   transactions,
   aggregates,
+  budgetCycle: propBudgetCycle,
 }: { 
   widget?: WidgetConfig; 
   transactions: any[]; 
   aggregates?: DashboardAggregates | null;
+  budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
-  const { currencySymbol, formatCurrency } = usePreferences();
+  const { currencySymbol, formatCurrency, budgetCycle: ctxBudgetCycle } = usePreferences();
+  const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const [timeframe, setTimeframe] = useState<'1M' | '6M' | '1Y'>('6M');
 
   const data = React.useMemo(() => {
     const buckets = timeframe === '1M'
       ? buildDailySeries(transactions, aggregates, 30)
-      : buildMonthlySeries(transactions, aggregates, timeframe === '1Y' ? 12 : 6, new Date(), timeframe === '1Y')
+      : buildMonthlySeries(transactions, aggregates, timeframe === '1Y' ? 12 : 6, new Date(), timeframe === '1Y', budgetCycle)
           .map((m) => ({ ...m, name: m.monthName }));
 
     return buckets.map(val => {
@@ -39,7 +42,7 @@ export function CashFlowWidget({
         expense
       };
     });
-  }, [timeframe, transactions, aggregates]);
+  }, [timeframe, transactions, aggregates, budgetCycle]);
 
   return (
     <div className="flex flex-col h-full justify-between">

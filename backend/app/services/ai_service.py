@@ -117,6 +117,13 @@ async def categorize_merchant(
     }
 
 
+def _as_utc(value) -> datetime:
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 def forecast_cash_flow(
     transactions: list[dict], current_total_balance_minor: int
 ) -> dict:
@@ -124,10 +131,7 @@ def forecast_cash_flow(
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=30)
 
-    recent = [
-        t for t in transactions
-        if datetime.fromisoformat(str(t["date"]).replace("Z", "+00:00")) >= cutoff
-    ]
+    recent = [t for t in transactions if _as_utc(t["date"]) >= cutoff]
     income = sum(
         abs(t["amount"]) for t in recent
         if t["type"] != "transfer" and (t["type"] == "income" or t["amount"] > 0)
@@ -202,8 +206,8 @@ def detect_spending_anomalies(transactions: list[dict]) -> list[dict]:
             a_m = a.get("merchant")
             b_m = b.get("merchant")
             if a_m and b_m and a_m.lower() == b_m.lower() and abs(a["amount"]) == abs(b["amount"]):
-                a_time = datetime.fromisoformat(str(a["date"]).replace("Z", "+00:00"))
-                b_time = datetime.fromisoformat(str(b["date"]).replace("Z", "+00:00"))
+                a_time = _as_utc(a["date"])
+                b_time = _as_utc(b["date"])
                 if abs((a_time - b_time).total_seconds()) <= 48 * 3600:
                     anomalies.append({
                         "transactionId": a.get("id"),

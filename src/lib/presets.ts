@@ -154,7 +154,7 @@ export function detectPresetSuggestions(
   >();
 
   for (const tx of transactions) {
-    if (tx.isTransfer || tx.type === "transfer" || tx.transferGroupId) continue;
+    if (tx.isTransfer || (tx.type !== "income" && tx.type !== "expense") || tx.transferGroupId) continue;
     const merchant = (tx.merchant || "").trim();
     if (!merchant) continue;
 

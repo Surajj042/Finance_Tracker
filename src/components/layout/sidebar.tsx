@@ -8,7 +8,7 @@ import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
   PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
-  TrendingUp, Settings, HelpCircle
+  TrendingUp, Settings, HelpCircle, Users
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
@@ -162,6 +162,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={18} />} label="Transactions" isActive={isItemActive("/dashboard/transactions")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/budgets" icon={<PieChart size={18} />} label="Budgets" isActive={isItemActive("/dashboard/budgets")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/goals" icon={<Target size={18} />} label="Goals" isActive={isItemActive("/dashboard/goals")} isCollapsed={isCollapsed} />
+        <NavButton href="/dashboard/ious" icon={<Users size={18} />} label="People & IOUs" isActive={isItemActive("/dashboard/ious")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/reports" icon={<FileText size={18} />} label="Reports" isActive={isItemActive("/dashboard/reports")} isCollapsed={isCollapsed} />
         <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={isItemActive("/dashboard/accounts")} isCollapsed={isCollapsed} />
         <NavButton href="/settings" icon={<Settings size={18} />} label="Settings" isActive={isItemActive("/settings")} isCollapsed={isCollapsed} />

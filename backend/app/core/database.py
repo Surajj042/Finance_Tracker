@@ -116,11 +116,18 @@ async def keep_pool_warm(interval_seconds: float = 60) -> None:
     pay the ~3s reconnect. Concurrent checkouts guarantee distinct conns.
     """
     from sqlalchemy import text
+    from sqlalchemy.pool import QueuePool
 
-    # Ping 6, not pool_size: hold headroom under the pooler's 15-client cap
-    # for scripts, migrations, or a second local process.
-    ping_count = min(6, engine.pool.size())
+    pool = engine.pool
+    if not isinstance(pool, QueuePool):
+        return
+
+    # Ping at least 6 at boot (holding headroom under the pooler's 15-client
+    # cap), and keep any already-open checked-in LIFO connections warm too.
+    base_warm = min(6, pool.size())
     while True:
+        ping_count = max(base_warm, min(pool.checkedin(), pool.size()))
+
         async def ping():
             try:
                 async with engine.connect() as conn:

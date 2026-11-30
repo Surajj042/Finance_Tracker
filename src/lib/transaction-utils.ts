@@ -23,7 +23,14 @@ import {
 } from "lucide-react";
 import { formatMoney } from "./currency";
 
-export type TransactionKind = 'income' | 'expense' | 'transfer-deduction' | 'transfer-income';
+export type TransactionKind =
+  | 'income'
+  | 'expense'
+  | 'transfer-deduction'
+  | 'transfer-income'
+  | 'iou-lend'
+  | 'iou-borrow'
+  | 'iou-repayment';
 
 export interface BaseTransaction {
   id?: string;
@@ -77,6 +84,10 @@ export const transactionIconMap: Record<string, React.ElementType> = {
  * Determine the exact transaction kind: income, expense, transfer-deduction, or transfer-income
  */
 export function resolveTransactionKind(tx: BaseTransaction): TransactionKind {
+  if (tx.type === 'iou_lend') return 'iou-lend';
+  if (tx.type === 'iou_borrow') return 'iou-borrow';
+  if (tx.type === 'iou_repayment') return 'iou-repayment';
+
   const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(tx.transferGroupId);
 
   if (isTransfer) {
@@ -115,7 +126,11 @@ export function formatTransactionAmount(
   const isMinorUnits = options?.isMinorUnits ?? false;
   const rawValue = isMinorUnits ? Math.abs(tx.amount) / 100 : Math.abs(tx.amount);
   const rawValueCents = isMinorUnits ? Math.abs(tx.amount) : Math.round(Math.abs(tx.amount) * 100);
-  const isPositive = kind === 'income' || kind === 'transfer-income';
+  const isPositive =
+    kind === 'income' ||
+    kind === 'transfer-income' ||
+    kind === 'iou-borrow' ||
+    (kind === 'iou-repayment' && (tx.amount > 0 || tx.isIncome === true));
   const sign = isPositive ? '+' : '-';
   
   const moneyFormatted = formatMoney(rawValueCents, {
@@ -181,6 +196,25 @@ export function getTransactionColors(tx: BaseTransaction) {
         dot: 'bg-emerald-500'
       };
 
+    case 'iou-lend':
+    case 'iou-borrow':
+    case 'iou-repayment': {
+      const isInflow =
+        kind === 'iou-borrow' ||
+        (kind === 'iou-repayment' && (tx.amount > 0 || tx.isIncome === true));
+      return {
+        kind,
+        text: isInflow
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : 'text-amber-600 dark:text-amber-400',
+        border: 'border-amber-500/20',
+        badge: 'border-amber-500/30 text-amber-700 dark:text-amber-300 bg-amber-500/10',
+        iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover/item:bg-amber-500/20 group-hover/tx:bg-amber-500/20',
+        hoverBorder: 'group-hover/item:border-amber-500/50 group-hover/tx:border-amber-500/50',
+        dot: 'bg-amber-500'
+      };
+    }
+
     case 'expense':
     default:
       return {
@@ -245,6 +279,9 @@ export function getTransactionCategoryName(
   }
 
   const kind = resolveTransactionKind(tx);
+  if (kind === 'iou-lend') return 'IOU • Lent';
+  if (kind === 'iou-borrow') return 'IOU • Borrowed';
+  if (kind === 'iou-repayment') return 'IOU • Repayment';
   if (kind === 'income') return 'Income';
   return 'General';
 }
@@ -258,7 +295,7 @@ export function getTransactionIcon(
 ): React.ElementType {
   const transferGroupId = tx.transferGroupId || (tx as any).transfer_group_id;
   const isTransfer = tx.type === 'transfer' || tx.isTransfer === true || Boolean(transferGroupId);
-  if (isTransfer) {
+  if (isTransfer || tx.type?.startsWith('iou_')) {
     return ArrowRightLeft;
   }
 

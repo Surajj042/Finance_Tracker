@@ -25,8 +25,9 @@ from app.ai import client, rag
 from app.ai.categorizer import load_categories
 from app.ai.client import AIResponseError, AIUnavailableError
 from app.core.errors import NotFoundError
-from app.models import AiChatMessage, AiChatSession, Category, Transaction
+from app.models import AiChatMessage, AiChatSession, Category, Profile, Transaction
 from app.schemas.ai import ChatIntent
+from app.utils.dates import BudgetCycleConfig, parse_budget_cycle_config
 from app.utils.naive import utcnow
 
 TOP_DEFAULT = 5
@@ -124,6 +125,7 @@ _PERIODS = (
 
 def resolve_date_range(
     intent: ChatIntent,
+    budget_cycle: BudgetCycleConfig | None = None,
 ) -> tuple[date | None, date | None]:
     """Exact UTC date bounds from explicit dates or a period hint — pure Python."""
     today = date.today()
@@ -144,6 +146,14 @@ def resolve_date_range(
         return start, end
 
     hint = intent.period_hint or "none"
+    if hint in ("this_month", "last_month") and budget_cycle and budget_cycle.is_custom:
+        from app.utils.dates import get_current_cycle, shift_cycle
+
+        cur = get_current_cycle(budget_cycle, today)
+        if hint == "this_month":
+            return cur["start"], min(today, cur["end"])
+        prev = shift_cycle(cur, -1, budget_cycle)
+        return prev["start"], prev["end"]
     if hint == "this_month":
         return today.replace(day=1), today
     if hint == "last_month":
@@ -243,10 +253,14 @@ async def run_sql_path(
     session: AsyncSession, user_id: UUID, intent: ChatIntent
 ) -> dict:
     """Exact aggregates via parameterized, user-scoped queries."""
-    start, end = resolve_date_range(intent)
+    profile_prefs = (
+        await session.execute(select(Profile.preferences).where(Profile.id == user_id))
+    ).scalar_one_or_none()
+    cycle_cfg = parse_budget_cycle_config(profile_prefs)
+    start, end = resolve_date_range(intent, budget_cycle=cycle_cfg)
     conditions = [Transaction.user_id == user_id]
     if intent.target == "any":
-        conditions.append(Transaction.type != "transfer")
+        conditions.append(Transaction.type.in_(["income", "expense"]))
     else:
         conditions.append(Transaction.type == intent.target)
     if start:

@@ -32,6 +32,8 @@ import { useNavPresets } from "@/components/presets/presets-context";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toMinorUnits } from "@/lib/financial";
 import { autoCategorizeUncategorized } from "@/app/dashboard/actions/ai-actions";
+import { SplitToIouSheet } from "@/components/ious/split-to-iou-sheet";
+import type { PersonRecord } from "@/lib/ious";
 
 function getLocalDateString(dateInput?: string | Date | null) {
   let d: Date;
@@ -59,7 +61,8 @@ export default function TransactionsClient({
   categories,
   recurringTransactions = [],
   user,
-  flaggedIds = []
+  flaggedIds = [],
+  initialPeople = [],
 }: {
   initialTransactions: any[];
   accounts: any[];
@@ -67,6 +70,7 @@ export default function TransactionsClient({
   recurringTransactions?: any[];
   user?: any;
   flaggedIds?: string[];
+  initialPeople?: PersonRecord[];
 }) {
   const { navPlacement } = useNavPlacement();
   const [activeTab, setActiveTab] = useState("history");
@@ -102,6 +106,8 @@ export default function TransactionsClient({
   const { presets, setPresets } = useNavPresets();
   const [presetDraft, setPresetDraft] = useState<Partial<PresetDraft> | null>(null);
   const [isPresetModalOpen, setIsPresetModalOpen] = useState(false);
+  const [splitTxTarget, setSplitTxTarget] = useState<any | null>(null);
+  const [people, setPeople] = useState<PersonRecord[]>(initialPeople);
 
   const handleMakePresetFromTx = (tx: any) => {
     if (!tx || tx.isTransfer) return;
@@ -123,14 +129,16 @@ export default function TransactionsClient({
 
   // Deep link from the mobile "More" sheet quick action (Scan Receipt)
   useEffect(() => {
-    if (searchParams.get("scan") === "true") {
+    if (searchParams.get("scan") !== "true") return;
+    const rafId = window.requestAnimationFrame(() => {
       setIsScanOpen(true);
       router.replace("/dashboard/transactions", { scroll: false });
-    }
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [searchParams, router, setIsScanOpen]);
 
   const uncategorizedCount = useMemo(
-    () => initialTransactions.filter(tx => !tx.categoryId && !tx.isTransfer).length,
+    () => initialTransactions.filter(tx => !tx.categoryId && !tx.isTransfer && !tx.isIou).length,
     [initialTransactions]
   );
 
@@ -174,17 +182,20 @@ export default function TransactionsClient({
   const qParam = searchParams.get("q");
   useEffect(() => {
     if (!txParam && !qParam) return;
-    if (txParam) {
-      const found = initialTransactions.find((t: any) => t.id === txParam);
-      if (found) {
-        openEdit(found);
+    const rafId = window.requestAnimationFrame(() => {
+      if (txParam) {
+        const found = initialTransactions.find((t: any) => t.id === txParam);
+        if (found) {
+          openEdit(found);
+        } else if (qParam) {
+          setSearchQuery(qParam);
+        }
       } else if (qParam) {
         setSearchQuery(qParam);
       }
-    } else if (qParam) {
-      setSearchQuery(qParam);
-    }
-    router.replace("/dashboard/transactions", { scroll: false });
+      router.replace("/dashboard/transactions", { scroll: false });
+    });
+    return () => window.cancelAnimationFrame(rafId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [txParam, qParam]);
 
@@ -207,9 +218,10 @@ export default function TransactionsClient({
       if (accountFilter !== "all" && tx.accountId !== accountFilter) return false;
       if (categoryFilter !== "all" && tx.categoryId !== categoryFilter) return false;
       if (typeFilter !== "all") {
-        if (typeFilter === "income" && !tx.isIncome) return false;
-        if (typeFilter === "expense" && (tx.isIncome || tx.isTransfer)) return false;
+        if (typeFilter === "income" && tx.type !== "income") return false;
+        if (typeFilter === "expense" && tx.type !== "expense") return false;
         if (typeFilter === "transfer" && !tx.isTransfer) return false;
+        if (typeFilter === "iou" && !tx.isIou) return false;
       }
       return true;
     });
@@ -561,6 +573,7 @@ export default function TransactionsClient({
                 onToggleSelect={toggleSelect}
                 onToggleSelectAll={toggleSelectAll}
                 onMakePreset={handleMakePresetFromTx}
+                onSplitToIou={(tx) => setSplitTxTarget(tx)}
               />
             </>
           )}
@@ -587,6 +600,7 @@ export default function TransactionsClient({
         getLocalTimeString={getLocalTimeString}
         allTransactions={initialTransactions}
         onMakePreset={handleMakePresetFromTx}
+        onSplitToIou={(tx) => setSplitTxTarget(tx)}
         onOpenScan={() => {
           handleClose();
           setIsScanOpen(true);
@@ -624,6 +638,39 @@ export default function TransactionsClient({
       <ImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} accounts={accounts} categories={categories} />
 
       <ScanReceiptDialog open={isScanOpen} onClose={() => setIsScanOpen(false)} accounts={accounts} categories={categories} />
+
+      <SplitToIouSheet
+        open={Boolean(splitTxTarget)}
+        onOpenChange={(open) => {
+          if (!open) setSplitTxTarget(null);
+        }}
+        transaction={
+          splitTxTarget
+            ? {
+                id: splitTxTarget.id,
+                merchant: splitTxTarget.merchant,
+                amount: toMinorUnits(Math.abs(Number(splitTxTarget.amount) || 0)),
+                currency: prefsCtx?.preferences?.currency || "USD",
+                date: splitTxTarget.dateStr || splitTxTarget.date,
+                notes: splitTxTarget.notes,
+              }
+            : null
+        }
+        people={people}
+        defaultCurrency={prefsCtx?.preferences?.currency || "USD"}
+        onSuccess={(created) => {
+          setPeople((prev) => {
+            const next = [...prev];
+            for (const item of created) {
+              if (!next.some((p) => p.id === item.person.id)) {
+                next.push(item.person);
+              }
+            }
+            return next;
+          });
+          router.refresh();
+        }}
+      />
 
       <ConfirmDialog
         open={isBulkDeleteOpen}

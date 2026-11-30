@@ -81,7 +81,9 @@ async def save_category(session: AsyncSession, user_id: UUID, data: CategorySave
             ).scalar_one_or_none()
             if not category:
                 raise NotFoundError("Category not found or access denied")
-            if category.type != data.type and await _count_categories_by_type(session, user_id, category.type) <= 1:
+            if category.type != data.type and (
+                await _count_categories_by_type(session, user_id, category.type) <= 1
+            ):
                 raise ValidationError(f"At least one {category.type} category is required.")
             category.name = data.name
             category.type = data.type

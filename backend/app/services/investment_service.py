@@ -75,8 +75,8 @@ async def save_portfolio(
     if raw_id:
         try:
             target_id = UUID(str(raw_id))
-        except (ValueError, AttributeError):
-            raise ValidationError("Invalid portfolio ID")
+        except (ValueError, AttributeError) as exc:
+            raise ValidationError("Invalid portfolio ID") from exc
 
     async with session.begin():
         if is_default:
@@ -143,16 +143,20 @@ async def record_stock_transaction(
     Amounts arrive in paisa (minor units); fees auto-calculated per SEBON when
     omitted. Prices/quantities already validated at the schema boundary.
     """
-    raw_portfolio_id = data["portfolio_id"]
+    raw_portfolio_id = data.get("portfolio_id")
     try:
         portfolio_id = UUID(str(raw_portfolio_id))
-    except (ValueError, AttributeError):
-        raise ValidationError("Invalid portfolio ID")
+    except (ValueError, AttributeError) as exc:
+        raise ValidationError("Invalid portfolio ID") from exc
 
-    symbol = data["symbol"].strip().upper()
-    tx_type = data["type"].lower()
-    quantity = data["quantity"]
-    price_paisa = data["price"]
+    symbol = (data.get("symbol") or "").strip().upper()
+    if not symbol:
+        raise ValidationError("Stock symbol is required")
+    tx_type = (data.get("type") or "").strip().lower()
+    if tx_type not in ("buy", "sell"):
+        raise ValidationError("Transaction type must be 'buy' or 'sell'")
+    quantity = int(data["quantity"])
+    price_paisa = int(data["price"])
     fees_paisa = data.get("fees")
     broker = data.get("broker")
     notes = data.get("notes")
@@ -181,11 +185,13 @@ async def record_stock_transaction(
 
         holding = (
             await session.execute(
-                select(PortfolioHolding).where(
+                select(PortfolioHolding)
+                .where(
                     PortfolioHolding.portfolio_id == portfolio_id,
                     PortfolioHolding.symbol == symbol,
                     PortfolioHolding.user_id == user_id,
                 )
+                .with_for_update()
             )
         ).scalar_one_or_none()
 

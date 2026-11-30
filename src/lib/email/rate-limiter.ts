@@ -1,4 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { isIP } from "node:net";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -34,17 +36,17 @@ function cleanupStaleEntries(now: number) {
  * Extracts the real client IP address from request headers.
  */
 export function extractClientIp(headers: Headers): string {
-  const forwardedFor = headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) return firstIp;
+  const candidates = [
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
+    headers.get("x-real-ip")?.trim(),
+    headers.get("cf-connecting-ip")?.trim(),
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate && isIP(candidate) !== 0) {
+      return candidate;
+    }
   }
-
-  const realIp = headers.get("x-real-ip");
-  if (realIp?.trim()) return realIp.trim();
-
-  const cfConnectingIp = headers.get("cf-connecting-ip");
-  if (cfConnectingIp?.trim()) return cfConnectingIp.trim();
 
   return "127.0.0.1";
 }
@@ -146,16 +148,20 @@ export async function checkSupportRateLimit(
     };
   }
 
-  // 2. Durable check against Supabase if reachable
+  // 2. Durable check against Supabase if reachable (service role bypasses user-only SELECT RLS)
   try {
-    const supabase = await createClient();
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminClient()
+      : await createClient();
     const twentyFourHoursAgo = new Date(now - TWENTY_FOUR_HOURS_MS).toISOString();
+    const safeEmail = normalizedEmail.replace(/[,()]/g, "");
+    const safeIp = isIP(ip) !== 0 ? ip : "127.0.0.1";
 
-    // Query recent tickets for this IP (if client_ip column exists) or email
+    // Query recent tickets for this IP or email
     const { data: recentTickets, error } = await supabase
       .from("support_tickets")
       .select("created_at, client_ip, email")
-      .or(`email.eq.${normalizedEmail},client_ip.eq.${ip}`)
+      .or(`email.eq.${safeEmail},client_ip.eq.${safeIp}`)
       .gte("created_at", twentyFourHoursAgo);
 
     if (!error && recentTickets && recentTickets.length > 0) {

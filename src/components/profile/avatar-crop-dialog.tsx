@@ -75,19 +75,16 @@ export function AvatarCropDialog({
   const maxDeltaX = Math.max(0, (renderedWidth - CROP_DIAMETER) / 2);
   const maxDeltaY = Math.max(0, (renderedHeight - CROP_DIAMETER) / 2);
 
-  // Re-clamp position if zoom decreases
-  useEffect(() => {
-    if (!naturalSize.width || !naturalSize.height) return;
-    setPosition((prev) => ({
-      x: Math.min(maxDeltaX, Math.max(-maxDeltaX, prev.x)),
-      y: Math.min(maxDeltaY, Math.max(-maxDeltaY, prev.y)),
-    }));
-  }, [zoom, maxDeltaX, maxDeltaY, naturalSize.width, naturalSize.height]);
+  // Clamp position declaratively whenever zoom/dimensions shrink bounds
+  const clampedPosition = {
+    x: Math.min(maxDeltaX, Math.max(-maxDeltaX, position.x)),
+    y: Math.min(maxDeltaY, Math.max(-maxDeltaY, position.y)),
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(true);
     dragStartRef.current = { x: e.clientX, y: e.clientY };
-    posStartRef.current = { ...position };
+    posStartRef.current = { ...clampedPosition };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -143,8 +140,8 @@ export function AvatarCropDialog({
         const k = OUTPUT_SIZE / CROP_DIAMETER;
         const exportWidth = renderedWidth * k;
         const exportHeight = renderedHeight * k;
-        const exportX = OUTPUT_SIZE / 2 + position.x * k - exportWidth / 2;
-        const exportY = OUTPUT_SIZE / 2 + position.y * k - exportHeight / 2;
+        const exportX = OUTPUT_SIZE / 2 + clampedPosition.x * k - exportWidth / 2;
+        const exportY = OUTPUT_SIZE / 2 + clampedPosition.y * k - exportHeight / 2;
 
         ctx.drawImage(img, exportX, exportY, exportWidth, exportHeight);
         const croppedUrl = canvas.toDataURL("image/jpeg", 0.92);
@@ -197,7 +194,7 @@ export function AvatarCropDialog({
                 style={{
                   width: `${renderedWidth}px`,
                   height: `${renderedHeight}px`,
-                  transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+                  transform: `translate3d(${clampedPosition.x}px, ${clampedPosition.y}px, 0)`,
                   maxWidth: "none",
                   pointerEvents: "none",
                 }}

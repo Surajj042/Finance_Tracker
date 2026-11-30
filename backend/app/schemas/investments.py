@@ -1,9 +1,55 @@
 """Investment-domain schemas: portfolios, holdings, transactions, watchlists."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
+from pydantic import Field, field_validator
+
 from app.schemas.base import ApiModel
+from app.utils.money import MAX_AMOUNT
+
+
+class PortfolioSaveIn(ApiModel):
+    id: UUID | None = None
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    is_default: bool = False
+
+
+class StockTransactionIn(ApiModel):
+    portfolio_id: UUID
+    symbol: str = Field(min_length=1, max_length=32)
+    type: Literal["buy", "sell"] = "buy"
+    quantity: int = Field(gt=0, le=1_000_000_000)
+    price: int = Field(gt=0, le=MAX_AMOUNT)
+    fees: int | None = Field(default=None, ge=0, le=MAX_AMOUNT)
+    broker: str | None = Field(default=None, max_length=100)
+    notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("symbol", mode="before")
+    @classmethod
+    def _clean_symbol(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _lower_type(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class WatchlistCreateIn(ApiModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+
+
+class WatchlistItemAddIn(ApiModel):
+    symbol: str = Field(min_length=1, max_length=32)
+
+    @field_validator("symbol", mode="before")
+    @classmethod
+    def _clean_item_symbol(cls, v):
+        return v.strip() if isinstance(v, str) else v
 
 
 class PortfolioOut(ApiModel):

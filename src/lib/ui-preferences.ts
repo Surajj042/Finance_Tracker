@@ -24,6 +24,10 @@ export interface UiPreferencesCookie {
     telemetry?: boolean;
     autoLockMinutes?: number;
   };
+  budgetCycle?: {
+    cycleStartDay?: number;
+    shiftWeekendToFriday?: boolean;
+  };
 }
 
 export const PREFS_COOKIE_NAME = 'finspace_ui_prefs';
@@ -96,6 +100,9 @@ export async function setUiPreferencesCookie(partial: Partial<UiPreferencesCooki
       : {}),
     ...(current.notifications || partial.notifications
       ? { notifications: { ...(current.notifications || {}), ...(partial.notifications || {}) } }
+      : {}),
+    ...(current.budgetCycle || partial.budgetCycle
+      ? { budgetCycle: { ...(current.budgetCycle || {}), ...(partial.budgetCycle || {}) } }
       : {}),
   };
 

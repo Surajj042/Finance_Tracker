@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import app_cache
 from app.core.errors import NotFoundError
 from app.models import (
     Account,
@@ -95,8 +96,13 @@ async def delete_all_user_data(session: AsyncSession, user_id: UUID) -> None:
     The GoTrue admin deletion and sign-out stay in the Next.js auth action."""
     from sqlalchemy import delete as sa_delete
 
+    from app.models.ious import Iou, IouPayment, Person
+
     async with session.begin():
         for model, column in (
+            (IouPayment, "user_id"),
+            (Iou, "user_id"),
+            (Person, "user_id"),
             (PortfolioTransaction, "user_id"),
             (PortfolioHolding, "user_id"),
             (PortfolioSnapshot, "user_id"),
@@ -114,3 +120,5 @@ async def delete_all_user_data(session: AsyncSession, user_id: UUID) -> None:
         ):
             await session.execute(sa_delete(model).where(getattr(model, column) == user_id))
         await session.execute(sa_delete(Profile).where(Profile.id == user_id))
+    for prefix in ("dashboard", "accounts", "categories", "goals", "presets"):
+        app_cache.invalidate(f"{prefix}:{user_id}")

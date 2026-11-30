@@ -22,13 +22,16 @@ export function NetWorthWidget({
   accounts = [], 
   transactions = [],
   aggregates,
+  budgetCycle: propBudgetCycle,
 }: { 
   widget: WidgetConfig; 
   accounts: any[]; 
   transactions: any[]; 
   aggregates?: DashboardAggregates | null;
+  budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
-  const { formatCurrency, currencySymbol } = usePreferences();
+  const { formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
+  const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const currentNetWorthCents = React.useMemo(() => {
     return accounts.filter(a => !a.isArchived).reduce((acc, a) => {
@@ -39,7 +42,7 @@ export function NetWorthWidget({
   }, [accounts]);
 
   const yearlyData = React.useMemo(() => {
-    const months = buildMonthlySeries(transactions, aggregates, 12);
+    const months = buildMonthlySeries(transactions, aggregates, 12, new Date(), false, budgetCycle);
 
     let runningNWCents = currentNetWorthCents;
     for (let i = months.length - 1; i >= 0; i--) {
@@ -49,7 +52,7 @@ export function NetWorthWidget({
     }
 
     return months;
-  }, [transactions, aggregates, currentNetWorthCents]);
+  }, [transactions, aggregates, currentNetWorthCents, budgetCycle]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
@@ -117,14 +120,18 @@ export function NetWorthWidget({
 export function SavingsRateWidget({ 
   transactions = [],
   aggregates,
+  budgetCycle: propBudgetCycle,
 }: { 
   widget: WidgetConfig; 
   transactions: any[]; 
   aggregates?: DashboardAggregates | null;
+  budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
+  const { budgetCycle: ctxBudgetCycle } = usePreferences();
+  const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const { currentRate, yearlyData } = React.useMemo(() => {
-    const months = buildMonthlySeries(transactions, aggregates, 12).map(m => {
+    const months = buildMonthlySeries(transactions, aggregates, 12, new Date(), false, budgetCycle).map(m => {
       const income = m.incomeCents / 100;
       const expense = m.expenseCents / 100;
       return {
@@ -137,7 +144,7 @@ export function SavingsRateWidget({
 
     const latest = months[months.length - 1]?.savingsRate || 0;
     return { currentRate: latest, yearlyData: months };
-  }, [transactions, aggregates]);
+  }, [transactions, aggregates, budgetCycle]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
@@ -280,20 +287,23 @@ export function CategoryBreakdownBarsWidget({
 export function IncomeVsExpenseWidget({ 
   transactions = [],
   aggregates,
+  budgetCycle: propBudgetCycle,
 }: { 
   widget: WidgetConfig; 
   transactions: any[]; 
   aggregates?: DashboardAggregates | null;
+  budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
-  const { formatCurrency, currencySymbol } = usePreferences();
+  const { formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
+  const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const data = React.useMemo(() => {
-    return buildMonthlySeries(transactions, aggregates, 12).map(m => ({
+    return buildMonthlySeries(transactions, aggregates, 12, new Date(), false, budgetCycle).map(m => ({
       ...m,
       income: m.incomeCents / 100,
       expense: m.expenseCents / 100,
     }));
-  }, [transactions, aggregates]);
+  }, [transactions, aggregates, budgetCycle]);
 
   return (
     <div className="w-full h-full flex flex-col justify-between">
@@ -352,7 +362,7 @@ export function InsightsWidget({
     let incomeCents = 0;
     let expenseCents = 0;
     transactions.forEach(t => {
-      if (t.type === "transfer" || Boolean(t.transferGroupId)) return;
+      if (t.type === "transfer" || Boolean(t.transferGroupId) || t.type?.startsWith("iou_")) return;
       if (t.type === "income") incomeCents += Math.abs(t.amount);
       else if (t.type === "expense") expenseCents += Math.abs(t.amount);
     });

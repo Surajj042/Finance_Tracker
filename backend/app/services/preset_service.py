@@ -366,9 +366,13 @@ async def log_preset(
     session: AsyncSession, user_id: UUID, preset_id: UUID, data: PresetLogRequest
 ) -> dict:
     async with session.begin():
+        # Lock only `presets` (category is a nullable joined relation) so concurrent
+        # taps serialize use_count updates.
         preset = (
             await session.execute(
-                select(Preset).where(Preset.id == preset_id, Preset.user_id == user_id)
+                select(Preset)
+                .where(Preset.id == preset_id, Preset.user_id == user_id)
+                .with_for_update(of=Preset)
             )
         ).scalar_one_or_none()
         if not preset:
@@ -447,9 +451,13 @@ async def undo_preset_log(
             await _reverse_account_balance(session, txn.account_id, txn.amount)
             await session.delete(txn)
 
+        # Lock only `presets` (category is a nullable joined relation) so concurrent
+        # taps serialize use_count updates.
         preset = (
             await session.execute(
-                select(Preset).where(Preset.id == preset_id, Preset.user_id == user_id)
+                select(Preset)
+                .where(Preset.id == preset_id, Preset.user_id == user_id)
+                .with_for_update(of=Preset)
             )
         ).scalar_one_or_none()
         if not preset:

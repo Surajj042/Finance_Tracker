@@ -63,3 +63,36 @@ async def test_cors_preflight_disallowed_origin():
                 },
             )
     assert response.headers.get("access-control-allow-origin") != "https://evil.example.com"
+
+
+@pytest.mark.asyncio
+async def test_stale_connection_retry_recovers_get_and_preserves_headers():
+    from sqlalchemy.exc import InterfaceError
+
+    app = create_app()
+    calls = {"n": 0}
+
+    @app.get("/api/v1/_test-stale-retry")
+    async def _flaky():
+        calls["n"] += 1
+        if calls["n"] <= 3:
+            raise InterfaceError("SELECT 1", {}, Exception("connection closed"))
+        return {"ok": True}
+
+    @app.post("/api/v1/_test-stale-no-retry")
+    async def _flaky_post():
+        calls["n"] += 1
+        raise InterfaceError("INSERT", {}, Exception("connection closed"))
+
+    async with LifespanManager(app):
+        transport = ASGITransport(app=app, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.get("/api/v1/_test-stale-retry")
+            assert res.status_code == 200
+            assert res.json() == {"ok": True}
+            assert "X-Process-Time-ms" in res.headers
+
+            calls["n"] = 0
+            post_res = await client.post("/api/v1/_test-stale-no-retry")
+            assert post_res.status_code == 500
+            assert calls["n"] == 1

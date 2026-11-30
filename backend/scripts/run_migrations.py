@@ -1,8 +1,9 @@
 import asyncio
 import os
 from pathlib import Path
-from sqlalchemy import text
+
 from app.core.database import engine
+
 
 def is_ignorable_error(err_str: str) -> bool:
     err = err_str.lower()

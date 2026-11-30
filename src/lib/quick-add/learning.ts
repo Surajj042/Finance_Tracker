@@ -69,7 +69,7 @@ export function buildMergedLearnedMappings(
   const accCounts = new Map<string, Map<string, number>>();
 
   for (const tx of transactions) {
-    if (tx.type === "transfer" || tx.transferGroupId) continue;
+    if ((tx.type !== "income" && tx.type !== "expense") || tx.transferGroupId) continue;
     const key = normalizeMerchantKey(tx.merchant);
     if (!key) continue;
 

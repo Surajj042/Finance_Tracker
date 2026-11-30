@@ -6,7 +6,7 @@ Amounts cross the API in integer minor units (parity with the TS entities).
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.schemas.base import ApiModel
 from app.utils.money import MAX_AMOUNT
@@ -30,7 +30,12 @@ class CategorySave(ApiModel):
     name: str = Field(min_length=1, max_length=255)
     type: str = Field(pattern="^(income|expense|transfer)$")
     icon: str | None = None
-    color: str | None = None
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def _empty_color_to_none(cls, v):
+        return None if v == "" else v
 
 
 # ---------- Accounts ----------
@@ -58,6 +63,7 @@ class AccountSave(ApiModel):
     type: str = Field(min_length=1)
     balance: int = Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT)  # minor units
     institution: str | None = Field(default=None, max_length=100)
+    credit_limit: int | None = Field(default=None, gt=0, le=MAX_AMOUNT)
 
 
 # ---------- Transactions ----------

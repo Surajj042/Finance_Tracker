@@ -1,5 +1,5 @@
 """Budget service — parity port of budget-actions.ts + the progress computation
-from budgets/page.tsx (UTC month-aligned spending per category)."""
+from budgets/page.tsx (cycle-aligned spending per category)."""
 
 from datetime import datetime
 from uuid import UUID
@@ -7,12 +7,18 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import read_parallel
-from app.core.errors import NotFoundError
-from app.models import Budget, Transaction
+from app.core.database import ReadonlySessionLocal, read_parallel
+from app.core.errors import NotFoundError, ValidationError
+from app.models import Budget, Profile, Transaction
 from app.schemas.base import ApiModel
-from app.utils.dates import get_utc_month_range
-from app.utils.naive import to_naive_utc, utcnow
+from app.utils.dates import (
+    cycle_naive_utc_bounds,
+    get_current_cycle,
+    parse_budget_cycle_config,
+    shift_cycle,
+    to_local_date,
+)
+from app.utils.naive import utcnow
 
 
 class BudgetOut(ApiModel):
@@ -26,15 +32,13 @@ class BudgetOut(ApiModel):
     spent: int = 0
 
 
-async def list_budgets_with_spent(user_id: UUID) -> list[BudgetOut]:
-    """Budgets + current-UTC-month spend per category. Two independent reads
-    fanned out concurrently (each round trip costs ~150ms+ against Supabase,
-    so sequential execution doubles the wall time)."""
-    now = utcnow()
-    # Month boundaries are aware UTC; columns are timestamp-without-tz, so
-    # bind naive values (asyncpg rejects mixing offsets with naive columns).
-    start, end = get_utc_month_range(now.year, now.month)
-    start, end = to_naive_utc(start), to_naive_utc(end)
+async def list_budgets_with_spent(
+    user_id: UUID,
+    cycle_offset: int = 0,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> list[BudgetOut]:
+    """Budgets + budget-cycle-aligned spend per category."""
 
     def budgets_task():
         async def run(session: AsyncSession):
@@ -51,6 +55,39 @@ async def list_budgets_with_spent(user_id: UUID) -> list[BudgetOut]:
             )
 
         return run
+
+    def profile_prefs_task():
+        async def run(session: AsyncSession):
+            return (
+                await session.execute(
+                    select(Profile.preferences).where(Profile.id == user_id)
+                )
+            ).scalar_one_or_none()
+
+        return run
+
+    if start_date and end_date:
+        try:
+            s_day = to_local_date(start_date)
+            e_day = to_local_date(end_date)
+        except Exception as exc:
+            raise ValidationError("Invalid cycle date bounds") from exc
+        if s_day > e_day:
+            raise ValidationError("start_date must not be after end_date")
+        start = datetime(s_day.year, s_day.month, s_day.day, 0, 0, 0, 0)
+        end = datetime(e_day.year, e_day.month, e_day.day, 23, 59, 59, 999999)
+        prefetched_budgets = None
+    else:
+        budgets, prefs = await read_parallel([budgets_task(), profile_prefs_task()])
+        prefetched_budgets = budgets
+        cycle_cfg = parse_budget_cycle_config(prefs)
+        current = get_current_cycle(cycle_cfg, utcnow().date())
+        target_cycle = (
+            shift_cycle(current, cycle_offset, cycle_cfg)
+            if cycle_offset
+            else current
+        )
+        start, end = cycle_naive_utc_bounds(target_cycle)
 
     def spent_task():
         async def run(session: AsyncSession):
@@ -73,7 +110,13 @@ async def list_budgets_with_spent(user_id: UUID) -> list[BudgetOut]:
 
         return run
 
-    budgets, spent_rows = await read_parallel([budgets_task(), spent_task()])
+    if prefetched_budgets is None:
+        budgets, spent_rows = await read_parallel([budgets_task(), spent_task()])
+    else:
+        budgets = prefetched_budgets
+        async with ReadonlySessionLocal() as session:
+            spent_rows = await spent_task()(session)
+
     spent_by_category = {row.category_id: int(row.spent) for row in spent_rows}
 
     return [
@@ -103,8 +146,8 @@ async def save_budget(
         raise ValidationError("Category is required")
     try:
         category_id = UUID(str(raw_cat_id))
-    except (ValueError, TypeError):
-        raise ValidationError("Invalid category ID")
+    except (ValueError, TypeError) as exc:
+        raise ValidationError("Invalid category ID") from exc
 
     budget_id = data.get("id")
     if budget_id and isinstance(budget_id, str):
@@ -113,8 +156,15 @@ async def save_budget(
         except (ValueError, TypeError):
             budget_id = None
 
-    amount = int(data["amount"])
+    try:
+        amount = int(data["amount"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValidationError("Valid budget amount is required") from exc
+    if amount <= 0:
+        raise ValidationError("Budget amount must be positive")
     period = data.get("period") or "monthly"
+    if period not in ("monthly", "weekly"):
+        raise ValidationError("Period must be 'monthly' or 'weekly'")
 
     async with session.begin():
         category = (

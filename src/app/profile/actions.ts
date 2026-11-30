@@ -9,7 +9,7 @@ import { apiDelete, apiPatch, getApiToken } from '@/lib/api/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { setUiPreferencesCookie } from '@/lib/ui-preferences';
-import { PartialPrivacySettingsSchema } from '@/lib/schemas';
+import { BudgetCycleSettingsSchema, PartialPrivacySettingsSchema } from '@/lib/schemas';
 
 // Update Personal Information
 export async function updatePersonalInfo(formData: FormData) {
@@ -104,10 +104,15 @@ export async function updateFinancialPreferences(
   decimalPrecision: string,
   fiscalYearStart: string,
   defaultReportingPeriod: string,
-  budgetWarningThreshold: number
+  budgetWarningThreshold: number,
+  budgetCycle?: { cycleStartDay: number; shiftWeekendToFriday: boolean }
 ) {
   const token = await getApiToken();
   if (!token) throw new Error("Unauthorized");
+
+  const parsedBudgetCycle = budgetCycle
+    ? BudgetCycleSettingsSchema.parse(budgetCycle)
+    : undefined;
 
   await setUiPreferencesCookie({
     currency,
@@ -115,6 +120,7 @@ export async function updateFinancialPreferences(
     decimalPrecision,
     budgetWarningThreshold,
     defaultReportingPeriod,
+    ...(parsedBudgetCycle ? { budgetCycle: parsedBudgetCycle } : {}),
   });
 
   await apiPatch('/profile/preferences', {
@@ -124,11 +130,15 @@ export async function updateFinancialPreferences(
       fiscalYearStart,
       defaultReportingPeriod,
       budgetWarningThreshold,
+      ...(parsedBudgetCycle ? { budgetCycle: parsedBudgetCycle } : {}),
     },
   });
   await apiPatch('/profile', { currency });
 
   revalidatePath('/', 'layout');
+  revalidatePath('/dashboard');
+  revalidatePath('/dashboard/budgets');
+  revalidatePath('/dashboard/reports');
   revalidatePath('/settings/financial-preferences');
   revalidatePath('/profile/financial-preferences');
   revalidatePath('/settings');
@@ -145,11 +155,15 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
   if (payload.privacy) {
     payload.privacy = PartialPrivacySettingsSchema.parse(payload.privacy);
   }
+  if (payload.budgetCycle) {
+    payload.budgetCycle = BudgetCycleSettingsSchema.parse(payload.budgetCycle);
+  }
 
-  if (payload.notifications || payload.privacy) {
+  if (payload.notifications || payload.privacy || payload.budgetCycle) {
     await setUiPreferencesCookie({
       ...(payload.notifications ? { notifications: payload.notifications } : {}),
       ...(payload.privacy ? { privacy: payload.privacy } : {}),
+      ...(payload.budgetCycle ? { budgetCycle: payload.budgetCycle } : {}),
     });
   }
 
@@ -164,6 +178,8 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
   revalidatePath('/settings/privacy-security');
   revalidatePath('/profile/privacy-security');
   revalidatePath('/dashboard');
+  revalidatePath('/dashboard/budgets');
+  revalidatePath('/dashboard/reports');
   return { success: true };
 }
 

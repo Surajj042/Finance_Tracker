@@ -108,6 +108,7 @@ describe("QuickAddBar", () => {
 
   it("keeps focus and increments batch counter on Cmd/Ctrl+Enter", async () => {
     render(<QuickAddBar accounts={ACCOUNTS} categories={CATEGORIES} />);
+    expect(screen.queryByText(/batch entry/i)).not.toBeInTheDocument();
     const input = screen.getByRole("textbox", { name: /Quick add transaction/i });
     const focusSpy = vi.spyOn(input, "focus");
 

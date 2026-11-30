@@ -66,6 +66,13 @@ export const PartialPrivacySettingsSchema = PrivacySettingsSchema.partial()
 
 export type PrivacySettingsInput = z.infer<typeof PrivacySettingsSchema>
 
+export const BudgetCycleSettingsSchema = z.object({
+  cycleStartDay: z.number().int().min(1).max(31).default(1),
+  shiftWeekendToFriday: z.boolean().default(false),
+})
+
+export type BudgetCycleSettingsInput = z.infer<typeof BudgetCycleSettingsSchema>
+
 export const QuickAddTransactionSchema = z.object({
   amountCents: z
     .number()
@@ -119,4 +126,79 @@ export const PresetLogOverrideSchema = z.object({
     .optional(),
   notes: z.string().max(1000).optional(),
   date: z.string().optional(),
+})
+
+export const PersonSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  contact: z.string().trim().max(120).nullable().optional(),
+  avatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#5B8CFF"),
+})
+
+export const IouCreateSchema = z.object({
+  personId: z.string().uuid().nullable().optional(),
+  personName: z.string().trim().min(1).max(120).optional(),
+  personContact: z.string().trim().max(120).nullable().optional(),
+  personAvatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  direction: z.enum(["lent", "borrowed"]),
+  principalMinor: z
+    .number()
+    .int("Amount must be integer minor units")
+    .positive("Amount must be positive")
+    .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit"),
+  currency: z.string().trim().min(3).max(6).default("USD"),
+  date: z.string().optional(),
+  dueDate: z.string().nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+  linkedAccountId: z.string().uuid().nullable().optional(),
+  recordCashMovement: z.boolean().default(true),
+}).refine((data) => Boolean(data.personId || data.personName), {
+  message: "Select a person or enter a name",
+  path: ["personName"],
+})
+
+export const IouPaymentSchema = z.object({
+  amountMinor: z
+    .number()
+    .int("Amount must be integer minor units")
+    .positive("Payment must be positive")
+    .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit"),
+  date: z.string().optional(),
+  accountId: z.string().uuid().nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+})
+
+export const IouForgiveSchema = z.object({
+  convertToExpense: z.boolean().default(false),
+  accountId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  date: z.string().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+})
+
+export const IouUpdateSchema = z.object({
+  dueDate: z.string().nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+  snoozedUntil: z.string().nullable().optional(),
+})
+
+export const IouSplitConvertSchema = z.object({
+  sourceTransactionId: z.string().uuid().nullable().optional(),
+  currency: z.string().trim().min(3).max(6).default("USD"),
+  date: z.string().optional(),
+  dueDate: z.string().nullable().optional(),
+  shares: z
+    .array(
+      z.object({
+        personName: z.string().trim().min(1, "Person name is required").max(120),
+        personContact: z.string().trim().max(120).nullable().optional(),
+        amountMinor: z
+          .number()
+          .int("Share must be integer minor units")
+          .positive("Share must be positive")
+          .max(MAX_AMOUNT * 100),
+        note: z.string().trim().max(500).nullable().optional(),
+      })
+    )
+    .min(1, "At least one split share is required")
+    .max(30),
 })

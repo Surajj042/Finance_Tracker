@@ -20,6 +20,10 @@ export default async function SettingsFinancialPreferencesPage() {
     fiscalYearStart: preferences.fiscalYearStart || "1",
     defaultReportingPeriod: preferences.defaultReportingPeriod || "month",
     budgetWarningThreshold: preferences.budgetWarningThreshold || 80,
+    budgetCycle: {
+      cycleStartDay: Number(preferences.budgetCycle?.cycleStartDay ?? 1),
+      shiftWeekendToFriday: Boolean(preferences.budgetCycle?.shiftWeekendToFriday ?? false),
+    },
   };
 
   return (
@@ -30,7 +34,7 @@ export default async function SettingsFinancialPreferencesPage() {
             Financial Preferences
           </h1>
           <p className="text-muted-foreground text-sm">
-            Configure ledger currency, number formatting style, decimal precision, and fiscal year.
+            Configure ledger currency, number formatting, budget cycle dates, and fiscal year.
           </p>
         </div>
       </div>

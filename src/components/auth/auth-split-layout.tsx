@@ -101,7 +101,7 @@ export function AuthSplitLayout({
       </div>
 
       {/* Right side — Authentication Form Area */}
-      <div className="w-full lg:w-1/2 lg:h-full flex flex-col justify-between p-6 sm:p-10 md:p-14 lg:p-16 xl:p-20 relative overflow-y-auto">
+      <main className="w-full lg:w-1/2 lg:h-full flex flex-col justify-between p-6 sm:p-10 md:p-14 lg:p-16 xl:p-20 relative overflow-y-auto">
         {/* Top Nav / Controls */}
         <div className="flex items-center justify-between w-full max-w-md mx-auto mb-6 lg:mb-8 shrink-0">
           <Link
@@ -163,7 +163,7 @@ export function AuthSplitLayout({
             SSL Encrypted
           </span>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

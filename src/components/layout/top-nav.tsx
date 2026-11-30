@@ -10,7 +10,7 @@ import { GlobalSearch } from "./global-search";
 import { PrivacyToggle } from "./privacy-toggle";
 import { 
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
-  Menu, ChevronDown, Plus, Settings, TrendingUp
+  Menu, ChevronDown, Plus, Settings, TrendingUp, Users
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -39,6 +39,7 @@ export const primaryNavItems = [
   { href: "/dashboard/transactions", label: "Transactions", icon: ArrowRightLeft, exact: false },
   { href: "/dashboard/budgets", label: "Budgets", icon: PieChart, exact: false },
   { href: "/dashboard/goals", label: "Goals", icon: Target, exact: false },
+  { href: "/dashboard/ious", label: "People & IOUs", icon: Users, exact: false },
   { href: "/dashboard/reports", label: "Reports", icon: FileText, exact: false },
   { href: "/dashboard/accounts", label: "Accounts", icon: Wallet, exact: false },
 ];

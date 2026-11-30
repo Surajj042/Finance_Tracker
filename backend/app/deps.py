@@ -5,6 +5,8 @@ identity from query params, request bodies, or custom headers (the Next.js
 proxy already strips x-user-id / x-user-email / x-user-metadata).
 """
 
+import hmac
+
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
@@ -41,5 +43,6 @@ async def require_cron_secret(authorization: str = Header(default="")) -> None:
     from app.core.config import get_settings
 
     expected = get_settings().cron_secret
-    if not expected or authorization != f"Bearer {expected}":
+    expected_header = f"Bearer {expected}" if expected else ""
+    if not expected or not hmac.compare_digest(authorization.encode(), expected_header.encode()):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid cron secret")

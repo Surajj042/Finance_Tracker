@@ -3,8 +3,27 @@
 /** Thin façade over FastAPI /budgets (logic: backend budget_service). */
 
 import { revalidatePath } from 'next/cache'
-import { apiDelete, apiPost, getApiToken } from '@/lib/api/server'
+import { apiDelete, apiGet, apiPost, getApiToken } from '@/lib/api/server'
 import { toMinorUnits, parseUserAmount } from '@/lib/financial'
+import type { Budget } from '@/types/finance'
+
+export async function getBudgetsForCycle(params?: {
+  startDate?: string
+  endDate?: string
+  cycleOffset?: number
+}): Promise<Budget[]> {
+  const token = await getApiToken()
+  if (!token) throw new Error('Unauthorized')
+  const qs = new URLSearchParams()
+  if (params?.startDate && params?.endDate) {
+    qs.set('start_date', params.startDate)
+    qs.set('end_date', params.endDate)
+  } else if (typeof params?.cycleOffset === 'number' && params.cycleOffset !== 0) {
+    qs.set('cycle_offset', String(params.cycleOffset))
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return apiGet<Budget[]>(`/budgets${suffix}`)
+}
 
 export async function saveBudget(formData: FormData) {
   const token = await getApiToken()

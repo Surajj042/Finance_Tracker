@@ -4,7 +4,7 @@ import {
   Wallet, Settings, Palette, CreditCard, Shield, Bell, HelpCircle, 
   Plus, Moon, Sun, PanelLeft, LayoutTemplate, Tag, Download, Sparkles,
   TrendingUp, Briefcase, Bookmark, Bot, Landmark, User, Link as LinkIcon,
-  Eye, EyeOff, Zap
+  Eye, EyeOff, Zap, Users
 } from "lucide-react";
 import { toast } from "sonner";
 import { setNavPlacementAction } from "@/app/profile/actions";
@@ -153,6 +153,15 @@ export function buildSearchItems({
       icon: Target,
       href: "/dashboard/goals",
       keywords: ["savings", "milestones", "targets", "future"],
+    },
+    {
+      id: "nav-ious",
+      title: "People & IOUs",
+      description: "Track money lent to or borrowed from friends and repayments",
+      category: "Navigation",
+      icon: Users,
+      href: "/dashboard/ious",
+      keywords: ["iou", "lend", "borrow", "owe", "debt", "split", "repayment", "people"],
     },
     {
       id: "nav-reports",

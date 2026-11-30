@@ -20,7 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import client
 from app.ai.client import AIResponseError, AIUnavailableError
+from app.core.cache import app_cache
 from app.core.database import SessionLocal
+from app.core.errors import NotFoundError, ValidationError
 from app.models import AiCategoryCorrection, Category, Transaction
 from app.schemas.ai import LLMCategoryChoice
 from app.services.ai_service import _RULES
@@ -69,7 +71,7 @@ async def get_merchant_history(
             .where(
                 Transaction.user_id == user_id,
                 Transaction.category_id.isnot(None),
-                Transaction.type != "transfer",
+                Transaction.type.in_(["income", "expense"]),
                 _NORM_MERCHANT == norm,
             )
             .group_by(Transaction.category_id)
@@ -89,7 +91,7 @@ async def get_history_map(
             .where(
                 Transaction.user_id == user_id,
                 Transaction.category_id.isnot(None),
-                Transaction.type != "transfer",
+                Transaction.type.in_(["income", "expense"]),
                 Transaction.merchant.isnot(None),
                 _NORM_MERCHANT.in_(merchants),
             )
@@ -224,8 +226,19 @@ async def record_correction(
     session: AsyncSession, user_id: UUID, merchant: str, category_id: UUID
 ) -> None:
     """Upsert the merchant→category correction (learns from manual choices)."""
+    norm = _norm(merchant)
+    if not norm:
+        raise ValidationError("Merchant name is required")
+    owned = (
+        await session.execute(
+            select(Category.id).where(Category.id == category_id, Category.user_id == user_id)
+        )
+    ).scalar_one_or_none()
+    if not owned:
+        raise NotFoundError("Category not found or access denied")
+
     stmt = pg_insert(AiCategoryCorrection).values(
-        user_id=user_id, merchant=_norm(merchant), category_id=category_id
+        user_id=user_id, merchant=norm, category_id=category_id
     )
     stmt = stmt.on_conflict_do_update(
         index_elements=["user_id", "merchant"],
@@ -245,7 +258,7 @@ async def bulk_categorize_uncategorized(
                 .where(
                     Transaction.user_id == user_id,
                     Transaction.category_id.is_(None),
-                    Transaction.type != "transfer",
+                    Transaction.type.in_(["income", "expense"]),
                 )
                 .order_by(Transaction.date.desc())
                 .limit(limit)
@@ -300,9 +313,10 @@ async def bulk_categorize_uncategorized(
                 "history",
             )
         async with sem:
+            merchant = txn.merchant or ""
             return await _llm_choice(
-                txn.merchant, txn.notes, abs(txn.amount), txn.type, categories
-            ) or _rules_fallback(txn.merchant, txn.notes, categories, txn.type)
+                merchant, txn.notes, abs(txn.amount), txn.type, categories
+            ) or _rules_fallback(merchant, txn.notes, categories, txn.type)
 
     results = await asyncio.gather(*(one(t) for t in txns))
 
@@ -316,6 +330,8 @@ async def bulk_categorize_uncategorized(
             )
             updated += 1
     await session.commit()
+    if updated > 0:
+        app_cache.invalidate(f"dashboard:{user_id}")
     return {
         "updated": updated,
         "skipped": len(txns) - updated,
@@ -329,7 +345,7 @@ async def background_after_save(
     """Post-response hook on transaction create/update: learn the user's manual
     category choice, or fill a missing category via the pipeline. Opens its own
     session (the request session is closed by then) and never raises."""
-    if not merchant:
+    if not merchant or not merchant.strip():
         return
     async with SessionLocal() as session:
         try:

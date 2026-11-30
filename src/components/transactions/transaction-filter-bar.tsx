@@ -110,7 +110,7 @@ export function TransactionFilterBar({
                 <Select value={typeFilter} onValueChange={(val) => onTypeFilterChange(val || "all")}>
                   <SelectTrigger className="bg-background border-border text-sm h-9">
                     <SelectValue placeholder="All Types">
-                      {(val: any) => val === 'all' || !val ? 'All Types' : val === 'expense' ? 'Expenses' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfers' : val}
+                      {(val: any) => val === 'all' || !val ? 'All Types' : val === 'expense' ? 'Expenses' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfers' : val === 'iou' ? 'IOUs / Lending' : val}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -118,6 +118,7 @@ export function TransactionFilterBar({
                     <SelectItem value="expense" label="Expenses">Expenses</SelectItem>
                     <SelectItem value="income" label="Income">Income</SelectItem>
                     <SelectItem value="transfer" label="Transfers">Transfers</SelectItem>
+                    <SelectItem value="iou" label="IOUs / Lending">IOUs / Lending</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

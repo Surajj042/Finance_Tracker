@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
 import {
   extractClientIp,
   checkSupportRateLimit,
@@ -131,8 +132,10 @@ export async function POST(req: NextRequest) {
 
     // 7. Persist to Database (Supabase / Postgres)
     try {
-      const supabase = await createClient();
-      await supabase.from("support_tickets").insert({
+      const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? createAdminClient()
+        : await createClient();
+      const { error: insertError } = await supabase.from("support_tickets").insert({
         reference_id: referenceId,
         user_id: userId,
         client_ip: clientIp,
@@ -144,6 +147,16 @@ export async function POST(req: NextRequest) {
         diagnostics: payload.diagnostics || null,
         status: "open",
       });
+      if (insertError) {
+        console.warn("[Support API] Failed to insert support_tickets row:", {
+          referenceId,
+          userId,
+          clientIp,
+          category: payload.category,
+          subject: sanitizedSubject,
+          error: insertError.message,
+        });
+      }
     } catch (dbErr) {
       console.warn("[Support API] Could not write to support_tickets table, logging ticket:", {
         referenceId,

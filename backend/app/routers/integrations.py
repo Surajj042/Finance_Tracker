@@ -1,14 +1,28 @@
 """Router: exports, Plaid, AI copilot, cron."""
 
 from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, require_cron_secret
-from app.schemas.base import ApiBody
+from app.schemas.base import ApiModel
 from app.services import ai_service, cron_service, export_service, plaid_service
+
+
+class PlaidExchangeIn(ApiModel):
+    public_token: str = Field(min_length=1, max_length=500)
+    institution_name: str | None = Field(default=None, max_length=120)
+    institution_id: str | None = Field(default=None, max_length=120)
+
+
+class AiCopilotIn(ApiModel):
+    action: Literal["categorize", "forecast", "anomalies", "query"]
+    merchant: str | None = Field(default=None, max_length=255)
+    query: str | None = Field(default=None, max_length=500)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 cron_router = APIRouter(prefix="/cron", dependencies=[Depends(require_cron_secret)])
@@ -59,22 +73,16 @@ async def plaid_link_token(user: AuthUser = Depends(get_current_user)):
 
 @router.post("/plaid/exchange-token")
 async def plaid_exchange_token(
-    data: ApiBody,
+    data: PlaidExchangeIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    payload = data.model_dump(by_alias=False)
-    public_token = payload.get("publicToken") or payload.get("public_token")
-    if not public_token:
-        from app.core.errors import ValidationError
-
-        raise ValidationError("Missing publicToken parameter")
     return await plaid_service.exchange_and_store_token(
         session,
         user.id,
-        public_token,
-        payload.get("institutionName") or payload.get("institution_name"),
-        payload.get("institutionId") or payload.get("institution_id"),
+        data.public_token,
+        data.institution_name,
+        data.institution_id,
     )
 
 
@@ -90,7 +98,7 @@ async def plaid_sync(
 
 @router.post("/ai/copilot")
 async def ai_copilot(
-    data: ApiBody,
+    data: AiCopilotIn,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
@@ -98,10 +106,9 @@ async def ai_copilot(
 
     from app.models import Account, Category, Transaction
 
-    payload = data.model_dump(by_alias=False)
-    action = payload.get("action")
-    merchant = payload.get("merchant")
-    query = payload.get("query")
+    action = data.action
+    merchant = data.merchant
+    query = data.query
 
     if action == "categorize":
         if not merchant:
