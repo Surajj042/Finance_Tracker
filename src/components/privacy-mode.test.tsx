@@ -94,6 +94,7 @@ describe("Privacy Mode end-to-end component behavior", () => {
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveTextContent("");
     expect(screen.getByTestId("privacy-mobile-pill")).toHaveTextContent("Privacy on");
     expect(document.documentElement.getAttribute("data-privacy-mode")).toBe("true");
 

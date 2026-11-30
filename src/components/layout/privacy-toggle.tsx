@@ -25,26 +25,21 @@ export function PrivacyToggle({ className }: PrivacyToggleProps = {}) {
           <Button
             type="button"
             variant="ghost"
-            size={isPrivacyMode ? "sm" : "icon"}
+            size="icon"
             onClick={togglePrivacyMode}
             aria-pressed={isPrivacyMode}
             aria-label={isPrivacyMode ? "Disable privacy mode" : "Enable privacy mode"}
             data-testid="privacy-toggle"
             className={cn(
-              "rounded-full transition-colors cursor-pointer select-none shrink-0 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0",
+              "w-9 h-9 rounded-full transition-colors cursor-pointer select-none shrink-0 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0",
               isPrivacyMode
-                ? "h-9 px-2 sm:px-3 gap-1.5 border border-primary/35 bg-primary/12 text-primary hover:bg-primary/20 hover:text-primary"
-                : "w-9 h-9 text-muted-foreground hover:text-foreground hover:bg-accent/60",
+                ? "border border-primary/35 bg-primary/12 text-primary hover:bg-primary/20 hover:text-primary"
+                : "text-muted-foreground hover:text-foreground hover:bg-accent/60",
               className
             )}
           >
             {isPrivacyMode ? (
-              <>
-                <EyeOff className="h-[1.1rem] w-[1.1rem] shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline text-xs font-semibold whitespace-nowrap">
-                  Privacy on
-                </span>
-              </>
+              <EyeOff className="h-[1.15rem] w-[1.15rem] shrink-0" aria-hidden="true" />
             ) : (
               <Eye className="h-[1.15rem] w-[1.15rem] shrink-0" aria-hidden="true" />
             )}

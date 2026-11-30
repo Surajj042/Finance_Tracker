@@ -11,6 +11,7 @@ import {
   TrendingUp, Settings, HelpCircle, Users
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { useQuickActions } from "@/components/layout/nav-shell";
 
@@ -170,18 +171,20 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
 
         {/* Quick Action: Add Transaction */}
         <div className={cn("mt-auto pt-3 border-t border-border/50", isCollapsed && "flex justify-center")}>
-          <button
+          <Button
             type="button"
             onClick={openAddTransaction}
             title="Add Transaction"
+            aria-label={isCollapsed ? "Add Transaction" : undefined}
+            size={isCollapsed ? "icon-lg" : "default"}
             className={cn(
-              "flex items-center justify-center rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs shadow-[0_0_15px_rgba(37,99,255,0.3)] hover:shadow-[0_0_20px_rgba(37,99,255,0.5)] transition-all cursor-pointer active:scale-[0.98]",
-              isCollapsed ? "size-10 mx-auto" : "gap-2 w-full py-2.5 px-3"
+              "bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all cursor-pointer",
+              isCollapsed ? "mx-auto" : "w-full"
             )}
           >
-            <Plus size={18} className="shrink-0" />
+            <Plus size={16} className={cn("shrink-0", !isCollapsed && "mr-2")} />
             {!isCollapsed && <span>Add Transaction</span>}
-          </button>
+          </Button>
         </div>
       </div>
       

@@ -30,8 +30,8 @@ vi.mock("./mobile-nav", () => ({
   MobileNav: () => null,
 }));
 
-vi.mock("@/components/modals/add-transaction-sheet", () => ({
-  AddTransactionSheet: () => null,
+vi.mock("@/components/transactions/transaction-form-sheet", () => ({
+  TransactionFormSheet: () => null,
 }));
 
 vi.mock("@/components/modals/add-goal-sheet", () => ({

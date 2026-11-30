@@ -13,46 +13,85 @@ import { saveTransaction, deleteTransaction, createTransfer } from "@/app/dashbo
 import { autoCategorize } from "@/app/dashboard/actions/ai-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
+import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 import { filterCategoriesByType, resolveCategoryIdForType } from "@/lib/transaction-utils";
 
 const FIELD_CLASS =
   "h-10 rounded-xl border-border/80 bg-background/80 px-3.5 text-sm shadow-2xs dark:bg-card/60";
 
+function defaultLocalDateString(dateInput?: string | Date | null) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function defaultLocalTimeString(dateInput?: string | Date | null) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 interface TransactionFormSheetProps {
   open: boolean;
   onClose: () => void;
-  selectedTx: any | null;
+  selectedTx?: any | null;
   accounts: any[];
   categories: any[];
-  txType: string;
-  onTxTypeChange: (val: string) => void;
-  getLocalDateString: (dateInput?: string | Date | null) => string;
-  getLocalTimeString: (dateInput?: string | Date | null) => string;
+  txType?: string;
+  onTxTypeChange?: (val: string) => void;
+  getLocalDateString?: (dateInput?: string | Date | null) => string;
+  getLocalTimeString?: (dateInput?: string | Date | null) => string;
   allTransactions?: any[];
   onOpenScan?: () => void;
   onMakePreset?: (tx: any) => void;
   onSplitToIou?: (tx: any) => void;
+  onSuccess?: () => void;
 }
 
 export function TransactionFormSheet({
   open,
   onClose,
-  selectedTx,
-  accounts,
-  categories,
+  selectedTx = null,
+  accounts = [],
+  categories = [],
   txType,
   onTxTypeChange,
-  getLocalDateString,
-  getLocalTimeString,
+  getLocalDateString = defaultLocalDateString,
+  getLocalTimeString = defaultLocalTimeString,
   allTransactions = [],
   onOpenScan,
   onMakePreset,
   onSplitToIou,
+  onSuccess,
 }: TransactionFormSheetProps) {
+  const router = useRouter();
   const [isDeleteTxOpen, setIsDeleteTxOpen] = useState(false);
+  const [isScanOpen, setIsScanOpen] = useState(false);
+  const [internalTxType, setInternalTxType] = useState<string>("expense");
+
+  const activeTxType = txType ?? internalTxType;
+  const handleTxTypeChange = onTxTypeChange ?? setInternalTxType;
+
+  const handleClose = () => {
+    if (!onTxTypeChange) setInternalTxType("expense");
+    onClose();
+  };
+
+  const handleOpenScan = () => {
+    if (onOpenScan) {
+      onOpenScan();
+    } else {
+      handleClose();
+      setIsScanOpen(true);
+    }
+  };
 
   return (
-    <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <>
+    <Sheet open={open} onOpenChange={(isOpen) => !isOpen && handleClose()}>
       <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
         <div className="p-6 border-b border-border">
           <SheetHeader className="p-0 pr-8">
@@ -69,16 +108,17 @@ export function TransactionFormSheet({
             selectedTx={selectedTx}
             accounts={accounts}
             categories={categories}
-            txType={txType}
-            onTxTypeChange={onTxTypeChange}
-            onClose={onClose}
+            txType={activeTxType}
+            onTxTypeChange={handleTxTypeChange}
+            onClose={handleClose}
             onOpenDelete={() => setIsDeleteTxOpen(true)}
             getLocalDateString={getLocalDateString}
             getLocalTimeString={getLocalTimeString}
             allTransactions={allTransactions}
-            onOpenScan={onOpenScan}
+            onOpenScan={handleOpenScan}
             onMakePreset={onMakePreset}
             onSplitToIou={onSplitToIou}
+            onSuccess={onSuccess}
           />
         )}
       </SheetContent>
@@ -93,12 +133,24 @@ export function TransactionFormSheet({
         onConfirm={async () => {
           if (selectedTx?.id) {
             await deleteTransaction(selectedTx.id);
+            router.refresh();
+            onSuccess?.();
             setIsDeleteTxOpen(false);
-            onClose();
+            handleClose();
           }
         }}
       />
     </Sheet>
+
+    {!onOpenScan && (
+      <ScanReceiptDialog
+        open={isScanOpen}
+        onClose={() => setIsScanOpen(false)}
+        accounts={accounts}
+        categories={categories}
+      />
+    )}
+    </>
   );
 }
 
@@ -116,6 +168,7 @@ function TransactionFormContent({
   onOpenScan,
   onMakePreset,
   onSplitToIou,
+  onSuccess,
 }: {
   selectedTx: any | null;
   accounts: any[];
@@ -130,6 +183,7 @@ function TransactionFormContent({
   onOpenScan?: () => void;
   onMakePreset?: (tx: any) => void;
   onSplitToIou?: (tx: any) => void;
+  onSuccess?: () => void;
 }) {
   const { currencySymbol } = usePreferences();
   const router = useRouter();
@@ -271,6 +325,8 @@ function TransactionFormContent({
           } else {
             await saveTransaction(formData);
           }
+          router.refresh();
+          onSuccess?.();
           onClose();
         } catch (err: unknown) {
           console.error("Failed to save transaction:", err);
@@ -281,7 +337,21 @@ function TransactionFormContent({
       }}
       className="flex flex-col flex-1 min-h-0"
     >
-      <div className="flex-1 overflow-y-auto p-6 pb-3 space-y-4 min-h-0">
+      <div className="flex-1 overflow-y-auto px-5 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
+        {!selectedTx && (
+          <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-5 max-sm:px-5 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60">
+            <QuickAddBar
+              variant="sheet"
+              accounts={accounts}
+              categories={categories}
+              onSaved={(_ids, keepOpen) => {
+                onSuccess?.();
+                if (!keepOpen) onClose();
+              }}
+            />
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label className="block text-sm font-medium">Type</label>
           <Select name="type" value={txType} onValueChange={(val) => handleTypeChange(val as string)}>

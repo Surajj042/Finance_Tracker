@@ -252,17 +252,17 @@ export function TopNav({ user }: TopNavProps) {
 
                   {/* Quick Action */}
                   <div className="py-3 border-t border-border/60">
-                    <button
+                    <Button
                       type="button"
                       onClick={() => {
                         setMobileOpen(false);
                         openAddTransaction();
                       }}
-                      className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-medium text-xs shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer"
+                      className="w-full bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all cursor-pointer"
                     >
-                      <Plus size={16} />
+                      <Plus size={16} className="mr-2" />
                       <span>Add Transaction</span>
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Profile & Settings Summary in Drawer */}

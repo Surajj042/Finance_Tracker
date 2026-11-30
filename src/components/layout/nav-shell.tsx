@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Sidebar } from "./sidebar";
 import { TopNav } from "./top-nav";
 import { MobileNav } from "./mobile-nav";
-import { AddTransactionSheet } from "@/components/modals/add-transaction-sheet";
+import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
 import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
 import { PrivacyMobilePillBar } from "@/components/layout/privacy-toggle";
@@ -172,9 +172,9 @@ export function NavShell({
           </div>
         )}
 
-        <AddTransactionSheet
+        <TransactionFormSheet
           open={isAddTxOpen}
-          onOpenChange={setIsAddTxOpen}
+          onClose={() => setIsAddTxOpen(false)}
           accounts={accounts}
           categories={categories}
         />

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import React, { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { AddTransactionSheet } from "./add-transaction-sheet";
+import { TransactionFormSheet } from "./transaction-form-sheet";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -14,19 +14,21 @@ vi.mock("@/components/providers/preferences-provider", () => ({
 
 vi.mock("@/app/dashboard/actions", () => ({
   saveTransaction: vi.fn(),
+  deleteTransaction: vi.fn(),
   createTransfer: vi.fn(),
   quickSaveTransactions: vi.fn(),
   deleteTransactions: vi.fn(),
 }));
 
 vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+  autoCategorize: vi.fn(),
   recordCategoryCorrection: vi.fn().mockResolvedValue({ success: true }),
   quickParseWithAi: vi.fn(),
 }));
 
 vi.mock("@/components/ui/sheet", () => ({
   Sheet: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
-    open ? <div data-testid="add-tx-sheet">{children}</div> : null,
+    open ? <div data-testid="tx-form-sheet">{children}</div> : null,
   SheetContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SheetHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SheetTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
@@ -65,12 +67,17 @@ vi.mock("@/components/transactions/scan-receipt-dialog", () => ({
     open ? <div data-testid="scan-receipt-dialog">Scan Bill Dialog</div> : null,
 }));
 
-function SheetHarness() {
+vi.mock("@/components/modals/confirm-dialog", () => ({
+  ConfirmDialog: () => null,
+}));
+
+function SheetHarness({ selectedTx = null }: { selectedTx?: any | null }) {
   const [open, setOpen] = useState(true);
   return (
-    <AddTransactionSheet
+    <TransactionFormSheet
       open={open}
-      onOpenChange={setOpen}
+      onClose={() => setOpen(false)}
+      selectedTx={selectedTx}
       accounts={[{ id: "acc-1", name: "Cash" }, { id: "acc-2", name: "Bank" }]}
       categories={[
         { id: "cat-exp", name: "Food", type: "expense" },
@@ -81,7 +88,7 @@ function SheetHarness() {
   );
 }
 
-describe("AddTransactionSheet", () => {
+describe("TransactionFormSheet", () => {
   it("shows only categories matching the selected transaction type", () => {
     render(<SheetHarness />);
 
@@ -102,7 +109,7 @@ describe("AddTransactionSheet", () => {
     expect(screen.getByTestId("select-categoryId")).toHaveAttribute("data-value", "cat-tr");
   });
 
-  it("shows Scan Bill icon button and opens ScanReceiptDialog when clicked", () => {
+  it("shows Scan Bill icon button and opens built-in ScanReceiptDialog when clicked", () => {
     render(<SheetHarness />);
 
     const scanBtn = screen.getByRole("button", { name: /Scan Bill/i });
@@ -110,14 +117,31 @@ describe("AddTransactionSheet", () => {
 
     fireEvent.click(scanBtn);
 
-    expect(screen.queryByTestId("add-tx-sheet")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tx-form-sheet")).not.toBeInTheDocument();
     expect(screen.getByTestId("scan-receipt-dialog")).toBeInTheDocument();
   });
 
-  it("renders Quick Add input as the first field in the sheet", () => {
-    render(<SheetHarness />);
+  it("renders Quick Add input as the first field in add mode, and hides it when editing", () => {
+    const { unmount } = render(<SheetHarness />);
     expect(screen.getByTestId("quick-add-sheet-bar")).toBeInTheDocument();
     const inputs = screen.getAllByRole("textbox");
     expect(inputs[0]).toHaveAttribute("aria-label", "Quick add transaction");
+    expect(screen.getByRole("button", { name: /Auto-categorize with AI/i })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <SheetHarness
+        selectedTx={{
+          id: "tx-1",
+          amount: 120,
+          merchant: "Coffee",
+          accountId: "acc-1",
+          categoryId: "cat-exp",
+          dateStr: "2026-11-30T04:03:00.000Z",
+        }}
+      />
+    );
+    expect(screen.queryByTestId("quick-add-sheet-bar")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Save Changes/i })).toBeInTheDocument();
   });
 });
