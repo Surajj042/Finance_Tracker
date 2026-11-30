@@ -68,7 +68,7 @@ export function getWidgetTarget(widget: WidgetConfig): { href: string; label: st
     case 'quick-add':
       return { href: '/dashboard/transactions', label: 'Transactions' };
     case 'one-tap-presets':
-      return { href: '/dashboard/presets', label: 'Presets' };
+      return { href: '/dashboard/transactions?tab=presets', label: 'Presets' };
     case 'cycle-progress':
       return { href: '/dashboard/budgets', label: 'Budgets' };
     default:

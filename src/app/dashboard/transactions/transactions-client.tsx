@@ -28,6 +28,7 @@ import { RecurringTransactionSheet } from "@/components/transactions/recurring-t
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 import { PresetEditorDialog, type PresetDraft } from "@/components/presets/preset-editor-dialog";
+import { ManagePresetsClient } from "@/components/presets/manage-presets-client";
 import { useNavPresets } from "@/components/presets/presets-context";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toMinorUnits } from "@/lib/financial";
@@ -73,12 +74,15 @@ export default function TransactionsClient({
   initialPeople?: PersonRecord[];
 }) {
   const { navPlacement } = useNavPlacement();
-  const [activeTab, setActiveTab] = useState("history");
   
   // Transaction State
   const [selectedTx, setSelectedTx] = useState<any | null>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<"history" | "recurring" | "presets">(
+    initialTab === "recurring" || initialTab === "presets" ? initialTab : "history"
+  );
   const [isAddOpen, setIsAddOpen] = useState(() => searchParams.get("add") === "true");
 
   useEffect(() => {
@@ -99,6 +103,17 @@ export default function TransactionsClient({
   const [isScanOpen, setIsScanOpen] = useState(false);
   const [bulkLoading, startBulk] = useTransition();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
+  const tabParam = searchParams.get("tab");
+  useEffect(() => {
+    if (tabParam !== "history" && tabParam !== "recurring" && tabParam !== "presets") return;
+    const rafId = window.requestAnimationFrame(() => {
+      setActiveTab(tabParam);
+      if (tabParam !== "history") setSelectedIds(new Set());
+      router.replace("/dashboard/transactions", { scroll: false });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [tabParam, router]);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isBulkActionBusy, setIsBulkActionBusy] = useState(false);
 
@@ -405,18 +420,7 @@ export default function TransactionsClient({
               <Button onClick={() => handleExport()} variant="outline" className="border-border hover:bg-accent hover:text-foreground cursor-pointer">
                 <Download size={16} className="mr-2" /> Export
               </Button>
-              {activeTab === "history" ? (
-                <Button 
-                  onClick={() => {
-                    setSelectedTx(null);
-                    setTxType("expense");
-                    setIsAddOpen(true);
-                  }}
-                  className="shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all bg-primary text-primary-foreground flex-1 md:flex-none cursor-pointer"
-                >
-                  <Plus size={16} className="mr-2" /> Add Transaction
-                </Button>
-              ) : (
+              {activeTab === "recurring" ? (
                 <Button 
                   onClick={() => {
                     setSelectedRecur(null);
@@ -426,6 +430,17 @@ export default function TransactionsClient({
                   className="shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all bg-primary text-primary-foreground flex-1 md:flex-none cursor-pointer"
                 >
                   <Plus size={16} className="mr-2" /> Add Recurring
+                </Button>
+              ) : (
+                <Button 
+                  onClick={() => {
+                    setSelectedTx(null);
+                    setTxType("expense");
+                    setIsAddOpen(true);
+                  }}
+                  className="shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all bg-primary text-primary-foreground flex-1 md:flex-none cursor-pointer"
+                >
+                  <Plus size={16} className="mr-2" /> Add Transaction
                 </Button>
               )}
             </div>
@@ -446,6 +461,15 @@ export default function TransactionsClient({
               className={`pb-3 px-1 text-sm font-medium transition-colors border-b-2 cursor-pointer ${activeTab === 'recurring' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             >
               Recurring
+            </button>
+            <button 
+              onClick={() => {
+                setActiveTab("presets");
+                clearSelection();
+              }}
+              className={`pb-3 px-1 text-sm font-medium transition-colors border-b-2 cursor-pointer ${activeTab === 'presets' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+            >
+              Presets{presets.length > 0 ? ` (${presets.length})` : ""}
             </button>
           </div>
 
@@ -583,6 +607,15 @@ export default function TransactionsClient({
               recurringTransactions={recurringTransactions}
               categories={categories}
               onSelectRecurring={openRecurEdit}
+            />
+          )}
+
+          {activeTab === "presets" && (
+            <ManagePresetsClient
+              embedded
+              initialPresets={presets}
+              accounts={accounts}
+              categories={categories}
             />
           )}
         </div>

@@ -187,7 +187,7 @@ export function buildSearchItems({
       description: "Reorder, pin, edit, or delete one-tap transaction presets",
       category: "Navigation",
       icon: Zap,
-      href: "/dashboard/presets",
+      href: "/dashboard/transactions?tab=presets",
       keywords: ["presets", "one-tap", "shortcuts", "pin", "reorder"],
     },
 

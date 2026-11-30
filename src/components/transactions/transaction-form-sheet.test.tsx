@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import React, { useState } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TransactionFormSheet } from "./transaction-form-sheet";
 
 vi.mock("next/navigation", () => ({
@@ -9,7 +9,24 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/providers/preferences-provider", () => ({
-  usePreferences: () => ({ currencySymbol: "Rs." }),
+  usePreferences: () => ({
+    currencySymbol: "Rs.",
+    preferences: { currency: "NPR", numberFormatting: "comma", decimalPrecision: 2 },
+    isPrivacyMode: false,
+    privacySettings: { peekOnHold: false, privacyMask: false },
+  }),
+}));
+
+const mockTriggerLogPreset = vi.fn().mockResolvedValue(undefined);
+let mockPresets: any[] = [];
+
+vi.mock("@/components/presets/presets-context", () => ({
+  useNavPresets: () => ({
+    presets: mockPresets,
+    setPresets: vi.fn(),
+    cooldownUntilMap: {},
+    triggerLogPreset: mockTriggerLogPreset,
+  }),
 }));
 
 vi.mock("@/app/dashboard/actions", () => ({
@@ -143,5 +160,61 @@ describe("TransactionFormSheet", () => {
     );
     expect(screen.queryByTestId("quick-add-sheet-bar")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save Changes/i })).toBeInTheDocument();
+  });
+
+  it("renders pinned preset chips in add mode, logs in one tap, and closes the sheet", async () => {
+    mockTriggerLogPreset.mockClear();
+    mockPresets = [
+      {
+        id: "preset-1",
+        label: "Coffee",
+        amountMinor: 12000,
+        currency: "NPR",
+        type: "expense",
+        categoryId: "cat-exp",
+        accountId: "acc-1",
+        merchant: "Coffee",
+        notes: null,
+        tags: [],
+        icon: "☕",
+        color: "#F59E0B",
+        sortOrder: 0,
+        pinned: true,
+        useCount: 1,
+        todayCount: 0,
+        lastUsedAt: null,
+      },
+      {
+        id: "preset-2",
+        label: "Hidden Unpinned",
+        amountMinor: 5000,
+        currency: "NPR",
+        type: "expense",
+        categoryId: "cat-exp",
+        accountId: "acc-1",
+        merchant: "Other",
+        notes: null,
+        tags: [],
+        icon: null,
+        color: null,
+        sortOrder: 1,
+        pinned: false,
+        useCount: 0,
+        todayCount: 0,
+        lastUsedAt: null,
+      },
+    ];
+
+    render(<SheetHarness />);
+
+    expect(screen.getByTestId("sheet-pinned-presets")).toBeInTheDocument();
+    expect(screen.getByTestId("sheet-preset-chip-preset-1")).toHaveTextContent("Coffee");
+    expect(screen.queryByTestId("sheet-preset-chip-preset-2")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("sheet-preset-chip-preset-1"));
+    expect(mockTriggerLogPreset).toHaveBeenCalledWith(mockPresets[0]);
+    await waitFor(() =>
+      expect(screen.queryByTestId("tx-form-sheet")).not.toBeInTheDocument()
+    );
   });
 });

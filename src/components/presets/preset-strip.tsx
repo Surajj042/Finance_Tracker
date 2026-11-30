@@ -306,7 +306,7 @@ export function PresetStrip({
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          <Link href="/dashboard/presets">
+          <Link href="/dashboard/transactions?tab=presets">
             <Button
               type="button"
               variant="ghost"
@@ -419,7 +419,7 @@ export function PresetStrip({
               Use Example
             </Button>
             {presets.length > 0 && (
-              <Link href="/dashboard/presets">
+              <Link href="/dashboard/transactions?tab=presets">
                 <Button type="button" size="sm" variant="secondary" className="min-h-[44px] sm:min-h-[34px] text-xs cursor-pointer">
                   Pin Saved ({presets.length})
                 </Button>

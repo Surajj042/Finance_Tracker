@@ -63,12 +63,14 @@ interface ManagePresetsClientProps {
   initialPresets: PresetItem[];
   accounts: Array<{ id: string; name: string; type?: string; isArchived?: boolean }>;
   categories: Array<{ id: string; name: string; type: string; icon?: string | null; color?: string | null }>;
+  embedded?: boolean;
 }
 
 export function ManagePresetsClient({
   initialPresets,
   accounts,
   categories,
+  embedded = false,
 }: ManagePresetsClientProps) {
   const router = useRouter();
   const { navPlacement } = useNavPlacement();
@@ -185,147 +187,128 @@ export function ManagePresetsClient({
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {navPlacement === "top" ? (
-        <TopNav />
-      ) : (
-        <header className="h-16 border-b border-border flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 bg-card/50 backdrop-blur-md sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link href="/dashboard">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to Dashboard">
-                <ArrowLeft size={16} />
-              </Button>
-            </Link>
-            <h1 className="text-lg font-medium tracking-tight truncate">Manage Presets</h1>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <PrivacyToggle />
-            <GlobalSearch variant="top" />
-            <NotificationDropdown />
-            <ProfileDropdown user={navUser} />
-          </div>
-        </header>
-      )}
-
-      <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-4xl w-full mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
+  const content = (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {!embedded && (
+            <div className="flex items-center gap-2 mb-1">
               <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-foreground">
                 Dashboard
               </Link>
               <span className="text-xs text-muted-foreground">/</span>
               <span className="text-xs font-medium text-foreground">Manage Presets</span>
             </div>
-            <h2 className="text-2xl font-medium tracking-tight mt-1">One-Tap Presets</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Drag or use arrows to reorder. Up to {MAX_PINNED_PRESETS} pinned presets appear on your Dashboard ({pinnedCount}/{MAX_PINNED_PRESETS} pinned).
+          )}
+          <h2 className={cn("font-medium tracking-tight", embedded ? "text-xl" : "text-2xl")}>
+            One-Tap Presets
+          </h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Drag or use arrows to reorder. Up to {MAX_PINNED_PRESETS} pinned presets appear in Add Transaction and the Dashboard widget ({pinnedCount}/{MAX_PINNED_PRESETS} pinned).
+          </p>
+        </div>
+        <Button
+          type="button"
+          disabled={accounts.length === 0}
+          onClick={() => {
+            setEditorDraft({
+              currency: defaultCurrency,
+              pinned: pinnedCount < MAX_PINNED_PRESETS,
+            });
+            setIsEditorOpen(true);
+          }}
+          className="min-h-[44px] sm:min-h-[38px] bg-primary text-primary-foreground gap-1.5 cursor-pointer"
+        >
+          <Plus size={16} />
+          New Preset
+        </Button>
+      </div>
+
+      {localPresets.length === 0 ? (
+        <div
+          data-testid="manage-presets-empty"
+          className="rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center space-y-4"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary mx-auto flex items-center justify-center">
+            <Zap size={22} />
+          </div>
+          <div className="space-y-1 max-w-md mx-auto">
+            <h3 className="text-base font-medium">Pin your first preset</h3>
+            <p className="text-sm text-muted-foreground">
+              Save recurring everyday purchases like{" "}
+              <span className="inline-flex items-center gap-1 rounded-md border border-border bg-accent/60 px-2 py-0.5 text-foreground text-xs font-medium">
+                ☕ Coffee • <Money cents={12000} currency={defaultCurrency} disablePeek />
+              </span>{" "}
+              so logging takes one tap.
             </p>
           </div>
-          <Button
-            type="button"
-            disabled={accounts.length === 0}
-            onClick={() => {
-              setEditorDraft({
-                currency: defaultCurrency,
-                pinned: pinnedCount < MAX_PINNED_PRESETS,
-              });
-              setIsEditorOpen(true);
-            }}
-            className="min-h-[44px] sm:min-h-[38px] bg-primary text-primary-foreground gap-1.5 cursor-pointer"
-          >
-            <Plus size={16} />
-            New Preset
-          </Button>
-        </div>
-
-        {localPresets.length === 0 ? (
-          <div
-            data-testid="manage-presets-empty"
-            className="rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center space-y-4"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary mx-auto flex items-center justify-center">
-              <Zap size={22} />
-            </div>
-            <div className="space-y-1 max-w-md mx-auto">
-              <h3 className="text-base font-medium">Pin your first preset</h3>
-              <p className="text-sm text-muted-foreground">
-                Save recurring everyday purchases like{" "}
-                <span className="inline-flex items-center gap-1 rounded-md border border-border bg-accent/60 px-2 py-0.5 text-foreground text-xs font-medium">
-                  ☕ Coffee • <Money cents={12000} currency={defaultCurrency} disablePeek />
-                </span>{" "}
-                so logging takes one tap.
-              </p>
-            </div>
-            <div className="flex justify-center gap-2">
-              <Button
-                type="button"
-                disabled={accounts.length === 0}
-                onClick={() => {
-                  setEditorDraft({
-                    label: "Coffee",
-                    amountMinor: 12000,
-                    currency: defaultCurrency,
-                    type: "expense",
-                    categoryId:
-                      categories.find((c) => /dining|coffee|food/i.test(c.name) && c.type === "expense")?.id ||
-                      categories.find((c) => c.type === "expense")?.id ||
-                      null,
-                    accountId: accounts[0]?.id || "",
-                    merchant: "Coffee",
-                    icon: "☕",
-                    color: "#F59E0B",
-                    pinned: true,
-                  });
-                  setIsEditorOpen(true);
-                }}
-                className="min-h-[44px] sm:min-h-[38px] bg-primary text-primary-foreground cursor-pointer"
-              >
-                Create Example Preset
-              </Button>
-            </div>
+          <div className="flex justify-center gap-2">
+            <Button
+              type="button"
+              disabled={accounts.length === 0}
+              onClick={() => {
+                setEditorDraft({
+                  label: "Coffee",
+                  amountMinor: 12000,
+                  currency: defaultCurrency,
+                  type: "expense",
+                  categoryId:
+                    categories.find((c) => /dining|coffee|food/i.test(c.name) && c.type === "expense")?.id ||
+                    categories.find((c) => c.type === "expense")?.id ||
+                    null,
+                  accountId: accounts[0]?.id || "",
+                  merchant: "Coffee",
+                  icon: "☕",
+                  color: "#F59E0B",
+                  pinned: true,
+                });
+                setIsEditorOpen(true);
+              }}
+              className="min-h-[44px] sm:min-h-[38px] bg-primary text-primary-foreground cursor-pointer"
+            >
+              Create Example Preset
+            </Button>
           </div>
-        ) : (
-          <DndContext id="manage-presets-dnd" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={localPresets.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-2.5" aria-busy={isReordering}>
-                {localPresets.map((preset, index) => (
-                  <SortablePresetRow
-                    key={preset.id}
-                    preset={preset}
-                    index={index}
-                    total={localPresets.length}
-                    onMove={handleMove}
-                    onLog={() => void triggerLogPreset(preset)}
-                    onTogglePin={() => void handleTogglePin(preset)}
-                    onEdit={() => {
-                      setEditorDraft({
-                        id: preset.id,
-                        label: preset.label,
-                        amountMinor: preset.amountMinor,
-                        currency: preset.currency,
-                        type: preset.type,
-                        categoryId: preset.categoryId ?? null,
-                        accountId: preset.accountId,
-                        merchant: preset.merchant || "",
-                        notes: preset.notes || "",
-                        tags: preset.tags || [],
-                        icon: preset.icon ?? null,
-                        color: preset.color ?? null,
-                        pinned: preset.pinned,
-                        sortOrder: preset.sortOrder,
-                      });
-                      setIsEditorOpen(true);
-                    }}
-                    onDelete={() => setDeletingPreset(preset)}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-          </DndContext>
-        )}
-      </main>
+        </div>
+      ) : (
+        <DndContext id="manage-presets-dnd" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={localPresets.map((p) => p.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2.5" aria-busy={isReordering}>
+              {localPresets.map((preset, index) => (
+                <SortablePresetRow
+                  key={preset.id}
+                  preset={preset}
+                  index={index}
+                  total={localPresets.length}
+                  onMove={handleMove}
+                  onLog={() => void triggerLogPreset(preset)}
+                  onTogglePin={() => void handleTogglePin(preset)}
+                  onEdit={() => {
+                    setEditorDraft({
+                      id: preset.id,
+                      label: preset.label,
+                      amountMinor: preset.amountMinor,
+                      currency: preset.currency,
+                      type: preset.type,
+                      categoryId: preset.categoryId ?? null,
+                      accountId: preset.accountId,
+                      merchant: preset.merchant || "",
+                      notes: preset.notes || "",
+                      tags: preset.tags || [],
+                      icon: preset.icon ?? null,
+                      color: preset.color ?? null,
+                      pinned: preset.pinned,
+                      sortOrder: preset.sortOrder,
+                    });
+                    setIsEditorOpen(true);
+                  }}
+                  onDelete={() => setDeletingPreset(preset)}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+      )}
 
       <PresetEditorDialog
         open={isEditorOpen}
@@ -353,6 +336,39 @@ export function ManagePresetsClient({
         variant="destructive"
         onConfirm={handleDeleteConfirm}
       />
+    </>
+  );
+
+  if (embedded) {
+    return <div className="space-y-6">{content}</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {navPlacement === "top" ? (
+        <TopNav />
+      ) : (
+        <header className="h-16 border-b border-border flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 bg-card/50 backdrop-blur-md sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link href="/dashboard">
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to Dashboard">
+                <ArrowLeft size={16} />
+              </Button>
+            </Link>
+            <h1 className="text-lg font-medium tracking-tight truncate">Manage Presets</h1>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <PrivacyToggle />
+            <GlobalSearch variant="top" />
+            <NotificationDropdown />
+            <ProfileDropdown user={navUser} />
+          </div>
+        </header>
+      )}
+
+      <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-4xl w-full mx-auto space-y-6">
+        {content}
+      </main>
     </div>
   );
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useState, useMemo, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Trash, Sparkles, Loader2, Wallet, ScanLine, Users, Zap } from "lucide-react";
+import { Trash, Sparkles, Loader2, Wallet, ScanLine, Users, Zap, Check } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { Money } from "@/components/ui/money";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveTransaction, deleteTransaction, createTransfer } from "@/app/dashboard/actions";
@@ -15,7 +18,9 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { ScanReceiptDialog } from "@/components/transactions/scan-receipt-dialog";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
-import { filterCategoriesByType, resolveCategoryIdForType } from "@/lib/transaction-utils";
+import { useNavPresets } from "@/components/presets/presets-context";
+import { MAX_PINNED_PRESETS, getPresetColor, isEmojiIcon } from "@/lib/presets";
+import { filterCategoriesByType, resolveCategoryIdForType, transactionIconMap } from "@/lib/transaction-utils";
 
 const FIELD_CLASS =
   "h-10 rounded-xl border-border/80 bg-background/80 px-3.5 text-sm shadow-2xs dark:bg-card/60";
@@ -187,6 +192,16 @@ function TransactionFormContent({
 }) {
   const { currencySymbol } = usePreferences();
   const router = useRouter();
+  const { presets, cooldownUntilMap, triggerLogPreset } = useNavPresets();
+
+  const pinnedPresets = useMemo(
+    () =>
+      presets
+        .filter((p) => p.pinned)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .slice(0, MAX_PINNED_PRESETS),
+    [presets]
+  );
 
   const filteredCategories = useMemo(
     () => filterCategoriesByType(categories, txType),
@@ -339,7 +354,7 @@ function TransactionFormContent({
     >
       <div className="flex-1 overflow-y-auto px-5 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
         {!selectedTx && (
-          <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-5 max-sm:px-5 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60">
+          <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-5 max-sm:px-5 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60 space-y-2.5">
             <QuickAddBar
               variant="sheet"
               accounts={accounts}
@@ -349,6 +364,77 @@ function TransactionFormContent({
                 if (!keepOpen) onClose();
               }}
             />
+            {pinnedPresets.length > 0 && (
+              <div data-testid="sheet-pinned-presets" className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                    <Zap size={11} className="text-primary" aria-hidden="true" />
+                    One-Tap Presets
+                  </span>
+                  <Link
+                    href="/dashboard/transactions?tab=presets"
+                    onClick={onClose}
+                    className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Manage
+                  </Link>
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 hide-scrollbar">
+                  {pinnedPresets.map((preset) => {
+                    const accentColor = getPresetColor(preset);
+                    const inCooldown = Boolean(cooldownUntilMap[preset.id]);
+                    const LucideIcon =
+                      preset.icon && !isEmojiIcon(preset.icon)
+                        ? transactionIconMap[preset.icon]
+                        : preset.category?.icon && transactionIconMap[preset.category.icon]
+                          ? transactionIconMap[preset.category.icon]
+                          : null;
+
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={inCooldown}
+                        data-testid={`sheet-preset-chip-${preset.id}`}
+                        onClick={async () => {
+                          await triggerLogPreset(preset);
+                          onSuccess?.();
+                          onClose();
+                        }}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 shrink-0 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          inCooldown
+                            ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-500 cursor-default"
+                            : "border-border bg-card/80 hover:border-primary/40 hover:bg-accent/60 text-foreground"
+                        )}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 text-[11px]"
+                          style={{
+                            backgroundColor: inCooldown ? undefined : `${accentColor}20`,
+                            color: inCooldown ? undefined : accentColor,
+                          }}
+                        >
+                          {inCooldown ? (
+                            <Check size={11} strokeWidth={2.5} />
+                          ) : isEmojiIcon(preset.icon) ? (
+                            <span aria-hidden="true">{preset.icon}</span>
+                          ) : LucideIcon ? (
+                            <LucideIcon size={11} aria-hidden="true" />
+                          ) : (
+                            <Zap size={11} aria-hidden="true" />
+                          )}
+                        </span>
+                        <span className="truncate max-w-[110px]">{preset.label}</span>
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <Money cents={preset.amountMinor} currency={preset.currency} disablePeek />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
