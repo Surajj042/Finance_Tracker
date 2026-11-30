@@ -138,12 +138,14 @@ describe("TransactionFormSheet", () => {
     expect(screen.getByTestId("scan-receipt-dialog")).toBeInTheDocument();
   });
 
-  it("renders Quick Add input as the first field in add mode, and hides it when editing", () => {
+  it("auto-focuses Amount by default and toggles Quick Add via the ⚡ button", () => {
     const { unmount } = render(<SheetHarness />);
-    expect(screen.getByTestId("quick-add-sheet-bar")).toBeInTheDocument();
-    const inputs = screen.getAllByRole("textbox");
-    expect(inputs[0]).toHaveAttribute("aria-label", "Quick add transaction");
+    expect(screen.queryByTestId("quick-add-sheet-bar")).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("0.00")).toHaveFocus();
     expect(screen.getByRole("button", { name: /Auto-categorize with AI/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Toggle quick add/i }));
+    expect(screen.getByTestId("quick-add-sheet-bar")).toBeInTheDocument();
     unmount();
 
     render(
@@ -158,7 +160,7 @@ describe("TransactionFormSheet", () => {
         }}
       />
     );
-    expect(screen.queryByTestId("quick-add-sheet-bar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Toggle quick add/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save Changes/i })).toBeInTheDocument();
   });
 

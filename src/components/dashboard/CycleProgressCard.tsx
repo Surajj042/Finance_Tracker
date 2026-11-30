@@ -7,6 +7,7 @@ import { CalendarClock, Settings2 } from "lucide-react";
 import { Money } from "@/components/ui/money";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import {
+  type BudgetCycleConfig,
   DEFAULT_BUDGET_CYCLE,
   getCurrentCycle,
   getCycleProgress,
@@ -16,6 +17,189 @@ import {
 import type { Budget, DashboardAggregates } from "@/types/finance";
 import type { PeriodFilter } from "./DashboardDateFilter";
 import { cn } from "cn";
+
+export type CyclePaceStatus = "over_budget" | "over_pace" | "on_track" | "no_target";
+
+export interface CyclePaceSummary {
+  spendPct: number;
+  overBudget: boolean;
+  overPace: boolean;
+  remainingCents: number;
+  safePerDayCents: number | null;
+  status: CyclePaceStatus;
+}
+
+export function computeCyclePace({
+  spentCents,
+  targetCents,
+  timeProgressPct,
+  daysLeft,
+  isCurrentCycle,
+}: {
+  spentCents: number;
+  targetCents: number;
+  timeProgressPct: number;
+  daysLeft: number;
+  isCurrentCycle: boolean;
+}): CyclePaceSummary {
+  const spendPct =
+    targetCents > 0 ? Math.min(100, Math.round((spentCents / targetCents) * 100)) : 0;
+  const overBudget = targetCents > 0 && spentCents > targetCents;
+  const overPace =
+    targetCents > 0 && !overBudget && isCurrentCycle && spendPct > timeProgressPct + 5;
+  const remainingCents = Math.max(0, targetCents - spentCents);
+  const safePerDayCents =
+    isCurrentCycle && targetCents > 0
+      ? Math.round(remainingCents / Math.max(1, daysLeft + 1))
+      : null;
+  const status: CyclePaceStatus =
+    targetCents <= 0
+      ? "no_target"
+      : overBudget
+        ? "over_budget"
+        : overPace
+          ? "over_pace"
+          : "on_track";
+
+  return {
+    spendPct,
+    overBudget,
+    overPace,
+    remainingCents,
+    safePerDayCents,
+    status,
+  };
+}
+
+export function CyclePaceBar({
+  spendPct,
+  timeProgressPct,
+  status,
+  showTodayMarker = true,
+  safePerDayCents = null,
+}: {
+  spendPct: number;
+  timeProgressPct: number;
+  status: CyclePaceStatus;
+  showTodayMarker?: boolean;
+  safePerDayCents?: number | null;
+}) {
+  const hasTarget = status !== "no_target";
+  const statusLabel =
+    status === "over_budget"
+      ? "Over budget"
+      : status === "over_pace"
+        ? "Ahead of pace"
+        : status === "on_track"
+          ? "On track"
+          : null;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <span>
+            Spend pace{" "}
+            <span
+              className={cn(
+                "font-numbers font-semibold",
+                status === "over_budget"
+                  ? "text-destructive"
+                  : status === "over_pace"
+                    ? "text-amber-500"
+                    : "text-foreground"
+              )}
+            >
+              {hasTarget ? `${spendPct}%` : "No budget target"}
+            </span>
+          </span>
+          {statusLabel && (
+            <span
+              className={cn(
+                "px-2 py-0.5 rounded-full text-[10px] font-medium",
+                status === "over_budget"
+                  ? "bg-destructive/12 text-destructive"
+                  : status === "over_pace"
+                    ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+                    : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+              )}
+            >
+              {statusLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {safePerDayCents !== null && (
+            <span>
+              Safe / day{" "}
+              <span className="font-numbers font-semibold text-foreground">
+                <Money cents={safePerDayCents} />
+              </span>
+            </span>
+          )}
+          <span>
+            Time elapsed{" "}
+            <span className="font-numbers font-medium text-foreground">
+              {timeProgressPct}%
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <div className="relative h-2.5 w-full rounded-full bg-accent/60">
+        <div className="h-full w-full rounded-full overflow-hidden">
+          <div
+            className={cn(
+              "h-full rounded-full transition-all duration-300 motion-reduce:transition-none",
+              status === "over_budget"
+                ? "bg-destructive"
+                : status === "over_pace"
+                  ? "bg-amber-500"
+                  : "bg-emerald-500"
+            )}
+            style={{ width: `${hasTarget ? spendPct : 0}%` }}
+          />
+        </div>
+        {showTodayMarker && timeProgressPct > 0 && timeProgressPct < 100 && (
+          <span
+            aria-hidden="true"
+            title={`Today (${timeProgressPct}% of cycle elapsed)`}
+            className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80 dark:bg-white/90 pointer-events-none"
+            style={{ left: `${timeProgressPct}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function resolveCycleFromPeriod(
+  selectedPeriod: PeriodFilter | undefined,
+  budgetCycle: BudgetCycleConfig
+) {
+  if (
+    selectedPeriod &&
+    (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") &&
+    selectedPeriod.start &&
+    selectedPeriod.end
+  ) {
+    return {
+      start: selectedPeriod.start,
+      end: selectedPeriod.end,
+      label: selectedPeriod.label,
+      rangeLabel: selectedPeriod.label,
+      shortLabel: selectedPeriod.label,
+      anchorYear: selectedPeriod.year,
+      anchorMonth: selectedPeriod.month,
+      totalDays: Math.max(
+        1,
+        differenceInCalendarDays(parseISO(selectedPeriod.end), parseISO(selectedPeriod.start)) + 1
+      ),
+    };
+  }
+  return getCurrentCycle(budgetCycle);
+}
 
 interface CycleProgressCardProps {
   transactions: any[];
@@ -38,29 +222,10 @@ export function CycleProgressCard({
     [prefs?.budgetCycle]
   );
 
-  const activeCycle = useMemo(() => {
-    if (
-      selectedPeriod &&
-      (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") &&
-      selectedPeriod.start &&
-      selectedPeriod.end
-    ) {
-      return {
-        start: selectedPeriod.start,
-        end: selectedPeriod.end,
-        label: selectedPeriod.label,
-        rangeLabel: selectedPeriod.label,
-        shortLabel: selectedPeriod.label,
-        anchorYear: selectedPeriod.year,
-        anchorMonth: selectedPeriod.month,
-        totalDays: Math.max(
-          1,
-          differenceInCalendarDays(parseISO(selectedPeriod.end), parseISO(selectedPeriod.start)) + 1
-        ),
-      };
-    }
-    return getCurrentCycle(budgetCycle);
-  }, [selectedPeriod, budgetCycle]);
+  const activeCycle = useMemo(
+    () => resolveCycleFromPeriod(selectedPeriod, budgetCycle),
+    [selectedPeriod, budgetCycle]
+  );
 
   const progress = useMemo(
     () => getCycleProgress(budgetCycle, new Date(), activeCycle),
@@ -98,12 +263,13 @@ export function CycleProgressCard({
     };
   }, [aggregates, transactions, budgets, activeCycle]);
 
-  const spendPct =
-    targetCents > 0 ? Math.min(100, Math.round((spentCents / targetCents) * 100)) : 0;
-
-  const overPace =
-    targetCents > 0 && spendPct > progress.timeProgressPct + 5;
-  const overBudget = targetCents > 0 && spentCents > targetCents;
+  const pace = computeCyclePace({
+    spentCents,
+    targetCents,
+    timeProgressPct: progress.timeProgressPct,
+    daysLeft: progress.daysLeft,
+    isCurrentCycle: progress.isCurrentCycle,
+  });
 
   const daysText = `${progress.daysLeft} ${progress.daysLeft === 1 ? "day" : "days"} left in cycle`;
 
@@ -160,54 +326,13 @@ export function CycleProgressCard({
         </div>
       </div>
 
-      {/* Time vs Spend Comparison Progress Bars */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Time elapsed</span>
-            <span className="font-numbers font-medium text-foreground">
-              {progress.timeProgressPct}%
-            </span>
-          </div>
-          <div className="h-2 w-full rounded-full bg-accent/60 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-primary transition-all duration-300 motion-reduce:transition-none"
-              style={{ width: `${progress.timeProgressPct}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Spend pace</span>
-            <span
-              className={cn(
-                "font-numbers font-medium",
-                overBudget
-                  ? "text-destructive"
-                  : overPace
-                    ? "text-amber-500"
-                    : "text-foreground"
-              )}
-            >
-              {targetCents > 0 ? `${spendPct}%` : "No budget target"}
-            </span>
-          </div>
-          <div className="h-2 w-full rounded-full bg-accent/60 overflow-hidden">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all duration-300 motion-reduce:transition-none",
-                overBudget
-                  ? "bg-destructive"
-                  : overPace
-                    ? "bg-amber-500"
-                    : "bg-emerald-500"
-              )}
-              style={{ width: `${targetCents > 0 ? spendPct : 0}%` }}
-            />
-          </div>
-        </div>
-      </div>
+      <CyclePaceBar
+        spendPct={pace.spendPct}
+        timeProgressPct={progress.timeProgressPct}
+        status={pace.status}
+        showTodayMarker={progress.isCurrentCycle}
+        safePerDayCents={pace.safePerDayCents}
+      />
     </div>
   );
 }

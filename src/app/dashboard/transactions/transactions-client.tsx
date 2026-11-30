@@ -92,6 +92,7 @@ export default function TransactionsClient({
   }, [searchParams, router]);
 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [txType, setTxType] = useState<string>("expense");
 
   // Recurring Transaction State
@@ -475,18 +476,13 @@ export default function TransactionsClient({
 
           {activeTab === "history" && (
             <>
-              <QuickAddBar
-                accounts={accounts}
-                categories={categories}
-                transactions={initialTransactions}
-                className="mb-4"
-              />
-
               <TransactionFilterBar
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 isFilterOpen={isFilterOpen}
                 onToggleFilter={() => setIsFilterOpen(!isFilterOpen)}
+                isQuickAddOpen={isQuickAddOpen}
+                onToggleQuickAdd={() => setIsQuickAddOpen((prev) => !prev)}
                 accountFilter={accountFilter}
                 onAccountFilterChange={setAccountFilter}
                 categoryFilter={categoryFilter}
@@ -496,6 +492,16 @@ export default function TransactionsClient({
                 accounts={accounts}
                 categories={categories}
               />
+
+              {isQuickAddOpen && (
+                <QuickAddBar
+                  autoFocus
+                  accounts={accounts}
+                  categories={categories}
+                  transactions={initialTransactions}
+                  className="-mt-2 mb-6"
+                />
+              )}
 
               {activeSelectedIds.size > 0 && (
                 <div

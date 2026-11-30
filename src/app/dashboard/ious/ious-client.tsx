@@ -500,11 +500,11 @@ export function IousClient({
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="flex-1 min-h-0 bg-background text-foreground flex flex-col overflow-hidden">
       {navPlacement === "top" ? (
         <TopNav />
       ) : (
-        <header className="h-16 border-b border-border flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 bg-card/50 backdrop-blur-md sticky top-0 z-30">
+        <header className="h-16 border-b border-border flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 bg-card/50 backdrop-blur-md z-30">
           <div className="flex items-center gap-3 min-w-0">
             <Link href="/dashboard">
               <Button
@@ -529,7 +529,8 @@ export function IousClient({
         </header>
       )}
 
-      <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-5 pb-24 md:pb-10">
+      <div className="flex-1 overflow-y-auto w-full">
+        <main className="px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-5 pb-28 md:pb-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight flex items-center gap-2.5">
@@ -914,7 +915,8 @@ export function IousClient({
             </div>
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Mobile FAB (offset cleanly above Floating AI Assistant button) */}
       <button

@@ -1,13 +1,20 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, Zap } from "lucide-react";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTheme } from "next-themes";
 import { useNavPlacement, useQuickActions } from "@/components/layout/nav-shell";
 import { usePrivacy } from "@/hooks/use-privacy";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { useNavPresets } from "@/components/presets/presets-context";
+import { formatMoney } from "@/lib/currency";
+import { dateOnlyToLocalNoonISO } from "@/lib/financial";
+import { parseQuickAdd } from "@/lib/quick-add/parser";
+import { loadLearnedMappings } from "@/lib/quick-add/learning";
+import { quickSaveTransactions, deleteTransactions } from "@/app/dashboard/actions";
 import { cn } from "@/lib/utils";
 import { SearchItem, buildSearchItems } from "./global-search-registry";
 
@@ -23,9 +30,12 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { navPlacement, setNavPlacement } = useNavPlacement();
-  const { openAddTransaction, openAddGoal } = useQuickActions();
+  const { openAddTransaction, openAddGoal, accounts = [], categories = [] } = useQuickActions();
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
+  const { preferences } = usePreferences();
   const { presets, triggerLogPreset } = useNavPresets();
+  const isQuickSavingRef = useRef(false);
+  const defaultCurrency = preferences?.currency || "USD";
 
   const handleOpen = useCallback(() => {
     setQuery("");
@@ -67,20 +77,127 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
     });
   }, [theme, setTheme, navPlacement, setNavPlacement, isPrivacyMode, togglePrivacyMode, openAddTransaction, openAddGoal, presets, triggerLogPreset, handleClose, router]);
 
-  const filteredItems = useMemo(() => {
-    if (!query.trim()) return searchItems;
-    const q = query.toLowerCase().trim();
-    return searchItems.filter((item) => {
-      const inTitle = item.title.toLowerCase().includes(q);
-      const inDesc = item.description.toLowerCase().includes(q);
-      const inKeywords = item.keywords?.some((k) => k.toLowerCase().includes(q));
-      return inTitle || inDesc || inKeywords;
+  const saveParsedQuickAdd = useCallback(
+    async (payload: {
+      amountCents: number;
+      type: "expense" | "income";
+      accountId: string;
+      accountName: string;
+      categoryId: string | null;
+      merchant: string;
+      date: string;
+      currency: string;
+    }) => {
+      if (isQuickSavingRef.current) return;
+      isQuickSavingRef.current = true;
+      try {
+        const res = await quickSaveTransactions([
+          {
+            amountCents: payload.amountCents,
+            type: payload.type,
+            accountId: payload.accountId,
+            categoryId: payload.categoryId,
+            merchant: payload.merchant,
+            date: dateOnlyToLocalNoonISO(payload.date),
+            currency: payload.currency,
+          },
+        ]);
+        const desc = isPrivacyMode
+          ? `${payload.accountName} • Amount hidden`
+          : `${formatMoney(payload.amountCents, { currency: payload.currency })} • ${payload.accountName}`;
+        toast.success(`Saved ${payload.merchant}`, {
+          description: desc,
+          action: res.ids.length
+            ? {
+                label: "Undo",
+                onClick: () => {
+                  void deleteTransactions(res.ids).then(() => {
+                    toast.info(`Undid ${payload.merchant}`);
+                    router.refresh();
+                  });
+                },
+              }
+            : undefined,
+        });
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Could not save transaction");
+      } finally {
+        isQuickSavingRef.current = false;
+      }
+    },
+    [isPrivacyMode, router]
+  );
+
+  const quickAddEntry = useMemo(() => {
+    const trimmed = query.trim();
+    if (!open || !trimmed || accounts.length === 0) return null;
+
+    const activeAccounts = accounts.filter((a: any) => !a.isArchived);
+    const pool = activeAccounts.length > 0 ? activeAccounts : accounts;
+    const learned = typeof window !== "undefined" ? loadLearnedMappings() : {};
+    const parsed = parseQuickAdd(trimmed, {
+      accounts: pool,
+      categories,
+      defaultCurrency,
+      learnedMappings: learned,
     });
-  }, [searchItems, query]);
+
+    const amountCents = parsed.amount.value;
+    const merchant = parsed.merchant.value.trim();
+    if (!amountCents || amountCents <= 0 || !merchant) return null;
+
+    const resolvedAccount = parsed.account.value
+      ? pool.find((a: any) => a.id === parsed.account.value?.id) || pool[0]
+      : pool[0];
+    if (!resolvedAccount) return null;
+
+    const amountDisplay = isPrivacyMode
+      ? "Amount hidden"
+      : formatMoney(amountCents, { currency: parsed.currency });
+    const catName = parsed.category.value?.name;
+
+    const item: SearchItem = {
+      id: "quick-add-cmdk",
+      title: `⚡ Quick add: ${merchant} • ${amountDisplay}`,
+      description: `${parsed.type.value === "income" ? "Income" : "Expense"} • ${resolvedAccount.name}${catName ? ` • ${catName}` : ""} • ${parsed.date.value}`,
+      category: "Actions",
+      icon: Zap,
+    };
+
+    return {
+      item,
+      payload: {
+        amountCents,
+        type: parsed.type.value,
+        accountId: resolvedAccount.id,
+        accountName: resolvedAccount.name,
+        categoryId: parsed.category.value?.id || null,
+        merchant,
+        date: parsed.date.value,
+        currency: parsed.currency,
+      },
+    };
+  }, [open, query, accounts, categories, defaultCurrency, isPrivacyMode]);
+
+  const filteredItems = useMemo(() => {
+    const base = !query.trim()
+      ? searchItems
+      : searchItems.filter((item) => {
+          const q = query.toLowerCase().trim();
+          const inTitle = item.title.toLowerCase().includes(q);
+          const inDesc = item.description.toLowerCase().includes(q);
+          const inKeywords = item.keywords?.some((k) => k.toLowerCase().includes(q));
+          return inTitle || inDesc || inKeywords;
+        });
+    return quickAddEntry ? [quickAddEntry.item, ...base] : base;
+  }, [searchItems, query, quickAddEntry]);
 
   const handleSelect = (item: SearchItem) => {
     handleClose();
-    if (item.action) {
+    if (item.id === "quick-add-cmdk" && quickAddEntry) {
+      void saveParsedQuickAdd(quickAddEntry.payload);
+    } else if (item.action) {
       item.action();
     } else if (item.href) {
       router.push(item.href);
@@ -185,7 +302,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
                 setSelectedIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search sections, actions, settings..."
+              placeholder='Search sections, actions, or type "coffee 120" to add...'
               className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/70 outline-none border-none ring-0"
               autoFocus
             />

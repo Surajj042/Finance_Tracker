@@ -344,11 +344,11 @@ export function ManagePresetsClient({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="flex-1 min-h-0 bg-background text-foreground flex flex-col overflow-hidden">
       {navPlacement === "top" ? (
         <TopNav />
       ) : (
-        <header className="h-16 border-b border-border flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 bg-card/50 backdrop-blur-md sticky top-0 z-30">
+        <header className="h-16 border-b border-border flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 bg-card/50 backdrop-blur-md z-30">
           <div className="flex items-center gap-3 min-w-0">
             <Link href="/dashboard">
               <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to Dashboard">
@@ -366,9 +366,11 @@ export function ManagePresetsClient({
         </header>
       )}
 
-      <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-4xl w-full mx-auto space-y-6">
-        {content}
-      </main>
+      <div className="flex-1 overflow-y-auto w-full">
+        <main className="px-4 sm:px-6 lg:px-8 py-6 max-w-4xl w-full mx-auto space-y-6">
+          {content}
+        </main>
+      </div>
     </div>
   );
 }

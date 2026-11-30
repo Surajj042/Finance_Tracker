@@ -12,6 +12,8 @@ interface TransactionFilterBarProps {
   onSearchChange: (query: string) => void;
   isFilterOpen: boolean;
   onToggleFilter: () => void;
+  isQuickAddOpen?: boolean;
+  onToggleQuickAdd?: () => void;
   accountFilter: string;
   onAccountFilterChange: (val: string) => void;
   categoryFilter: string;
@@ -27,6 +29,8 @@ export function TransactionFilterBar({
   onSearchChange,
   isFilterOpen,
   onToggleFilter,
+  isQuickAddOpen = false,
+  onToggleQuickAdd,
   accountFilter,
   onAccountFilterChange,
   categoryFilter,
@@ -38,7 +42,7 @@ export function TransactionFilterBar({
 }: TransactionFilterBarProps) {
   return (
     <div className="bg-card/30 border border-border rounded-xl p-4 mb-6 shrink-0 flex flex-col gap-4">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2.5 sm:gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input 
@@ -48,17 +52,45 @@ export function TransactionFilterBar({
             className="pl-9 bg-background border-border focus-visible:ring-1 focus-visible:ring-primary/50"
           />
         </div>
+        {onToggleQuickAdd && (
+          <>
+            <Button
+              type="button"
+              variant={isQuickAddOpen ? "secondary" : "outline"}
+              className="border-border hidden md:flex items-center gap-1.5 cursor-pointer shrink-0"
+              aria-pressed={isQuickAddOpen}
+              onClick={onToggleQuickAdd}
+            >
+              <span aria-hidden="true">⚡</span> Quick Add
+            </Button>
+            <Button
+              type="button"
+              variant={isQuickAddOpen ? "secondary" : "outline"}
+              size="icon"
+              className="border-border md:hidden cursor-pointer shrink-0"
+              aria-label="Toggle quick add"
+              aria-pressed={isQuickAddOpen}
+              title="Quick Add"
+              onClick={onToggleQuickAdd}
+            >
+              <span aria-hidden="true">⚡</span>
+            </Button>
+          </>
+        )}
         <Button 
-          variant="outline" 
-          className="border-border hidden md:flex items-center gap-2 cursor-pointer"
+          variant={isFilterOpen ? "secondary" : "outline"} 
+          className="border-border hidden md:flex items-center gap-2 cursor-pointer shrink-0"
+          aria-pressed={isFilterOpen}
           onClick={onToggleFilter}
         >
           <Filter size={16} /> Filters
         </Button>
         <Button 
-          variant="outline" 
+          variant={isFilterOpen ? "secondary" : "outline"} 
           size="icon"
-          className="border-border md:hidden cursor-pointer"
+          className="border-border md:hidden cursor-pointer shrink-0"
+          aria-label="Toggle filters"
+          aria-pressed={isFilterOpen}
           onClick={onToggleFilter}
         >
           <Filter size={16} />

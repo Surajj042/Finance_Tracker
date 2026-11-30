@@ -31,11 +31,15 @@ export const useNavPlacement = () => useContext(NavContext);
 interface QuickActionsContextType {
   openAddTransaction: () => void;
   openAddGoal: () => void;
+  accounts?: any[];
+  categories?: any[];
 }
 
 const QuickActionsContext = createContext<QuickActionsContextType>({
   openAddTransaction: () => {},
   openAddGoal: () => {},
+  accounts: [],
+  categories: [],
 });
 
 export const useQuickActions = () => useContext(QuickActionsContext);
@@ -144,8 +148,10 @@ export function NavShell({
 
   const quickActionsContextValue = useMemo(() => ({
     openAddTransaction,
-    openAddGoal
-  }), [openAddTransaction, openAddGoal]);
+    openAddGoal,
+    accounts,
+    categories,
+  }), [openAddTransaction, openAddGoal, accounts, categories]);
 
   return (
     <NavUserContext.Provider value={user ?? null}>

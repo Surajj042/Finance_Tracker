@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { renderHook } from "@testing-library/react";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { DashboardDateFilter, createCyclePeriod } from "./DashboardDateFilter";
-import { CycleProgressCard } from "./CycleProgressCard";
+import { CycleProgressCard, computeCyclePace } from "./CycleProgressCard";
 import { FinancialPreferencesForm } from "@/app/profile/financial-preferences/FinancialPreferencesForm";
 import { buildMonthlySeries } from "./widgets/widget-utils";
 import { useKpiCalculations } from "./widgets/kpi-cards";
@@ -236,5 +236,39 @@ describe("Budget cycle UI components", () => {
     expect(result.current.currentExpense).toBe(250);
     // Nov 24 ($100) is in prior cycle, Nov 25 ($250) is in new cycle -> +150%
     expect(result.current.expenseTrend).toBe("+150.0%");
+  });
+
+  it("computes cycle pace status and safe daily allowance for active vs ended cycles", () => {
+    // Active cycle: 50% time elapsed, 25% spent -> on_track, $750 left across 15 days inclusive = $50/day
+    const onTrack = computeCyclePace({
+      spentCents: 25000,
+      targetCents: 100000,
+      timeProgressPct: 50,
+      daysLeft: 14,
+      isCurrentCycle: true,
+    });
+    expect(onTrack.status).toBe("on_track");
+    expect(onTrack.safePerDayCents).toBe(5000);
+
+    // Active cycle: 20% time elapsed, 60% spent -> over_pace
+    const ahead = computeCyclePace({
+      spentCents: 60000,
+      targetCents: 100000,
+      timeProgressPct: 20,
+      daysLeft: 20,
+      isCurrentCycle: true,
+    });
+    expect(ahead.status).toBe("over_pace");
+
+    // Ended cycle: no safePerDayCents shown
+    const ended = computeCyclePace({
+      spentCents: 110000,
+      targetCents: 100000,
+      timeProgressPct: 100,
+      daysLeft: 0,
+      isCurrentCycle: false,
+    });
+    expect(ended.status).toBe("over_budget");
+    expect(ended.safePerDayCents).toBeNull();
   });
 });

@@ -175,6 +175,12 @@ export function QuickAddBar({
 
   const inputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!autoFocus || isMobile) return;
+    const rafId = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(rafId);
+  }, [autoFocus, isMobile]);
+
   const [input, setInput] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
@@ -882,7 +888,7 @@ export function QuickAddBar({
           <Input
             ref={inputRef}
             type="text"
-            autoFocus={autoFocus}
+            autoFocus={autoFocus && !isMobile}
             value={input}
             onChange={(e) => handleInputChange(e.target.value)}
             onFocus={() => setIsFocused(true)}

@@ -217,6 +217,7 @@ function TransactionFormContent({
     [categories, txType, categoryId]
   );
   const [aiLoading, setAiLoading] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
   const isSubmittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -353,17 +354,20 @@ function TransactionFormContent({
       className="flex flex-col flex-1 min-h-0"
     >
       <div className="flex-1 overflow-y-auto px-5 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
-        {!selectedTx && (
+        {!selectedTx && (showQuickAdd || pinnedPresets.length > 0) && (
           <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-5 max-sm:px-5 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60 space-y-2.5">
-            <QuickAddBar
-              variant="sheet"
-              accounts={accounts}
-              categories={categories}
-              onSaved={(_ids, keepOpen) => {
-                onSuccess?.();
-                if (!keepOpen) onClose();
-              }}
-            />
+            {showQuickAdd && (
+              <QuickAddBar
+                variant="sheet"
+                autoFocus
+                accounts={accounts}
+                categories={categories}
+                onSaved={(_ids, keepOpen) => {
+                  onSuccess?.();
+                  if (!keepOpen) onClose();
+                }}
+              />
+            )}
             {pinnedPresets.length > 0 && (
               <div data-testid="sheet-pinned-presets" className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -459,6 +463,7 @@ function TransactionFormContent({
           <CurrencyInput 
             name="amount" 
             defaultValue={initialAmount} 
+            autoFocus={!selectedTx}
             required 
             placeholder="0.00"
             className={FIELD_CLASS}
@@ -632,6 +637,21 @@ function TransactionFormContent({
               className="cursor-pointer"
             >
               <ScanLine size={16} />
+            </Button>
+          )}
+          {!selectedTx && (
+            <Button
+              type="button"
+              variant={showQuickAdd ? "secondary" : "outline"}
+              size="icon"
+              onClick={() => setShowQuickAdd((prev) => !prev)}
+              disabled={isSubmitting}
+              title="Quick Add"
+              aria-label="Toggle quick add"
+              aria-pressed={showQuickAdd}
+              className="cursor-pointer"
+            >
+              <span aria-hidden="true">⚡</span>
             </Button>
           )}
           <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="cursor-pointer">Cancel</Button>

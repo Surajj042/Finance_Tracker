@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { toast } from "sonner";
 import { 
-  Plus, Coffee, ShoppingBag, 
+  Plus, Coffee, ShoppingBag, Settings2,
   Zap, Car, Film, Smartphone, Shield, Plane, Tag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,10 +27,15 @@ import {
   createCyclePeriod,
 } from "@/components/dashboard/DashboardDateFilter";
 import {
+  CyclePaceBar,
+  computeCyclePace,
+  resolveCycleFromPeriod,
+} from "@/components/dashboard/CycleProgressCard";
+import {
   BudgetCycleConfig,
   DEFAULT_BUDGET_CYCLE,
-  daysLeftInCycle,
   getCurrentCycle,
+  getCycleProgress,
   normalizeBudgetCycleConfig,
 } from "@/lib/budget-cycle";
 
@@ -107,7 +113,27 @@ export default function PlanningClient({
   const totalBudgetCents = activeBudgets.reduce((acc, b) => acc + (b.amount || 0), 0);
   const totalSpentCents = activeBudgets.reduce((acc, b) => acc + (b.spent || 0), 0);
   const percentSpent = totalBudgetCents > 0 ? Math.min((totalSpentCents / totalBudgetCents) * 100, 100) : 0;
-  const daysLeft = daysLeftInCycle(resolvedCycle);
+
+  const activeCycle = useMemo(
+    () => resolveCycleFromPeriod(selectedPeriod, resolvedCycle),
+    [selectedPeriod, resolvedCycle]
+  );
+  const cycleProgress = useMemo(
+    () => getCycleProgress(resolvedCycle, new Date(), activeCycle),
+    [resolvedCycle, activeCycle]
+  );
+  const pace = useMemo(
+    () =>
+      computeCyclePace({
+        spentCents: totalSpentCents,
+        targetCents: totalBudgetCents,
+        timeProgressPct: cycleProgress.timeProgressPct,
+        daysLeft: cycleProgress.daysLeft,
+        isCurrentCycle: cycleProgress.isCurrentCycle,
+      }),
+    [totalSpentCents, totalBudgetCents, cycleProgress]
+  );
+  const cycleStatusText = `${cycleProgress.daysLeft} ${cycleProgress.daysLeft === 1 ? "day" : "days"} left in cycle`;
 
   return (
     <>
@@ -151,11 +177,21 @@ export default function PlanningClient({
                   />
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {isCustomCycle
-                  ? `Cycle targets (${selectedPeriod.label}) • ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in cycle`
-                  : `Manage monthly spending targets (${selectedPeriod.label}) • ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left in cycle`}
-              </p>
+              <div className="flex items-center gap-2 mt-1">
+                <p className="text-xs text-muted-foreground">
+                  {isCustomCycle
+                    ? `Cycle targets (${selectedPeriod.label}) • ${cycleStatusText}`
+                    : `Manage monthly spending targets (${selectedPeriod.label}) • ${cycleStatusText}`}
+                </p>
+                <Link
+                  href="/settings/financial-preferences"
+                  title="Configure budget cycle dates"
+                  aria-label="Configure budget cycle dates"
+                  className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                >
+                  <Settings2 size={13} />
+                </Link>
+              </div>
             </div>
             
             <div className="flex items-center w-full md:w-auto">
@@ -169,7 +205,7 @@ export default function PlanningClient({
           </div>
 
           <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end mb-12 gap-8">
+            <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end mb-6 gap-8">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest mb-3">Overall Budget</p>
                 <div className="flex flex-wrap items-end gap-x-2 gap-y-1 mb-2">
@@ -185,17 +221,38 @@ export default function PlanningClient({
                 </p>
               </div>
               
-              <div className="flex w-full xl:w-auto gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar">
-                 <div className="min-w-[120px]">
+              <div className="flex w-full xl:w-auto gap-8 sm:gap-10 overflow-x-auto pb-4 xl:pb-0 hide-scrollbar">
+                 <div className="min-w-[110px]">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Spent</p>
                    <p className="text-3xl font-medium font-numbers"><Money cents={totalSpentCents} variant="display" /></p>
                  </div>
                  <div className="w-px bg-border shrink-0"></div>
-                 <div className="min-w-[120px]">
+                 <div className="min-w-[110px]">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Remaining</p>
                    <p className="text-3xl font-medium font-numbers text-primary"><Money cents={Math.max(0, totalBudgetCents - totalSpentCents)} variant="display" /></p>
                  </div>
+                 {pace.safePerDayCents !== null && (
+                   <>
+                     <div className="w-px bg-border shrink-0"></div>
+                     <div className="min-w-[120px]">
+                       <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Safe / day</p>
+                       <p className="text-3xl font-medium font-numbers text-emerald-500">
+                         <Money cents={pace.safePerDayCents} variant="display" />
+                       </p>
+                     </div>
+                   </>
+                 )}
               </div>
+            </div>
+
+            <div data-testid="budgets-cycle-pace" className="mb-10 rounded-xl border border-border/80 bg-card/50 px-4 py-3">
+              <CyclePaceBar
+                spendPct={pace.spendPct}
+                timeProgressPct={cycleProgress.timeProgressPct}
+                status={pace.status}
+                showTodayMarker={cycleProgress.isCurrentCycle}
+                safePerDayCents={pace.safePerDayCents}
+              />
             </div>
 
             <div className="w-full h-px bg-border mb-8" />
@@ -209,6 +266,10 @@ export default function PlanningClient({
                   const bSpent = budget.spent / 100;
                   const percent = bTotal > 0 ? Math.min((bSpent / bTotal) * 100, 100) : 0;
                   const isNearLimit = percent >= warningThreshold;
+                  const isAheadOfPace =
+                    bTotal > 0 &&
+                    cycleProgress.isCurrentCycle &&
+                    percent > cycleProgress.timeProgressPct + 5;
                   const Icon = category?.icon && iconMap[category.icon] ? iconMap[category.icon] : Tag;
                   
                   return (
@@ -232,13 +293,25 @@ export default function PlanningClient({
                           <span className="text-xs text-muted-foreground font-numbers ml-1">/ <Money cents={budget.amount} /></span>
                         </div>
                       </div>
-                      <div className="h-1.5 w-full bg-accent/50 rounded-full overflow-hidden relative">
-                        <motion.div 
-                          initial={{ width: 0 }}
-                          animate={{ width: `${percent}%` }}
-                          transition={{ duration: 1.2, delay: i * 0.1 }}
-                          className={`absolute top-0 left-0 h-full rounded-full ${isNearLimit ? 'bg-rose-500' : 'bg-primary'}`} 
-                        />
+                      <div className="h-2 w-full bg-accent/50 rounded-full relative">
+                        <div className="h-full w-full rounded-full overflow-hidden relative">
+                          <motion.div 
+                            initial={{ width: 0 }}
+                            animate={{ width: `${percent}%` }}
+                            transition={{ duration: 1.2, delay: i * 0.1 }}
+                            className={`absolute top-0 left-0 h-full rounded-full ${isNearLimit ? 'bg-rose-500' : isAheadOfPace ? 'bg-amber-500' : 'bg-primary'}`} 
+                          />
+                        </div>
+                        {cycleProgress.isCurrentCycle &&
+                          cycleProgress.timeProgressPct > 0 &&
+                          cycleProgress.timeProgressPct < 100 && (
+                            <span
+                              aria-hidden="true"
+                              title={`Today (${cycleProgress.timeProgressPct}% of cycle elapsed)`}
+                              className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70 dark:bg-white/80 pointer-events-none"
+                              style={{ left: `${cycleProgress.timeProgressPct}%` }}
+                            />
+                          )}
                       </div>
                     </motion.div>
                   );

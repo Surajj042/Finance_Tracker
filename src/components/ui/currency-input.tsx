@@ -35,6 +35,12 @@ export function CurrencyInput({
   const [isFocused, setIsFocused] = React.useState(false);
   const realInputRef = React.useRef<HTMLInputElement>(null);
 
+  React.useEffect(() => {
+    if (!props.autoFocus) return;
+    const rafId = window.requestAnimationFrame(() => realInputRef.current?.focus());
+    return () => window.cancelAnimationFrame(rafId);
+  }, [props.autoFocus]);
+
   const currentStrValue = isControlled ? String(value ?? "") : internalValue;
   const hasValue = currentStrValue.trim().length > 0;
   const shouldMask = isPrivacyMode && !isFocused && hasValue;
