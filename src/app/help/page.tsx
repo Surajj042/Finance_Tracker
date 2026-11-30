@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/utils/supabase/server";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { PrivacyMobilePillBar, PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { ArrowLeft } from "lucide-react";
 import { HelpClientView } from "@/components/help/help-client-view";
 
@@ -53,7 +53,6 @@ export default async function HelpPage() {
           </div>
         </div>
       </header>
-      <PrivacyMobilePillBar />
 
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">

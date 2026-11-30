@@ -7,11 +7,17 @@ import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
+import { useNavPlacement } from "@/components/layout/nav-shell";
 import { Settings } from "lucide-react";
 
 export function ProfileHeader({ user }: { user?: any }) {
+  const { navPlacement } = useNavPlacement();
   const pathname = usePathname();
   const isPersonalInfo = pathname === "/profile/personal-information";
+
+  if (navPlacement === "top") {
+    return null;
+  }
 
   return (
     <header className="h-16 flex items-center justify-between px-4 md:px-8 border-b border-border max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-md z-10 shrink-0">

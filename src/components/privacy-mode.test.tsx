@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { PreferencesProvider, PRIVACY_STORAGE_KEY } from "@/components/providers/preferences-provider";
-import { PrivacyToggle, PrivacyMobilePillBar } from "@/components/layout/privacy-toggle";
+import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { KpiCardsWidget, SummaryWidget, CategorySpendingWidget, RecentTransactionsWidget } from "@/components/dashboard/widgets";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import PlanningClient from "@/app/dashboard/budgets/planning-client";
@@ -79,23 +79,20 @@ describe("Privacy Mode end-to-end component behavior", () => {
     vi.useRealTimers();
   });
 
-  it("toggles via PrivacyToggle button, shows mobile pill, persists to localStorage/cookie, and restores on reload", async () => {
+  it("toggles via PrivacyToggle button, persists to localStorage/cookie, and restores on reload", async () => {
     const { unmount } = render(
       <PreferencesProvider initialPreferences={{ currency: "USD" }}>
         <PrivacyToggle />
-        <PrivacyMobilePillBar />
       </PreferencesProvider>
     );
 
     const toggle = screen.getByTestId("privacy-toggle");
     expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByTestId("privacy-mobile-pill")).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(toggle).toHaveTextContent("");
-    expect(screen.getByTestId("privacy-mobile-pill")).toHaveTextContent("Privacy on");
     expect(document.documentElement.getAttribute("data-privacy-mode")).toBe("true");
 
     const stored = JSON.parse(localStorage.getItem(PRIVACY_STORAGE_KEY) || "{}");
@@ -108,13 +105,11 @@ describe("Privacy Mode end-to-end component behavior", () => {
     render(
       <PreferencesProvider>
         <PrivacyToggle />
-        <PrivacyMobilePillBar />
       </PreferencesProvider>
     );
 
     await waitFor(() => {
       expect(screen.getByTestId("privacy-toggle")).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByTestId("privacy-mobile-pill")).toBeInTheDocument();
     });
   });
 

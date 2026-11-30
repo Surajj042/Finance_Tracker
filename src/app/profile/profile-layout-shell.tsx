@@ -9,10 +9,8 @@ export function ProfileLayoutShell({ children, user }: { children: React.ReactNo
       <ProfileHeader user={user} />
 
       <div className="flex-1 overflow-y-auto w-full min-w-0">
-        <main className="w-full py-6 px-4 sm:px-6 lg:px-8">
-          <div className="w-full pb-28 md:pb-12">
-            {children}
-          </div>
+        <main className="max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 md:pb-12">
+          {children}
         </main>
       </div>
     </div>

@@ -8,7 +8,6 @@ import { MobileNav } from "./mobile-nav";
 import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
 import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
-import { PrivacyMobilePillBar } from "@/components/layout/privacy-toggle";
 import { PresetsProvider } from "@/components/presets/presets-context";
 import type { PresetItem } from "@/lib/presets";
 import { usePreferences, PRIVACY_STORAGE_KEY, type PrivacySettingsState } from "@/components/providers/preferences-provider";
@@ -167,7 +166,6 @@ export function NavShell({
           >
             {navPlacement === "top" ? <TopNav user={user} /> : <Sidebar user={user} />}
             <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-              <PrivacyMobilePillBar />
               {children}
             </div>
             <MobileNav />

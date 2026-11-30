@@ -52,28 +52,3 @@ export function PrivacyToggle({ className }: PrivacyToggleProps = {}) {
     </TooltipProvider>
   );
 }
-
-/**
- * Compact mobile-only indicator pill shown at the top of the viewport when Privacy Mode is active,
- * ensuring the "Privacy on" pill never causes horizontal overflow in crowded 360px headers.
- */
-export function PrivacyMobilePillBar() {
-  const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
-  if (!isPrivacyMode) return null;
-
-  return (
-    <div className="sm:hidden shrink-0 border-b border-primary/20 bg-primary/8 px-4 py-1 flex items-center justify-center z-30">
-      <button
-        type="button"
-        onClick={togglePrivacyMode}
-        aria-pressed={true}
-        aria-label="Privacy on — tap to show amounts"
-        data-testid="privacy-mobile-pill"
-        className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/12 px-2.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20 transition-colors cursor-pointer"
-      >
-        <EyeOff className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span>Privacy on</span>
-      </button>
-    </div>
-  );
-}
