@@ -5,6 +5,7 @@ import { NavShell } from "@/components/layout/nav-shell";
 import { ProfileLayoutShell } from "./profile-layout-shell";
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { getDashboardData } from '@/lib/api/server';
+import { extractProfileUserPreferences } from '@/lib/profile-preferences';
 
 export default async function ProfileLayout({
   children,
@@ -44,6 +45,7 @@ export default async function ProfileLayout({
     <NavShell
       initialPlacement={placement}
       initialPrivacy={(prefs.privacy as Record<string, any>) || null}
+      initialPreferences={extractProfileUserPreferences(userProfile)}
       accounts={data.accounts}
       categories={data.categories}
       presets={data.presets || []}

@@ -3,7 +3,8 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { MotionConfig } from "framer-motion";
 import { toast } from "sonner";
-import { formatMoney, getCurrencySymbol, redactMonetaryText, FormatMoneyOptions } from "@/lib/currency";
+import { formatMoney, getCurrencySymbol, redactMonetaryText, FormatMoneyOptions, DEFAULT_CURRENCY } from "@/lib/currency";
+import { mergeClientUiPrefsCookie } from "@/lib/profile-preferences";
 import { PartialPrivacySettingsSchema } from "@/lib/schemas";
 import { persistPrivacyPreferences } from "@/app/profile/actions";
 import {
@@ -48,7 +49,6 @@ export interface UserPreferences {
 
 export const PRIVACY_STORAGE_KEY = "finspace_privacy_prefs";
 const PRIVACY_SESSION_KEY = "finspace_privacy_session_init";
-const UI_PREFS_COOKIE_NAME = "finspace_ui_prefs";
 
 export const DEFAULT_PRIVACY_SETTINGS: PrivacySettingsState = {
   privacyMask: false,
@@ -71,7 +71,7 @@ export const DEFAULT_NOTIFICATION_TOGGLES = {
 };
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  currency: 'USD',
+  currency: DEFAULT_CURRENCY,
   numberFormatting: 'comma',
   decimalPrecision: '2',
   accentColor: '#5B8CFF',
@@ -111,8 +111,8 @@ interface PreferencesContextType {
 
 const PreferencesContext = createContext<PreferencesContextType>({
   preferences: DEFAULT_PREFERENCES,
-  currency: 'USD',
-  currencySymbol: '$',
+  currency: DEFAULT_CURRENCY,
+  currencySymbol: 'Rs.',
   budgetCycle: DEFAULT_BUDGET_CYCLE,
   isPrivacyMode: false,
   privacySettings: DEFAULT_PRIVACY_SETTINGS,
@@ -136,27 +136,7 @@ function writePrivacyToClientStorageAndCookie(nextPrivacy: PrivacySettingsState)
     } catch {}
   }
 
-  if (typeof document !== "undefined") {
-    try {
-      const match = document.cookie.match(/(?:^|; )finspace_ui_prefs=([^;]*)/);
-      let currentPrefs: Record<string, unknown> = {};
-      if (match && match[1]) {
-        try { currentPrefs = JSON.parse(decodeURIComponent(match[1])); } catch {}
-      }
-      const existingPrivacy =
-        currentPrefs.privacy && typeof currentPrefs.privacy === "object"
-          ? (currentPrefs.privacy as Record<string, unknown>)
-          : {};
-      const updated = {
-        ...currentPrefs,
-        privacy: {
-          ...existingPrivacy,
-          ...nextPrivacy,
-        },
-      };
-      document.cookie = `${UI_PREFS_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(updated))}; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {}
-  }
+  mergeClientUiPrefsCookie({ privacy: nextPrivacy });
 }
 
 function normalizePrivacy(

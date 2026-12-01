@@ -14,7 +14,7 @@ export default async function SettingsFinancialPreferencesPage() {
   const preferences = (dbProfile?.preferences as Record<string, any>) || {};
 
   const initialData = {
-    currency: dbProfile?.currency || "USD",
+    currency: dbProfile?.currency || "NPR",
     numberFormatting: preferences.numberFormatting || "comma",
     decimalPrecision: preferences.decimalPrecision || "2",
     fiscalYearStart: preferences.fiscalYearStart || "1",

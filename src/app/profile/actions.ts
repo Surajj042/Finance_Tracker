@@ -125,6 +125,7 @@ export async function updateFinancialPreferences(
 
   await apiPatch('/profile/preferences', {
     preferences: {
+      currency,
       numberFormatting,
       decimalPrecision,
       fiscalYearStart,

@@ -21,7 +21,7 @@ class Profile(Base):
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
     email: Mapped[str] = mapped_column(Text, nullable=False)
-    currency: Mapped[str] = mapped_column(Text, nullable=False, default="USD")
+    currency: Mapped[str] = mapped_column(Text, nullable=False, default="NPR")
     theme_preference: Mapped[str] = mapped_column(Text, nullable=False, default="system")
 
     # Personal info

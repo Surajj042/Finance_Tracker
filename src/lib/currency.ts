@@ -11,6 +11,8 @@ export interface CurrencyConfig {
   defaultDecimals: number;
 }
 
+export const DEFAULT_CURRENCY = 'NPR';
+
 export const SUPPORTED_CURRENCIES: Record<string, CurrencyConfig> = {
   USD: { code: 'USD', symbol: '$', name: 'US Dollar', position: 'before', space: false, defaultDecimals: 2 },
   EUR: { code: 'EUR', symbol: '€', name: 'Euro', position: 'before', space: false, defaultDecimals: 2 },
@@ -35,10 +37,10 @@ export interface FormatMoneyOptions {
 }
 
 /**
- * Returns currency symbol for a given currency code. Defaults to '$'.
+ * Returns currency symbol for a given currency code. Defaults to Rs. (NPR) when omitted.
  */
-export function getCurrencySymbol(currencyCode: string = 'USD'): string {
-  const normalized = currencyCode?.toUpperCase() || 'USD';
+export function getCurrencySymbol(currencyCode: string = DEFAULT_CURRENCY): string {
+  const normalized = currencyCode?.toUpperCase() || DEFAULT_CURRENCY;
   return SUPPORTED_CURRENCIES[normalized]?.symbol || '$';
 }
 
@@ -97,14 +99,14 @@ export function formatMoney(
   const safeCents = Number.isFinite(cents) ? cents : 0;
 
   const {
-    currency = 'USD',
+    currency = DEFAULT_CURRENCY,
     numberFormatting = 'comma',
     decimalPrecision,
     showSign = false,
     absolute = false
   } = options;
 
-  const config = SUPPORTED_CURRENCIES[currency.toUpperCase()] || SUPPORTED_CURRENCIES.USD;
+  const config = SUPPORTED_CURRENCIES[currency.toUpperCase()] || SUPPORTED_CURRENCIES[DEFAULT_CURRENCY];
   const decimals = decimalPrecision !== undefined 
     ? Number(decimalPrecision) 
     : config.defaultDecimals;

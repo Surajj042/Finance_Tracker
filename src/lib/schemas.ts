@@ -102,7 +102,7 @@ export const PresetSaveSchema = z.object({
     .int("Amount must be integer minor units")
     .positive("Amount must be positive")
     .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit"),
-  currency: z.string().trim().min(3).max(6).default("USD"),
+  currency: z.string().trim().min(3).max(6).default("NPR"),
   type: z.enum(["expense", "income"]).default("expense"),
   categoryId: z.string().uuid("Invalid category").nullable().optional(),
   accountId: z.string().uuid("Please choose an account"),
@@ -145,7 +145,7 @@ export const IouCreateSchema = z.object({
     .int("Amount must be integer minor units")
     .positive("Amount must be positive")
     .max(MAX_AMOUNT * 100, "Amount exceeds allowed limit"),
-  currency: z.string().trim().min(3).max(6).default("USD"),
+  currency: z.string().trim().min(3).max(6).default("NPR"),
   date: z.string().optional(),
   dueDate: z.string().nullable().optional(),
   note: z.string().trim().max(500).nullable().optional(),
@@ -183,7 +183,7 @@ export const IouUpdateSchema = z.object({
 
 export const IouSplitConvertSchema = z.object({
   sourceTransactionId: z.string().uuid().nullable().optional(),
-  currency: z.string().trim().min(3).max(6).default("USD"),
+  currency: z.string().trim().min(3).max(6).default("NPR"),
   date: z.string().optional(),
   dueDate: z.string().nullable().optional(),
   shares: z

@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/utils/supabase/server';
 import { getUiPreferencesFromCookies } from '@/lib/ui-preferences';
 import { getDashboardData } from '@/lib/api/server';
 import { isOnboardingRequired } from '@/lib/onboarding/state';
+import { extractProfileUserPreferences } from '@/lib/profile-preferences';
 
 export default async function DashboardLayout({
   children,
@@ -15,6 +16,7 @@ export default async function DashboardLayout({
 
   let placement: 'side' | 'top' = 'side';
   let dbPrivacy: Record<string, any> | null = null;
+  let dbPreferences: ReturnType<typeof extractProfileUserPreferences> | null = null;
   let dbAccounts: any[] = [];
   let dbCategories: any[] = [];
   let dbPresets: any[] = [];
@@ -41,6 +43,7 @@ export default async function DashboardLayout({
     dbPresets = data.presets || [];
 
     const profile = data.profile;
+    dbPreferences = extractProfileUserPreferences(profile);
     enrichedUser = {
       ...user,
       user_metadata: {
@@ -73,6 +76,7 @@ export default async function DashboardLayout({
     <NavShell
       initialPlacement={placement}
       initialPrivacy={dbPrivacy}
+      initialPreferences={dbPreferences}
       user={enrichedUser}
       accounts={dbAccounts}
       categories={dbCategories}

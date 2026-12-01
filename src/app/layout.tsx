@@ -38,7 +38,7 @@ export default async function RootLayout({
   const accentColor = /^#[0-9a-fA-F]{3,8}$/.test(uiPrefs.accent || '') ? uiPrefs.accent! : '#2563eb';
   const compactDensity = Boolean(uiPrefs.compact);
   const reducedMotion = Boolean(uiPrefs.reducedMotion);
-  const currency = uiPrefs.currency || 'USD';
+  const currency = uiPrefs.currency || 'NPR';
   const numberFormatting = uiPrefs.numberFormatting || 'comma';
   const decimalPrecision = uiPrefs.decimalPrecision || '2';
   const budgetWarningThreshold = uiPrefs.budgetWarningThreshold ?? 80;

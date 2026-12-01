@@ -162,7 +162,7 @@ export function summarizePortfolio(ious: IouRecord[]): CurrencySummary[] {
     );
     if (outstanding <= 0) continue;
 
-    const code = (iou.currency || "USD").toUpperCase();
+    const code = (iou.currency || "NPR").toUpperCase();
     const cur = byCurrency.get(code) ?? {
       currency: code,
       owedToMeMinor: 0,
@@ -201,7 +201,7 @@ export interface PersonSummary {
 export function summarizeByPerson(
   people: PersonRecord[],
   ious: IouRecord[],
-  defaultCurrency = "USD"
+  defaultCurrency = "NPR"
 ): PersonSummary[] {
   const grouped = new Map<string, IouRecord[]>();
   for (const iou of ious) {

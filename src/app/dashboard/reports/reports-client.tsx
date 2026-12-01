@@ -111,7 +111,7 @@ export default function ReportsClient({
       return `"${str.replace(/"/g, '""')}"`;
     };
 
-    const currencyCode = preferences.currency || "USD";
+    const currencyCode = preferences.currency || "NPR";
     const csvHeader = [
       "Period",
       `Income (${currencyCode})`,

@@ -69,7 +69,7 @@ export function IousClient({
   const { navPlacement } = useNavPlacement();
   const navUser = useNavUser();
   const { preferences } = usePreferences();
-  const defaultCurrency = preferences?.currency || "USD";
+  const defaultCurrency = preferences?.currency || "NPR";
 
   const [people, setPeople] = useState<PersonRecord[]>(initialPeople);
   const [ious, setIous] = useState<IouRecord[]>(initialIous);

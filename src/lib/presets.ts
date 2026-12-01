@@ -134,7 +134,7 @@ export function detectPresetSuggestions(
   } = {}
 ): PresetSuggestion[] {
   const {
-    defaultCurrency = "USD",
+    defaultCurrency = "NPR",
     isMinorUnits = true,
     referenceDate = new Date(),
     windowDays = PRESET_SUGGESTION_WINDOW_DAYS,

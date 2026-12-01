@@ -73,7 +73,7 @@ def compute_preset_suggestions(
     presets: list[dict],
     dismissed_keys: set[str] | None = None,
     *,
-    default_currency: str = "USD",
+    default_currency: str = "NPR",
     window_days: int = SUGGESTION_WINDOW_DAYS,
     min_occurrences: int = SUGGESTION_MIN_COUNT,
     now: datetime | None = None,
@@ -490,7 +490,7 @@ async def get_preset_suggestions(
         await session.execute(select(Profile).where(Profile.id == user_id))
     ).scalar_one_or_none()
     prefs = (profile.preferences or {}) if profile and isinstance(profile.preferences, dict) else {}
-    default_currency = (profile.currency if profile and profile.currency else None) or "USD"
+    default_currency = (profile.currency if profile and profile.currency else None) or "NPR"
 
     persisted_dismissed = set(prefs.get("dismissedPresetSuggestions", []) or [])
     all_dismissed = persisted_dismissed | (dismissed_keys or set())

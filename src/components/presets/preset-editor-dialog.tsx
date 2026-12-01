@@ -62,7 +62,7 @@ export function PresetEditorDialog({
   onSaved,
 }: PresetEditorDialogProps) {
   const prefsCtx = usePreferences() as Partial<ReturnType<typeof usePreferences>> | undefined;
-  const defaultCurrency = prefsCtx?.preferences?.currency || "USD";
+  const defaultCurrency = prefsCtx?.preferences?.currency || "NPR";
 
   const activeAccounts = useMemo(() => {
     const openAcc = accounts.filter((a) => !a.isArchived);

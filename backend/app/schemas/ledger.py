@@ -195,7 +195,7 @@ class PresetSave(ApiModel):
     id: UUID | None = None
     label: str = Field(min_length=1, max_length=60)
     amount_minor: int = Field(gt=0, le=MAX_AMOUNT)
-    currency: str = Field(default="USD", min_length=3, max_length=6)
+    currency: str = Field(default="NPR", min_length=3, max_length=6)
     type: str = Field(default="expense", pattern="^(income|expense)$")
     category_id: UUID | None = None
     account_id: UUID

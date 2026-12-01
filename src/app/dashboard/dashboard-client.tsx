@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import {
   rectSortingStrategy
 } from "@dnd-kit/sortable";
 import { WidgetConfig, DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE, DashboardLayout } from "@/components/dashboard/types";
-import { WidgetWrapper } from "@/components/dashboard/WidgetWrapper";
+import { WidgetWrapper, getPromotedFullIds } from "@/components/dashboard/WidgetWrapper";
 import { useDashboardData } from "./use-dashboard-data";
 import { DashboardWidgetContent } from "./components/dashboard-widget-content";
 import { saveDashboardLayout } from "./layout-actions";
@@ -220,6 +220,11 @@ export default function DashboardClient({
     }));
   };
 
+  const { promotePhone, promoteTablet } = useMemo(
+    () => getPromotedFullIds(layout.widgets),
+    [layout.widgets]
+  );
+
 
   return (
     <>
@@ -318,6 +323,8 @@ export default function DashboardClient({
                     key={widget.id} 
                     widget={widget} 
                     isEditing={isEditing}
+                    promotePhone={promotePhone.has(widget.id)}
+                    promoteTablet={promoteTablet.has(widget.id)}
                     onRemove={removeWidget}
                     onDuplicate={duplicateWidget}
                     onConfigure={setConfigWidget}

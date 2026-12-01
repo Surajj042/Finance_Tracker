@@ -211,10 +211,13 @@ def detect_duplicate_charges(txns: list[dict], window_hours: int = DUPLICATE_WIN
 # ---------- Persistence + AI explanation layer ----------
 
 async def _currency(session: AsyncSession, user_id: UUID) -> str:
-    prefs = (
-        await session.execute(select(Profile.preferences).where(Profile.id == user_id))
-    ).scalar_one_or_none()
-    return ((prefs or {}).get("currency") or "NPR") if isinstance(prefs, dict) else "NPR"
+    row = (
+        await session.execute(select(Profile.currency, Profile.preferences).where(Profile.id == user_id))
+    ).first()
+    if not row:
+        return "NPR"
+    prof_currency, prefs = row
+    return prof_currency or ((prefs or {}).get("currency") if isinstance(prefs, dict) else None) or "NPR"
 
 
 async def _ai_rewrite(

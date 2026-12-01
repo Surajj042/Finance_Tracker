@@ -82,7 +82,7 @@ def normalize_llm_quick_parse(
     if resolved_date is None:
         resolved_date = datetime.now(UTC).date().isoformat()
 
-    currency = (extracted.currency or default_currency or "USD").strip().upper()[:10]
+    currency = (extracted.currency or default_currency or "NPR").strip().upper()[:10]
     merchant = (extracted.merchant or "").strip()[:255] or None
 
     return {
@@ -107,7 +107,7 @@ async def parse_quick_add_with_ai(
     *,
     text: str,
     reference_date: str | None = None,
-    default_currency: str = "USD",
+    default_currency: str = "NPR",
 ) -> dict:
     if not client.ai_enabled():
         return {

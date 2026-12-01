@@ -21,7 +21,43 @@ interface WidgetWrapperProps {
   onConfigure: (widget: WidgetConfig) => void;
   onResize: (id: string, size: CardSize) => void;
   onHeightChange?: (id: string, height: number) => void;
+  promotePhone?: boolean;
+  promoteTablet?: boolean;
   children: React.ReactNode;
+}
+
+const COMPACT_HALF_TYPES = new Set([
+  "kpi-balance", "kpi-spending", "kpi-income", "single-kpi",
+  "quick-links", "milestone-countdown", "text",
+]);
+
+function markOddRunLeads(widgets: WidgetConfig[], isHalf: (w: WidgetConfig) => boolean): Set<string> {
+  const promoted = new Set<string>();
+  let runStart = -1;
+  for (let i = 0; i <= widgets.length; i++) {
+    if (i < widgets.length && isHalf(widgets[i])) {
+      if (runStart === -1) runStart = i;
+    } else if (runStart !== -1) {
+      const len = i - runStart;
+      if (len >= 3 && len % 2 === 1) promoted.add(widgets[runStart].id);
+      runStart = -1;
+    }
+  }
+  return promoted;
+}
+
+/**
+ * Returns widget IDs whose leading card should expand to full width below `lg`
+ * when an odd (3+) run of half-width cards would otherwise leave an orphan.
+ */
+export function getPromotedFullIds(widgets: WidgetConfig[]): {
+  promotePhone: Set<string>;
+  promoteTablet: Set<string>;
+} {
+  return {
+    promotePhone: markOddRunLeads(widgets, w => w.size === "small" && COMPACT_HALF_TYPES.has(w.type)),
+    promoteTablet: markOddRunLeads(widgets, w => w.size === "small" || w.size === "medium"),
+  };
 }
 
 const SIZES: CardSize[] = ["small", "medium", "large", "full"];
@@ -76,7 +112,18 @@ export function getWidgetTarget(widget: WidgetConfig): { href: string; label: st
   }
 }
 
-export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConfigure, onResize, onHeightChange, children }: WidgetWrapperProps) {
+export function WidgetWrapper({
+  widget,
+  isEditing,
+  onRemove,
+  onDuplicate,
+  onConfigure,
+  onResize,
+  onHeightChange,
+  promotePhone = false,
+  promoteTablet = false,
+  children,
+}: WidgetWrapperProps) {
   const {
     attributes,
     listeners,
@@ -93,21 +140,16 @@ export function WidgetWrapper({ widget, isEditing, onRemove, onDuplicate, onConf
   };
 
   // Map size to Tailwind classes for grid — three tiers:
-  //   phones (<md):    2-col grid; compact "small" widgets go half-width
-  //   tablets (md):    roomy 2-up grid (6/12) — full desktop spans squeeze cards
+  //   phones (<md):    2-col grid; compact "small" widgets go half-width (except odd-run leads)
+  //   tablets (md):    roomy 2-up grid (6/12), promoting odd-run leads to 12/12 so 3-card rows render 1+2
   //   desktop (lg+):   the 12-col dashboard grid
-  const COMPACT_HALF_TYPES = new Set([
-    "kpi-balance", "kpi-spending", "kpi-income", "single-kpi",
-    "quick-links", "milestone-countdown", "text",
-  ]);
-  const halfOnMobile = widget.size === "small" && COMPACT_HALF_TYPES.has(widget.type);
+  const halfOnMobile = widget.size === "small" && COMPACT_HALF_TYPES.has(widget.type) && !promotePhone;
+  const tabletColSpan = promoteTablet ? "md:col-span-12" : "md:col-span-6";
   const sizeClasses = {
     // Half-width compact cards need ~160px to stay legible; at 320px phones
     // they go full-width and only split into two columns from 380px up.
-    small: halfOnMobile
-      ? "col-span-2 min-[380px]:col-span-1 md:col-span-6 lg:col-span-4"
-      : "col-span-2 md:col-span-6 lg:col-span-4",
-    medium: "col-span-2 md:col-span-6 lg:col-span-6",
+    small: cn(halfOnMobile ? "col-span-2 min-[380px]:col-span-1" : "col-span-2", tabletColSpan, "lg:col-span-4"),
+    medium: cn("col-span-2", tabletColSpan, "lg:col-span-6"),
     large: "col-span-2 md:col-span-12 lg:col-span-8",
     full: "col-span-2 md:col-span-12 lg:col-span-12",
   };

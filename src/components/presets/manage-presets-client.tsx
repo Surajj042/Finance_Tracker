@@ -76,7 +76,7 @@ export function ManagePresetsClient({
   const { navPlacement } = useNavPlacement();
   const navUser = useNavUser();
   const prefsCtx = usePreferences() as Partial<ReturnType<typeof usePreferences>> | undefined;
-  const defaultCurrency = prefsCtx?.preferences?.currency || "USD";
+  const defaultCurrency = prefsCtx?.preferences?.currency || "NPR";
 
   const { presets: contextPresets, setPresets: setContextPresets, triggerLogPreset } = useNavPresets();
   const [localPresets, setLocalPresets] = useState<PresetItem[]>(

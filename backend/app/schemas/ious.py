@@ -66,7 +66,7 @@ class IouCreate(ApiModel):
     person_avatar_color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     direction: Literal["lent", "borrowed"]
     principal_minor: int = Field(gt=0, le=MAX_AMOUNT)
-    currency: str = Field(default="USD", min_length=3, max_length=6)
+    currency: str = Field(default="NPR", min_length=3, max_length=6)
     date: str | None = None
     due_date: str | None = None
     note: str | None = Field(default=None, max_length=500)
@@ -100,7 +100,7 @@ class IouSplitShareItem(ApiModel):
 
 class IouSplitConvertRequest(ApiModel):
     source_transaction_id: UUID | None = None
-    currency: str = Field(default="USD", min_length=3, max_length=6)
+    currency: str = Field(default="NPR", min_length=3, max_length=6)
     date: str | None = None
     due_date: str | None = None
     shares: list[IouSplitShareItem] = Field(min_length=1, max_length=30)

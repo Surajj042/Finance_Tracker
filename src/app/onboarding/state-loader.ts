@@ -56,7 +56,7 @@ export async function loadOnboardingInitialState(): Promise<OnboardingInitialSta
         (user.email ? user.email.split("@")[0] : "there"),
     },
     profile: {
-      currency: (profile?.currency || "USD").toUpperCase(),
+      currency: (profile?.currency || "NPR").toUpperCase(),
       numberFormatting: ["comma", "indian", "period", "space"].includes(format) ? format : "comma",
       decimalPrecision: ["0", "2", "3"].includes(precision) ? precision : "2",
       budgetCycle: cycle,

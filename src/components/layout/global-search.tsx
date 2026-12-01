@@ -35,7 +35,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
   const { preferences } = usePreferences();
   const { presets, triggerLogPreset } = useNavPresets();
   const isQuickSavingRef = useRef(false);
-  const defaultCurrency = preferences?.currency || "USD";
+  const defaultCurrency = preferences?.currency || "NPR";
 
   const handleOpen = useCallback(() => {
     setQuery("");

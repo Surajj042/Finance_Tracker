@@ -43,7 +43,7 @@ describe('Transaction Utilities', () => {
   it('formats transfer deduction to orange color scheme and negative sign', () => {
     const tx = { amount: -100000, type: 'transfer' };
     const amount = formatTransactionAmount(tx, { isMinorUnits: true });
-    expect(amount.formatted).toBe('-$1,000.00');
+    expect(amount.formatted).toBe('-Rs. 1,000.00');
     expect(amount.sign).toBe('-');
 
     const colors = getTransactionColors(tx);
@@ -54,7 +54,7 @@ describe('Transaction Utilities', () => {
   it('formats transfer income to emerald color scheme and positive sign', () => {
     const tx = { amount: 100000, type: 'transfer' };
     const amount = formatTransactionAmount(tx, { isMinorUnits: true });
-    expect(amount.formatted).toBe('+$1,000.00');
+    expect(amount.formatted).toBe('+Rs. 1,000.00');
     expect(amount.sign).toBe('+');
 
     const colors = getTransactionColors(tx);
@@ -64,7 +64,7 @@ describe('Transaction Utilities', () => {
   it('formats standard expense with negative sign and rose color scheme', () => {
     const tx = { amount: -100000, type: 'expense' };
     const amount = formatTransactionAmount(tx, { isMinorUnits: true });
-    expect(amount.formatted).toBe('-$1,000.00');
+    expect(amount.formatted).toBe('-Rs. 1,000.00');
 
     const colors = getTransactionColors(tx);
     expect(colors.text).toContain('text-rose-500');

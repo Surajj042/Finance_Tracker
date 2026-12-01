@@ -166,7 +166,7 @@ export function QuickAddBar({
   const { isPrivacyMode } = usePrivacy();
   const reducedMotion = useReducedMotionFlag();
   const isMobile = useIsMobileBreakpoint();
-  const defaultCurrency = prefsCtx?.preferences?.currency || "USD";
+  const defaultCurrency = prefsCtx?.preferences?.currency || "NPR";
 
   const activeAccounts = useMemo(() => {
     const open = accounts.filter((a) => !a.isArchived);

@@ -30,9 +30,11 @@ export async function GET(request: Request) {
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
           const { apiGet, apiPost } = await import('@/lib/api/server')
+          const { setUiPreferencesCookieFromProfile } = await import('@/lib/ui-preferences')
           await apiPost('/categories/ensure-defaults')
+          const profile = await apiGet<import('@/types/finance').Profile | null>('/profile')
+          await setUiPreferencesCookieFromProfile(profile)
           if (!isSafeRelativeUrl) {
-            const profile = await apiGet<import('@/types/finance').Profile | null>('/profile')
             const prefs = profile?.preferences as Record<string, any> | undefined
             next = resolveLandingPath(prefs?.defaultLandingPage)
           }

@@ -1069,7 +1069,7 @@ function detectTransactionType(text: string): FieldConfidence<"expense" | "incom
 export function parseQuickAdd(input: string, ctx: QuickAddParseContext): ParsedQuickAdd {
   const raw = input;
   const trimmed = input.trim();
-  const defaultCurrency = ctx.defaultCurrency || "USD";
+  const defaultCurrency = ctx.defaultCurrency || "NPR";
   const refDate = ctx.referenceDate || new Date();
   const consumed: Span[] = [];
 

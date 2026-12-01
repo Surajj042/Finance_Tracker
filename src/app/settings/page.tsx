@@ -26,7 +26,7 @@ export default async function GeneralSettingsPage() {
         reducedMotion: Boolean(prefs.reducedMotion),
         navPlacement: prefs.navPlacement === "top" ? "top" : "side",
         defaultLandingPage: prefs.defaultLandingPage || "overview",
-        currency: dbProfile?.currency || prefs.currency || "USD",
+        currency: dbProfile?.currency || prefs.currency || "NPR",
         numberFormatting: prefs.numberFormatting || "comma",
         decimalPrecision: String(prefs.decimalPrecision ?? "2"),
         fiscalYearStart: String(prefs.fiscalYearStart ?? "1"),

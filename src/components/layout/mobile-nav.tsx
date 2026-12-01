@@ -10,7 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useQuickActions } from "@/components/layout/nav-shell";
-import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 
 // Destinations that don't fit the primary tab bar live in the "More" sheet
 // so every page stays reachable on phones (bottom nav keeps ≤5 slots).
@@ -81,15 +80,6 @@ export function MobileNav() {
           className="rounded-t-2xl max-h-[85dvh] overflow-y-auto hide-scrollbar px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]"
         >
           <SheetTitle className="text-sm uppercase tracking-wider text-muted-foreground px-1 mb-3">More</SheetTitle>
-
-          {/* Privacy stays reachable on phones without crowding the page header */}
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-accent/30 px-3 py-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">Privacy mode</p>
-              <p className="text-xs text-muted-foreground">Mask amounts across the app</p>
-            </div>
-            <PrivacyToggle />
-          </div>
 
           {/* High-frequency quick actions, one thumb tap away */}
           <div className="grid grid-cols-2 gap-2 mb-4">

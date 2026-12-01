@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { cn } from "cn";
 import { Sidebar } from "./sidebar";
 import { TopNav } from "./top-nav";
@@ -10,7 +10,8 @@ import { AddGoalSheet } from "@/components/modals/add-goal-sheet";
 import { FloatingAiAssistant } from "@/components/ai/floating-ai-assistant";
 import { PresetsProvider } from "@/components/presets/presets-context";
 import type { PresetItem } from "@/lib/presets";
-import { usePreferences, PRIVACY_STORAGE_KEY, type PrivacySettingsState } from "@/components/providers/preferences-provider";
+import { usePreferences, PRIVACY_STORAGE_KEY, type PrivacySettingsState, type UserPreferences } from "@/components/providers/preferences-provider";
+import { mergeClientUiPrefsCookie } from "@/lib/profile-preferences";
 import { useIsDesktopViewport } from "@/hooks/use-viewport";
 
 type NavPlacement = "side" | "top";
@@ -52,6 +53,7 @@ export const useNavUser = () => useContext(NavUserContext);
 interface NavShellProps {
   initialPlacement?: NavPlacement;
   initialPrivacy?: Partial<PrivacySettingsState> | null;
+  initialPreferences?: Partial<UserPreferences> | null;
   user?: any;
   accounts?: any[];
   categories?: any[];
@@ -62,6 +64,7 @@ interface NavShellProps {
 export function NavShell({ 
   initialPlacement = "side",
   initialPrivacy = null,
+  initialPreferences = null,
   user, 
   accounts = [], 
   categories = [], 
@@ -74,6 +77,40 @@ export function NavShell({
   const [prevInitial, setPrevInitial] = useState(initialPlacement);
   const [isAddTxOpen, setIsAddTxOpen] = useState(false);
   const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
+
+  // Sync authoritative DB financial & UI preferences into context and repair the
+  // client cookie when a new browser, cleared cookie, or updated profile renders.
+  const syncedDbKeyRef = useRef<string | null>(null);
+  const dbSyncKey = initialPreferences ? JSON.stringify(initialPreferences) : null;
+  useEffect(() => {
+    if (!initialPreferences || !dbSyncKey || syncedDbKeyRef.current === dbSyncKey) return;
+    syncedDbKeyRef.current = dbSyncKey;
+    updateClientPreferences(initialPreferences);
+    mergeClientUiPrefsCookie({
+      ...(initialPreferences.currency ? { currency: initialPreferences.currency } : {}),
+      ...(initialPreferences.numberFormatting ? { numberFormatting: initialPreferences.numberFormatting } : {}),
+      ...(initialPreferences.decimalPrecision !== undefined
+        ? { decimalPrecision: String(initialPreferences.decimalPrecision) }
+        : {}),
+      ...(initialPreferences.accentColor ? { accent: initialPreferences.accentColor } : {}),
+      ...(initialPreferences.compactDensity !== undefined
+        ? { compact: initialPreferences.compactDensity }
+        : {}),
+      ...(initialPreferences.reducedMotion !== undefined
+        ? { reducedMotion: initialPreferences.reducedMotion }
+        : {}),
+      ...(initialPreferences.budgetWarningThreshold !== undefined
+        ? { budgetWarningThreshold: initialPreferences.budgetWarningThreshold }
+        : {}),
+      ...(initialPreferences.defaultReportingPeriod
+        ? { defaultReportingPeriod: initialPreferences.defaultReportingPeriod }
+        : {}),
+      ...(initialPreferences.defaultLandingPage
+        ? { defaultLandingPage: initialPreferences.defaultLandingPage }
+        : {}),
+      ...(initialPreferences.budgetCycle ? { budgetCycle: initialPreferences.budgetCycle } : {}),
+    });
+  }, [dbSyncKey, initialPreferences, updateClientPreferences]);
 
   // Hydrate DB privacy preferences on first browser visit when localStorage has no local override yet.
   useEffect(() => {
@@ -123,18 +160,10 @@ export function NavShell({
   const setNavPlacement = useCallback((placement: NavPlacement, persist = true) => {
     setOverridePlacement(placement);
     if (persist && typeof document !== "undefined") {
+      mergeClientUiPrefsCookie({ nav: placement });
       try {
-        const match = document.cookie.match(/(?:^|; )finspace_ui_prefs=([^;]*)/);
-        let currentPrefs = {};
-        if (match && match[1]) {
-          try { currentPrefs = JSON.parse(decodeURIComponent(match[1])); } catch {}
-        }
-        const updated = { ...currentPrefs, nav: placement };
-        document.cookie = `finspace_ui_prefs=${encodeURIComponent(JSON.stringify(updated))}; path=/; max-age=31536000; SameSite=Lax`;
         document.cookie = `nav_placement=; path=/; max-age=0`;
-      } catch {
-        document.cookie = `finspace_ui_prefs=${encodeURIComponent(JSON.stringify({ nav: placement }))}; path=/; max-age=31536000; SameSite=Lax`;
-      }
+      } catch {}
       window.dispatchEvent(new CustomEvent("finspace_nav_placement", { detail: placement }));
     }
   }, []);

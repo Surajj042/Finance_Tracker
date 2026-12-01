@@ -1,4 +1,6 @@
 import { cookies } from 'next/headers';
+import type { Profile } from '@/types/finance';
+import { extractProfileUiPrefs } from '@/lib/profile-preferences';
 
 export interface UiPreferencesCookie {
   nav?: 'side' | 'top';
@@ -121,5 +123,14 @@ export async function setUiPreferencesCookie(partial: Partial<UiPreferencesCooki
     } catch {
       // Ignore if cannot delete
     }
+  }
+}
+
+export async function setUiPreferencesCookieFromProfile(
+  profile: Profile | null | undefined
+) {
+  const patch = extractProfileUiPrefs(profile);
+  if (Object.keys(patch).length > 0) {
+    await setUiPreferencesCookie(patch);
   }
 }

@@ -86,7 +86,7 @@ export function PresetStrip({
 }: PresetStripProps) {
   const router = useRouter();
   const prefsCtx = usePreferences() as Partial<ReturnType<typeof usePreferences>> | undefined;
-  const defaultCurrency = prefsCtx?.preferences?.currency || "USD";
+  const defaultCurrency = prefsCtx?.preferences?.currency || "NPR";
 
   const {
     presets,

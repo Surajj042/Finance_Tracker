@@ -404,7 +404,7 @@ export default async function ProfileOverviewPage() {
               </div>
               <div className="py-2.5 flex justify-between items-center">
                 <span className="text-muted-foreground">Base Currency</span>
-                <span className="font-medium text-foreground">{dbProfile?.currency || "USD"}</span>
+                <span className="font-medium text-foreground">{dbProfile?.currency || "NPR"}</span>
               </div>
               <div className="py-2.5 flex justify-between items-center">
                 <span className="text-muted-foreground">Theme</span>

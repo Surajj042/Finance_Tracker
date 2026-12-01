@@ -115,7 +115,7 @@ class Preset(Base):
     )
     label: Mapped[str] = mapped_column(Text, nullable=False)
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    currency: Mapped[str] = mapped_column(Text, nullable=False, default="USD")
+    currency: Mapped[str] = mapped_column(Text, nullable=False, default="NPR")
     type: Mapped[str] = mapped_column(Text, nullable=False, default="expense")  # income|expense
     category_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL")

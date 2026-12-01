@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import app_cache
@@ -148,7 +148,9 @@ async def ensure_default_categories(
                 updates["avatar_url"] = avatar_url
             if updates:
                 updates["updated_at"] = utcnow()
-                await session.merge(Profile(id=user_id, **updates))
+                await session.execute(
+                    update(Profile).where(Profile.id == user_id).values(**updates)
+                )
 
         existing = (
             (

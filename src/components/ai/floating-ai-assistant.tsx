@@ -197,7 +197,7 @@ export function FloatingAiAssistant() {
     if (typeof formatCurrency === "function") {
       return formatCurrency(minor);
     }
-    return `${preferences?.currency || "$"} ${(minor / 100).toFixed(2)}`;
+    return `${preferences?.currency || "Rs."} ${(minor / 100).toFixed(2)}`;
   };
 
   if (isDedicatedPage) {

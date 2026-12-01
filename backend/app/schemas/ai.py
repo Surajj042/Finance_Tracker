@@ -204,7 +204,7 @@ class LLMQuickParse(BaseModel):
 class QuickParseRequest(ApiModel):
     text: str = Field(min_length=1, max_length=500)
     reference_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    default_currency: str = Field(default="USD", max_length=10)
+    default_currency: str = Field(default="NPR", max_length=10)
 
 
 class QuickParseResult(ApiModel):

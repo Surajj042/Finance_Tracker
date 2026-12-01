@@ -144,7 +144,7 @@ export function GeneralSettingsForm({
   const [compactDensity, setCompactDensity] = useState(initialData.compactDensity);
   const [reducedMotion, setReducedMotion] = useState(initialData.reducedMotion);
   const [landingPage, setLandingPage] = useState(initialData.defaultLandingPage || "overview");
-  const [currency, setCurrency] = useState(initialData.currency || "USD");
+  const [currency, setCurrency] = useState(initialData.currency || "NPR");
   const [numberFormatting, setNumberFormatting] = useState(initialData.numberFormatting || "comma");
   const [warningThreshold, setWarningThreshold] = useState(
     initialData.budgetWarningThreshold || 80

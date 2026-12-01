@@ -43,7 +43,7 @@ class Iou(Base):
     )
     direction: Mapped[str] = mapped_column(Text, nullable=False)  # lent|borrowed
     principal_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    currency: Mapped[str] = mapped_column(Text, nullable=False, default="USD")
+    currency: Mapped[str] = mapped_column(Text, nullable=False, default="NPR")
     date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     due_date: Mapped[dt.date | None] = mapped_column(Date)
     note: Mapped[str | None] = mapped_column(Text)

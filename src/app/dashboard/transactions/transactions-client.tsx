@@ -133,7 +133,7 @@ export default function TransactionsClient({
     setPresetDraft({
       label: (tx.merchant || tx.category || "Preset").slice(0, 60),
       amountMinor: toMinorUnits(Math.abs(Number(tx.amount) || 0)),
-      currency: prefsCtx?.preferences?.currency || "USD",
+      currency: prefsCtx?.preferences?.currency || "NPR",
       type: tx.isIncome ? "income" : "expense",
       categoryId: tx.categoryId || null,
       accountId: tx.accountId,
@@ -689,14 +689,14 @@ export default function TransactionsClient({
                 id: splitTxTarget.id,
                 merchant: splitTxTarget.merchant,
                 amount: toMinorUnits(Math.abs(Number(splitTxTarget.amount) || 0)),
-                currency: prefsCtx?.preferences?.currency || "USD",
+                currency: prefsCtx?.preferences?.currency || "NPR",
                 date: splitTxTarget.dateStr || splitTxTarget.date,
                 notes: splitTxTarget.notes,
               }
             : null
         }
         people={people}
-        defaultCurrency={prefsCtx?.preferences?.currency || "USD"}
+        defaultCurrency={prefsCtx?.preferences?.currency || "NPR"}
         onSuccess={(created) => {
           setPeople((prev) => {
             const next = [...prev];
