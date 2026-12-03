@@ -136,7 +136,7 @@ export default async function PrivacyPolicyPage() {
               6. Contact Data Privacy Concierge
             </h2>
             <p>
-              For legal inquiries, GDPR/CCPA data requests, or architectural verification, reach out to our privacy council at <a href="mailto:privacy@finspace.com" className="text-primary hover:underline">privacy@finspace.com</a>.
+              For legal inquiries, GDPR/CCPA data requests, or architectural verification, reach out to our privacy council at <a href="mailto:privacy@finspace.com" className="text-primary underline underline-offset-4 hover:opacity-80">privacy@finspace.com</a>.
             </p>
           </section>
         </div>

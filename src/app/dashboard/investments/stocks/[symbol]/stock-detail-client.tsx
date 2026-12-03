@@ -143,7 +143,7 @@ export function StockDetailClient({
               <Money major={stock.ltp} currency="NPR" numberFormatting="indian" variant="display" />
             </span>
             <div className={`inline-flex items-center gap-1 font-numbers text-sm font-semibold ${
-              isPositive ? "text-emerald-500" : "text-rose-500"
+              isPositive ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
             }`}>
               {isPositive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
               <span>{isPositive ? "+" : ""}{stock.pointChange.toFixed(2)}</span>
@@ -163,13 +163,13 @@ export function StockDetailClient({
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">High</span>
-          <p className="text-sm font-numbers font-semibold text-emerald-500 mt-0.5">
+          <p className="text-sm font-numbers font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
             <Money major={stock.high} currency="NPR" numberFormatting="indian" />
           </p>
         </div>
         <div className="p-3 rounded-xl border border-border/60 bg-card/40">
           <span className="text-[10px] text-muted-foreground uppercase font-semibold">Low</span>
-          <p className="text-sm font-numbers font-semibold text-rose-500 mt-0.5">
+          <p className="text-sm font-numbers font-semibold text-rose-700 dark:text-rose-400 mt-0.5">
             <Money major={stock.low} currency="NPR" numberFormatting="indian" />
           </p>
         </div>
@@ -298,7 +298,7 @@ export function StockDetailClient({
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dividend Yield</span>
             </CardHeader>
             <CardContent className="px-4 pb-4">
-              <p className="text-xl font-numbers font-semibold text-emerald-500">
+              <p className="text-xl font-numbers font-semibold text-emerald-700 dark:text-emerald-400">
                 {fundamentals.dividendYield.toFixed(2)}%
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">Annual cash yield</p>
@@ -331,7 +331,7 @@ export function StockDetailClient({
             <CardDescription className="text-xs">Bonus and cash distributions by fiscal year</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div tabIndex={0} aria-label="Dividend history table" className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/40 text-muted-foreground uppercase font-medium tracking-wider border-b border-border/60">
                   <tr>
@@ -346,7 +346,7 @@ export function StockDetailClient({
                   {dividends.map((div) => (
                     <tr key={div.fiscalYear} className="hover:bg-muted/20">
                       <td className="py-2.5 px-4 font-semibold text-foreground">{div.fiscalYear}</td>
-                      <td className="py-2.5 px-4 text-right text-emerald-500 font-medium">{div.bonusPercent}%</td>
+                      <td className="py-2.5 px-4 text-right text-emerald-700 dark:text-emerald-400 font-medium">{div.bonusPercent}%</td>
                       <td className="py-2.5 px-4 text-right text-foreground">{div.cashPercent}%</td>
                       <td className="py-2.5 px-4 text-right font-bold text-primary">{div.totalPercent}%</td>
                       <td className="py-2.5 px-4 text-right text-muted-foreground font-sans">{div.bookClosureDate}</td>

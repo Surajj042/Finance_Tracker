@@ -148,7 +148,7 @@ export function DashboardPreferencesForm({
                   <span>Default Landing Tab</span>
                 </label>
                 <Select value={landingPage} onValueChange={(val) => { if (val) setLandingPage(val); }}>
-                  <SelectTrigger className="bg-background border-border">
+                  <SelectTrigger aria-label="Default Landing Tab" className="bg-background border-border">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -169,7 +169,7 @@ export function DashboardPreferencesForm({
                   <span>Default Date Range</span>
                 </label>
                 <Select value={dateRange} onValueChange={(val) => { if (val) setDateRange(val); }}>
-                  <SelectTrigger className="bg-background border-border">
+                  <SelectTrigger aria-label="Default Date Range" className="bg-background border-border">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -190,7 +190,7 @@ export function DashboardPreferencesForm({
                 <span>Default Account Scope</span>
               </label>
               <Select value={accountFilter} onValueChange={(val) => { if (val) setAccountFilter(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Default Account Scope" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

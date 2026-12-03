@@ -81,7 +81,8 @@ export default function DesignSystem() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" aria-label="Open profile menu" className="relative min-h-11 min-w-11 h-11 w-11 rounded-full">
+                  <Button variant="ghost" className="relative min-h-11 min-w-11 h-11 w-11 rounded-full">
+                    <span className="sr-only">Open profile menu for </span>
                     <Avatar className="h-8 w-8 ring-1 ring-border">
                       <AvatarFallback className="bg-primary/10 text-primary">JD</AvatarFallback>
                     </Avatar>
@@ -188,7 +189,7 @@ export default function DesignSystem() {
                 </div>
                 <div className="space-y-2">
                   <div className="h-16 rounded-xl bg-primary shadow-[0_0_20px_rgba(37,99,255,0.2)] flex items-end p-3">
-                    <span className="text-xs font-mono text-white">Primary Blue</span>
+                    <span className="text-xs font-mono text-primary-foreground">Primary Blue</span>
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -335,7 +336,7 @@ export default function DesignSystem() {
                       </div>
                     </div>
                     <div className="mt-6 flex items-center gap-2 text-sm">
-                      <span className={`flex items-center font-medium ${kpi.isUp ? 'text-emerald-500' : 'text-primary'}`}>
+                      <span className={`flex items-center font-medium ${kpi.isUp ? 'text-emerald-700 dark:text-emerald-400' : 'text-primary'}`}>
                         {kpi.isUp ? <ArrowUpRight className="w-4 h-4 mr-1" /> : <ArrowDownRight className="w-4 h-4 mr-1" />}
                         {kpi.trend}
                       </span>
@@ -420,8 +421,8 @@ export default function DesignSystem() {
                     ].map((tx, i) => {
                       const isTransfer = tx.type === 'transfer-deduction';
                       const isIncome = tx.type === 'income';
-                      const colorClass = isTransfer ? 'text-orange-500' : isIncome ? 'text-emerald-500' : 'text-rose-500';
-                      const iconBg = isTransfer ? 'bg-orange-500/10 text-orange-500' : isIncome ? 'bg-emerald-500/10 text-emerald-500' : 'bg-accent text-muted-foreground group-hover/item:text-rose-500 group-hover/item:bg-rose-500/10';
+                      const colorClass = isTransfer ? 'text-orange-700 dark:text-orange-400' : isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400';
+                      const iconBg = isTransfer ? 'bg-orange-500/10 text-orange-700 dark:text-orange-400' : isIncome ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-accent text-muted-foreground group-hover/item:text-rose-700 dark:group-hover/item:text-rose-400 group-hover/item:bg-rose-500/10';
 
                       return (
                         <div key={i} className="flex items-center justify-between group/item cursor-pointer hover:bg-accent/30 p-1.5 -mx-1.5 rounded-lg transition-colors">
@@ -469,12 +470,12 @@ export default function DesignSystem() {
                   <TableBody>
                     <TableRow className="border-border hover:bg-accent/50 transition-colors">
                       <TableCell className="font-medium flex items-center gap-2">
-                        <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center text-primary text-xs font-bold">AP</div>
+                        <div className="w-6 h-6 rounded bg-primary/20 flex items-center justify-center text-blue-700 dark:text-blue-300 text-xs font-bold">AP</div>
                         Apple Inc.
                       </TableCell>
                       <TableCell className="font-numbers">$175.43</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 rounded-md">
+                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/20 rounded-md">
                           +1.2%
                         </Badge>
                       </TableCell>
@@ -486,12 +487,12 @@ export default function DesignSystem() {
                     </TableRow>
                     <TableRow className="border-border hover:bg-accent/50 transition-colors">
                       <TableCell className="font-medium flex items-center gap-2">
-                        <div className="w-6 h-6 rounded bg-orange-500/20 flex items-center justify-center text-orange-500 text-xs font-bold">MS</div>
+                        <div className="w-6 h-6 rounded bg-orange-500/20 flex items-center justify-center text-orange-900 dark:text-orange-300 text-xs font-bold">MS</div>
                         Microsoft
                       </TableCell>
                       <TableCell className="font-numbers">$338.11</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 rounded-md">
+                        <Badge variant="outline" className="bg-destructive/10 text-red-700 dark:text-red-300 border-destructive/20 rounded-md">
                           -0.4%
                         </Badge>
                       </TableCell>
@@ -550,7 +551,7 @@ export default function DesignSystem() {
                   <CardDescription>Saved $9,450 of $15,000 goal</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Progress value={63} className="h-2 bg-accent" />
+                  <Progress value={63} aria-label="Emergency fund progress" className="h-2 bg-accent" />
                   <p className="text-xs text-muted-foreground text-right">63% Completed</p>
                 </CardContent>
              </Card>

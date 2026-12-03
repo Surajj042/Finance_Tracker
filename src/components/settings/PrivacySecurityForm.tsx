@@ -197,7 +197,7 @@ export function PrivacySecurityForm({
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
               <span>Security Posture: Protected</span>
-              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
                 Active SSL / TLS
               </Badge>
             </p>

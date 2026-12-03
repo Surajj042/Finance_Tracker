@@ -434,7 +434,7 @@ export default async function ProfileOverviewPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Progress value={completionPercentage} className="h-1.5 rounded-full" />
+              <Progress value={completionPercentage} aria-label="Profile completion" className="h-1.5 rounded-full" />
 
               <div className="space-y-2">
                 {completionItems.map((item, idx) => (

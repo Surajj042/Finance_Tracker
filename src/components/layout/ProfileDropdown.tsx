@@ -75,8 +75,8 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
             type="button"
             data-touch-icon="true"
             className="rounded-full min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 cursor-pointer shrink-0"
-            aria-label="Open profile menu"
           >
+            <span className="sr-only">Open profile menu for </span>
             <Avatar className="h-[32px] w-[32px] flex border border-border hover:border-primary/50 transition-colors">
               {avatarUrl && <AvatarImage src={avatarUrl} />}
               <AvatarFallback className="bg-primary/10 text-primary text-xs">

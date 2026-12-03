@@ -270,7 +270,7 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} aria-label="Watchlist stocks table" className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/40 text-muted-foreground uppercase font-medium tracking-wider border-b border-border/60">
                   <tr>
@@ -317,10 +317,10 @@ export function WatchlistsClient({ watchlists, stocks }: WatchlistsClientProps) 
                         <td className="py-3 px-4 text-right font-medium text-foreground">
                           <Money major={ltp} currency="NPR" numberFormatting="indian" />
                         </td>
-                        <td className={`py-3 px-4 text-right font-semibold ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        <td className={`py-3 px-4 text-right font-semibold ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                           {isPositive ? '+' : ''}{change.toFixed(2)}
                         </td>
-                        <td className={`py-3 px-4 text-right font-semibold ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        <td className={`py-3 px-4 text-right font-semibold ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                           {isPositive ? '+' : ''}{pct.toFixed(2)}%
                         </td>
                         <td className="py-3 px-4 text-right text-muted-foreground">

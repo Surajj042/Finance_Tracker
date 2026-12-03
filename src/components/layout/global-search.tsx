@@ -224,15 +224,16 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
         <button
           type="button"
           onClick={handleOpen}
-          aria-label="Search navigation and actions"
           className={cn(
             "w-full flex items-center justify-between px-3 py-2 text-xs text-muted-foreground bg-accent/30 hover:bg-accent/60 hover:text-foreground border border-border/70 rounded-lg transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none",
             className
           )}
         >
           <div className="flex items-center gap-2">
-            <Search size={14} className="text-muted-foreground group-hover:text-foreground transition-colors" />
-            <span className="font-normal text-muted-foreground/90">Search...</span>
+            <Search size={14} className="text-muted-foreground group-hover:text-foreground transition-colors" aria-hidden="true" />
+            <span className="font-normal text-muted-foreground/90">
+              <span className="sr-only">Search navigation and actions </span>Search...
+            </span>
           </div>
           <kbd className="inline-flex items-center gap-0.5 text-[10px] font-mono bg-background/80 border border-border/80 px-1.5 py-0.5 rounded text-muted-foreground shadow-xs">
             <span className="text-[11px]">⌘</span>K
@@ -262,14 +263,15 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
           <button
             type="button"
             onClick={handleOpen}
-            aria-label="Search navigation and actions"
             className={cn(
               "hidden lg:flex items-center gap-2.5 px-3 py-1.5 text-xs text-muted-foreground bg-accent/40 hover:bg-accent/70 hover:text-foreground border border-border/80 rounded-lg transition-all cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none",
               className
             )}
           >
-            <Search size={14} className="text-muted-foreground group-hover:text-foreground transition-colors" />
-            <span className="font-normal text-muted-foreground/90">Search...</span>
+            <Search size={14} className="text-muted-foreground group-hover:text-foreground transition-colors" aria-hidden="true" />
+            <span className="font-normal text-muted-foreground/90">
+              <span className="sr-only">Search navigation and actions </span>Search...
+            </span>
             <kbd className="inline-flex items-center gap-0.5 text-[10px] font-mono bg-background/80 border border-border/80 px-1.5 py-0.5 rounded text-muted-foreground shadow-xs">
               <span className="text-[11px]">⌘</span>K
             </kbd>

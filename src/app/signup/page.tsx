@@ -31,7 +31,7 @@ export default async function SignupPage(props: {
             <div className="w-full border-t border-border/80" />
           </div>
           <div className="relative flex justify-center text-xs tracking-wider">
-            <span className="bg-background px-3 text-muted-foreground/80 font-medium">
+            <span className="bg-background px-3 text-muted-foreground font-medium">
               or continue with
             </span>
           </div>

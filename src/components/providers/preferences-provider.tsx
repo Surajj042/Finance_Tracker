@@ -255,9 +255,15 @@ export function PreferencesProvider({
   useEffect(() => {
     const root = document.documentElement;
 
-    if (preferences.accentColor) {
+    if (
+      preferences.accentColor &&
+      !['#2563eb', '#5b8cff', '#1d4ed8', '#1b47c7'].includes(preferences.accentColor.toLowerCase())
+    ) {
       root.style.setProperty('--primary', preferences.accentColor, 'important');
       root.style.setProperty('--ring', preferences.accentColor, 'important');
+    } else {
+      root.style.removeProperty('--primary');
+      root.style.removeProperty('--ring');
     }
 
     if (preferences.compactDensity) {

@@ -331,7 +331,7 @@ export function WidgetWrapper({
               {!isEditing && target && (
                 <Link
                   href={target.href}
-                  className="text-[11px] font-medium text-muted-foreground/70 hover:text-primary flex items-center gap-0.5 py-0.5 px-1.5 rounded-md hover:bg-primary/10 transition-colors"
+                  className="text-[11px] font-medium text-muted-foreground hover:text-primary flex items-center gap-0.5 py-0.5 px-1.5 rounded-md hover:bg-primary/10 transition-colors"
                   title={`View ${target.label} in more detail`}
                 >
                   <span className="hidden sm:inline">{target.label}</span>

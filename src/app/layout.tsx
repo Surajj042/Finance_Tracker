@@ -41,8 +41,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const uiPrefs = await getUiPreferencesFromCookies();
-  // Cookie values are user-controlled; only a plain hex color may reach the <style> tag.
-  const accentColor = /^#[0-9a-fA-F]{3,8}$/.test(uiPrefs.accent || '') ? uiPrefs.accent! : '#2563eb';
+  // Cookie values are user-controlled; only a plain non-default hex color may reach the <style> tag.
+  const rawAccent = /^#[0-9a-fA-F]{3,8}$/.test(uiPrefs.accent || '') ? uiPrefs.accent! : '';
+  const isCustomAccent = Boolean(rawAccent && !['#2563eb', '#5b8cff', '#1d4ed8', '#1b47c7'].includes(rawAccent.toLowerCase()));
+  const accentColor = isCustomAccent ? rawAccent : '';
   const compactDensity = Boolean(uiPrefs.compact);
   const reducedMotion = Boolean(uiPrefs.reducedMotion);
   const currency = uiPrefs.currency || 'NPR';
@@ -77,15 +79,15 @@ export default async function RootLayout({
       data-reduced-motion={reducedMotion ? "true" : undefined}
       suppressHydrationWarning
     >
-      <head>
-        {accentColor && (
+      {accentColor ? (
+        <head>
           <style
             dangerouslySetInnerHTML={{
               __html: `:root, .dark, [data-theme] { --primary: ${accentColor} !important; --ring: ${accentColor} !important; }`,
             }}
           />
-        )}
-      </head>
+        </head>
+      ) : null}
       <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PreferencesProvider initialPreferences={initialPreferences}>

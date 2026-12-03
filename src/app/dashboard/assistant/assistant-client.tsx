@@ -228,7 +228,7 @@ export default function AssistantClient({ user }: { user?: any }) {
           </div>
       </CompactHeader>
 
-      <div className="flex-1 overflow-y-auto w-full">
+      <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6">
             <div>
@@ -333,7 +333,7 @@ export default function AssistantClient({ user }: { user?: any }) {
                                   <Icon size={14} />
                                 </div>
                                 <div className="min-w-0">
-                                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                                     {item.label}
                                   </span>
                                   <span className="block text-xs text-foreground/90 group-hover:text-foreground font-medium truncate">
@@ -461,7 +461,7 @@ export default function AssistantClient({ user }: { user?: any }) {
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </>
   );
 }

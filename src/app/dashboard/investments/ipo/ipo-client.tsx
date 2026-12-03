@@ -82,7 +82,7 @@ export function IpoClient({ offerings }: IpoClientProps) {
                       <Badge 
                         className={`text-[10px] font-semibold ${
                           isOpen 
-                            ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" 
+                            ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20" 
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -103,9 +103,9 @@ export function IpoClient({ offerings }: IpoClientProps) {
                     onClick={() => handleStatusToggle(offering.id, appStatus)}
                     className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
                       appStatus === "Allotted"
-                        ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                        ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
                         : appStatus === "Applied"
-                        ? "bg-blue-500/15 text-blue-500 border-blue-500/30"
+                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30"
                         : appStatus === "Refunded"
                         ? "bg-muted text-muted-foreground border-border"
                         : "border-dashed border-border text-muted-foreground hover:text-foreground"

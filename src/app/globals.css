@@ -55,14 +55,14 @@
   --popover: #FFFFFF;
   --popover-foreground: #17191E;
   
-  --primary: #5B8CFF;
+  --primary: #1B47C7;
   --primary-foreground: #FFFFFF;
   
   --secondary: #E5E4DE;
   --secondary-foreground: #17191E;
   
   --muted: #E5E4DE;
-  --muted-foreground: #646875;
+  --muted-foreground: #525663;
   
   --accent: #E5E4DE;
   --accent-foreground: #17191E;
@@ -95,7 +95,7 @@
   --popover-foreground: #F5F5F2;
   
   --primary: #5B8CFF;
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #080A0E; /* dark ink ensures >=4.5:1 WCAG AA contrast on #5B8CFF */
   
   --secondary: #171D28;
   --secondary-foreground: #F5F5F2;

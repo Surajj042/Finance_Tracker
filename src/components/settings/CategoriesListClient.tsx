@@ -145,24 +145,24 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
         </div>
         <div className="p-3.5 rounded-xl border border-rose-500/20 bg-rose-500/5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium text-rose-500/90 uppercase tracking-wider">Expense Envelopes</p>
-            <TrendingDown size={14} className="text-rose-500" />
+            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400 uppercase tracking-wider">Expense Envelopes</p>
+            <TrendingDown size={14} className="text-rose-700 dark:text-rose-400" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-rose-500 mt-1">{stats.expenses}</p>
+          <p className="text-xl sm:text-2xl font-bold font-numbers text-rose-700 dark:text-rose-400 mt-1">{stats.expenses}</p>
         </div>
         <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium text-emerald-500/90 uppercase tracking-wider">Income Streams</p>
-            <TrendingUp size={14} className="text-emerald-500" />
+            <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">Income Streams</p>
+            <TrendingUp size={14} className="text-emerald-800 dark:text-emerald-400" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-emerald-500 mt-1">{stats.income}</p>
+          <p className="text-xl sm:text-2xl font-bold font-numbers text-emerald-800 dark:text-emerald-400 mt-1">{stats.income}</p>
         </div>
         <div className="p-3.5 rounded-xl border border-slate-500/20 bg-slate-500/5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Transfers</p>
-            <ArrowRightLeft size={14} className="text-slate-400" />
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wider">Transfers</p>
+            <ArrowRightLeft size={14} className="text-slate-600 dark:text-slate-400" />
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-slate-400 mt-1">{stats.transfers}</p>
+          <p className="text-xl sm:text-2xl font-bold font-numbers text-slate-600 dark:text-slate-400 mt-1">{stats.transfers}</p>
         </div>
       </div>
 
@@ -217,10 +217,10 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
             ? "bg-slate-500/10 text-slate-400 border-slate-500/20"
             : "bg-rose-500/10 text-rose-500 border-rose-500/20";
           const badgeTone = isIncome
-            ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
+            ? "border-emerald-500/30 text-emerald-800 dark:text-emerald-300 bg-emerald-500/5"
             : isTransfer
-            ? "border-slate-500/30 text-slate-400 bg-slate-500/5"
-            : "border-rose-500/30 text-rose-500 bg-rose-500/5";
+            ? "border-slate-500/30 text-slate-700 dark:text-slate-300 bg-slate-500/5"
+            : "border-rose-500/30 text-rose-700 dark:text-rose-300 bg-rose-500/5";
           const fallbackColor = isIncome ? "#10B981" : isTransfer ? "#64748B" : "#F43F5E";
           return (
             <div
@@ -249,8 +249,8 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
               <div className="flex items-center gap-1.5 shrink-0">
                 <Badge
                   variant="outline"
-                  className={`text-[10px] uppercase font-semibold border ${badgeTone}`}
-                  style={cat.color ? { borderColor: `${cat.color}40`, color: cat.color, backgroundColor: `${cat.color}10` } : undefined}
+                  className={`text-[10px] uppercase font-semibold border text-foreground/90 ${!cat.color ? badgeTone : ""}`}
+                  style={cat.color ? { borderColor: `${cat.color}50`, backgroundColor: `${cat.color}12` } : undefined}
                 >
                   {cat.type}
                 </Badge>

@@ -55,7 +55,7 @@ export function SingleKpiWidget({
   let trend = "+0.0%";
   let isUp = true;
   let hasPrior = true;
-  let trendColor = "text-emerald-500";
+  let trendColor = "text-emerald-700 dark:text-emerald-400";
   let Icon = Wallet;
   let targetHref = "/dashboard/accounts";
   let targetLabel = "Accounts";
@@ -66,7 +66,7 @@ export function SingleKpiWidget({
     trend = balanceTrend;
     isUp = isBalanceUp;
     hasPrior = hasPriorBalanceData;
-    trendColor = isBalanceUp ? "text-emerald-500" : "text-rose-500";
+    trendColor = isBalanceUp ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400";
     Icon = Wallet;
     targetHref = "/dashboard/accounts";
     targetLabel = "Accounts";
@@ -76,7 +76,7 @@ export function SingleKpiWidget({
     trend = expenseTrend;
     isUp = !isExpenseDown;
     hasPrior = hasPriorExpenseData;
-    trendColor = isExpenseDown ? "text-emerald-500" : "text-rose-500";
+    trendColor = isExpenseDown ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400";
     Icon = CreditCard;
     targetHref = "/dashboard/transactions";
     targetLabel = "Transactions";
@@ -86,7 +86,7 @@ export function SingleKpiWidget({
     trend = incomeTrend;
     isUp = isIncomeUp;
     hasPrior = hasPriorIncomeData;
-    trendColor = isIncomeUp ? "text-emerald-500" : "text-rose-500";
+    trendColor = isIncomeUp ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400";
     Icon = Activity;
     targetHref = "/dashboard/reports";
     targetLabel = "Reports";
@@ -96,7 +96,7 @@ export function SingleKpiWidget({
     trend = investmentTrend;
     isUp = isInvestmentUp;
     hasPrior = hasPriorInvestmentData;
-    trendColor = isInvestmentUp ? "text-emerald-500" : "text-rose-500";
+    trendColor = isInvestmentUp ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400";
     Icon = Activity;
     targetHref = "/dashboard/investments";
     targetLabel = "Investments";

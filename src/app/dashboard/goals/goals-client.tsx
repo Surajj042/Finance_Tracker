@@ -112,7 +112,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
           </div>
       </CompactHeader>
 
-      <div className="flex-1 overflow-y-auto w-full">
+      <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
             <div>
@@ -148,7 +148,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
             </div>
             
             <Select value={filterStatus} onValueChange={(val) => val && setFilterStatus(val)}>
-              <SelectTrigger className="w-[140px] bg-background/50 border-border">
+              <SelectTrigger aria-label="Filter by status" className="w-[140px] bg-background/50 border-border">
                 <div className="flex items-center gap-2"><Filter size={14}/> <SelectValue placeholder="Status" /></div>
               </SelectTrigger>
               <SelectContent>
@@ -160,7 +160,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
             </Select>
 
             <Select value={filterCategory} onValueChange={(val) => val && setFilterCategory(val)}>
-              <SelectTrigger className="w-[150px] bg-background/50 border-border">
+              <SelectTrigger aria-label="Filter by category" className="w-[150px] bg-background/50 border-border">
                 <div className="flex items-center gap-2"><Tag size={14}/> <SelectValue placeholder="Category" /></div>
               </SelectTrigger>
               <SelectContent>
@@ -172,7 +172,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
             </Select>
 
             <Select value={sortBy} onValueChange={(val) => val && setSortBy(val)}>
-              <SelectTrigger className="w-[160px] bg-background/50 border-border">
+              <SelectTrigger aria-label="Sort goals" className="w-[160px] bg-background/50 border-border">
                 <div className="flex items-center gap-2"><SortDesc size={14}/> <SelectValue placeholder="Sort by" /></div>
               </SelectTrigger>
               <SelectContent>
@@ -225,7 +225,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
             )}
           </div>
         </div>
-      </div>
+      </main>
 
       <GoalFormSheet
         open={isGoalOpen}

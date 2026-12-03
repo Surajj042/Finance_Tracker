@@ -219,24 +219,24 @@ export function AuthForm({
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span
                 className={`inline-flex items-center gap-1.5 transition-colors duration-200 ${
-                  hasMinLength ? 'text-primary font-medium' : 'text-muted-foreground/80'
+                  hasMinLength ? 'text-primary font-medium' : 'text-muted-foreground'
                 }`}
               >
                 <CheckCircle2
                   className={`w-3.5 h-3.5 ${
-                    hasMinLength ? 'text-primary' : 'text-muted-foreground/40'
+                    hasMinLength ? 'text-primary' : 'text-muted-foreground/60'
                   }`}
                 />
                 At least 6 characters
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 transition-colors duration-200 ${
-                  hasNumber ? 'text-primary font-medium' : 'text-muted-foreground/80'
+                  hasNumber ? 'text-primary font-medium' : 'text-muted-foreground'
                 }`}
               >
                 <CheckCircle2
                   className={`w-3.5 h-3.5 ${
-                    hasNumber ? 'text-primary' : 'text-muted-foreground/40'
+                    hasNumber ? 'text-primary' : 'text-muted-foreground/60'
                   }`}
                 />
                 Includes number

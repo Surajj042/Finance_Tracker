@@ -3,7 +3,7 @@
 import { CompactHeader } from "@/components/layout/compact-header";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import { 
   Download, TrendingUp, TrendingDown, Zap
@@ -43,6 +43,7 @@ export default function ReportsClient({
   isCustomCycle?: boolean,
   activeCycleLabel?: string,
 }) {
+  const prefersReduced = useReducedMotion();
   const { navPlacement } = useNavPlacement();
   const { formatCurrency, currencySymbol, preferences, budgetCycle } = usePreferences();
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
@@ -188,7 +189,7 @@ export default function ReportsClient({
           </div>
       </CompactHeader>
 
-      <div className="flex-1 overflow-y-auto w-full">
+      <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0">
           <div>
@@ -227,7 +228,7 @@ export default function ReportsClient({
           </div>
         </div>
 
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
+        <motion.div initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6 }} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
           <MetricBlock title="Net Income" value={<Money major={keyMetrics.netIncome} variant="display" />} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} unit={periodUnit} />
           <MetricBlock title="Total Spending" value={<Money major={keyMetrics.totalSpending} variant="display" />} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} unit={periodUnit} />
           <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} unit={periodUnit} />
@@ -235,7 +236,7 @@ export default function ReportsClient({
           <MetricBlock title="Net Worth Change" value={<Money major={keyMetrics.nwChange} variant="display" />} trend={formatTrend(keyMetrics.nwTrend)} isPositive={keyMetrics.nwTrend >= 0} unit={periodUnit} />
         </motion.div>
 
-        <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }} className="mb-10 bg-card/20 border border-border rounded-2xl p-6 relative overflow-hidden">
+        <motion.section initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6, delay: 0.1 }} className="mb-10 bg-card/20 border border-border rounded-2xl p-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-primary/5 blur-[100px] rounded-full pointer-events-none" />
           
           <div className="flex items-center gap-2 mb-6">
@@ -252,7 +253,7 @@ export default function ReportsClient({
           }`}>
             {insights.map((insight, i) => (
               <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-background/50 border border-border/50">
-                <div className={`shrink-0 ${insight.positive ? 'text-emerald-500' : 'text-amber-500'}`}>
+                <div className={`shrink-0 ${insight.positive ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
                   {insight.positive ? <TrendingDown size={18} /> : <TrendingUp size={18} />}
                 </div>
                 <p className="text-sm text-foreground/90 leading-relaxed font-medium">
@@ -264,7 +265,7 @@ export default function ReportsClient({
         </motion.section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-8">
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="lg:col-span-8 flex flex-col gap-6">
+          <motion.section initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6, delay: 0.2 }} className="lg:col-span-8 flex flex-col gap-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="text-lg font-medium">Income vs Expenses</h3>
             </div>
@@ -292,7 +293,7 @@ export default function ReportsClient({
             </div>
           </motion.section>
 
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }} className="lg:col-span-4 flex flex-col gap-6">
+          <motion.section initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6, delay: 0.3 }} className="lg:col-span-4 flex flex-col gap-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="text-lg font-medium">Savings Rate</h3>
             </div>
@@ -321,7 +322,7 @@ export default function ReportsClient({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.4 }} className="lg:col-span-8 flex flex-col gap-6">
+          <motion.section initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6, delay: 0.4 }} className="lg:col-span-8 flex flex-col gap-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="text-lg font-medium">Net Worth History</h3>
             </div>
@@ -356,12 +357,12 @@ export default function ReportsClient({
             </div>
           </motion.section>
 
-          <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.5 }} className="lg:col-span-4 flex flex-col gap-6">
+          <motion.section initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6, delay: 0.5 }} className="lg:col-span-4 flex flex-col gap-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h3 className="text-lg font-medium">Category Breakdown</h3>
             </div>
             
-            <div className="bg-card/10 border border-border/50 rounded-xl p-5 h-[350px] overflow-y-auto hide-scrollbar">
+            <div tabIndex={0} aria-label="Category spending breakdown" className="bg-card/10 border border-border/50 rounded-xl p-5 h-[350px] overflow-y-auto hide-scrollbar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <div className="space-y-4">
                 {categoryRankings.map((cat, i) => (
                   <div key={i} className="space-y-2">
@@ -371,7 +372,7 @@ export default function ReportsClient({
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="h-1.5 flex-1 bg-accent/50 rounded-full overflow-hidden">
-                        <motion.div initial={{ width: 0 }} animate={{ width: `${cat.percentage}%` }} transition={{ duration: 1, delay: i * 0.1 }} className="h-full bg-primary rounded-full" />
+                        <motion.div initial={prefersReduced ? false : { width: 0 }} animate={{ width: `${cat.percentage}%` }} transition={prefersReduced ? { duration: 0 } : { duration: 1, delay: i * 0.1 }} className="h-full bg-primary rounded-full" />
                       </div>
                       <span className="text-xs text-muted-foreground w-8 text-right">{cat.percentage.toFixed(0)}%</span>
                     </div>
@@ -392,7 +393,7 @@ export default function ReportsClient({
         <ForecastSection />
         <AiReportsSection />
         </div>
-      </div>
+      </main>
     </>
   );
 }
@@ -402,7 +403,7 @@ function MetricBlock({ title, value, trend, isPositive, unit = "month" }: { titl
     <div className="bg-card/30 border border-border rounded-xl p-4 sm:p-5 hover:bg-card/50 transition-colors min-w-0">
       <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2 truncate">{title}</p>
       <p className="text-lg sm:text-2xl lg:text-3xl font-medium font-numbers mb-2">{value}</p>
-      <div className={`flex items-center text-xs font-medium ${isPositive ? 'text-emerald-500' : 'text-amber-500'}`}>
+      <div className={`flex items-center text-xs font-medium ${isPositive ? 'text-emerald-800 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-400'}`}>
         {isPositive ? <TrendingUp size={14} className="mr-1 shrink-0" /> : <TrendingDown size={14} className="mr-1 shrink-0" />}
         <span className="truncate">{trend} vs last {unit}</span>
       </div>

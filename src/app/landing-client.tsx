@@ -789,9 +789,9 @@ export default function LandingPageClient() {
             </div>
 
             <div>
-              <h4 className="font-medium mb-4 text-xs uppercase tracking-widest text-foreground">
+              <h3 className="font-medium mb-4 text-xs uppercase tracking-widest text-foreground">
                 Platform
-              </h4>
+              </h3>
               <ul className="space-y-3 text-sm text-muted-foreground">
                 <li>
                   <Link
@@ -837,9 +837,9 @@ export default function LandingPageClient() {
             </div>
 
             <div>
-              <h4 className="font-medium mb-4 text-xs uppercase tracking-widest text-foreground">
+              <h3 className="font-medium mb-4 text-xs uppercase tracking-widest text-foreground">
                 Legal &amp; Access
-              </h4>
+              </h3>
               <ul className="space-y-3 text-sm text-muted-foreground">
                 <li>
                   <Link

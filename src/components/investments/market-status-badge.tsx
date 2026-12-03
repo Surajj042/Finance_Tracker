@@ -25,7 +25,7 @@ export function MarketStatusBadge({ status, asOf, className }: MarketStatusBadge
   return (
     <div className={cn("inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border", 
       isOpen 
-        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" 
+        ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border-emerald-500/20" 
         : "bg-muted/40 text-muted-foreground border-border",
       className
     )}>
@@ -39,7 +39,7 @@ export function MarketStatusBadge({ status, asOf, className }: MarketStatusBadge
         {isOpen ? "MARKET OPEN" : "MARKET CLOSED"}
       </span>
       {formattedAsOf && (
-        <span className="text-[10px] text-muted-foreground/80 font-mono hidden sm:inline">
+        <span className="text-[10px] text-muted-foreground font-mono hidden sm:inline">
           • {formattedAsOf}
         </span>
       )}

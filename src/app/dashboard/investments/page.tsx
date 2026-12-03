@@ -55,7 +55,7 @@ export default async function InvestmentsMarketPage() {
                 {marketStatus.nepseIndex.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
               <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-semibold font-numbers ${
-                isMarketGain ? "bg-emerald-500/10 text-emerald-500" : "bg-rose-500/10 text-rose-500"
+                isMarketGain ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-400" : "bg-rose-500/10 text-rose-700 dark:text-rose-400"
               }`}>
                 {isMarketGain ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
                 <span>{isMarketGain ? "+" : ""}{marketStatus.pointChange.toFixed(2)}</span>
@@ -68,7 +68,7 @@ export default async function InvestmentsMarketPage() {
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Sector Sub-Indices Performance
               </p>
-              <div className="flex items-center gap-3 overflow-x-auto hide-scrollbar pb-1">
+              <div tabIndex={0} aria-label="Sector Sub-Indices Performance" className="flex items-center gap-3 overflow-x-auto hide-scrollbar pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
                 {subIndices.map((sub) => {
                   const isPositive = sub.percentageChange >= 0;
                   return (
@@ -82,7 +82,7 @@ export default async function InvestmentsMarketPage() {
                       <p className="text-xs font-numbers font-semibold text-foreground">
                         {sub.current.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
                       </p>
-                      <div className={`flex items-center gap-1 text-[10px] font-numbers font-semibold ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      <div className={`flex items-center gap-1 text-[10px] font-numbers font-semibold ${isPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                         {isPositive ? "+" : ""}{sub.percentageChange.toFixed(2)}%
                       </div>
                     </div>
@@ -121,8 +121,8 @@ export default async function InvestmentsMarketPage() {
               <div className="flex justify-between items-center text-xs">
                 <span className="text-muted-foreground">Market Breadth:</span>
                 <span className="text-xs font-medium">
-                  <span className="text-emerald-500 font-semibold">{summary.advancers} Up</span> •{" "}
-                  <span className="text-rose-500 font-semibold">{summary.decliners} Down</span> •{" "}
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{summary.advancers} Up</span> •{" "}
+                  <span className="text-rose-700 dark:text-rose-400 font-semibold">{summary.decliners} Down</span> •{" "}
                   <span className="text-muted-foreground">{summary.unchanged} Flat</span>
                 </span>
               </div>
@@ -188,7 +188,7 @@ export default async function InvestmentsMarketPage() {
                   <p className="font-numbers text-sm font-medium text-foreground">
                     <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                   </p>
-                  <p className="font-numbers text-xs font-semibold text-emerald-500">
+                  <p className="font-numbers text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     +{stock.percentageChange.toFixed(2)}%
                   </p>
                 </div>
@@ -231,7 +231,7 @@ export default async function InvestmentsMarketPage() {
                   <p className="font-numbers text-sm font-medium text-foreground">
                     <Money major={stock.ltp} currency="NPR" numberFormatting="indian" />
                   </p>
-                  <p className="font-numbers text-xs font-semibold text-rose-500">
+                  <p className="font-numbers text-xs font-semibold text-rose-700 dark:text-rose-400">
                     {stock.percentageChange.toFixed(2)}%
                   </p>
                 </div>

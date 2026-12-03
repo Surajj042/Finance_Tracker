@@ -232,7 +232,7 @@ export function FinancialPreferencesForm({
             <div className="space-y-2">
               <label className="text-sm font-medium">Number Grouping System</label>
               <Select value={numberFormatting} onValueChange={(val) => { if (val) setNumberFormatting(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Number Grouping System" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -251,7 +251,7 @@ export function FinancialPreferencesForm({
             <div className="space-y-2">
               <label className="text-sm font-medium">Decimal Precision</label>
               <Select value={decimalPrecision} onValueChange={(val) => { if (val) setDecimalPrecision(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Decimal Precision" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -395,7 +395,7 @@ export function FinancialPreferencesForm({
                 <span>Fiscal Year Start Month</span>
               </label>
               <Select value={fiscalYearStart} onValueChange={(val) => { if (val) setFiscalYearStart(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Fiscal Year Start Month" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -416,7 +416,7 @@ export function FinancialPreferencesForm({
                 <span>Default Reporting Period</span>
               </label>
               <Select value={defaultReportingPeriod} onValueChange={(val) => { if (val) setDefaultReportingPeriod(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Default Reporting Period" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

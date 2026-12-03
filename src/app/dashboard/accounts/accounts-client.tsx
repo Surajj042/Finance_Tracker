@@ -81,7 +81,7 @@ export default function AccountsClient({
           </div>
       </CompactHeader>
 
-      <div className="flex-1 overflow-y-auto w-full">
+      <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-10 shrink-0 border-b border-border pb-8">
           <div>
@@ -194,7 +194,7 @@ export default function AccountsClient({
           </motion.div>
 
         </div>
-      </div>
+      </main>
 
         <Sheet open={isAddOpen} onOpenChange={(open) => !open && handleClose()}>
           <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
@@ -370,7 +370,7 @@ function AccountCard({ account, onClick }: { account: Record<string, any>, onCli
           <p className={`font-medium font-numbers ${account.isAsset ? 'text-foreground' : 'text-foreground'}`}>
             <Money cents={balanceCents} />
           </p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1 opacity-70">
+          <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
             Updated {account.lastUpdated}
           </p>
         </div>

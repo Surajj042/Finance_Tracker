@@ -45,7 +45,7 @@ function ToggleRow({ id, title, description, email, push, icon: Icon, iconColor,
       <div className="flex items-center gap-6 shrink-0 sm:pl-4">
         {/* Email Switch */}
         <div className="flex flex-col items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
             <Mail size={11} />
             <span>Email</span>
           </span>
@@ -63,7 +63,7 @@ function ToggleRow({ id, title, description, email, push, icon: Icon, iconColor,
 
         {/* In-App / Push Switch */}
         <div className="flex flex-col items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
             <Smartphone size={11} />
             <span>In-App</span>
           </span>
@@ -322,7 +322,7 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
                 <span>Time Zone Synchronization</span>
               </label>
               <Select value={timeZone} onValueChange={(val) => { if (val) setTimeZone(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Time Zone Synchronization" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -341,7 +341,7 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
                 <span>Quiet Hours Mode</span>
               </label>
               <Select value={quietHours} onValueChange={(val) => { if (val) setQuietHours(val); }}>
-                <SelectTrigger className="bg-background border-border">
+                <SelectTrigger aria-label="Quiet Hours Mode" className="bg-background border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

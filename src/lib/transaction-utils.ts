@@ -171,10 +171,10 @@ export function getTransactionColors(tx: BaseTransaction) {
     case 'transfer-deduction':
       return {
         kind,
-        text: 'text-orange-500 dark:text-orange-400',
+        text: 'text-orange-700 dark:text-orange-400',
         border: 'border-orange-500/20',
-        badge: 'border-orange-500/30 text-orange-600 dark:text-orange-400 bg-orange-500/10',
-        iconBg: 'bg-orange-500/10 text-orange-500 dark:text-orange-400 group-hover/item:bg-orange-500/20 group-hover/tx:bg-orange-500/20',
+        badge: 'border-orange-500/30 text-orange-700 dark:text-orange-400 bg-orange-500/10',
+        iconBg: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 group-hover/item:bg-orange-500/20 group-hover/tx:bg-orange-500/20',
         hoverBorder: 'group-hover/item:border-orange-500/50 group-hover/tx:border-orange-500/50',
         dot: 'bg-orange-500'
       };
@@ -182,10 +182,10 @@ export function getTransactionColors(tx: BaseTransaction) {
     case 'transfer-income':
       return {
         kind,
-        text: 'text-emerald-500 dark:text-emerald-400',
+        text: 'text-emerald-700 dark:text-emerald-400',
         border: 'border-emerald-500/20',
-        badge: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
-        iconBg: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 group-hover/item:bg-emerald-500/20 group-hover/tx:bg-emerald-500/20',
+        badge: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10',
+        iconBg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 group-hover/item:bg-emerald-500/20 group-hover/tx:bg-emerald-500/20',
         hoverBorder: 'group-hover/item:border-emerald-500/50 group-hover/tx:border-emerald-500/50',
         dot: 'bg-emerald-500'
       };
@@ -193,10 +193,10 @@ export function getTransactionColors(tx: BaseTransaction) {
     case 'income':
       return {
         kind,
-        text: 'text-emerald-500 dark:text-emerald-400',
+        text: 'text-emerald-700 dark:text-emerald-400',
         border: 'border-emerald-500/20',
-        badge: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
-        iconBg: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 group-hover/item:bg-emerald-500/20 group-hover/tx:bg-emerald-500/20',
+        badge: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10',
+        iconBg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 group-hover/item:bg-emerald-500/20 group-hover/tx:bg-emerald-500/20',
         hoverBorder: 'group-hover/item:border-emerald-500/50 group-hover/tx:border-emerald-500/50',
         dot: 'bg-emerald-500'
       };
@@ -240,7 +240,7 @@ export function getTransactionColors(tx: BaseTransaction) {
     default:
       return {
         kind,
-        text: 'text-rose-500 dark:text-rose-400',
+        text: 'text-rose-700 dark:text-rose-400',
         border: 'border-border',
         badge: 'border-border bg-background text-muted-foreground',
         iconBg: 'bg-accent text-muted-foreground group-hover/item:text-rose-500 group-hover/item:bg-rose-500/10 group-hover/tx:text-rose-500 group-hover/tx:bg-rose-500/10',

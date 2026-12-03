@@ -340,12 +340,12 @@ export function PortfoliosClient({
             </span>
           </CardHeader>
           <CardContent>
-            <div className={`flex items-baseline gap-2 font-numbers ${valuation.overallPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+            <div className={`flex items-baseline gap-2 font-numbers ${valuation.overallPnlRupees >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
               <span className="text-xl sm:text-2xl font-semibold">
                 <Money major={valuation.overallPnlRupees} currency="NPR" numberFormatting="indian" showSign variant="display" />
               </span>
             </div>
-            <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.overallPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+            <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.overallPnlRupees >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
               {valuation.overallReturnPercent >= 0 ? '+' : ''}{valuation.overallReturnPercent}%
             </p>
           </CardContent>
@@ -358,12 +358,12 @@ export function PortfoliosClient({
             </span>
           </CardHeader>
           <CardContent>
-            <div className={`flex items-baseline gap-2 font-numbers ${valuation.dayPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+            <div className={`flex items-baseline gap-2 font-numbers ${valuation.dayPnlRupees >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
               <span className="text-xl sm:text-2xl font-semibold">
                 <Money major={valuation.dayPnlRupees} currency="NPR" numberFormatting="indian" showSign variant="display" />
               </span>
             </div>
-            <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.dayPnlRupees >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+            <p className={`text-[11px] font-semibold font-numbers mt-0.5 ${valuation.dayPnlRupees >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
               {valuation.dayReturnPercent >= 0 ? '+' : ''}{valuation.dayReturnPercent}% today
             </p>
           </CardContent>
@@ -410,7 +410,7 @@ export function PortfoliosClient({
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div tabIndex={0} aria-label="Portfolio holdings table" className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-muted/40 text-muted-foreground font-medium uppercase tracking-wider border-b border-border/60">
                     <tr>
@@ -458,10 +458,10 @@ export function PortfoliosClient({
                           <td className="py-3 px-4 text-right font-semibold text-foreground">
                             <Money major={h.holdingValueRupees} currency="NPR" numberFormatting="indian" />
                           </td>
-                          <td className={`py-3 px-4 text-right font-medium ${isDayPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          <td className={`py-3 px-4 text-right font-medium ${isDayPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                             {isDayPositive ? '+' : ''}{h.dayReturnPercentage.toFixed(2)}%
                           </td>
-                          <td className={`py-3 px-4 text-right font-semibold ${isGain ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          <td className={`py-3 px-4 text-right font-semibold ${isGain ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                             <div><Money major={h.unrealizedPnlRupees} currency="NPR" numberFormatting="indian" decimalPrecision={0} showSign /></div>
                             <div className="text-[10px]">{isGain ? '+' : ''}{h.returnPercentage.toFixed(2)}%</div>
                           </td>

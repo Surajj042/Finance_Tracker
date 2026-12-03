@@ -356,31 +356,33 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          type="button"
-          aria-label={isClient && unreadCount > 0 ? `View notifications (${unreadCount} unread)` : "View notifications"}
-          title={isClient && unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
-          className={cn(
-            "rounded-full relative hover:bg-accent hover:text-primary transition-all duration-300 cursor-pointer select-none",
-            className
-          )}
-        >
-          <Bell className="h-[1.2rem] w-[1.2rem] transition-transform duration-200 hover:rotate-12" />
-          
-          {/* Animated unread indicator badge */}
-          {isClient && unreadCount > 0 && (
-            <span aria-hidden="true" className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-              <span className="relative inline-flex items-center justify-center rounded-full h-4 w-4 bg-primary text-[10px] font-bold text-primary-foreground">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
+      <div className="relative inline-flex shrink-0">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            aria-label={isClient && unreadCount > 0 ? `View notifications (${unreadCount} unread)` : "View notifications"}
+            title={isClient && unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
+            className={cn(
+              "rounded-full relative hover:bg-accent hover:text-primary transition-all duration-300 cursor-pointer select-none",
+              className
+            )}
+          >
+            <Bell className="h-[1.2rem] w-[1.2rem] transition-transform duration-200 hover:rotate-12" />
+          </Button>
+        </PopoverTrigger>
+
+        {/* Animated unread indicator badge placed outside the button so visible count never mismatches accessible name */}
+        {isClient && unreadCount > 0 && (
+          <span aria-hidden="true" className="pointer-events-none absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+            <span className="relative inline-flex items-center justify-center rounded-full h-4 w-4 bg-primary text-[10px] font-bold text-primary-foreground">
+              {unreadCount > 9 ? "9+" : unreadCount}
             </span>
-          )}
-        </Button>
-      </PopoverTrigger>
+          </span>
+        )}
+      </div>
 
       <PopoverContent 
         align="end" 

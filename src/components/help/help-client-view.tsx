@@ -416,7 +416,7 @@ export function HelpClientView({ user }: HelpClientViewProps) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-foreground">All Systems Operational</span>
-                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 font-medium">
+                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium">
                   Active
                 </span>
               </div>

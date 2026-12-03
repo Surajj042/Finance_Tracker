@@ -68,27 +68,27 @@ export function DoneStep({ state, preview, finish }: OnboardingStepProps) {
         </p>
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 sm:grid-cols-2">
         {rows.map((row) => {
           const Icon = row.icon;
           return (
-            <div
+            <li
               key={row.label}
               className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/40 px-4 py-3"
             >
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true">
                 <Icon className="size-4" />
               </span>
               <div className="min-w-0">
-                <dt className="text-xs uppercase tracking-wider text-muted-foreground">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">
                   {row.label}
-                </dt>
-                <dd className="mt-0.5 truncate text-sm font-medium">{row.value}</dd>
+                </p>
+                <p className="mt-0.5 truncate text-sm font-medium">{row.value}</p>
               </div>
-            </div>
+            </li>
           );
         })}
-      </dl>
+      </ul>
 
       {error && (
         <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">

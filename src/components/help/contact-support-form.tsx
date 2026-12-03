@@ -259,7 +259,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
               </li>
             </ul>
 
-            <div className="pt-2 flex items-center gap-2 text-[11px] text-muted-foreground/80 border-t border-border/40">
+            <div className="pt-2 flex items-center gap-2 text-[11px] text-muted-foreground border-t border-border/40">
               <ShieldCheck size={14} className="text-primary shrink-0" />
               <span>We never ask for your passwords, 2FA tokens, or banking PINs.</span>
             </div>

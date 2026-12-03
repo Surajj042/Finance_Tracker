@@ -188,20 +188,21 @@ export function PersonalInfoForm({
         </CardHeader>
         <CardContent>
           <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center gap-4 sm:gap-6">
-            <button
-              type="button"
-              onClick={() => {
-                if (avatarUrl) {
-                  setCropImageSrc(avatarUrl);
-                  setIsCropOpen(true);
-                } else {
-                  fileInputRef.current?.click();
-                }
-              }}
-              aria-label={avatarUrl ? "Click to adjust profile photo" : "Click to upload profile photo"}
-              title={avatarUrl ? "Click to adjust photo" : "Click to upload picture"}
-              className="relative group cursor-pointer rounded-full overflow-hidden focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 shrink-0 border-0 p-0 bg-transparent"
-            >
+            <div className="relative group h-24 w-24 rounded-full overflow-hidden shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (avatarUrl) {
+                    setCropImageSrc(avatarUrl);
+                    setIsCropOpen(true);
+                  } else {
+                    fileInputRef.current?.click();
+                  }
+                }}
+                aria-label={avatarUrl ? "Click to adjust profile photo" : "Click to upload profile photo"}
+                title={avatarUrl ? "Click to adjust photo" : "Click to upload picture"}
+                className="absolute inset-0 z-10 cursor-pointer rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 border-0 p-0 bg-transparent"
+              />
               <Avatar className="h-24 w-24 border border-border">
                 {avatarUrl && <AvatarImage src={avatarUrl} />}
                 <AvatarFallback className="bg-primary/10 text-primary text-2xl font-medium">
@@ -215,7 +216,7 @@ export function PersonalInfoForm({
                   <span>Adjust</span>
                 </div>
               )}
-            </button>
+            </div>
 
             <div className="space-y-3 min-w-0 flex-1">
               <input
@@ -263,8 +264,9 @@ export function PersonalInfoForm({
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">Full Name</label>
+                <label htmlFor="profile-full-name" className="text-sm font-medium text-foreground">Full Name</label>
                 <Input 
+                  id="profile-full-name"
                   name="fullName" 
                   value={fullName} 
                   onChange={(e) => setFullName(e.target.value)} 
@@ -275,14 +277,15 @@ export function PersonalInfoForm({
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-foreground">Email Address</label>
+                  <label htmlFor="profile-email" className="text-sm font-medium text-foreground">Email Address</label>
                   <span className="text-[11px] text-muted-foreground">Managed by auth provider</span>
                 </div>
-                <Input defaultValue={initialData.email || ""} disabled className="h-9 rounded-lg bg-muted/40 cursor-not-allowed" />
+                <Input id="profile-email" defaultValue={initialData.email || ""} disabled className="h-9 rounded-lg bg-muted/40 cursor-not-allowed" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">Phone Number</label>
+                <label htmlFor="profile-phone" className="text-sm font-medium text-foreground">Phone Number</label>
                 <Input 
+                  id="profile-phone"
                   name="phone" 
                   value={phone} 
                   onChange={(e) => setPhone(e.target.value)} 
@@ -291,9 +294,9 @@ export function PersonalInfoForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">Country</label>
+                <label htmlFor="profile-country" className="text-sm font-medium text-foreground">Country</label>
                 <Select value={country} onValueChange={(val) => { if (val) setCountry(val); }}>
-                  <SelectTrigger aria-label="Country" className="h-9 w-full max-w-xs rounded-lg text-base lg:text-sm">
+                  <SelectTrigger id="profile-country" aria-label="Country" className="h-9 w-full max-w-xs rounded-lg text-base lg:text-sm">
                     <SelectValue placeholder="Select a country" />
                   </SelectTrigger>
                   <SelectContent>
@@ -309,8 +312,9 @@ export function PersonalInfoForm({
             </div>
             
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-foreground">Short Bio (Optional)</label>
+              <label htmlFor="profile-bio" className="text-sm font-medium text-foreground">Short Bio (Optional)</label>
               <textarea 
+                id="profile-bio"
                 name="bio"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}

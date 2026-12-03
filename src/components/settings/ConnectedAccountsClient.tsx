@@ -183,7 +183,7 @@ export function ConnectedAccountsClient({
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
               <span>Read-only Bank Connections</span>
-              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
                 No withdrawals
               </Badge>
             </p>
@@ -211,7 +211,7 @@ export function ConnectedAccountsClient({
                 <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
                   <span>Email & Password</span>
                   {isConnected("email") && (
-                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
                       Primary
                     </Badge>
                   )}
@@ -234,7 +234,7 @@ export function ConnectedAccountsClient({
                 <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
                   <span>Google Account</span>
                   {isConnected("google") && (
-                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
                       Linked
                     </Badge>
                   )}
@@ -263,7 +263,7 @@ export function ConnectedAccountsClient({
                 <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
                   <span>GitHub Account</span>
                   {isConnected("github") && (
-                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
                       Linked
                     </Badge>
                   )}
@@ -463,7 +463,7 @@ export function ConnectedAccountsClient({
                         )}
                         <Badge
                           variant="outline"
-                          className="text-[9px] text-emerald-500 border-emerald-500/25 bg-emerald-500/10 flex items-center gap-1 font-semibold"
+                          className="text-[9px] text-emerald-800 dark:text-emerald-400 border-emerald-500/25 bg-emerald-500/10 flex items-center gap-1 font-semibold"
                         >
                           <CheckCircle2 size={10} /> Active
                         </Badge>

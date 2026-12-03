@@ -247,7 +247,7 @@ export function TransactionTable({
                       </td>
                       <td className="px-4 lg:px-6 py-4 text-muted-foreground">
                         <p>{tx.date}</p>
-                        <p className="text-xs opacity-70 mt-0.5">{tx.time}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{tx.time}</p>
                       </td>
                       <td className={`px-4 lg:px-6 py-4 text-right font-medium font-numbers text-base ${colors.text}`}>
                         <Money
