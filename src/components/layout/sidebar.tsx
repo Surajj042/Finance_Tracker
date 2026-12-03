@@ -153,46 +153,46 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/dashboard/accounts" icon={<Wallet size={18} />} label="Accounts" isActive={isItemActive("/dashboard/accounts")} isCollapsed={isCollapsed} />
         <NavButton href="/settings" icon={<Settings size={18} />} label="Settings" isActive={isItemActive("/settings")} isCollapsed={isCollapsed} />
         <NavButton href="/help" icon={<HelpCircle size={18} />} label="Help & Support" isActive={isItemActive("/help")} isCollapsed={isCollapsed} />
+      </div>
 
-        {/* Quick Actions: AI Assistant & Add Transaction */}
-        <div className={cn("mt-auto pt-3 border-t border-border/50 space-y-2", isCollapsed && "flex flex-col items-center")}>
-          {pathname !== "/dashboard/assistant" && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => window.dispatchEvent(new CustomEvent("finspace:open-ai-assistant"))}
-              title="Ask FinSpace AI (⌘J)"
-              aria-label={isCollapsed ? "Ask AI Assistant" : undefined}
-              size={isCollapsed ? "icon-lg" : "default"}
-              className={cn(
-                "cursor-pointer border-border/80 hover:bg-accent/60",
-                isCollapsed ? "mx-auto" : "w-full justify-between"
-              )}
-            >
-              <span className="flex items-center">
-                <Sparkles size={15} className={cn("shrink-0 text-primary", !isCollapsed && "mr-2")} />
-                {!isCollapsed && <span>Ask AI</span>}
-              </span>
-              {!isCollapsed && (
-                <kbd className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">⌘J</kbd>
-              )}
-            </Button>
-          )}
+      {/* Quick Actions: AI Assistant & Add Transaction (always pinned above profile footer) */}
+      <div className={cn("shrink-0 pt-2.5 pb-2 border-t border-border/50 space-y-2", isCollapsed ? "px-2 flex flex-col items-center" : "px-3")}>
+        {pathname !== "/dashboard/assistant" && (
           <Button
             type="button"
-            onClick={openAddTransaction}
-            title="Add Transaction"
-            aria-label={isCollapsed ? "Add Transaction" : undefined}
+            variant="outline"
+            onClick={() => window.dispatchEvent(new CustomEvent("finspace:open-ai-assistant"))}
+            title="Ask FinSpace AI (⌘J)"
+            aria-label={isCollapsed ? "Ask AI Assistant" : undefined}
             size={isCollapsed ? "icon-lg" : "default"}
             className={cn(
-              "bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all cursor-pointer",
-              isCollapsed ? "mx-auto" : "w-full"
+              "cursor-pointer border-border/80 hover:bg-accent/60",
+              isCollapsed ? "mx-auto" : "w-full justify-between"
             )}
           >
-            <Plus size={16} className={cn("shrink-0", !isCollapsed && "mr-2")} />
-            {!isCollapsed && <span>Add Transaction</span>}
+            <span className="flex items-center">
+              <Sparkles size={15} className={cn("shrink-0 text-primary", !isCollapsed && "mr-2")} />
+              {!isCollapsed && <span>Ask AI</span>}
+            </span>
+            {!isCollapsed && (
+              <kbd className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">⌘J</kbd>
+            )}
           </Button>
-        </div>
+        )}
+        <Button
+          type="button"
+          onClick={openAddTransaction}
+          title="Add Transaction"
+          aria-label={isCollapsed ? "Add Transaction" : undefined}
+          size={isCollapsed ? "icon-lg" : "default"}
+          className={cn(
+            "bg-primary text-primary-foreground shadow-[0_0_15px_rgba(37,99,255,0.25)] hover:shadow-[0_0_20px_rgba(37,99,255,0.4)] transition-all cursor-pointer",
+            isCollapsed ? "mx-auto" : "w-full"
+          )}
+        >
+          <Plus size={16} className={cn("shrink-0", !isCollapsed && "mr-2")} />
+          {!isCollapsed && <span>Add Transaction</span>}
+        </Button>
       </div>
       
       {/* Bottom Profile & Utilities */}

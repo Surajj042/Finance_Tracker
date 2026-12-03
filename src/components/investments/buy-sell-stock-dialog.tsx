@@ -334,7 +334,7 @@ export function BuySellStockDialog({
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground">Target Portfolio</label>
             <Select value={portfolioId} onValueChange={(val) => { if (val) setPortfolioId(val); }}>
-              <SelectTrigger className="w-full h-9 text-xs">
+              <SelectTrigger aria-label="Target Portfolio" className="w-full h-9 text-base lg:text-xs">
                 <SelectValue placeholder="Select Portfolio">
                   {(val: any) => {
                     const match = portfolios.find(p => p.id === val);
@@ -372,7 +372,7 @@ export function BuySellStockDialog({
               ) : (
                 <>
                   <Select value={activeAccountId} onValueChange={(val) => { if (val) setAccountId(val); }}>
-                    <SelectTrigger className="w-full h-9 text-xs" aria-label={type === 'buy' ? 'Pay from Account' : 'Deposit to Account'}>
+                    <SelectTrigger className="w-full h-9 text-base lg:text-xs" aria-label={type === 'buy' ? 'Pay from Account' : 'Deposit to Account'}>
                       <SelectValue placeholder="Select Account">
                         {(val: any) => {
                           const match = resolvedAccounts.find(a => a.id === val);

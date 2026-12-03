@@ -187,7 +187,7 @@ export function PersonalInfoForm({
           <CardDescription>This is how others will see you on the platform.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-center gap-4 sm:gap-6">
             <button
               type="button"
               onClick={() => {
@@ -217,7 +217,7 @@ export function PersonalInfoForm({
               )}
             </button>
 
-            <div className="space-y-3">
+            <div className="space-y-3 min-w-0 flex-1">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -293,7 +293,7 @@ export function PersonalInfoForm({
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-foreground">Country</label>
                 <Select value={country} onValueChange={(val) => { if (val) setCountry(val); }}>
-                  <SelectTrigger className="h-9 w-full max-w-xs rounded-lg">
+                  <SelectTrigger aria-label="Country" className="h-9 w-full max-w-xs rounded-lg text-base lg:text-sm">
                     <SelectValue placeholder="Select a country" />
                   </SelectTrigger>
                   <SelectContent>
@@ -314,7 +314,7 @@ export function PersonalInfoForm({
                 name="bio"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                className="flex min-h-[90px] w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" 
+                className="flex min-h-[90px] w-full rounded-lg border border-input bg-transparent px-3 py-2 text-base lg:text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" 
                 placeholder="A brief description of yourself..."
               />
             </div>

@@ -242,7 +242,7 @@ export function SecuritiesScreenerTable({ stocks = [] }: SecuritiesScreenerTable
                 placeholder="Search symbol or name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-8 h-8 text-xs bg-background/50 border-border"
+                className="pl-8 pr-8 h-8 text-base lg:text-xs bg-background/50 border-border"
               />
               {searchQuery && (
                 <button
@@ -258,9 +258,10 @@ export function SecuritiesScreenerTable({ stocks = [] }: SecuritiesScreenerTable
 
             {/* Sector select */}
             <select
+              aria-label="Filter by sector"
               value={selectedSector}
               onChange={(e) => setSelectedSector(e.target.value)}
-              className="h-8 px-2.5 text-xs rounded-lg border border-border bg-background/50 text-foreground cursor-pointer outline-none focus:border-ring transition-colors"
+              className="h-8 px-2.5 text-base lg:text-xs rounded-lg border border-border bg-background/50 text-foreground cursor-pointer outline-none focus:border-ring transition-colors"
             >
               <option value="all">All Sectors ({stocks.length})</option>
               {sectors.map((sec) => (

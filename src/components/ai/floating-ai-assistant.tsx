@@ -510,7 +510,7 @@ export function FloatingAiAssistant() {
                     }}
                     placeholder="Ask about your finances…"
                     rows={1}
-                    className="flex-1 resize-none bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none max-h-[120px] leading-normal py-1"
+                    className="flex-1 resize-none bg-transparent text-base lg:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none max-h-[120px] leading-normal py-1"
                     maxLength={2000}
                     disabled={sending}
                   />

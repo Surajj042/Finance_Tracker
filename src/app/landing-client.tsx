@@ -188,7 +188,7 @@ function Navigation() {
             <ThemeToggle className="text-foreground hover:bg-accent" />
             <button
               type="button"
-              className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-foreground hover:bg-accent transition-colors"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-foreground hover:bg-accent transition-colors"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileMenuOpen}

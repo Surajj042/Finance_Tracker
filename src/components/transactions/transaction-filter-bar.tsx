@@ -110,7 +110,7 @@ export function TransactionFilterBar({
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground uppercase tracking-wider">Account</label>
                 <Select value={accountFilter} onValueChange={(val) => onAccountFilterChange(val || "all")}>
-                  <SelectTrigger className="bg-background border-border text-sm h-9">
+                  <SelectTrigger className="bg-background border-border text-base lg:text-sm h-9" aria-label="Filter by account">
                     <SelectValue placeholder="All Accounts">
                       {(val: any) => val === 'all' || !val ? 'All Accounts' : accounts.find(a => a.id === val)?.name || val}
                     </SelectValue>
@@ -125,7 +125,7 @@ export function TransactionFilterBar({
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground uppercase tracking-wider">Category</label>
                 <Select value={categoryFilter} onValueChange={(val) => onCategoryFilterChange(val || "all")}>
-                  <SelectTrigger className="bg-background border-border text-sm h-9">
+                  <SelectTrigger className="bg-background border-border text-base lg:text-sm h-9" aria-label="Filter by category">
                     <SelectValue placeholder="All Categories">
                       {(val: any) => val === 'all' || !val ? 'All Categories' : categories.find(c => c.id === val)?.name || val}
                     </SelectValue>
@@ -140,7 +140,7 @@ export function TransactionFilterBar({
               <div className="space-y-1.5">
                 <label className="text-xs text-muted-foreground uppercase tracking-wider">Type</label>
                 <Select value={typeFilter} onValueChange={(val) => onTypeFilterChange(val || "all")}>
-                  <SelectTrigger className="bg-background border-border text-sm h-9">
+                  <SelectTrigger className="bg-background border-border text-base lg:text-sm h-9" aria-label="Filter by type">
                     <SelectValue placeholder="All Types">
                       {(val: any) => val === 'all' || !val ? 'All Types' : val === 'expense' ? 'Expenses' : val === 'income' ? 'Income' : val === 'transfer' ? 'Transfers' : val === 'iou' ? 'IOUs / Lending' : val}
                     </SelectValue>

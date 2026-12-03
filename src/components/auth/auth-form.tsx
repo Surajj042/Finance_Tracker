@@ -101,7 +101,7 @@ export function AuthForm({
             placeholder="Suraj Joshi"
             autoComplete="name"
             required
-            className="w-full h-12 rounded-xl border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            className="w-full h-12 rounded-xl border border-border bg-card px-4 text-base lg:text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
         </div>
       )}
@@ -120,7 +120,7 @@ export function AuthForm({
           placeholder="name@example.com"
           autoComplete="email"
           required
-          className="w-full h-12 rounded-xl border border-border bg-card px-4 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+          className="w-full h-12 rounded-xl border border-border bg-card px-4 text-base lg:text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
         />
       </div>
 
@@ -135,7 +135,7 @@ export function AuthForm({
           {isLogin && (
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-primary hover:text-primary/80 transition-colors link-underline"
+              className="text-xs font-medium text-primary hover:text-primary/80 transition-colors link-underline max-lg:min-h-[44px] max-lg:inline-flex max-lg:items-center"
             >
               Forgot password?
             </Link>
@@ -154,7 +154,7 @@ export function AuthForm({
               if (clientError) setClientError(null)
             }}
             placeholder={isLogin ? "••••••••" : "At least 6 characters"}
-            className="w-full h-12 rounded-xl border border-border bg-card px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            className="w-full h-12 rounded-xl border border-border bg-card px-4 pr-11 text-base lg:text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
           <button
             type="button"
@@ -193,7 +193,7 @@ export function AuthForm({
                   if (clientError) setClientError(null)
                 }}
                 placeholder="Re-enter your password"
-                className={`w-full h-12 rounded-xl border bg-card px-4 pr-11 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:ring-2 ${
+                className={`w-full h-12 rounded-xl border bg-card px-4 pr-11 text-base lg:text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:outline-none focus:ring-2 ${
                   confirmPassword && !passwordsMatch
                     ? 'border-destructive/80 focus:border-destructive focus:ring-destructive/20'
                     : 'border-border focus:border-primary focus:ring-primary/25'

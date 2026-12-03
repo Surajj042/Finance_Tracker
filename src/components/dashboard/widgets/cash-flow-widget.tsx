@@ -52,12 +52,12 @@ export function CashFlowWidget({
         <Link href="/dashboard/reports" className="group/cf cursor-pointer min-w-0" title="View in Financial Reports">
           <p className="text-xs text-muted-foreground truncate">Net cash generated over time</p>
         </Link>
-        <div className="flex items-center gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40 shrink-0 self-end sm:self-auto">
+        <div className="flex items-center gap-2 lg:gap-1 bg-accent/30 p-0.5 rounded-lg border border-border/40 shrink-0 self-end sm:self-auto">
           {(['1M', '6M', '1Y'] as const).map(tf => (
             <button
               key={tf}
               onClick={() => setTimeframe(tf)}
-              className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors ${
+              className={`max-lg:min-w-[44px] px-2.5 lg:px-2 py-0.5 text-[11px] font-medium rounded-md transition-colors ${
                 timeframe === tf
                   ? 'bg-background text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'

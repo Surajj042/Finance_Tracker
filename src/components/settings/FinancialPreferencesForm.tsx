@@ -323,7 +323,7 @@ export function FinancialPreferencesForm({
             <div
               role="radiogroup"
               aria-label="Budget cycle start day"
-              className="grid grid-cols-7 gap-1.5 sm:gap-2"
+              className="grid grid-cols-5 min-[380px]:grid-cols-7 gap-2"
             >
               {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
                 const isSelected = cycleStartDay === day;
@@ -335,7 +335,7 @@ export function FinancialPreferencesForm({
                     aria-checked={isSelected}
                     aria-label={`Day ${day}`}
                     onClick={() => setCycleStartDay(day)}
-                    className={`min-h-[40px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm font-medium font-numbers transition-colors duration-75 cursor-pointer border ${
+                    className={`min-h-[44px] rounded-xl text-xs sm:text-sm font-medium font-numbers transition-colors duration-75 cursor-pointer border ${
                       isSelected
                         ? "bg-primary text-primary-foreground border-primary shadow-xs font-semibold"
                         : "bg-card/60 border-border hover:bg-accent hover:border-primary/40 text-foreground"

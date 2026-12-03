@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -7,6 +7,12 @@ const inter = Inter({
   subsets: ["latin"],
   display: 'swap',
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: "FinSpace - Premium Dashboard",
@@ -27,6 +33,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { getUiPreferencesFromCookies } from "@/lib/ui-preferences";
 import { Toaster } from "@/components/ui/sonner";
+import { MobileKeyboardHelper } from "@/components/mobile-keyboard-helper";
 
 export default async function RootLayout({
   children,
@@ -82,6 +89,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PreferencesProvider initialPreferences={initialPreferences}>
+            <MobileKeyboardHelper />
             {children}
             <Toaster position="top-right" richColors />
           </PreferencesProvider>

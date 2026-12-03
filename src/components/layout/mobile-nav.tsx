@@ -46,7 +46,7 @@ export function MobileNav() {
           aria-label="Primary navigation"
           className="bg-background border-t border-border shadow-[0_-6px_24px_-16px_rgba(0,0,0,0.35)]"
         >
-          <div className="mx-auto flex w-full max-w-lg items-center justify-between px-3 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto flex w-full max-w-lg items-center justify-around gap-1.5 min-[360px]:gap-2 px-2 min-[360px]:px-3 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
             <MobileNavButton href="/dashboard" icon={<LayoutDashboard size={24} />} label="Overview" isActive={pathname === "/dashboard"} />
             <MobileNavButton href="/dashboard/transactions" icon={<ArrowRightLeft size={24} />} label="Activity" isActive={pathname.startsWith("/dashboard/transactions")} />
 
@@ -156,7 +156,7 @@ function MobileNavButton({
   asButton?: boolean,
   onClick?: () => void,
 }) {
-  const className = `flex flex-col items-center justify-center gap-1 w-16 h-14 transition-all duration-300 cursor-pointer ${
+  const className = `flex flex-col items-center justify-center gap-1 w-12 min-[360px]:w-14 sm:w-16 h-14 transition-all duration-300 cursor-pointer ${
     isActive
       ? "text-primary -translate-y-0.5"
       : "text-muted-foreground hover:text-foreground active:scale-95"

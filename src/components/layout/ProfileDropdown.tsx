@@ -63,16 +63,21 @@ export function ProfileDropdown({ user }: ProfileDropdownProps) {
   const avatarUrl = effectiveUser?.user_metadata?.avatar_url;
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-2">
       {/* Standalone moon hidden on very narrow phones — the profile menu's
           "Appearance & Theme" entry covers it and tight headers need the room */}
-      <div className="hidden min-[380px]:flex">
+      <div className="hidden sm:flex">
         <ThemeToggle />
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ml-1 cursor-pointer" aria-label="Open profile menu">
-            <Avatar className="h-8 w-8 flex border border-border hover:border-primary/50 transition-colors">
+          <button
+            type="button"
+            data-touch-icon="true"
+            className="rounded-full min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 cursor-pointer shrink-0"
+            aria-label="Open profile menu"
+          >
+            <Avatar className="h-[32px] w-[32px] flex border border-border hover:border-primary/50 transition-colors">
               {avatarUrl && <AvatarImage src={avatarUrl} />}
               <AvatarFallback className="bg-primary/10 text-primary text-xs">
                 {getInitials(email, displayName)}

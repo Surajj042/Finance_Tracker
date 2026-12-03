@@ -175,7 +175,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search categories..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-primary"
+            className="w-full pl-8 pr-3 py-1.5 text-base lg:text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
         </div>
 

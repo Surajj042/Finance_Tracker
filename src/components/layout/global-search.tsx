@@ -245,9 +245,10 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
         <button
           type="button"
           onClick={handleOpen}
+          data-touch-icon="true"
           aria-label="Search navigation and actions"
           className={cn(
-            "flex items-center justify-center w-9 h-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none",
+            "flex items-center justify-center w-9 h-9 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none shrink-0",
             className
           )}
         >
@@ -277,8 +278,9 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
           <button
             type="button"
             onClick={handleOpen}
+            data-touch-icon="true"
             aria-label="Search navigation and actions"
-            className="lg:hidden flex items-center justify-center w-9 h-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none"
+            className="lg:hidden flex items-center justify-center w-9 h-9 min-h-[44px] min-w-[44px] rounded-full text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none select-none shrink-0"
           >
             <Search size={17} />
           </button>
@@ -303,7 +305,7 @@ export function GlobalSearch({ variant = "top", className }: GlobalSearchProps =
               }}
               onKeyDown={handleKeyDown}
               placeholder='Search sections, actions, or type "coffee 120" to add...'
-              className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/70 outline-none border-none ring-0"
+              className="w-full bg-transparent text-base lg:text-sm text-foreground placeholder:text-muted-foreground/70 outline-none border-none ring-0"
               autoFocus
             />
             <button

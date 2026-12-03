@@ -31,7 +31,7 @@ export function PrivacyToggle({ className }: PrivacyToggleProps = {}) {
             aria-label={isPrivacyMode ? "Disable privacy mode" : "Enable privacy mode"}
             data-testid="privacy-toggle"
             className={cn(
-              "w-9 h-9 rounded-full transition-colors cursor-pointer select-none shrink-0 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0",
+              "w-9 h-9 rounded-full transition-colors cursor-pointer select-none shrink-0 min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0",
               isPrivacyMode
                 ? "border border-primary/35 bg-primary/12 text-primary hover:bg-primary/20 hover:text-primary"
                 : "text-muted-foreground hover:text-foreground hover:bg-accent/60",

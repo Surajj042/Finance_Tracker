@@ -57,7 +57,7 @@ export default async function ForgotPasswordPage(props: {
             placeholder="name@example.com"
             autoComplete="email"
             required
-            className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            className="w-full h-12 rounded-xl border border-border/80 bg-card/60 dark:bg-card/30 px-4 text-base lg:text-sm text-foreground placeholder:text-muted-foreground/60 transition-all duration-200 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
           />
         </div>
 

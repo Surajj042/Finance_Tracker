@@ -133,7 +133,7 @@ export function SettingsHeader({ user }: { user?: any }) {
               />
             </div>
             <div className="flex items-center gap-2">
-              <Link href="/settings" className="text-lg font-medium text-foreground hover:text-primary transition-colors">
+              <Link href="/settings" className="text-lg font-medium text-foreground hover:text-primary transition-colors max-lg:min-h-[44px] max-lg:inline-flex max-lg:items-center">
                 Settings
               </Link>
               {currentTab.href !== "/settings" && (
@@ -145,8 +145,10 @@ export function SettingsHeader({ user }: { user?: any }) {
             </div>
           </div>
           
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <PrivacyToggle />
+          <div className="flex items-center gap-2">
+            <div className="hidden min-[360px]:flex">
+              <PrivacyToggle />
+            </div>
             <GlobalSearch />
             <NotificationDropdown />
             <ProfileDropdown user={user} />
@@ -169,7 +171,7 @@ export function SettingsHeader({ user }: { user?: any }) {
                 prefetch={true}
                 ref={isActive ? activeTabRef : undefined}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap snap-start transition-colors ${
+                className={`flex items-center gap-2 px-3 py-2 max-xl:min-h-[44px] rounded-lg text-xs font-medium whitespace-nowrap snap-start transition-colors ${
                   isActive
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"

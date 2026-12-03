@@ -450,7 +450,7 @@ export function GeneralSettingsForm({
                     if (val) handleLandingPageChange(val);
                   }}
                 >
-                  <SelectTrigger className="w-full h-9 text-xs" aria-label="Default Landing Tab">
+                  <SelectTrigger className="w-full h-9 text-base lg:text-xs" aria-label="Default Landing Tab">
                     <SelectValue placeholder="Overview">
                       {(val: any) =>
                         LANDING_PAGES.find((p) => p.id === val)?.label || "Overview (Dashboard)"
@@ -652,7 +652,7 @@ export function GeneralSettingsForm({
                   }
                 }}
               >
-                <SelectTrigger className="w-full h-9 text-xs" aria-label="Base Currency">
+                <SelectTrigger className="w-full h-9 text-base lg:text-xs" aria-label="Base Currency">
                   <SelectValue placeholder="Select currency">
                     {(val: any) =>
                       CURRENCIES.find((c) => c.code === val)?.label || val || "Select currency"
@@ -687,7 +687,7 @@ export function GeneralSettingsForm({
                   }
                 }}
               >
-                <SelectTrigger className="w-full h-9 text-xs" aria-label="Number Grouping">
+                <SelectTrigger className="w-full h-9 text-base lg:text-xs" aria-label="Number Grouping">
                   <SelectValue placeholder="Select format">
                     {(val: any) =>
                       NUMBER_FORMATS.find((f) => f.id === val)?.label || "Standard (1,234,567.89)"

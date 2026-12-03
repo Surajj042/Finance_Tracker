@@ -34,8 +34,10 @@ export function InvestmentsShell({ user, children }: InvestmentsShellProps) {
             <h1 className="text-lg font-medium hidden sm:block">Investments</h1>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <PrivacyToggle />
+          <div className="flex items-center gap-2">
+            <div className="hidden min-[360px]:flex">
+              <PrivacyToggle />
+            </div>
             <GlobalSearch />
             <NotificationDropdown />
             <ProfileDropdown user={user} />

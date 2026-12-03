@@ -56,7 +56,7 @@ export default async function SettingsCategoriesPage() {
                 name="name" 
                 placeholder="e.g. Health & Fitness, Freelance, SaaS Subs" 
                 required 
-                className="h-10 rounded-xl bg-background border-border text-sm px-3.5" 
+                className="h-10 rounded-xl bg-background border-border text-base lg:text-sm px-3.5" 
               />
             </div>
             <div className="w-full sm:w-52 space-y-1.5">
@@ -64,7 +64,7 @@ export default async function SettingsCategoriesPage() {
                 Category Type
               </label>
               <Select name="type" defaultValue="expense" required>
-                <SelectTrigger id="create-category-type" className="h-10 rounded-xl bg-background border-border text-sm">
+                <SelectTrigger id="create-category-type" className="h-10 rounded-xl bg-background border-border text-base lg:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

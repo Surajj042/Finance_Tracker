@@ -219,9 +219,11 @@ export default function AssistantClient({ user }: { user?: any }) {
               AI Finance Assistant
             </h1>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <GlobalSearch />
-            <PrivacyToggle />
+            <div className="hidden min-[360px]:flex">
+              <PrivacyToggle />
+            </div>
             <ProfileDropdown user={user} />
           </div>
       </CompactHeader>
@@ -429,7 +431,7 @@ export default function AssistantClient({ user }: { user?: any }) {
                     }}
                     placeholder="e.g. How much did I spend on transport last month?"
                     rows={1}
-                    className="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none max-h-[140px] leading-normal py-1"
+                    className="flex-1 resize-none bg-transparent text-base lg:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none max-h-[140px] leading-normal py-1"
                     maxLength={2000}
                     disabled={sending}
                   />

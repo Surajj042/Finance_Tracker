@@ -244,20 +244,25 @@ export function IouFormSheet({
                   />
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">Color</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-0.5">
                       {IOU_AVATAR_PALETTE.map((hex) => (
                         <button
                           key={hex}
                           type="button"
+                          data-swatch="true"
                           aria-label={`Select color ${hex}`}
                           onClick={() => setAvatarColor(hex)}
-                          className={cn(
-                            "w-6 h-6 rounded-full transition-transform cursor-pointer",
-                            avatarColor === hex &&
-                              "ring-2 ring-offset-2 ring-primary scale-110"
-                          )}
-                          style={{ backgroundColor: hex }}
-                        />
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full cursor-pointer group"
+                        >
+                          <span
+                            className={cn(
+                              "w-6 h-6 rounded-full transition-transform block",
+                              avatarColor === hex &&
+                                "ring-2 ring-offset-2 ring-primary scale-110"
+                            )}
+                            style={{ backgroundColor: hex }}
+                          />
+                        </button>
                       ))}
                     </div>
                   </div>

@@ -325,6 +325,7 @@ export function ContactSupportForm({ initialSubject = "", user }: ContactSupport
                     name="website"
                     tabIndex={-1}
                     autoComplete="off"
+                    className="w-px h-px"
                     value={honeypot}
                     onChange={(e) => setHoneypot(e.target.value)}
                   />

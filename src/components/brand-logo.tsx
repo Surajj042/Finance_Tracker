@@ -17,7 +17,7 @@ export function BrandLogo({
   const content = (
     <div className={`inline-flex items-center gap-3 select-none ${variant === 'white' ? 'text-white' : 'text-foreground'}`}>
       <svg
-        className={className}
+        className={`max-w-[155px] sm:max-w-none shrink-0 ${className}`}
         viewBox={showText ? "0 0 600 120" : "0 0 120 120"}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"

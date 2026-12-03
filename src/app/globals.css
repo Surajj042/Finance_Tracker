@@ -166,6 +166,13 @@
   * {
     -webkit-tap-highlight-color: transparent;
   }
+
+  html,
+  main,
+  [class*="overflow-y-auto"] {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 5.5rem;
+  }
 }
 
 /* Touch ergonomics: enforce a 44px minimum tap target on coarse-pointer
@@ -173,7 +180,7 @@
    Vertical growth is preferred over shrinking tap areas — content reflows,
    nothing overflows. */
 @media (pointer: coarse) {
-  button:not(:disabled):not([role="switch"]),
+  button:not(:disabled):not([role="switch"]):not([data-swatch="true"]),
   [role="button"]:not(:disabled),
   [data-slot="select-trigger"],
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
@@ -182,11 +189,19 @@
     min-height: 44px;
   }
 
+  /* Prevent iOS Safari auto-zoom on form controls on coarse touch devices */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+
   /* Icon-only buttons also need a 44px wide hit area */
   button[data-size="icon"],
   button[data-size="icon-sm"],
   button[data-size="icon-xs"],
-  button[data-size="icon-lg"] {
+  button[data-size="icon-lg"],
+  button[data-touch-icon="true"] {
     min-width: 44px;
   }
 }

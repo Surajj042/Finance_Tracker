@@ -214,7 +214,7 @@ export function AuthSplitLayout({
             {alternateText}{' '}
             <Link
               href={alternateHref}
-              className="font-medium text-primary hover:underline transition-colors"
+              className="font-medium text-primary hover:underline transition-colors max-lg:min-h-[44px] max-lg:inline-flex max-lg:items-center"
             >
               {alternateLinkText}
             </Link>
@@ -224,10 +224,10 @@ export function AuthSplitLayout({
         <div className="w-full max-w-md mx-auto mt-8 pt-5 border-t border-border/60 text-xs text-muted-foreground flex items-center justify-between shrink-0">
           <span>FinSpace © 2026</span>
           <div className="flex items-center gap-4">
-            <Link href="/privacy" className="hover:text-foreground transition-colors">
+            <Link href="/privacy" className="hover:text-foreground transition-colors max-lg:min-h-[44px] max-lg:inline-flex max-lg:items-center max-lg:px-1">
               Privacy
             </Link>
-            <Link href="/terms" className="hover:text-foreground transition-colors">
+            <Link href="/terms" className="hover:text-foreground transition-colors max-lg:min-h-[44px] max-lg:inline-flex max-lg:items-center max-lg:px-1">
               Terms
             </Link>
           </div>

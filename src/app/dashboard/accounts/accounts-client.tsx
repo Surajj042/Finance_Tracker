@@ -71,9 +71,11 @@ export default function AccountsClient({
             <h1 className="text-lg font-medium hidden sm:block">Accounts</h1>
           </div>
           
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <GlobalSearch />
-            <PrivacyToggle />
+            <div className="hidden min-[360px]:flex">
+              <PrivacyToggle />
+            </div>
             <NotificationDropdown />
             <ProfileDropdown user={user} />
           </div>

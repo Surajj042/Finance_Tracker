@@ -90,7 +90,7 @@ export function DashboardHeader({
           {/* While editing on desktop, search/notifications/profile hide — the
               edit header only needs Default/Cancel/Save. Phones keep the normal
               header: the customize sheet owns editing there. */}
-          <div className={`items-center gap-0.5 sm:gap-2 ${isEditing ? "hidden md:flex" : "flex"}`}>
+          <div className={`items-center gap-2 ${isEditing ? "hidden md:flex" : "flex"}`}>
             <div className="hidden sm:block">
               <PrivacyToggle />
             </div>

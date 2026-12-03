@@ -159,7 +159,7 @@ export function TopNav({ user }: TopNavProps) {
         </nav>
 
         {/* Right Section: Privacy, Search, Notifications, Theme, Profile & Mobile Hamburger */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex items-center gap-2">
           {pathname !== "/dashboard/assistant" && (
             <button
               type="button"
