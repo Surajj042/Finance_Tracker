@@ -228,12 +228,12 @@ export default function ReportsClient({
           </div>
         </div>
 
-        <motion.div initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6 }} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
-          <MetricBlock title="Net Income" value={<Money major={keyMetrics.netIncome} variant="display" />} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} unit={periodUnit} />
-          <MetricBlock title="Total Spending" value={<Money major={keyMetrics.totalSpending} variant="display" />} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} unit={periodUnit} />
-          <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} unit={periodUnit} />
-          <MetricBlock title="Avg. Spending" value={<Money major={keyMetrics.avgSpending} variant="display" />} trend={formatTrend(keyMetrics.avgSpendingTrend)} isPositive={keyMetrics.avgSpendingTrend <= 0} unit={periodUnit} />
-          <MetricBlock title="Net Worth Change" value={<Money major={keyMetrics.nwChange} variant="display" />} trend={formatTrend(keyMetrics.nwTrend)} isPositive={keyMetrics.nwTrend >= 0} unit={periodUnit} />
+        <motion.div initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6 }} className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-6 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
+          <MetricBlock title="Net Income" value={<Money major={keyMetrics.netIncome} variant="display" />} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
+          <MetricBlock title="Total Spending" value={<Money major={keyMetrics.totalSpending} variant="display" />} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
+          <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
+          <MetricBlock title="Avg. Spending" value={<Money major={keyMetrics.avgSpending} variant="display" />} trend={formatTrend(keyMetrics.avgSpendingTrend)} isPositive={keyMetrics.avgSpendingTrend <= 0} unit={periodUnit} className="md:col-span-3 lg:col-span-1" />
+          <MetricBlock title="Net Worth Change" value={<Money major={keyMetrics.nwChange} variant="display" />} trend={formatTrend(keyMetrics.nwTrend)} isPositive={keyMetrics.nwTrend >= 0} unit={periodUnit} className="min-[380px]:col-span-2 md:col-span-3 lg:col-span-1" />
         </motion.div>
 
         <motion.section initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6, delay: 0.1 }} className="mb-10 bg-card/20 border border-border rounded-2xl p-6 relative overflow-hidden">
@@ -398,9 +398,9 @@ export default function ReportsClient({
   );
 }
 
-function MetricBlock({ title, value, trend, isPositive, unit = "month" }: { title: string, value: React.ReactNode, trend: string, isPositive: boolean, unit?: string }) {
+function MetricBlock({ title, value, trend, isPositive, unit = "month", className }: { title: string, value: React.ReactNode, trend: string, isPositive: boolean, unit?: string, className?: string }) {
   return (
-    <div className="bg-card/30 border border-border rounded-xl p-4 sm:p-5 hover:bg-card/50 transition-colors min-w-0">
+    <div className={cn("bg-card/30 border border-border rounded-xl p-4 sm:p-5 hover:bg-card/50 transition-colors min-w-0", className)}>
       <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2 truncate">{title}</p>
       <p className="text-lg sm:text-2xl lg:text-3xl font-medium font-numbers mb-2">{value}</p>
       <div className={`flex items-center text-xs font-medium ${isPositive ? 'text-emerald-800 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-400'}`}>

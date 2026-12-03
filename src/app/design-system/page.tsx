@@ -44,12 +44,12 @@ export default function DesignSystem() {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background text-foreground pb-24">
+      <div className="min-h-dvh bg-background text-foreground pb-24">
         <Toaster theme="dark" />
         
         {/* Navigation / Header */}
         <header className="sticky top-0 z-50 w-full border-b border-border/40 max-md:bg-background max-md:backdrop-blur-none bg-background/80 backdrop-blur-xl">
-          <div className="container mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="container mx-auto px-3 min-[360px]:px-6 h-16 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-[0_0_15px_rgba(37,99,255,0.4)]">
                 <Wallet className="w-4 h-4 text-white" />
@@ -64,7 +64,7 @@ export default function DesignSystem() {
               <a href="#" className="hover:text-foreground transition-colors">Cards</a>
             </nav>
 
-            <div className="flex items-center gap-2 lg:gap-4">
+            <div className="flex items-center gap-1 min-[360px]:gap-2 lg:gap-4">
               <div className="hidden md:flex relative group">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input 

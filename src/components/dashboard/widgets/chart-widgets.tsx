@@ -10,6 +10,7 @@ import { WidgetConfig } from "../types";
 import { CategorySpendingWidget } from "./category-spending-widget";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
+import { formatCompactAxisTick } from "@/lib/currency";
 import { cn } from "cn";
 
 /** Match Tailwind's sm breakpoint — used to simplify chart chrome on phones. */
@@ -67,7 +68,7 @@ export function BarChartWidget({
     <div className="w-full h-full min-h-[250px] flex flex-col justify-between">
       <div className={cn("flex-1 w-full min-h-[190px] transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+          <BarChart data={data} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
             <XAxis
               dataKey="date"
@@ -77,7 +78,7 @@ export function BarChartWidget({
               tick={{ fill: 'var(--muted-foreground)', fontSize: isCompact ? 10 : 12 }}
               dy={10}
             />
-            <YAxis axisLine={false} tickLine={false} width={isPrivacyMode ? 8 : isCompact ? 34 : undefined} tick={isPrivacyMode ? false : { fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(val) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${val}`} />
+            <YAxis axisLine={false} tickLine={false} width={isPrivacyMode ? 8 : isCompact ? 48 : 56} tick={isPrivacyMode ? false : { fill: 'var(--muted-foreground)', fontSize: isCompact ? 10 : 12 }} tickFormatter={(val) => isPrivacyMode ? "" : formatCompactAxisTick(Number(val || 0), currencySymbol)} />
             {!isPrivacyMode && (
               <RechartsTooltip 
                 contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px' }}

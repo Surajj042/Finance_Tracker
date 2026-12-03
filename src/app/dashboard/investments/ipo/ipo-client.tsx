@@ -73,7 +73,7 @@ export function IpoClient({ offerings }: IpoClientProps) {
           return (
             <Card key={offering.id} className="border-border/80 bg-card space-y-3">
               <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-[10px] font-semibold border-border">
@@ -101,7 +101,7 @@ export function IpoClient({ offerings }: IpoClientProps) {
                   <button
                     type="button"
                     onClick={() => handleStatusToggle(offering.id, appStatus)}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                       appStatus === "Allotted"
                         ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
                         : appStatus === "Applied"

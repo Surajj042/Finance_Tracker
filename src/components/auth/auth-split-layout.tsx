@@ -96,16 +96,14 @@ export function AuthSplitLayout({
                   src={lightImageSrc!}
                   alt={imageAlt}
                   fill
-                  priority
-                  sizes="45vw"
+                  sizes="(max-width: 1023px) 0px, 45vw"
                   className="object-cover object-top dark:hidden"
                 />
                 <Image
                   src={darkImageSrc!}
                   alt={imageAlt}
                   fill
-                  priority
-                  sizes="45vw"
+                  sizes="(max-width: 1023px) 0px, 45vw"
                   className="object-cover object-top hidden dark:block"
                 />
               </div>
@@ -127,9 +125,8 @@ export function AuthSplitLayout({
               src={imageSrc}
               alt={imageAlt}
               fill
-              priority
               className="object-cover hover-zoom-image"
-              sizes="50vw"
+              sizes="(max-width: 1023px) 0px, 50vw"
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#080A0F] via-[#080A0F]/55 to-black/35 opacity-95 pointer-events-none" />

@@ -7,6 +7,7 @@ import {
 import { WidgetConfig } from "../types";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
+import { formatCompactAxisTick } from "@/lib/currency";
 import { buildDailySeries, buildMonthlySeries } from "./widget-utils";
 import type { DashboardAggregates } from "@/types/finance";
 import { cn } from "cn";
@@ -78,7 +79,7 @@ export function CashFlowWidget({
         ) : (
         <div className={cn("h-full w-full transition-[filter,opacity] duration-200 motion-reduce:transition-none", isPrivacyMode && privacySettings.blurCharts && "blur-md opacity-70 pointer-events-none select-none")}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="cashFlowGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#10B981" stopOpacity={0.4} />
@@ -96,10 +97,10 @@ export function CashFlowWidget({
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              width={isPrivacyMode ? 8 : undefined}
+              width={isPrivacyMode ? 8 : 54}
               tick={isPrivacyMode ? false : { fontSize: 11, fill: "currentColor" }} 
               className="text-muted-foreground"
-              tickFormatter={(v) => isPrivacyMode ? "" : `${currencySymbol}${currencySymbol.length > 1 ? ' ' : ''}${v}`}
+              tickFormatter={(v) => isPrivacyMode ? "" : formatCompactAxisTick(Number(v || 0), currencySymbol)}
             />
             {!isPrivacyMode && (
               <RechartsTooltip 

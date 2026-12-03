@@ -107,7 +107,7 @@ function ThemeAwareScreenshot({
         src={darkSrc}
         alt={alt}
         fill
-        priority={priority}
+        loading={priority ? "eager" : "lazy"}
         sizes={sizes}
         className={`${className} hidden dark:block`}
       />

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatMoney, getCurrencySymbol, MASKED_MONEY_INLINE, redactMonetaryText } from './currency';
+import { formatCompactAxisTick, formatMoney, getCurrencySymbol, MASKED_MONEY_INLINE, redactMonetaryText } from './currency';
 
 describe('Currency and Number Formatting', () => {
   it('formats standard USD correctly', () => {
@@ -61,5 +61,12 @@ describe('Currency and Number Formatting', () => {
     expect(redactMonetaryText('Total Rs. 12,34,567.89 saved across 3 goals (75.5%)')).toBe(
       'Total •••• saved across 3 goals (75.5%)'
     );
+  });
+
+  it('formats chart Y-axis ticks compactly for narrow viewports', () => {
+    expect(formatCompactAxisTick(0, '$')).toBe('$0');
+    expect(formatCompactAxisTick(75000, 'Rs.')).toBe('Rs. 75k');
+    expect(formatCompactAxisTick(-1500, '$')).toBe('-$1.5k');
+    expect(formatCompactAxisTick(2400000, 'Rs.')).toBe('Rs. 2.4M');
   });
 });

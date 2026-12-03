@@ -137,7 +137,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
 
           {/* Controls */}
           <div className="flex flex-wrap items-center gap-3 mb-6 bg-accent/20 p-2 rounded-xl border border-border">
-            <div className="relative flex-1 min-w-[200px]">
+            <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input 
                 placeholder="Search goals..." 

@@ -449,10 +449,10 @@ export default function TransactionsClient({
             </div>
           </div>
 
-          <div className="mb-6 flex gap-4 border-b border-border">
+          <div className="mb-6 flex flex-wrap gap-x-4 gap-y-1 border-b border-border">
             <button 
               onClick={() => setActiveTab("history")}
-              className={`pb-3 px-1 text-sm font-medium transition-colors border-b-2 cursor-pointer ${activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+              className={`pb-3 px-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer ${activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             >
               Transaction History
             </button>
@@ -461,7 +461,7 @@ export default function TransactionsClient({
                 setActiveTab("recurring");
                 clearSelection();
               }}
-              className={`pb-3 px-1 text-sm font-medium transition-colors border-b-2 cursor-pointer ${activeTab === 'recurring' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+              className={`pb-3 px-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer ${activeTab === 'recurring' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             >
               Recurring
             </button>
@@ -470,7 +470,7 @@ export default function TransactionsClient({
                 setActiveTab("presets");
                 clearSelection();
               }}
-              className={`pb-3 px-1 text-sm font-medium transition-colors border-b-2 cursor-pointer ${activeTab === 'presets' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+              className={`pb-3 px-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 cursor-pointer ${activeTab === 'presets' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             >
               Presets{presets.length > 0 ? ` (${presets.length})` : ""}
             </button>

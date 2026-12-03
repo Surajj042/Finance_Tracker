@@ -45,6 +45,28 @@ export function getCurrencySymbol(currencyCode: string = DEFAULT_CURRENCY): stri
 }
 
 /**
+ * Formats chart Y-axis values compactly (`$75k`, `Rs. 1.2M`) so narrow phone
+ * charts don't clip tick labels against the left SVG boundary.
+ */
+export function formatCompactAxisTick(value: number, currencySymbol: string): string {
+  if (!Number.isFinite(value)) return '';
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  const sep = currencySymbol.length > 1 ? ' ' : '';
+  let formatted: string;
+  if (abs >= 1_000_000) {
+    const m = abs / 1_000_000;
+    formatted = `${Number.isInteger(m) ? m : Number(m.toFixed(1))}M`;
+  } else if (abs >= 1_000) {
+    const k = abs / 1_000;
+    formatted = `${Number.isInteger(k) ? k : Number(k.toFixed(1))}k`;
+  } else {
+    formatted = `${Math.round(abs)}`;
+  }
+  return `${sign}${currencySymbol}${sep}${formatted}`;
+}
+
+/**
  * Formats a raw number according to number formatting rule and decimal precision.
  */
 function formatNumberPart(

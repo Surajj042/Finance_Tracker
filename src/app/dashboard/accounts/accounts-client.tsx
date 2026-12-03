@@ -117,33 +117,33 @@ export default function AccountsClient({
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12"
           >
-            <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32">
+            <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32 min-w-0">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <ArrowUpRight size={16} className="text-emerald-500" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Assets</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">
+              <p className="text-xl sm:text-2xl xl:text-3xl 2xl:text-4xl font-medium font-numbers truncate">
                 <Money cents={Math.round(totalAssets * 100)} variant="display" />
               </p>
             </div>
 
-            <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32">
+            <div className="p-4 sm:p-6 rounded-2xl bg-card/20 border border-border flex flex-col justify-between min-h-32 min-w-0">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <ArrowDownRight size={16} className="text-destructive" />
                 <span className="text-xs uppercase tracking-widest font-medium">Total Liabilities</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers truncate">
+              <p className="text-xl sm:text-2xl xl:text-3xl 2xl:text-4xl font-medium font-numbers truncate">
                 <Money cents={Math.round(Math.abs(totalLiabilities) * 100)} sign="-" variant="display" />
               </p>
             </div>
 
-            <div className="p-4 sm:p-6 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col justify-between min-h-32 relative overflow-hidden">
+            <div className="p-4 sm:p-6 rounded-2xl bg-primary/10 border border-primary/20 flex flex-col justify-between min-h-32 min-w-0 relative overflow-hidden">
               <div className="absolute right-0 top-0 w-32 h-32 bg-primary/20 blur-3xl rounded-full pointer-events-none" />
               <div className="flex items-center gap-2 text-primary relative z-10">
                 <Wallet size={16} />
                 <span className="text-xs uppercase tracking-widest font-medium">Net Worth</span>
               </div>
-              <p className="text-2xl sm:text-3xl lg:text-4xl font-medium font-numbers relative z-10 text-primary truncate">
+              <p className="text-xl sm:text-2xl xl:text-3xl 2xl:text-4xl font-medium font-numbers relative z-10 text-primary truncate">
                 <Money cents={Math.round((totalAssets - Math.abs(totalLiabilities)) * 100)} variant="display" />
               </p>
             </div>

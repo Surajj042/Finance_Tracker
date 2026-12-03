@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ManagePresetsLoading() {
   return (
-    <div className="min-h-screen bg-background p-6 max-w-4xl mx-auto space-y-6">
+    <div className="min-h-dvh bg-background p-6 max-w-4xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-9 w-28" />

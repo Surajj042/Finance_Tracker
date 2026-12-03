@@ -27,7 +27,7 @@ export default async function HelpPage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
+    <div className="min-h-dvh bg-background text-foreground selection:bg-primary/20">
       {/* Top Editorial Header */}
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">

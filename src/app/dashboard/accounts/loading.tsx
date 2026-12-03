@@ -1,7 +1,7 @@
 export default function AccountsLoading() {
   return (
     <div className="flex-1 overflow-y-auto w-full">
-      <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full space-y-6 animate-pulse">
+      <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full space-y-6 animate-pulse">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border/40">
           <div className="space-y-2">
