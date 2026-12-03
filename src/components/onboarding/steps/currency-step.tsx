@@ -137,9 +137,9 @@ export function CurrencyStep({
       </div>
 
       {detected && (
-        <p className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] text-primary">
-          <Sparkles className="size-3" />
-          Suggested from your browser: {detected}
+        <p className="inline-flex flex-wrap max-w-full items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] text-primary">
+          <Sparkles className="size-3 shrink-0" />
+          <span>Suggested from your browser: {detected}</span>
         </p>
       )}
 
@@ -182,14 +182,14 @@ export function CurrencyStep({
                     : "border-border/70 bg-card/40 hover:border-primary/40 hover:bg-card"
                 }`}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="text-base" aria-hidden="true">{FLAGS[item.code] ?? "◆"}</span>
-                  <span className="min-w-0">
+                <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="text-base shrink-0" aria-hidden="true">{FLAGS[item.code] ?? "◆"}</span>
+                  <span className="min-w-0 flex-1">
                     <span className="block text-xs font-semibold">{item.code}</span>
                     <span className="block truncate text-[10px] text-muted-foreground">{item.name}</span>
                   </span>
                 </span>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                   {item.symbol}
                   {selected && <Check className="size-3.5 text-primary" />}
                 </span>
@@ -204,8 +204,8 @@ export function CurrencyStep({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 *:min-w-0">
+        <div className="space-y-2 min-w-0">
           <label className="text-xs font-medium">Number grouping</label>
           <Select value={format} onValueChange={(value) => { if (value) setFormat(value); }}>
             <SelectTrigger className="w-full" aria-label="Number grouping">
@@ -220,7 +220,7 @@ export function CurrencyStep({
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <label className="text-xs font-medium">Decimal places</label>
           <Select value={precision} onValueChange={(value) => { if (value) setPrecision(value); }}>
             <SelectTrigger className="w-full" aria-label="Decimal places">

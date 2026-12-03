@@ -163,16 +163,19 @@ export function OnboardingFlow({
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-7xl 2xl:max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandLogo className="h-9 sm:h-10 w-auto" href="/" />
+        <div className="mx-auto flex h-16 w-full max-w-7xl 2xl:max-w-[1600px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3 shrink-0">
+            <BrandLogo className="h-8 min-[360px]:h-9 sm:h-10 w-auto" href="/" />
             <span className="hidden rounded-full border border-border bg-card/60 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground sm:inline">
               Setup{replay ? " · replay" : ""}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <span className="text-xs text-muted-foreground lg:hidden" aria-hidden="true">
-              {progress.current} of {progress.total}
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0 lg:hidden" aria-hidden="true">
+              {progress.current}
+              <span className="hidden min-[360px]:inline"> of </span>
+              <span className="min-[360px]:hidden">/</span>
+              {progress.total}
             </span>
             <Link
               href="/help"
@@ -189,7 +192,7 @@ export function OnboardingFlow({
                 size="sm"
                 onClick={() => void finish(true)}
                 disabled={finishing}
-                className="text-sm text-muted-foreground"
+                className="px-2 min-[360px]:px-3 text-xs sm:text-sm text-muted-foreground whitespace-nowrap shrink-0"
               >
                 {finishing ? <Loader2 className="size-3.5 animate-spin" /> : null}
                 Skip setup
@@ -262,7 +265,7 @@ export function OnboardingFlow({
         <main className="mx-auto w-full max-w-2xl min-w-0 lg:mx-0 lg:max-w-none">
           <div
             ref={mainRef}
-            className="rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-8 lg:p-10"
+            className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-8 lg:p-10"
           >
             <div key={stepId} className="animate-in fade-in-50 duration-200">
               {content}

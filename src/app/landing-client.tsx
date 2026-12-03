@@ -134,14 +134,14 @@ function Navigation() {
             : "bg-background/40 backdrop-blur-sm border-b border-transparent"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 md:h-[72px] flex items-center justify-between gap-4">
-          <div className="flex items-center shrink-0 z-50">
-            <BrandLogo className="h-9 md:h-10 w-auto" href="/" />
+        <div className="max-w-7xl mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-10 h-16 md:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center shrink-0 z-50 min-w-0">
+            <BrandLogo className="h-8 min-[360px]:h-9 md:h-10 w-auto" href="/" />
           </div>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 lg:gap-9 text-sm font-medium text-muted-foreground"
+            className="hidden md:flex items-center gap-4 lg:gap-8 text-sm font-medium text-muted-foreground"
           >
             <Link
               href="#experience"
@@ -169,15 +169,15 @@ function Navigation() {
             </Link>
           </nav>
 
-          <div className="hidden md:flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-2 lg:gap-3 shrink-0">
             <Link
               href="/login"
-              className="px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+              className="px-2.5 lg:px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
             >
               Log in
             </Link>
             <Link href="/signup">
-              <Button className="h-10 px-5 rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm font-medium whitespace-nowrap cursor-pointer transition-transform active:scale-[0.98]">
+              <Button className="h-9 lg:h-10 px-4 lg:px-5 rounded-xl bg-foreground text-background hover:bg-foreground/90 text-sm font-medium whitespace-nowrap cursor-pointer transition-transform active:scale-[0.98]">
                 Get started
               </Button>
             </Link>

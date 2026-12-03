@@ -16,7 +16,7 @@ export function StepActions({
   hideBack = false,
 }: StepActionProps) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-6 border-t border-border/60 bg-card/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:bg-transparent sm:p-0 sm:pt-4">
+    <div className="mt-6 border-t border-border/60 pt-4 pb-[env(safe-area-inset-bottom)] sm:pb-0">
       {error && (
         <p
           role="alert"

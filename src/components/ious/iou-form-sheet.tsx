@@ -165,7 +165,7 @@ export function IouFormSheet({
         variant="modal"
         className="w-full sm:max-w-md flex flex-col p-0 overflow-hidden"
       >
-        <SheetHeader className="px-6 pt-6 pb-4 border-b border-border/60">
+        <SheetHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4 border-b border-border/60 shrink-0">
           <SheetTitle className="text-lg">New IOU</SheetTitle>
           <SheetDescription>
             Kept separate from your spending and income reports so budgets stay
@@ -174,7 +174,7 @@ export function IouFormSheet({
         </SheetHeader>
 
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4">
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -285,7 +285,7 @@ export function IouFormSheet({
               )}
             </div>
 
-            <div className="grid grid-cols-[1fr_110px] gap-2.5">
+            <div className="grid grid-cols-[minmax(0,1fr)_96px] sm:grid-cols-[minmax(0,1fr)_110px] gap-2.5">
               <div className="space-y-1.5">
                 <label
                   htmlFor="iou-amount"
@@ -415,7 +415,7 @@ export function IouFormSheet({
             </div>
           </div>
 
-          <div className="shrink-0 border-t border-border/60 bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-end gap-2.5">
+          <div className="shrink-0 border-t border-border/60 bg-background px-4 sm:px-6 py-3 sm:py-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-2 sm:gap-2.5">
             <Button
               type="button"
               variant="outline"

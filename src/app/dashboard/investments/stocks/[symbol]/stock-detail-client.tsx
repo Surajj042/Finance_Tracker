@@ -71,14 +71,14 @@ export function StockDetailClient({
   return (
     <div className="space-y-8">
       {/* Back button and breadcrumb */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/dashboard/investments"
           className="text-xs uppercase tracking-wider font-medium text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors"
         >
           <ArrowLeft size={14} /> Back to Market Overview
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {userWatchlists.length > 0 && (
             <Button
               variant="outline"
@@ -116,11 +116,11 @@ export function StockDetailClient({
       </div>
 
       {/* Stock Hero Banner */}
-      <div className="p-6 rounded-2xl border border-border/80 bg-card flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-start gap-4">
+      <div className="p-4 sm:p-6 rounded-2xl border border-border/80 bg-card flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-start gap-3 sm:gap-4 min-w-0">
           <CompanyLogo symbol={stock.symbol} name={stock.companyName} size={54} />
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 {stock.symbol}
               </h1>
@@ -138,7 +138,7 @@ export function StockDetailClient({
           <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
             Last Traded Price (LTP)
           </p>
-          <div className="flex items-baseline gap-3 md:justify-end">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:justify-end">
             <span className="text-3xl sm:text-4xl font-numbers font-bold text-foreground">
               <Money major={stock.ltp} currency="NPR" numberFormatting="indian" variant="display" />
             </span>

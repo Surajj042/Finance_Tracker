@@ -583,7 +583,7 @@ function TransactionFormContent({
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-border bg-background px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+      <div className="shrink-0 border-t border-border bg-background px-4 sm:px-6 py-3 sm:py-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         {selectedTx && (
           <Button
             type="button"
@@ -594,7 +594,7 @@ function TransactionFormContent({
             <Trash size={18} />
           </Button>
         )}
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 ml-auto">
           {selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && !selectedTx.isIncome && onSplitToIou && (
             <Button
               type="button"
