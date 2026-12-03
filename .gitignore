@@ -60,3 +60,6 @@ skills-lock.json
 
 # logs
 *.log
+
+# audit auth session
+responsive-audit/.auth.json
