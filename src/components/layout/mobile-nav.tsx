@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus,
-  TrendingUp, FileText, Target, Wallet, Settings, ScanLine, HelpCircle, Users
+  TrendingUp, FileText, Target, Wallet, Settings, ScanLine, HelpCircle, Users, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -100,6 +100,18 @@ export function MobileNav() {
             >
               <Target size={16} className="text-primary" /> Add Goal
             </button>
+            {pathname !== "/dashboard/assistant" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  window.dispatchEvent(new CustomEvent("finspace:open-ai-assistant"));
+                }}
+                className="col-span-2 flex items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/10 py-3 text-sm font-medium text-primary hover:bg-primary/15 transition-colors cursor-pointer"
+              >
+                <Sparkles size={16} /> Ask FinSpace AI
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2">

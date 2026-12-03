@@ -361,7 +361,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
           variant="ghost"
           size="icon"
           type="button"
-          aria-label="View notifications"
+          aria-label={isClient && unreadCount > 0 ? `View notifications (${unreadCount} unread)` : "View notifications"}
           title={isClient && unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
           className={cn(
             "rounded-full relative hover:bg-accent hover:text-primary transition-all duration-300 cursor-pointer select-none",
@@ -372,7 +372,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
           
           {/* Animated unread indicator badge */}
           {isClient && unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center">
+            <span aria-hidden="true" className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
               <span className="relative inline-flex items-center justify-center rounded-full h-4 w-4 bg-primary text-[10px] font-bold text-primary-foreground">
                 {unreadCount > 9 ? "9+" : unreadCount}
@@ -386,7 +386,7 @@ export function NotificationDropdown({ className, transactions, goals }: Notific
         align="end" 
         side="bottom"
         sideOffset={8}
-        className="w-[340px] sm:w-[400px] p-0 shadow-2xl border-border bg-card overflow-hidden rounded-2xl"
+        className="w-[calc(100vw-1rem)] max-w-[360px] sm:w-[400px] p-0 shadow-2xl border-border bg-card overflow-hidden rounded-2xl"
       >
         {/* Header */}
         <div className="p-4 pb-3 border-b border-border/60 bg-muted/20">

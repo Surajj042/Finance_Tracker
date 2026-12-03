@@ -8,7 +8,7 @@ import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
   PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
-  TrendingUp, Settings, HelpCircle, Users
+  TrendingUp, Settings, HelpCircle, Users, Sparkles
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -88,7 +88,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
   return (
     <aside 
       className={cn(
-        "hidden lg:flex flex-col border-r border-border bg-card/30 shrink-0 select-none transition-all duration-300 ease-in-out",
+        "hidden lg:flex h-full min-h-0 flex-col overflow-hidden border-r border-border bg-card/30 shrink-0 select-none transition-all duration-300 ease-in-out",
         isCollapsed ? "w-[68px]" : "w-64"
       )}
     >
@@ -133,7 +133,7 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
       {/* Navigation Links */}
       <div 
         className={cn(
-          "flex-1 py-3 flex flex-col gap-1 overflow-y-auto hide-scrollbar transition-all",
+          "flex-1 min-h-0 py-3 flex flex-col gap-1 overflow-y-auto hide-scrollbar transition-all",
           isCollapsed ? "px-2" : "px-3"
         )}
       >
@@ -154,8 +154,30 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/settings" icon={<Settings size={18} />} label="Settings" isActive={isItemActive("/settings")} isCollapsed={isCollapsed} />
         <NavButton href="/help" icon={<HelpCircle size={18} />} label="Help & Support" isActive={isItemActive("/help")} isCollapsed={isCollapsed} />
 
-        {/* Quick Action: Add Transaction */}
-        <div className={cn("mt-auto pt-3 border-t border-border/50", isCollapsed && "flex justify-center")}>
+        {/* Quick Actions: AI Assistant & Add Transaction */}
+        <div className={cn("mt-auto pt-3 border-t border-border/50 space-y-2", isCollapsed && "flex flex-col items-center")}>
+          {pathname !== "/dashboard/assistant" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.dispatchEvent(new CustomEvent("finspace:open-ai-assistant"))}
+              title="Ask FinSpace AI (⌘J)"
+              aria-label={isCollapsed ? "Ask AI Assistant" : undefined}
+              size={isCollapsed ? "icon-lg" : "default"}
+              className={cn(
+                "cursor-pointer border-border/80 hover:bg-accent/60",
+                isCollapsed ? "mx-auto" : "w-full justify-between"
+              )}
+            >
+              <span className="flex items-center">
+                <Sparkles size={15} className={cn("shrink-0 text-primary", !isCollapsed && "mr-2")} />
+                {!isCollapsed && <span>Ask AI</span>}
+              </span>
+              {!isCollapsed && (
+                <kbd className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">⌘J</kbd>
+              )}
+            </Button>
+          )}
           <Button
             type="button"
             onClick={openAddTransaction}

@@ -527,7 +527,7 @@ export function IousClient({
       </CompactHeader>
 
       <div className="flex-1 overflow-y-auto w-full">
-        <main className="px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-5 pb-28 lg:pb-10">
+        <main className="px-4 sm:px-6 lg:px-8 pt-6 max-w-6xl w-full mx-auto space-y-5 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight flex items-center gap-2.5">
@@ -541,7 +541,7 @@ export function IousClient({
           <Button
             type="button"
             onClick={() => openNewSheet(activeTab, null)}
-            className="hidden sm:inline-flex min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground gap-1.5 cursor-pointer"
+            className="inline-flex w-full sm:w-auto justify-center min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground gap-1.5 cursor-pointer"
           >
             <Plus size={16} />
             New IOU
@@ -914,17 +914,6 @@ export function IousClient({
         )}
         </main>
       </div>
-
-      {/* Mobile FAB (offset cleanly above Floating AI Assistant button) */}
-      <button
-        type="button"
-        onClick={() => openNewSheet(activeTab, null)}
-        aria-label="New IOU"
-        data-testid="mobile-new-iou-fab"
-        className="sm:hidden fixed bottom-36 right-4 z-30 w-12 h-12 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-      >
-        <Plus size={20} />
-      </button>
 
       {/* Mobile full detail drawer / bottom sheet */}
       <Sheet open={mobileDetailOpen} onOpenChange={setMobileDetailOpen}>

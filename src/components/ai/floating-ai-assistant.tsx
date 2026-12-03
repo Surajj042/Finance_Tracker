@@ -79,7 +79,7 @@ export function FloatingAiAssistant() {
   // If already on the dedicated full-screen assistant page, don't show floating button
   const isDedicatedPage = pathname === "/dashboard/assistant";
 
-  // Keyboard shortcut listener (Cmd+J / Ctrl+J to toggle, Escape to close)
+  // Keyboard shortcut listener (Cmd+J / Ctrl+J to toggle, Escape to close) + custom open trigger
   useEffect(() => {
     if (isDedicatedPage) return;
 
@@ -92,8 +92,14 @@ export function FloatingAiAssistant() {
       }
     };
 
+    const handleCustomOpen = () => setIsOpen(true);
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("finspace:open-ai-assistant", handleCustomOpen);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("finspace:open-ai-assistant", handleCustomOpen);
+    };
   }, [isOpen, isDedicatedPage]);
 
   // Load chat sessions when opened
@@ -215,7 +221,7 @@ export function FloatingAiAssistant() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 10 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="fixed z-40 right-4 sm:right-6 lg:right-8 bottom-20 sm:bottom-6 lg:bottom-8"
+            className="hidden min-[1680px]:block fixed z-40 right-6 bottom-6"
           >
             <button
               type="button"
@@ -223,10 +229,10 @@ export function FloatingAiAssistant() {
               aria-label="Open AI Assistant"
               aria-expanded={false}
               title="Ledger AI Assistant (⌘J)"
-              className="group relative flex items-center justify-center size-12 sm:size-14 md:size-15 lg:size-16 rounded-full bg-zinc-950/90 dark:bg-zinc-900/95 hover:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-100 border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.18)] hover:border-white/30 hover:shadow-[0_16px_48px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.3)] hover:scale-[1.05] active:scale-[0.95] transition-all duration-200 cursor-pointer backdrop-blur-xl"
+              className="group relative flex items-center justify-center size-14 rounded-full bg-zinc-950/90 dark:bg-zinc-900/95 hover:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-100 border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.18)] hover:border-white/30 hover:shadow-[0_16px_48px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.3)] hover:scale-[1.05] active:scale-[0.95] transition-all duration-200 cursor-pointer backdrop-blur-xl"
             >
               <AssistantLogo
-                className="size-6 sm:size-7 md:size-8 lg:size-9 text-blue-400 group-hover:text-blue-300 group-hover:scale-105 group-hover:rotate-6 transition-all duration-300"
+                className="size-8 text-blue-400 group-hover:text-blue-300 group-hover:scale-105 group-hover:rotate-6 transition-all duration-300"
               />
             </button>
           </motion.div>

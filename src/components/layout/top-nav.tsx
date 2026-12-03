@@ -9,7 +9,7 @@ import { GlobalSearch } from "./global-search";
 import { PrivacyToggle } from "./privacy-toggle";
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, FileText, Wallet,
-  ChevronDown, TrendingUp, Users
+  ChevronDown, TrendingUp, Users, Sparkles
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -160,6 +160,18 @@ export function TopNav({ user }: TopNavProps) {
 
         {/* Right Section: Privacy, Search, Notifications, Theme, Profile & Mobile Hamburger */}
         <div className="flex items-center gap-1 sm:gap-2">
+          {pathname !== "/dashboard/assistant" && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("finspace:open-ai-assistant"))}
+              title="Ask FinSpace AI (⌘J)"
+              aria-label="Open AI Assistant"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/70 bg-card/60 text-primary hover:bg-accent transition-colors cursor-pointer"
+            >
+              <Sparkles size={16} />
+            </button>
+          )}
+
           {/* Privacy Mode Toggle */}
           <PrivacyToggle />
 

@@ -43,7 +43,7 @@ export function InvestmentsShell({ user, children }: InvestmentsShellProps) {
       </CompactHeader>
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full space-y-8">
+        <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full space-y-8">
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
             Market data is sourced from third-party feeds and may be delayed, incomplete, or simulated; verify with NEPSE before trading. Not investment advice.
           </div>
