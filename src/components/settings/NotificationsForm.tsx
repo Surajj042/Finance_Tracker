@@ -51,8 +51,10 @@ function ToggleRow({ id, title, description, email, push, icon: Icon, iconColor,
           </span>
           <button 
             type="button"
+            role="switch"
+            aria-checked={email}
             onClick={() => onToggle(id, 'email')}
-            className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${email ? 'bg-primary' : 'bg-muted border border-border'}`}
+            className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${email ? 'bg-primary' : 'bg-muted border border-border'}`}
             aria-label={`Toggle email for ${title}`}
           >
             <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${email ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -67,8 +69,10 @@ function ToggleRow({ id, title, description, email, push, icon: Icon, iconColor,
           </span>
           <button 
             type="button"
+            role="switch"
+            aria-checked={push}
             onClick={() => onToggle(id, 'push')}
-            className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${push ? 'bg-primary' : 'bg-muted border border-border'}`}
+            className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${push ? 'bg-primary' : 'bg-muted border border-border'}`}
             aria-label={`Toggle in-app push for ${title}`}
           >
             <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${push ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -349,7 +353,7 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-4 border-t border-border/50">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border/50">
             <p className="text-xs text-muted-foreground">
               Notification settings are mirrored instantly to your user account and bell dropdown.
             </p>

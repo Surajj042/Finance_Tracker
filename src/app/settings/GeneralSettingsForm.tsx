@@ -345,7 +345,7 @@ export function GeneralSettingsForm({
         </CardHeader>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      <div className="grid grid-cols-1 2xl:grid-cols-2 gap-6 items-stretch">
         {/* Interface & Workspace */}
         <Card className="border-border bg-card h-full">
           <CardHeader className="pb-3">
@@ -356,7 +356,7 @@ export function GeneralSettingsForm({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Theme</p>
                 <p className="text-xs text-muted-foreground">
                   Match your OS or lock light/dark mode.
@@ -365,7 +365,7 @@ export function GeneralSettingsForm({
               <div
                 role="group"
                 aria-label="Theme preference"
-                className="inline-flex rounded-xl border border-border bg-muted/40 p-1 gap-1 self-start sm:self-auto"
+                className="inline-flex flex-wrap max-w-full rounded-xl border border-border bg-muted/40 p-1 gap-1 self-start sm:self-auto shrink-0"
               >
                 {[
                   { id: "system", label: "System", icon: Monitor },
@@ -397,7 +397,7 @@ export function GeneralSettingsForm({
             <div className="hidden md:block h-px bg-border/60" />
 
             <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Navigation Bar</p>
                 <p className="text-xs text-muted-foreground">
                   Switch between the left sidebar and compact top bar.
@@ -406,7 +406,7 @@ export function GeneralSettingsForm({
               <div
                 role="group"
                 aria-label="Navigation layout"
-                className="inline-flex rounded-xl border border-border bg-muted/40 p-1 gap-1 self-start sm:self-auto"
+                className="inline-flex flex-wrap max-w-full rounded-xl border border-border bg-muted/40 p-1 gap-1 self-start sm:self-auto shrink-0"
               >
                 {[
                   { id: "side" as const, label: "Sidebar", icon: PanelLeft },
@@ -437,13 +437,13 @@ export function GeneralSettingsForm({
             <div className="hidden md:block h-px bg-border/60" />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Default Landing Tab</p>
                 <p className="text-xs text-muted-foreground">
                   Screen opened first after signing in.
                 </p>
               </div>
-              <div className="w-full sm:w-52">
+              <div className="w-full sm:w-52 shrink-0">
                 <Select
                   value={landingPage}
                   onValueChange={(val) => {
@@ -471,7 +471,7 @@ export function GeneralSettingsForm({
             <div className="hidden md:block h-px bg-border/60" />
 
             <div className="flex items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Compact Density</p>
                 <p className="text-xs text-muted-foreground">
                   Tighter spacing in tables and widget cards.
@@ -485,7 +485,7 @@ export function GeneralSettingsForm({
             </div>
 
             <div className="flex items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Reduced Motion</p>
                 <p className="text-xs text-muted-foreground">
                   Minimize decorative animations and transitions.
@@ -539,7 +539,7 @@ export function GeneralSettingsForm({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Hide amounts right now</p>
                 <p className="text-xs text-muted-foreground">
                   Replaces all displayed amounts with •••• in this session.
@@ -555,7 +555,7 @@ export function GeneralSettingsForm({
             <div className="h-px bg-border/60" />
 
             <div className="flex items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">
                   Start every session in privacy mode
                 </p>
@@ -578,7 +578,7 @@ export function GeneralSettingsForm({
             <div className="h-px bg-border/60" />
 
             <div className="flex items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">Tap or Hover to Peek (3s)</p>
                 <p className="text-xs text-muted-foreground">
                   Briefly reveal a single masked value on hold or hover.
@@ -634,13 +634,13 @@ export function GeneralSettingsForm({
             How money, budget warnings, and monthly cycles behave across your ledger.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <CardContent className="grid grid-cols-1 2xl:grid-cols-2 gap-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-foreground">Base Currency</p>
               <p className="text-xs text-muted-foreground">Primary symbol and currency label.</p>
             </div>
-            <div className="w-full sm:w-56">
+            <div className="w-full sm:w-56 shrink-0">
               <Select
                 value={currency}
                 onValueChange={(val) => {
@@ -671,11 +671,11 @@ export function GeneralSettingsForm({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-foreground">Number Grouping</p>
               <p className="text-xs text-muted-foreground">Comma placement for large figures.</p>
             </div>
-            <div className="w-full sm:w-56">
+            <div className="w-full sm:w-56 shrink-0">
               <Select
                 value={numberFormatting}
                 onValueChange={(val) => {
@@ -706,13 +706,13 @@ export function GeneralSettingsForm({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border/60">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-foreground">Budget Warning Threshold</p>
               <p className="text-xs text-muted-foreground">
                 Highlight category bars in red once spent reaches this %.
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1 gap-1 self-start sm:self-auto">
+            <div className="inline-flex flex-wrap max-w-full rounded-xl border border-border bg-muted/40 p-1 gap-1 self-start sm:self-auto shrink-0">
               {WARNING_THRESHOLDS.map((pct) => {
                 const active = warningThreshold === pct;
                 return (
@@ -742,9 +742,9 @@ export function GeneralSettingsForm({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border/60">
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
               <CalendarClock size={16} className="text-muted-foreground mt-0.5 shrink-0" />
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">
                   {cycleConfig.cycleStartDay === 1 && !cycleConfig.shiftWeekendToFriday
                     ? "Calendar Month (Starts Day 1)"

@@ -176,12 +176,12 @@ export function ConnectedAccountsClient({
 
       {/* Institutional Security Banner */}
       <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
-          <div>
-            <p className="text-sm font-medium text-foreground flex items-center gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
               <span>Read-only Bank Connections</span>
               <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
                 No withdrawals
@@ -202,13 +202,13 @@ export function ConnectedAccountsClient({
         </CardHeader>
         <CardContent className="space-y-3 pt-1">
           {/* Email Provider */}
-          <div className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                 <Mail size={18} />
               </div>
-              <div>
-                <p className="text-sm font-medium text-foreground flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
                   <span>Email & Password</span>
                   {isConnected("email") && (
                     <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
@@ -216,22 +216,22 @@ export function ConnectedAccountsClient({
                     </Badge>
                   )}
                 </p>
-                <p className="text-xs text-muted-foreground font-mono">{user?.email}</p>
+                <p className="text-xs text-muted-foreground font-mono break-all">{user?.email}</p>
               </div>
             </div>
-            <Badge variant="secondary" className="text-xs border-border text-muted-foreground">
+            <Badge variant="secondary" className="text-xs border-border text-muted-foreground self-start sm:self-auto shrink-0">
               Connected
             </Badge>
           </div>
 
           {/* Google OAuth */}
-          <div className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-muted text-foreground border border-border flex items-center justify-center font-bold text-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-muted text-foreground border border-border flex items-center justify-center font-bold text-sm shrink-0">
                 G
               </div>
-              <div>
-                <p className="text-sm font-medium text-foreground flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
                   <span>Google Account</span>
                   {isConnected("google") && (
                     <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
@@ -245,7 +245,7 @@ export function ConnectedAccountsClient({
             <Button
               variant={isConnected("google") ? "outline" : "default"}
               size="sm"
-              className="text-xs cursor-pointer"
+              className="text-xs cursor-pointer self-start sm:self-auto shrink-0"
               onClick={() => handleConnectProvider("google")}
               disabled={isConnected("google")}
             >
@@ -254,13 +254,13 @@ export function ConnectedAccountsClient({
           </div>
 
           {/* GitHub OAuth */}
-          <div className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-muted text-foreground border border-border flex items-center justify-center">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-border rounded-xl bg-background/50 hover:bg-background transition-colors">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-muted text-foreground border border-border flex items-center justify-center shrink-0">
                 <Globe size={18} />
               </div>
-              <div>
-                <p className="text-sm font-medium text-foreground flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
                   <span>GitHub Account</span>
                   {isConnected("github") && (
                     <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
@@ -274,7 +274,7 @@ export function ConnectedAccountsClient({
             <Button
               variant={isConnected("github") ? "outline" : "default"}
               size="sm"
-              className="text-xs cursor-pointer"
+              className="text-xs cursor-pointer self-start sm:self-auto shrink-0"
               onClick={() => handleConnectProvider("github")}
               disabled={isConnected("github")}
             >
@@ -286,8 +286,8 @@ export function ConnectedAccountsClient({
 
       {/* Connected Bank Accounts */}
       <Card className="border-border bg-card shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <div>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Landmark size={18} className="text-primary" />
               <CardTitle className="text-base font-medium">Bank Accounts & Institution Feeds</CardTitle>
@@ -444,14 +444,14 @@ export function ConnectedAccountsClient({
               {userAccounts.map((account) => (
                 <div
                   key={account.id}
-                  className="flex items-center justify-between p-3.5 border border-border rounded-xl bg-card hover:border-primary/40 transition-all shadow-xs group"
+                  className="flex items-center justify-between gap-2 p-3.5 border border-border rounded-xl bg-card hover:border-primary/40 transition-all shadow-xs group"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                       <Building2 size={18} />
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <p className="text-sm font-semibold text-foreground truncate">{account.name}</p>
                         <Badge variant="outline" className="text-[10px] capitalize font-semibold border-border">
                           {account.type}
@@ -468,7 +468,7 @@ export function ConnectedAccountsClient({
                           <CheckCircle2 size={10} /> Active
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      <p className="text-xs text-muted-foreground mt-0.5 break-words">
                         {account.institution || "Bank Account"} • Balance:{" "}
                         <span className="font-numbers font-semibold text-foreground">
                           <Money cents={account.balance || 0} />

@@ -153,10 +153,10 @@ export function SettingsHeader({ user }: { user?: any }) {
           </div>
       </CompactHeader>
 
-      {/* Section navigation for phones/tablets (desktop uses the sidebar) */}
+      {/* Section navigation for phones/tablets/laptops (wider desktop shows the settings sidebar) */}
       <nav
         aria-label="Settings sections"
-        className="lg:hidden border-b border-border bg-card px-3 sm:px-4 py-2 overflow-x-auto hide-scrollbar shrink-0 scroll-smooth"
+        className="xl:hidden border-b border-border bg-card px-3 sm:px-4 py-2 overflow-x-auto hide-scrollbar shrink-0 scroll-smooth"
       >
         <div className="flex items-center gap-1.5 w-max snap-x snap-mandatory">
           {settingsTabs.map((tab) => {

@@ -204,7 +204,7 @@ export function DashboardPreferencesForm({
               </p>
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-border/50">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border/50">
               <p className="text-xs text-muted-foreground">
                 Preferences take effect automatically upon your next workspace navigation.
               </p>

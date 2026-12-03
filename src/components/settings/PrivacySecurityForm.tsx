@@ -190,12 +190,12 @@ export function PrivacySecurityForm({
     <div className="space-y-6">
       {/* Security Health Summary Banner */}
       <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
             <ShieldCheck size={20} />
           </div>
-          <div>
-            <p className="text-sm font-medium text-foreground flex items-center gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
               <span>Security Posture: Protected</span>
               <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
                 Active SSL / TLS
@@ -222,8 +222,8 @@ export function PrivacySecurityForm({
         <CardContent className="space-y-4 pt-1">
           {/* Private Mode Toggle */}
           <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
-            <div className="space-y-0.5 max-w-[80%]">
-              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <div className="space-y-0.5 min-w-0 flex-1">
+              <h4 className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-2">
                 <span>Private Mode (Mask Financial Balances)</span>
                 {privacyMask && (
                   <Badge variant="outline" className="text-[10px] uppercase font-semibold text-primary border-primary/30">
@@ -240,7 +240,7 @@ export function PrivacySecurityForm({
               role="switch"
               aria-checked={privacyMask}
               onClick={() => setPrivacyMask(!privacyMask)}
-              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${privacyMask ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${privacyMask ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle private mode balance mask"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${privacyMask ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -249,7 +249,7 @@ export function PrivacySecurityForm({
 
           {/* Start in Privacy Mode */}
           <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
-            <div className="space-y-0.5 max-w-[80%]">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-foreground">
                 Start in Privacy Mode
               </h4>
@@ -262,7 +262,7 @@ export function PrivacySecurityForm({
               role="switch"
               aria-checked={startInPrivacyMode}
               onClick={() => setStartInPrivacyMode(!startInPrivacyMode)}
-              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${startInPrivacyMode ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${startInPrivacyMode ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle start in privacy mode"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${startInPrivacyMode ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -271,7 +271,7 @@ export function PrivacySecurityForm({
 
           {/* Hover / Hold to Peek */}
           <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
-            <div className="space-y-0.5 max-w-[80%]">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-foreground">
                 Hover / Hold to Peek (3s)
               </h4>
@@ -284,7 +284,7 @@ export function PrivacySecurityForm({
               role="switch"
               aria-checked={peekOnHold}
               onClick={() => setPeekOnHold(!peekOnHold)}
-              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${peekOnHold ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${peekOnHold ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle hover or hold to peek"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${peekOnHold ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -293,7 +293,7 @@ export function PrivacySecurityForm({
 
           {/* Blur Charts Completely */}
           <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
-            <div className="space-y-0.5 max-w-[80%]">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-foreground">
                 Blur Charts Completely
               </h4>
@@ -306,7 +306,7 @@ export function PrivacySecurityForm({
               role="switch"
               aria-checked={blurCharts}
               onClick={() => setBlurCharts(!blurCharts)}
-              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${blurCharts ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${blurCharts ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle blur charts completely"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${blurCharts ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -315,7 +315,7 @@ export function PrivacySecurityForm({
 
           {/* Auto-Enable Privacy Mode After Inactivity */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between py-3 border-b border-border/60 gap-3">
-            <div className="space-y-0.5 max-w-[75%]">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-foreground">
                 Auto-Enable Privacy After Inactivity
               </h4>
@@ -324,7 +324,7 @@ export function PrivacySecurityForm({
               </p>
             </div>
             <Select value={String(inactivityMinutes)} onValueChange={(val) => setInactivityMinutes(Number(val))}>
-              <SelectTrigger className="w-44 bg-background border-border">
+              <SelectTrigger className="w-full sm:w-44 bg-background border-border shrink-0" aria-label="Auto-Enable Privacy After Inactivity">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -340,7 +340,7 @@ export function PrivacySecurityForm({
 
           {/* Telemetry Toggle */}
           <div className="flex items-center justify-between py-3 border-b border-border/60 gap-4">
-            <div className="space-y-0.5 max-w-[80%]">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-foreground">
                 Anonymous Diagnostic Telemetry
               </h4>
@@ -350,8 +350,10 @@ export function PrivacySecurityForm({
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={telemetry}
               onClick={() => setTelemetry(!telemetry)}
-              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${telemetry ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${telemetry ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle diagnostic telemetry"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${telemetry ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -360,7 +362,7 @@ export function PrivacySecurityForm({
 
           {/* Inactivity Auto-Lock */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between py-3 gap-3">
-            <div className="space-y-0.5 max-w-[75%]">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-foreground">
                 Session Inactivity Timeout
               </h4>
@@ -369,7 +371,7 @@ export function PrivacySecurityForm({
               </p>
             </div>
             <Select value={String(autoLockMinutes)} onValueChange={(val) => setAutoLockMinutes(Number(val))}>
-              <SelectTrigger className="w-44 bg-background border-border">
+              <SelectTrigger className="w-full sm:w-44 bg-background border-border shrink-0" aria-label="Session Inactivity Timeout">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -485,7 +487,7 @@ export function PrivacySecurityForm({
                 )}
               </div>
             </CardContent>
-            <CardFooter className="border-t border-border/60 pt-4 flex justify-between items-center">
+            <CardFooter className="border-t border-border/60 pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <p className="text-xs text-muted-foreground">Requires an active email session.</p>
               <Button type="submit" disabled={isUpdatingPassword} className="shadow-2xs cursor-pointer">
                 {isUpdatingPassword ? (
@@ -512,17 +514,17 @@ export function PrivacySecurityForm({
             <CardDescription>Your identity is managed by external OAuth credential providers.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="p-4 bg-background/80 rounded-xl border border-border flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <div className="p-4 bg-background/80 rounded-xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   <Key size={18} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold capitalize text-foreground">{authProvider} Provider</p>
                   <p className="text-xs text-muted-foreground">Passwords and 2FA are handled securely by your identity provider.</p>
                 </div>
               </div>
-              <Badge variant="outline" className="border-emerald-500/30 text-emerald-500 bg-emerald-500/10 text-[10px] uppercase font-semibold">
+              <Badge variant="outline" className="border-emerald-500/30 text-emerald-500 bg-emerald-500/10 text-[10px] uppercase font-semibold self-start sm:self-auto shrink-0">
                 OAuth Active
               </Badge>
             </div>
@@ -541,26 +543,26 @@ export function PrivacySecurityForm({
         </CardHeader>
         <CardContent className="space-y-3 pt-1">
           <div className="flex items-center justify-between p-3.5 border border-border/80 rounded-xl bg-background/80">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center shrink-0">
                 <MonitorSmartphone size={18} />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-foreground">Current Web Browser</p>
-                  <Badge variant="outline" className="text-[10px] uppercase bg-emerald-500/10 text-emerald-500 border-emerald-500/30 font-semibold flex items-center gap-1">
+                  <Badge variant="outline" className="text-[10px] uppercase bg-emerald-500/10 text-emerald-500 border-emerald-500/30 font-semibold flex items-center gap-1 shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Active Now
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5 break-all">
                   {userEmail ? `${userEmail} • ` : ""}Connected via Supabase Auth Session Token
                 </p>
               </div>
             </div>
           </div>
         </CardContent>
-        <CardFooter className="border-t border-border/60 pt-4 flex justify-between items-center">
+        <CardFooter className="border-t border-border/60 pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <p className="text-xs text-muted-foreground">Revoking sessions logs out all secondary devices.</p>
           <Button 
             variant="outline" 

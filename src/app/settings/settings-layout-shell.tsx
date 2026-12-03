@@ -22,8 +22,8 @@ export function SettingsLayoutShell({ children, user }: { children: React.ReactN
   }, [searchQuery]);
 
   const renderSidebar = (extraClassName = "") => (
-    <aside className={cn("w-full lg:w-60 border-r border-border shrink-0 hidden lg:block py-6", extraClassName)}>
-      <div className="sticky top-6 flex flex-col h-[calc(100vh-6.5rem)] justify-between">
+    <aside className={cn("w-full xl:w-60 border-r border-border shrink-0 hidden xl:block py-6", extraClassName)}>
+      <div className="sticky top-6 flex flex-col h-[calc(100dvh-6.5rem)] justify-between">
         <div className="space-y-4">
           {/* Quick Settings Search Filter */}
           <div className="relative px-1">
@@ -38,7 +38,7 @@ export function SettingsLayoutShell({ children, user }: { children: React.ReactN
           </div>
 
           {/* Grouped Navigation Links */}
-          <div className="space-y-4 overflow-y-auto max-h-[calc(100vh-14rem)] pr-1 hide-scrollbar">
+          <div className="space-y-4 overflow-y-auto max-h-[calc(100dvh-14rem)] pr-1 hide-scrollbar">
             {SETTINGS_CATEGORIES.map((cat) => {
               const catTabs = filteredTabs.filter((t) => t.category === cat.id);
               if (catTabs.length === 0) return null;
@@ -88,15 +88,15 @@ export function SettingsLayoutShell({ children, user }: { children: React.ReactN
       <div className="flex-1 overflow-y-auto w-full min-w-0">
         <div
           className={cn(
-            "flex flex-col md:flex-row min-h-full",
+            "flex flex-col xl:flex-row min-h-full",
             navPlacement === "top"
-              ? "max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-0 lg:px-8"
+              ? "max-w-7xl 2xl:max-w-[1600px] mx-auto w-full px-0 xl:px-8"
               : "w-full"
           )}
         >
           {renderSidebar(navPlacement === "top" ? "pr-6 mr-2" : "px-4")}
-          <main className="flex-1 min-w-0 py-6 px-4 sm:px-6 md:px-8">
-            <div className="w-full pb-28 lg:pb-12">
+          <main className="flex-1 min-w-0 pt-6 px-4 sm:px-6 md:px-8">
+            <div className="w-full pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12">
               {children}
             </div>
           </main>

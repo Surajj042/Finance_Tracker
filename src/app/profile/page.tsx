@@ -140,7 +140,7 @@ export default async function ProfileOverviewPage() {
       {/* Identity Summary Card */}
       <Card className="border-border/80 bg-card shadow-2xs">
         <CardContent className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4 min-w-0">
+          <div className="flex items-center gap-4 min-w-0 w-full">
             <Link
               href="/profile/personal-information"
               className="relative group block rounded-full shrink-0 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
@@ -157,18 +157,18 @@ export default async function ProfileOverviewPage() {
               </div>
             </Link>
 
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-semibold text-foreground truncate">{displayName}</h2>
                 {user.email_confirmed_at && (
-                  <Badge variant="secondary" className="text-xs font-medium gap-1">
+                  <Badge variant="secondary" className="text-xs font-medium gap-1 shrink-0">
                     <ShieldCheck className="size-3 text-primary" />
                     Verified
                   </Badge>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 truncate">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground min-w-0">
+                <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
                   <Mail size={13} className="shrink-0" />
                   <span className="truncate">{email}</span>
                 </span>
@@ -259,8 +259,8 @@ export default async function ProfileOverviewPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Personal Information */}
           <Card className="border-border/80 bg-card shadow-2xs">
-            <CardHeader className="pb-3 flex flex-row items-center justify-between gap-4">
-              <div>
+            <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
                 <CardTitle className="text-base font-semibold">Personal Details</CardTitle>
                 <CardDescription>
                   Your identity, contact, and localization information.
@@ -268,7 +268,7 @@ export default async function ProfileOverviewPage() {
               </div>
               <Link
                 href="/profile/personal-information"
-                className={buttonVariants({ variant: "ghost", size: "sm", className: "gap-1.5 text-xs" })}
+                className={buttonVariants({ variant: "ghost", size: "sm", className: "gap-1.5 text-xs self-start sm:self-auto shrink-0" })}
               >
                 <Edit2 size={13} />
                 <span>Edit</span>

@@ -605,30 +605,34 @@ export function AppearanceForm({
           <CardDescription>Adjust layout spacing, table densities, and animation behavior.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <label className="text-sm font-medium">Compact Density</label>
               <p className="text-xs text-muted-foreground">Reduce vertical padding in tables, lists, and widget cards for denser data.</p>
             </div>
             <button 
               type="button"
+              role="switch"
+              aria-checked={compactDensity}
               onClick={handleToggleCompact}
-              className={`w-11 h-6 rounded-full p-1 cursor-pointer transition-colors ${compactDensity ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-11 h-6 rounded-full p-1 cursor-pointer transition-colors shrink-0 ${compactDensity ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle compact density"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${compactDensity ? 'translate-x-5' : 'translate-x-0'}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <label className="text-sm font-medium">Reduced Motion</label>
               <p className="text-xs text-muted-foreground">Minimize decorative animations, chart transitions, and floating effects.</p>
             </div>
             <button 
               type="button"
+              role="switch"
+              aria-checked={reducedMotion}
               onClick={handleToggleReducedMotion}
-              className={`w-11 h-6 rounded-full p-1 cursor-pointer transition-colors ${reducedMotion ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-11 h-6 rounded-full p-1 cursor-pointer transition-colors shrink-0 ${reducedMotion ? 'bg-primary' : 'bg-muted border border-border'}`}
               aria-label="Toggle reduced motion"
             >
               <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${reducedMotion ? 'translate-x-5' : 'translate-x-0'}`} />

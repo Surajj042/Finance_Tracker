@@ -227,7 +227,7 @@ export default function AssistantClient({ user }: { user?: any }) {
       </CompactHeader>
 
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-28 lg:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+        <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6">
             <div>
               <div className="flex items-center gap-2.5 mb-1.5">
@@ -294,52 +294,59 @@ export default function AssistantClient({ user }: { user?: any }) {
             </Sheet>
 
             {/* Chat panel */}
-            <div className="flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl overflow-hidden h-[calc(100dvh-21rem)] min-h-[420px] sm:h-[calc(100dvh-24rem)] sm:min-h-[480px] lg:h-[620px] shadow-xs">
-              <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+            <div className={cn(
+              "flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl overflow-hidden shadow-xs",
+              messages.length === 0
+                ? "lg:h-[620px]"
+                : "h-[calc(100dvh-16rem)] min-h-[260px] max-h-[680px] sm:h-[calc(100dvh-19rem)] lg:h-[620px]"
+            )}>
+              <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 md:p-6 space-y-4">
                 {messages.length === 0 && (
-                  <div className="h-full flex flex-col items-center justify-center text-center px-4 py-8 max-w-xl mx-auto">
-                    <div className="size-14 sm:size-16 lg:size-20 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center mb-4 shadow-sm">
-                      <AssistantLogo className="size-7 sm:size-8 lg:size-10" />
-                    </div>
-                    <h2 className="text-base sm:text-lg font-semibold tracking-tight text-foreground mb-1.5">
-                      Ask anything about your money
-                    </h2>
-                    <p className="text-xs sm:text-sm text-muted-foreground max-w-md mb-6 leading-relaxed">
-                      Instant answers from your transactions, budgets, and recurring bills.
-                      Precision SQL aggregation with itemized transaction citations.
-                    </p>
+                  <div className="min-h-full flex flex-col items-center px-2 sm:px-4 py-4 sm:py-8 max-w-xl mx-auto">
+                    <div className="my-auto flex w-full flex-col items-center text-center">
+                      <div className="size-14 sm:size-16 lg:size-20 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center mb-4 shadow-sm shrink-0">
+                        <AssistantLogo className="size-7 sm:size-8 lg:size-10" />
+                      </div>
+                      <h2 className="text-base sm:text-lg font-semibold tracking-tight text-foreground mb-1.5">
+                        Ask anything about your money
+                      </h2>
+                      <p className="text-xs sm:text-sm text-muted-foreground max-w-md mb-6 leading-relaxed">
+                        Instant answers from your transactions, budgets, and recurring bills.
+                        Precision SQL aggregation with itemized transaction citations.
+                      </p>
 
-                    {/* Upgraded prompt cards grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
-                      {STARTER_PROMPTS.map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <button
-                            key={item.prompt}
-                            type="button"
-                            onClick={() => handleSend(item.prompt)}
-                            className="group text-left rounded-xl border border-border/80 dark:border-white/[0.06] bg-card/40 dark:bg-white/[0.03] hover:bg-accent/40 dark:hover:bg-white/[0.07] p-3 cursor-pointer transition-all duration-150 flex items-center justify-between gap-3 shadow-xs"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="size-7 rounded-lg bg-blue-500/10 border border-blue-500/15 text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                <Icon size={14} />
+                      {/* Upgraded prompt cards grid */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+                        {STARTER_PROMPTS.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              key={item.prompt}
+                              type="button"
+                              onClick={() => handleSend(item.prompt)}
+                              className="group text-left rounded-xl border border-border/80 dark:border-white/[0.06] bg-card/40 dark:bg-white/[0.03] hover:bg-accent/40 dark:hover:bg-white/[0.07] p-3 cursor-pointer transition-all duration-150 flex items-center justify-between gap-3 shadow-xs"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="size-7 rounded-lg bg-blue-500/10 border border-blue-500/15 text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                  <Icon size={14} />
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                                    {item.label}
+                                  </span>
+                                  <span className="block text-xs text-foreground/90 group-hover:text-foreground font-medium truncate">
+                                    {item.prompt}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="min-w-0">
-                                <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-                                  {item.label}
-                                </span>
-                                <span className="block text-xs text-foreground/90 group-hover:text-foreground font-medium truncate">
-                                  {item.prompt}
-                                </span>
-                              </div>
-                            </div>
-                            <ArrowRight
-                              size={14}
-                              className="text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0"
-                            />
-                          </button>
-                        );
-                      })}
+                              <ArrowRight
+                                size={14}
+                                className="text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 )}
