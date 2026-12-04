@@ -47,8 +47,8 @@ describe('Transaction Utilities', () => {
     expect(amount.sign).toBe('-');
 
     const colors = getTransactionColors(tx);
-    expect(colors.text).toContain('text-orange-500');
-    expect(colors.iconBg).toContain('text-orange-500');
+    expect(colors.text).toContain('text-orange-700');
+    expect(colors.iconBg).toContain('text-orange-700');
   });
 
   it('formats transfer income to emerald color scheme and positive sign', () => {
@@ -58,7 +58,7 @@ describe('Transaction Utilities', () => {
     expect(amount.sign).toBe('+');
 
     const colors = getTransactionColors(tx);
-    expect(colors.text).toContain('text-emerald-500');
+    expect(colors.text).toContain('text-emerald-700');
   });
 
   it('formats standard expense with negative sign and rose color scheme', () => {
@@ -67,7 +67,7 @@ describe('Transaction Utilities', () => {
     expect(amount.formatted).toBe('-Rs. 1,000.00');
 
     const colors = getTransactionColors(tx);
-    expect(colors.text).toContain('text-rose-500');
+    expect(colors.text).toContain('text-rose-700');
   });
 
   it('resolves category name for transfers as "Transfer"', () => {

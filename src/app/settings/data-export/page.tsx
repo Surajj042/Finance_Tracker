@@ -33,7 +33,7 @@ export default async function SettingsDataExportPage() {
           <div>
             <p className="text-sm font-medium text-foreground flex items-center gap-2">
               <span>Client-Owned Financial Data</span>
-              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-500">
+              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
                 Immutable
               </Badge>
             </p>
@@ -70,7 +70,7 @@ export default async function SettingsDataExportPage() {
               </div>
               <div className="flex justify-between">
                 <span>Formula Defense:</span>
-                <span className="text-emerald-500 font-medium">Active Sanitization</span>
+                <span className="text-emerald-800 dark:text-emerald-400 font-medium">Active Sanitization</span>
               </div>
             </div>
 
@@ -107,7 +107,7 @@ export default async function SettingsDataExportPage() {
               </div>
               <div className="flex justify-between">
                 <span>Encryption:</span>
-                <span className="text-emerald-500 font-medium">HTTPS / TLS 1.3 Transport</span>
+                <span className="text-emerald-800 dark:text-emerald-400 font-medium">HTTPS / TLS 1.3 Transport</span>
               </div>
             </div>
 

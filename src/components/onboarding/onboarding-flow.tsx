@@ -254,7 +254,7 @@ export function OnboardingFlow({
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{step.shortTitle}</span>
-                    <span className="mt-0.5 block text-xs leading-snug opacity-80">
+                    <span className="mt-0.5 block text-xs leading-snug">
                       {step.description}
                     </span>
                   </span>

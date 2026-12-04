@@ -273,7 +273,7 @@ export default function AssistantClient({ user }: { user?: any }) {
                 <button
                   type="button"
                   onClick={newChat}
-                  className="text-xs text-blue-500 hover:text-blue-400 font-medium cursor-pointer flex items-center gap-1"
+                  className="text-xs text-primary hover:text-primary/80 font-medium cursor-pointer flex items-center gap-1"
                 >
                   <Plus size={12} /> New
                 </button>

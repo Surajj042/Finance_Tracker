@@ -150,7 +150,7 @@ export function QuickAddStep({
         <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
           <span className="rounded-full bg-muted px-2 py-0.5 capitalize">{parsed.type.value}</span>
           <span>{parsed.date.value}</span>
-          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-400">
             <CheckCircle2 className="size-3" />
             Ready to log
           </span>

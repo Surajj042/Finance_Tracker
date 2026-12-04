@@ -223,7 +223,7 @@ export function FinancialPreferencesForm({
                 );
               })}
             </div>
-            <p className="text-xs text-muted-foreground/80 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Note: Changing your display currency formats amounts in your chosen unit; past stored ledger values remain unchanged.
             </p>
           </div>
