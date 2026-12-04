@@ -23,7 +23,7 @@ import { MAX_PINNED_PRESETS, getPresetColor, isEmojiIcon } from "@/lib/presets";
 import { filterCategoriesByType, resolveCategoryIdForType, transactionIconMap } from "@/lib/transaction-utils";
 
 const FIELD_CLASS =
-  "h-10 rounded-xl border-border/80 bg-background/80 px-3.5 text-sm shadow-2xs dark:bg-card/60";
+  "h-10 rounded-xl border-border/80 bg-background/80 px-3 sm:px-3.5 text-base md:text-sm shadow-2xs dark:bg-card/60";
 
 function defaultLocalDateString(dateInput?: string | Date | null) {
   const d = dateInput ? new Date(dateInput) : new Date();
@@ -97,8 +97,8 @@ export function TransactionFormSheet({
   return (
     <>
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && handleClose()}>
-      <SheetContent variant="modal" className="bg-background border-l border-border sm:max-w-md w-full p-0 flex flex-col h-full overflow-hidden">
-        <div className="p-6 border-b border-border">
+      <SheetContent variant="modal" className="bg-background border-l border-border w-full sm:max-w-lg data-[side=right]:sm:max-w-lg p-0 flex flex-col h-full overflow-hidden">
+        <div className="px-4 py-4 sm:p-6 border-b border-border">
           <SheetHeader className="p-0 pr-8">
             <SheetTitle>{selectedTx ? 'Edit Transaction' : 'Add Transaction'}</SheetTitle>
             <SheetDescription>
@@ -317,6 +317,24 @@ function TransactionFormContent({
     );
   }
 
+  const canSplit = Boolean(
+    selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && !selectedTx.isIncome && onSplitToIou
+  );
+  const canMakePreset = Boolean(
+    selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && onMakePreset
+  );
+  const hasEditTools = canSplit || canMakePreset;
+  const actionWrapClass = hasEditTools
+    ? "w-full sm:w-auto sm:ml-auto sm:justify-end"
+    : selectedTx
+      ? "ml-auto justify-end"
+      : "w-full min-[360px]:w-auto min-[360px]:ml-auto min-[360px]:justify-end";
+  const primaryBtnWidthClass = hasEditTools
+    ? "flex-1 sm:flex-initial"
+    : selectedTx
+      ? ""
+      : "flex-1 min-[360px]:flex-initial";
+
   return (
     <form
       action={async (formData) => {
@@ -353,9 +371,9 @@ function TransactionFormContent({
       }}
       className="flex flex-col flex-1 min-h-0"
     >
-      <div className="flex-1 overflow-y-auto px-5 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
+      <div className="flex-1 overflow-y-auto px-4 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
         {!selectedTx && (showQuickAdd || pinnedPresets.length > 0) && (
-          <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-5 max-sm:px-5 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60 space-y-2.5">
+          <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-4 max-sm:px-4 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60 space-y-2.5">
             {showQuickAdd && (
               <QuickAddBar
                 variant="sheet"
@@ -470,7 +488,7 @@ function TransactionFormContent({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 min-[320px]:grid-cols-2 gap-3 sm:gap-4">
           <div className="space-y-1.5 min-w-0">
             <label className="block text-sm font-medium">Date</label>
             <Input 
@@ -497,7 +515,7 @@ function TransactionFormContent({
         
         {txType === 'transfer' ? (
           <>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 min-[320px]:grid-cols-2 gap-3 sm:gap-4">
               <div className="space-y-1.5 min-w-0">
                 <label className="block text-sm font-medium">From</label>
                 <Select name="sourceAccountId" defaultValue={defaultSourceAccountId} required>
@@ -536,7 +554,7 @@ function TransactionFormContent({
               />
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 min-[320px]:grid-cols-2 gap-3 sm:gap-4">
               <div className="space-y-1.5 min-w-0">
                 <label className="block text-sm font-medium">Account</label>
                 <Select name="accountId" defaultValue={selectedTx?.accountId || accounts[0]?.id} required>
@@ -583,63 +601,80 @@ function TransactionFormContent({
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-border bg-background px-4 sm:px-6 py-3 sm:py-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        {selectedTx && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-            onClick={onOpenDelete}
-          >
-            <Trash size={18} />
-          </Button>
+      <div
+        className={cn(
+          "shrink-0 border-t border-border bg-background px-4 sm:px-6 py-3 sm:py-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex justify-between gap-2.5 sm:gap-3",
+          hasEditTools
+            ? "flex-col sm:flex-row sm:items-center"
+            : selectedTx
+              ? "flex-row items-center"
+              : "flex-col min-[360px]:flex-row min-[360px]:items-center"
         )}
-        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 ml-auto">
-          {selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && !selectedTx.isIncome && onSplitToIou && (
+      >
+        {selectedTx ? (
+          <div className="flex items-center justify-between sm:justify-start gap-2">
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onClose();
-                onSplitToIou(selectedTx);
-              }}
-              className="gap-1.5 cursor-pointer"
-            >
-              <Users size={14} className="text-primary" />
-              Split
-            </Button>
-          )}
-          {selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && onMakePreset && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                onClose();
-                onMakePreset(selectedTx);
-              }}
-              className="gap-1.5 cursor-pointer"
-            >
-              <Zap size={14} className="text-primary" />
-              Make Preset
-            </Button>
-          )}
-          {!selectedTx && onOpenScan && (
-            <Button
-              type="button"
-              variant="outline"
+              variant="ghost"
               size="icon"
-              onClick={onOpenScan}
-              disabled={isSubmitting}
-              title="Scan Bill"
-              aria-label="Scan Bill"
-              className="cursor-pointer"
+              aria-label="Delete transaction"
+              title="Delete transaction"
+              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:size-9 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer shrink-0"
+              onClick={onOpenDelete}
             >
-              <ScanLine size={16} />
+              <Trash size={18} />
             </Button>
-          )}
-          {!selectedTx && (
+            {hasEditTools && (
+              <div className="flex items-center gap-1.5">
+                {canSplit && onSplitToIou && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onSplitToIou(selectedTx);
+                    }}
+                    className="h-9 sm:h-8 gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <Users size={14} className="text-primary" />
+                    Split
+                  </Button>
+                )}
+                {canMakePreset && onMakePreset && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onMakePreset(selectedTx);
+                    }}
+                    className="h-9 sm:h-8 gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <Zap size={14} className="text-primary" />
+                    Make Preset
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            {onOpenScan && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={onOpenScan}
+                disabled={isSubmitting}
+                title="Scan Bill"
+                aria-label="Scan Bill"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:size-9 cursor-pointer shrink-0"
+              >
+                <ScanLine size={16} />
+              </Button>
+            )}
             <Button
               type="button"
               variant={showQuickAdd ? "secondary" : "outline"}
@@ -649,20 +684,40 @@ function TransactionFormContent({
               title="Quick Add"
               aria-label="Toggle quick add"
               aria-pressed={showQuickAdd}
-              className="cursor-pointer"
+              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:size-9 cursor-pointer shrink-0"
             >
               <span aria-hidden="true">⚡</span>
             </Button>
-          )}
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="cursor-pointer">Cancel</Button>
-          <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer">
+          </div>
+        )}
+        <div className={cn("flex items-center gap-2 sm:gap-2.5", actionWrapClass)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className={cn(
+              "min-h-[44px] sm:min-h-0 sm:h-9 cursor-pointer whitespace-nowrap",
+              primaryBtnWidthClass
+            )}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className={cn(
+              "min-h-[44px] sm:min-h-0 sm:h-9 bg-primary text-primary-foreground shadow-lg shadow-primary/25 cursor-pointer whitespace-nowrap px-4",
+              primaryBtnWidthClass
+            )}
+          >
             {isSubmitting ? (
               <span className="flex items-center gap-1.5">
                 <Loader2 className="size-4 animate-spin" />
                 Saving...
               </span>
             ) : (
-              selectedTx ? 'Save Changes' : 'Add Transaction'
+              selectedTx ? 'Save' : 'Add Transaction'
             )}
           </Button>
         </div>

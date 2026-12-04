@@ -161,7 +161,8 @@ describe("TransactionFormSheet", () => {
       />
     );
     expect(screen.queryByRole("button", { name: /Toggle quick add/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Save Changes/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Delete transaction/i })).toBeInTheDocument();
   });
 
   it("renders pinned preset chips in add mode, logs in one tap, and closes the sheet", async () => {

@@ -168,4 +168,39 @@ test.describe("Authenticated routes responsive & visual regression", () => {
       }
     });
   }
+
+  test("edit transaction sheet renders Save footer without clipping or orphan wrap", async ({ page }, testInfo) => {
+    const assertClean = trackErrors(page);
+    const viewportWidth = page.viewportSize()?.width ?? 1280;
+    const isTouch = Boolean(testInfo.project.use.hasTouch);
+
+    await page.goto("/dashboard/transactions", { waitUntil: "domcontentloaded" });
+    await settlePage(page);
+
+    await page.locator('button[aria-label^="Actions for "]').locator("visible=true").first().click();
+    await page.getByRole("menuitem", { name: "Edit transaction" }).click();
+
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+
+    await assertResponsiveLayout(page, testInfo, isTouch && viewportWidth < 1024);
+
+    const footerMetrics = await sheet.evaluate(() => {
+      const sheetRect = document.querySelector('[data-slot="sheet-content"]')!.getBoundingClientRect();
+      const footer = document.querySelector('[data-slot="sheet-content"] form > div:last-child')!;
+      const rects = [...footer.querySelectorAll("button")].map((btn) => btn.getBoundingClientRect());
+      const clipped = rects.some((r) => r.right > sheetRect.right + 1 || r.left < sheetRect.left - 1);
+      // Group tops within 12px vertically so aligned icon/pill heights belong to the same row.
+      const rows: number[] = [];
+      for (const r of rects) {
+        if (!rows.some((top) => Math.abs(top - r.top) < 12)) rows.push(r.top);
+      }
+      return { clipped, rowCount: rows.length };
+    });
+
+    expect(footerMetrics.clipped, "footer buttons clipped outside sheet bounds").toBe(false);
+    expect(footerMetrics.rowCount, "footer button rows").toBeLessThanOrEqual(viewportWidth >= 640 ? 1 : 2);
+    assertClean();
+  });
 });
