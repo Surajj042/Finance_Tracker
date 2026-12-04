@@ -61,5 +61,9 @@ skills-lock.json
 # logs
 *.log
 
-# audit auth session
+# audit auth session & heavy local audit artifacts
 responsive-audit/.auth.json
+responsive-audit/before/
+responsive-audit/data/
+responsive-audit/data-before/
+responsive-audit/screenshots/
