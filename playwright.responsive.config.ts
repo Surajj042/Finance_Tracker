@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const baseURL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 
 function chromiumDevice(name: string) {
-  const preset = { ...devices[name] };
-  delete preset.defaultBrowserType;
+  const { defaultBrowserType, ...preset } = devices[name];
+  void defaultBrowserType;
   return preset;
 }
 
