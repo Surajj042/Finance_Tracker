@@ -163,9 +163,9 @@ export function OnboardingFlow({
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-7xl 2xl:max-w-[1600px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3 shrink-0">
-            <BrandLogo className="h-8 min-[360px]:h-9 sm:h-10 w-auto" href="/" />
+        <div className="mx-auto flex h-16 w-full max-w-7xl 2xl:max-w-[1600px] items-center justify-between gap-1.5 min-[360px]:gap-2 sm:gap-3 px-2.5 min-[360px]:px-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo className="h-7 min-[360px]:h-9 sm:h-10 w-auto" href="/" />
             <span className="hidden rounded-full border border-border bg-card/60 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground sm:inline">
               Setup{replay ? " · replay" : ""}
             </span>
@@ -195,7 +195,9 @@ export function OnboardingFlow({
                 className="px-2 min-[360px]:px-3 text-xs sm:text-sm text-muted-foreground whitespace-nowrap shrink-0"
               >
                 {finishing ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                Skip setup
+                <span>
+                  Skip<span className="sr-only min-[360px]:not-sr-only"> setup</span>
+                </span>
               </Button>
             )}
           </div>

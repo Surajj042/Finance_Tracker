@@ -221,7 +221,7 @@ export function FloatingAiAssistant() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 10 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="hidden min-[1680px]:block fixed z-40 right-6 bottom-6"
+            className="hidden"
           >
             <button
               type="button"
