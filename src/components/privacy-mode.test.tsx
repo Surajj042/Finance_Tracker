@@ -4,7 +4,7 @@ import React from "react";
 import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { PreferencesProvider, PRIVACY_STORAGE_KEY } from "@/components/providers/preferences-provider";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
-import { KpiCardsWidget, SummaryWidget, CategorySpendingWidget, RecentTransactionsWidget } from "@/components/dashboard/widgets";
+import { NetWorthWidget, CashFlowWidget, SafeToSpendWidget, CategorySpendingWidget, RecentTransactionsWidget } from "@/components/dashboard/widgets";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import PlanningClient from "@/app/dashboard/budgets/planning-client";
 import ReportsClient from "@/app/dashboard/reports/reports-client";
@@ -241,11 +241,11 @@ describe("Privacy Mode end-to-end component behavior", () => {
           },
         }}
       >
-        <KpiCardsWidget accounts={accounts} transactions={transactions} />
-        <SummaryWidget accounts={accounts} transactions={transactions} />
+        <NetWorthWidget accounts={accounts} transactions={transactions} />
+        <CashFlowWidget transactions={transactions} periodTransactions={transactions} />
+        <SafeToSpendWidget accounts={accounts} transactions={transactions} budgets={budgets as any} goals={[]} />
         <CategorySpendingWidget transactions={transactions} categories={categories} />
         <RecentTransactionsWidget
-          widget={{ id: "rt", type: "recent-transactions", size: "medium", title: "Recent" }}
           transactions={transactions}
           categories={categories}
         />

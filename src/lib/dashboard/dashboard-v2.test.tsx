@@ -1,0 +1,291 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import DashboardClient from "@/app/dashboard/dashboard-client";
+import { PreferencesProvider } from "@/components/providers/preferences-provider";
+import {
+  clampSizeForWidget,
+  packGridItems,
+  rectsOverlap,
+} from "./grid-engine";
+import {
+  createInitialEditorState,
+  layoutEditorReducer,
+} from "./layout-reducer";
+import {
+  DASHBOARD_SCHEMA_VERSION,
+  getDefaultLayout,
+  parseAndMigrateLayout,
+} from "./layout-schema";
+import {
+  computeSizeTier,
+  WIDGET_REGISTRY,
+  type WidgetInstance,
+} from "./widget-registry";
+
+const mockSaveLayout = vi.fn().mockResolvedValue(undefined);
+
+vi.mock("@/app/dashboard/layout-actions", () => ({
+  saveDashboardLayout: (...args: unknown[]) => mockSaveLayout(...args),
+  getDashboardLayout: vi.fn(),
+  resetDashboardLayoutAction: vi.fn(),
+}));
+
+vi.mock("@/components/layout/nav-shell", () => ({
+  useNavPlacement: () => ({ navPlacement: "side" }),
+  useNavUser: () => null,
+  useQuickActions: () => ({ openAddGoal: vi.fn(), openAddTransaction: vi.fn() }),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/dashboard",
+}));
+
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+function assertNoOverlaps(items: WidgetInstance[]) {
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      expect(rectsOverlap(items[i], items[j])).toBe(false);
+    }
+  }
+}
+
+describe("Dashboard v2 Grid Engine, Tiers, Migration & Reducer", () => {
+  it("packs overlapping cards downward and compacts upward with zero overlaps", () => {
+    const raw: WidgetInstance[] = [
+      { id: "nw", type: "net-worth", x: 0, y: 0, w: 6, h: 2 },
+      { id: "cf", type: "cash-flow", x: 2, y: 0, w: 8, h: 3 },
+      { id: "rt", type: "recent-transactions", x: 0, y: 8, w: 4, h: 3 },
+    ];
+
+    const packed = packGridItems(raw, "desktop", "cf");
+    assertNoOverlaps(packed);
+
+    const cf = packed.find((p) => p.id === "cf")!;
+    const nw = packed.find((p) => p.id === "nw")!;
+    const rt = packed.find((p) => p.id === "rt")!;
+    expect(cf.y).toBe(0);
+    expect(nw.y).toBeGreaterThanOrEqual(cf.y + cf.h);
+    // Floating gap at y=8 is compacted upward directly below nw/cf
+    expect(rt.y).toBeLessThan(8);
+  });
+
+  it("clamps widget min and max spans per breakpoint", () => {
+    expect(clampSizeForWidget("net-worth", { w: 1, h: 0 }, "desktop")).toEqual({ w: 3, h: 1 });
+    expect(clampSizeForWidget("net-worth", { w: 99, h: 99 }, "desktop")).toEqual({ w: 12, h: 5 });
+    expect(clampSizeForWidget("net-worth", { w: 5, h: 2 }, "mobile")).toEqual({ w: 2, h: 2 });
+    expect(clampSizeForWidget("quick-add", { w: 1, h: 1 }, "tablet")).toEqual({ w: 4, h: 2 });
+  });
+
+  it("selects XS, S, M, L, and XL tiers from container pixel width and height", () => {
+    const def = WIDGET_REGISTRY["net-worth"];
+    expect(computeSizeTier(180, 100, def)).toBe("XS");
+    expect(computeSizeTier(320, 200, def)).toBe("S");
+    expect(computeSizeTier(420, 290, def)).toBe("M");
+    expect(computeSizeTier(600, 400, def)).toBe("L");
+    expect(computeSizeTier(860, 420, def)).toBe("XL");
+
+    // Quick-add supports S..XL (no XS) and clampsXS -> S
+    const quickDef = WIDGET_REGISTRY["quick-add"];
+    expect(computeSizeTier(120, 80, quickDef)).toBe("S");
+  });
+
+  it("migrates legacy v1 layouts cleanly, deduplicating merged widgets and stripping filler", () => {
+    const legacyV1 = {
+      widgets: [
+        { id: "b1", type: "kpi-balance", size: "small", title: "Total Balance" },
+        { id: "nw1", type: "net-worth", size: "large", title: "Net Worth" },
+        { id: "div1", type: "divider", size: "full", title: "Divider" },
+        { id: "txt1", type: "text", size: "small", title: "Notes" },
+        { id: "cat1", type: "donut-chart", size: "medium", title: "Donut" },
+        { id: "cat2", type: "pie-chart", size: "medium", title: "Pie" },
+        { id: "rt1", type: "recent-transactions", size: "small", height: 320, title: "Recent" },
+      ],
+    };
+
+    const res = parseAndMigrateLayout(legacyV1, "desktop");
+    expect(res.migrated).toBe(true);
+    expect(res.usedFallback).toBe(false);
+    expect(res.layout.version).toBe(DASHBOARD_SCHEMA_VERSION);
+
+    const types = res.layout.items.map((i) => i.type);
+    expect(types).toEqual(["net-worth", "category-spending", "recent-transactions"]);
+    assertNoOverlaps(res.layout.items);
+  });
+
+  it("falls back safely to default layout when stored payload is corrupt or contains only removed widgets", () => {
+    expect(parseAndMigrateLayout(null, "mobile").usedFallback).toBe(true);
+    expect(parseAndMigrateLayout("corrupt-string", "tablet").usedFallback).toBe(true);
+    expect(
+      parseAndMigrateLayout(
+        { version: 2, items: [{ id: "bad", type: "removed-widget", x: 0, y: 0, w: 4, h: 2 }] },
+        "desktop"
+      ).usedFallback
+    ).toBe(true);
+    expect(
+      parseAndMigrateLayout(
+        { widgets: [{ id: "d1", type: "divider", size: "full" }] },
+        "desktop"
+      ).usedFallback
+    ).toBe(true);
+  });
+
+  it("isolates mobile, tablet, and desktop mutations and supports undo/redo/presets/reset", () => {
+    let state = createInitialEditorState({});
+    const initialMobileItems = state.mobile.present.items;
+
+    // Add widget on desktop only
+    state = layoutEditorReducer(state, {
+      type: "ADD_WIDGET",
+      breakpoint: "desktop",
+      widgetType: "iou-summary",
+      id: "iou-1",
+    });
+    expect(state.desktop.present.items.some((i) => i.type === "iou-summary")).toBe(true);
+    expect(state.mobile.present.items).toBe(initialMobileItems);
+
+    // Resize widget on desktop
+    state = layoutEditorReducer(state, {
+      type: "RESIZE_WIDGET",
+      breakpoint: "desktop",
+      id: "iou-1",
+      w: 8,
+      h: 4,
+    });
+    expect(state.desktop.present.items.find((i) => i.id === "iou-1")?.w).toBe(8);
+    assertNoOverlaps(state.desktop.present.items);
+
+    // Undo resize, then undo add
+    state = layoutEditorReducer(state, { type: "UNDO", breakpoint: "desktop" });
+    expect(state.desktop.present.items.find((i) => i.id === "iou-1")?.w).toBe(4);
+    state = layoutEditorReducer(state, { type: "UNDO", breakpoint: "desktop" });
+    expect(state.desktop.present.items.some((i) => i.type === "iou-summary")).toBe(false);
+
+    // Redo add
+    state = layoutEditorReducer(state, { type: "REDO", breakpoint: "desktop" });
+    expect(state.desktop.present.items.some((i) => i.type === "iou-summary")).toBe(true);
+
+    // Apply minimal preset, then reset to balanced default
+    state = layoutEditorReducer(state, {
+      type: "APPLY_PRESET",
+      breakpoint: "desktop",
+      preset: "minimal",
+    });
+    expect(state.desktop.present.items.length).toBe(4);
+
+    state = layoutEditorReducer(state, { type: "RESET_DEFAULT", breakpoint: "desktop" });
+    expect(state.desktop.present.items.length).toBe(getDefaultLayout("desktop").items.length);
+  });
+});
+
+describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    localStorage.clear();
+    mockSaveLayout.mockClear();
+    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 1280 });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("supports edit mode, keyboard resize with aria-live announcement, remove, add, undo, reset, and debounced save", async () => {
+    render(
+      <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
+        <DashboardClient
+          user={{ id: "user-1", email: "test@example.com" }}
+          initialBreakpoint="desktop"
+          accounts={[
+            {
+              id: "acc-huge",
+              name: "Himalayan Bank Ultra Long Corporate Treasury Account Name",
+              type: "checking",
+              balance: 9999999999, // Rs. 9,99,99,999.99
+              isArchived: false,
+            },
+            {
+              id: "acc-neg",
+              name: "Platinum Credit Card",
+              type: "credit",
+              balance: 2500000,
+              creditLimit: 5000000,
+              isArchived: false,
+            },
+          ]}
+          categories={[
+            { id: "c1", name: "International Enterprise Cloud Infrastructure & Subscriptions", type: "expense", color: "#5B8CFF" },
+          ]}
+          transactions={[
+            {
+              id: "t1",
+              accountId: "acc-huge",
+              categoryId: "c1",
+              amount: -450000,
+              type: "expense",
+              merchant: "Extremely Long Merchant Name Pvt. Ltd. Kathmandu Branch #42",
+              date: "2026-12-01T10:00:00Z",
+            },
+          ]}
+        />
+      </PreferencesProvider>
+    );
+
+    // Extreme Indian-formatted amount renders cleanly (9,99,99,999.99 - 25,000.00 = 9,99,74,999.99)
+    expect(screen.getAllByText("Rs. 9,99,74,999.99").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Rs. 9,99,99,999.99").length).toBeGreaterThan(0);
+
+    // Outside edit mode, resize handles do not exist
+    expect(screen.queryByRole("button", { name: /Resize Net Worth widget/i })).not.toBeInTheDocument();
+
+    // Toggle Edit Mode on
+    fireEvent.click(screen.getByRole("button", { name: /Edit dashboard/i }));
+    expect(screen.getByRole("region", { name: /Dashboard customization toolbar/i })).toBeInTheDocument();
+
+    // Keyboard arrow-key resize on Net Worth (4x2 -> 5x2)
+    const resizeBtn = screen.getByRole("button", { name: /Resize Net Worth widget/i });
+    fireEvent.keyDown(resizeBtn, { key: "ArrowRight" });
+
+    expect(
+      screen.getByText(/Net Worth resized to 5 columns by 2 rows/i)
+    ).toBeInTheDocument();
+
+    // Keyboard move on Net Worth grip handle
+    const moveBtn = screen.getByRole("button", { name: /^Move Net Worth widget/i });
+    fireEvent.keyDown(moveBtn, { key: "ArrowRight" });
+    expect(screen.getByText(/Moved Net Worth to column/i)).toBeInTheDocument();
+
+    // Remove Net Worth widget, then Undo
+    fireEvent.click(screen.getByRole("button", { name: /Remove Net Worth widget/i }));
+    expect(screen.queryByRole("button", { name: /Remove Net Worth widget/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Undo layout change/i }));
+    expect(screen.getByRole("button", { name: /Remove Net Worth widget/i })).toBeInTheDocument();
+
+    // Add Widget via drawer
+    fireEvent.click(screen.getByRole("button", { name: /Add Widget/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add IOU & Lending/i }));
+    expect(screen.getByRole("button", { name: /Remove IOU & Lending widget/i })).toBeInTheDocument();
+
+    // Reset layout via confirmation dialog
+    fireEvent.click(screen.getByRole("button", { name: /Reset layout to default/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Layout" }));
+    expect(screen.queryByRole("button", { name: /Remove IOU & Lending widget/i })).not.toBeInTheDocument();
+
+    // Debounced persistence fires once after timer settles
+    await act(async () => {
+      vi.advanceTimersByTime(650);
+    });
+    expect(mockSaveLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 2, breakpoint: "desktop" }),
+      "desktop"
+    );
+  }, 15000);
+});
