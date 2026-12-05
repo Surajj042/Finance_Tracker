@@ -68,12 +68,14 @@ export const getDashboardData = cache(async () => apiGet<DashboardDataPayload>('
 /**
  * Device class for per-device dashboard layouts. Derived from the User-Agent
  * once per request (React cache) so layout.tsx and page.tsx agree without an
- * extra round trip. Phones get the "mobile" bucket; tablets/desktop "desktop".
+ * extra round trip. Phones -> "mobile", tablets -> "tablet", desktop -> "desktop".
  */
-export const getDashboardDevice = cache(async (): Promise<'desktop' | 'mobile'> => {
+export const getDashboardDevice = cache(async (): Promise<'desktop' | 'tablet' | 'mobile'> => {
   const { headers } = await import('next/headers')
   const ua = (await headers()).get('user-agent') ?? ''
-  return /Mobi|Android|iPhone/i.test(ua) ? 'mobile' : 'desktop'
+  if (/iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobi))/i.test(ua)) return 'tablet'
+  if (/Mobi|Android|iPhone|iPod/i.test(ua)) return 'mobile'
+  return 'desktop'
 })
 
 type DashboardDataPayload = import('@/types/finance').DashboardData

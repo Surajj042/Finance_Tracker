@@ -189,7 +189,7 @@ async def get_dashboard_data(
         ]
     )
     accounts, categories, transactions, goals, profile, layouts, holdings, presets = results[:8]
-    layout, layout_mobile = layouts
+    layout, layout_tablet, layout_mobile = layouts
     aggregates = _compose_aggregates(*results[8:])
 
     if not category_service.has_all_required_types(categories):
@@ -208,6 +208,7 @@ async def get_dashboard_data(
         "goals": goals,
         "profile": profile,
         "layout": layout,
+        "layoutTablet": layout_tablet,
         "layoutMobile": layout_mobile,
         "holdings": holdings,
         "aggregates": aggregates,
@@ -268,8 +269,10 @@ async def _get_layout(session: AsyncSession, user_id: UUID) -> dict | None:
     return await get_layout(session, user_id)
 
 
-async def _get_layouts(session: AsyncSession, user_id: UUID) -> tuple[dict | None, dict | None]:
-    """(desktop, mobile) layouts for the aggregated dashboard payload."""
+async def _get_layouts(
+    session: AsyncSession, user_id: UUID
+) -> tuple[dict | None, dict | None, dict | None]:
+    """(desktop, tablet, mobile) layouts for the aggregated dashboard payload."""
     rows = (
         (
             await session.execute(
@@ -280,31 +283,27 @@ async def _get_layouts(session: AsyncSession, user_id: UUID) -> tuple[dict | Non
         .all()
     )
     if not rows:
-        return None, None
+        return None, None, None
     try:
         blob = json.loads(rows[0].layout)
     except (ValueError, TypeError):
-        return None, None
+        return None, None, None
     return _resolve_device_layouts(blob)
 
 
-def _resolve_device_layouts(blob: object) -> tuple[dict | None, dict | None]:
-    """(desktop, mobile) from a stored layout blob.
-
-    Blob shapes, oldest first:
-      1. Legacy single layout  {"widgets": [...]}                  -> desktop, mobile=None
-      2. Device composite      {"devices": {"desktop": ..., "mobile": ...}}  -> both buckets
-    """
+def _resolve_device_layouts(blob: object) -> tuple[dict | None, dict | None, dict | None]:
+    """(desktop, tablet, mobile) from a stored layout blob."""
     if not isinstance(blob, dict):
-        return None, None
+        return None, None, None
     devices = blob.get("devices")
     if isinstance(devices, dict):
         desktop = devices.get("desktop")
-        if desktop is None and "widgets" in blob:
-            desktop = blob  # composite written before the desktop bucket existed
+        if desktop is None and ("widgets" in blob or "items" in blob):
+            desktop = blob
+        tablet = devices.get("tablet")
         mobile = devices.get("mobile")
-        return desktop, mobile
-    return blob, None
+        return desktop, tablet, mobile
+    return blob, None, None
 
 
 async def get_layout(session: AsyncSession, user_id: UUID, device: str | None = None) -> dict | None:
@@ -324,17 +323,17 @@ async def get_layout(session: AsyncSession, user_id: UUID, device: str | None = 
         blob = json.loads(rows[0].layout)
     except (ValueError, TypeError):
         return None
-    desktop, mobile = _resolve_device_layouts(blob)
+    desktop, tablet, mobile = _resolve_device_layouts(blob)
     if device == "mobile":
         return mobile
+    if device == "tablet":
+        return tablet
     return desktop
 
 
 async def save_layout(session: AsyncSession, user_id: UUID, layout: dict, device: str | None = None) -> None:
-    """Persist a layout. device="mobile" stores it under the mobile bucket so
-    phone and desktop customizations never overwrite each other; legacy
-    single-layout rows are migrated into the composite on first write."""
-    key = device if device in ("desktop", "mobile") else "desktop"
+    """Persist a layout per device ('desktop' | 'tablet' | 'mobile')."""
+    key = device if device in ("desktop", "tablet", "mobile") else "desktop"
     async with session.begin():
         existing = (
             (
@@ -351,15 +350,16 @@ async def save_layout(session: AsyncSession, user_id: UUID, layout: dict, device
                 blob = json.loads(existing[0].layout)
             except (ValueError, TypeError):
                 blob = None
-        desktop, mobile = _resolve_device_layouts(blob)
+        desktop, tablet, mobile = _resolve_device_layouts(blob)
         if key == "desktop":
             desktop = layout
+        elif key == "tablet":
+            tablet = layout
         else:
             mobile = layout
 
-        store: dict = {"devices": {"desktop": desktop, "mobile": mobile}}
+        store: dict = {"devices": {"desktop": desktop, "tablet": tablet, "mobile": mobile}}
         if isinstance(desktop, dict) and "widgets" in desktop:
-            # Compat mirror so older readers of the raw blob keep working.
             store["widgets"] = desktop.get("widgets", [])
 
         if existing:

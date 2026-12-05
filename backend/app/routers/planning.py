@@ -169,10 +169,10 @@ async def put_layout(
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    if device not in ("desktop", "mobile"):
+    if device not in ("desktop", "tablet", "mobile"):
         from fastapi import HTTPException
 
-        raise HTTPException(status_code=400, detail="device must be 'desktop' or 'mobile'")
+        raise HTTPException(status_code=400, detail="device must be 'desktop', 'tablet', or 'mobile'")
     await dashboard_service.save_layout(session, user.id, layout, device)
     return {"success": True}
 

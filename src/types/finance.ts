@@ -221,6 +221,8 @@ export interface DashboardData {
   goals: SavingsGoal[]
   profile: Profile | null
   layout: DashboardLayoutPayload | null
+  /** Tablet-specific saved layout (null until the user customizes on a tablet). */
+  layoutTablet?: DashboardLayoutPayload | null
   /** Phone-specific saved layout (null until the user customizes on a phone). */
   layoutMobile?: DashboardLayoutPayload | null
   holdings: PortfolioHolding[]
@@ -229,7 +231,9 @@ export interface DashboardData {
 }
 
 export interface DashboardLayoutPayload {
-  widgets: unknown[]
+  version?: number
+  items?: unknown[]
+  widgets?: unknown[]
   [key: string]: unknown
 }
 

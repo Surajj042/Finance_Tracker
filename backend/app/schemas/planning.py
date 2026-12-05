@@ -59,6 +59,7 @@ class DashboardDataOut(ApiModel):
     goals: list[SavingsGoalOut]
     profile: ProfileOut | None = None
     layout: dict | None = None
+    layout_tablet: dict | None = None
     layout_mobile: dict | None = None
     holdings: list[PortfolioHoldingOut] = Field(default_factory=list)
     aggregates: dict
