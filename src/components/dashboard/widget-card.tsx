@@ -242,20 +242,21 @@ export function WidgetCard({
           )}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            {isEditing && (
+            {isEditing ? (
               <button
                 type="button"
                 aria-label={`Move ${title} widget (${item.w} by ${item.h}). Drag or use arrow keys to move.`}
                 onKeyDown={handleGripKeyDown}
-                className="touch-none p-1 -ml-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
+                className="touch-none flex items-center gap-1.5 min-w-0 flex-1 p-1 -ml-1 rounded-md text-left text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-primary"
                 {...attributes}
                 {...listeners}
               >
-                <GripVertical size={14} aria-hidden="true" />
+                <GripVertical size={14} aria-hidden="true" className="shrink-0" />
+                <span className="font-medium text-xs sm:text-[13px] text-foreground truncate">
+                  {title}
+                </span>
               </button>
-            )}
-
-            {!isEditing ? (
+            ) : (
               <Link
                 href={def.href}
                 className="group/wlink inline-flex items-center gap-1 min-w-0 font-medium text-xs sm:text-[13px] text-muted-foreground hover:text-foreground transition-colors"
@@ -268,10 +269,6 @@ export function WidgetCard({
                   className="shrink-0 opacity-50 group-hover/wlink:opacity-100 group-hover/wlink:text-primary transition-opacity"
                 />
               </Link>
-            ) : (
-              <h3 className="font-medium text-xs sm:text-[13px] text-foreground truncate">
-                {title}
-              </h3>
             )}
           </div>
 

@@ -6,6 +6,7 @@ import DashboardClient from "@/app/dashboard/dashboard-client";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import {
   clampSizeForWidget,
+  moveWidgetInGrid,
   packGridItems,
   rectsOverlap,
 } from "./grid-engine";
@@ -182,6 +183,44 @@ describe("Dashboard v2 Grid Engine, Tiers, Migration & Reducer", () => {
 
     state = layoutEditorReducer(state, { type: "RESET_DEFAULT", breakpoint: "desktop" });
     expect(state.desktop.present.items.length).toBe(getDefaultLayout("desktop").items.length);
+  });
+
+  it("swaps card positions horizontally, vertically, and across unequal sizes without pushing cards down", () => {
+    const base = getDefaultLayout("desktop").items;
+
+    // 1. Partial edge graze (< 50% overlap: x=1 on 4x2 card) keeps layout calm instead of shoving neighbor down
+    const grazed = moveWidgetInGrid(base, "net-worth-default", 1, 0, "desktop");
+    expect(grazed.find((i) => i.id === "net-worth-default")).toMatchObject({ x: 0, y: 0 });
+    expect(grazed.find((i) => i.id === "safe-to-spend-default")).toMatchObject({ x: 4, y: 0 });
+
+    // 2. Dragging Net Worth (0,0,4,2) onto Safe to Spend (4,0,4,2) replaces positions cleanly
+    const swappedH = moveWidgetInGrid(base, "net-worth-default", 4, 0, "desktop");
+    assertNoOverlaps(swappedH);
+    expect(swappedH.find((i) => i.id === "safe-to-spend-default")).toMatchObject({ x: 0, y: 0, w: 4, h: 2 });
+    expect(swappedH.find((i) => i.id === "net-worth-default")).toMatchObject({ x: 4, y: 0, w: 4, h: 2 });
+    expect(swappedH.find((i) => i.id === "spending-trend-default")).toMatchObject({ x: 8, y: 0, w: 4, h: 2 });
+
+    // 3. Unequal-width horizontal swap: Cash Flow (0,2,8,3) dragged onto Budget Progress (8,2,4,3)
+    const swappedUnequal = moveWidgetInGrid(base, "cash-flow-default", 4, 2, "desktop");
+    assertNoOverlaps(swappedUnequal);
+    expect(swappedUnequal.find((i) => i.id === "budget-progress-default")).toMatchObject({ x: 0, y: 2, w: 4, h: 3 });
+    expect(swappedUnequal.find((i) => i.id === "cash-flow-default")).toMatchObject({ x: 4, y: 2, w: 8, h: 3 });
+
+    // 4. Multi-card upward swap: Cash Flow (0,2,8,3) dragged onto Net Worth + Safe to Spend (0..8, 0..2)
+    const swappedGroup = moveWidgetInGrid(base, "cash-flow-default", 0, 0, "desktop");
+    assertNoOverlaps(swappedGroup);
+    expect(swappedGroup.find((i) => i.id === "cash-flow-default")).toMatchObject({ x: 0, y: 0, w: 8, h: 3 });
+    expect(swappedGroup.find((i) => i.id === "net-worth-default")).toMatchObject({ x: 0, y: 3, w: 4, h: 2 });
+    expect(swappedGroup.find((i) => i.id === "safe-to-spend-default")).toMatchObject({ x: 4, y: 3, w: 4, h: 2 });
+    // Lower rows remain completely unshifted at y=5
+    expect(swappedGroup.find((i) => i.id === "category-spending-default")?.y).toBe(5);
+
+    // 5. Downward vertical swap on mobile: Net Worth (0,0,2,2) dragged onto Cash Flow (0,4,2,3)
+    const mobileBase = getDefaultLayout("mobile").items;
+    const swappedDown = moveWidgetInGrid(mobileBase, "net-worth-default", 0, 4, "mobile");
+    assertNoOverlaps(swappedDown);
+    expect(swappedDown.find((i) => i.id === "cash-flow-default")).toMatchObject({ x: 0, y: 0, w: 2, h: 3 });
+    expect(swappedDown.find((i) => i.id === "net-worth-default")).toMatchObject({ x: 0, y: 5, w: 2, h: 2 });
   });
 });
 

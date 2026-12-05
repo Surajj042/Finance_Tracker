@@ -6,6 +6,7 @@
 import {
   clampSizeForWidget,
   findNextOpenSlot,
+  moveWidgetInGrid,
   packGridItems,
 } from "./grid-engine";
 import {
@@ -125,10 +126,14 @@ export function layoutEditorReducer(
     case "MOVE_WIDGET": {
       const target = current.items.find((it) => it.id === action.id);
       if (!target) return state;
-      const updated = current.items.map((it) =>
-        it.id === action.id ? { ...it, x: action.x, y: action.y } : it
-      );
-      const packed = packGridItems(updated, bp, action.id);
+      const packed = moveWidgetInGrid(current.items, action.id, action.x, action.y, bp);
+      const changed =
+        packed.length !== current.items.length ||
+        packed.some((it, idx) => {
+          const prev = current.items[idx];
+          return !prev || prev.id !== it.id || prev.x !== it.x || prev.y !== it.y;
+        });
+      if (!changed) return state;
       return {
         ...state,
         [bp]: commitPresent(currentHist, {

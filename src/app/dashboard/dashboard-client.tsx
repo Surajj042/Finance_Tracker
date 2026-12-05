@@ -42,7 +42,9 @@ import { Card } from "@/components/ui/card";
 import { getCurrentCycle } from "@/lib/budget-cycle";
 import {
   estimateContainerPixels,
+  findKeyboardMoveTarget,
   getGridRowCount,
+  moveWidgetInGrid,
   packGridItems,
 } from "@/lib/dashboard/grid-engine";
 import {
@@ -243,12 +245,13 @@ export default function DashboardClient({
 
   const displayItems = useMemo(() => {
     if (dragPreview) {
-      const moved = committedItems.map((it) =>
-        it.id === dragPreview.id
-          ? { ...it, x: dragPreview.x, y: dragPreview.y }
-          : it
+      return moveWidgetInGrid(
+        committedItems,
+        dragPreview.id,
+        dragPreview.x,
+        dragPreview.y,
+        breakpoint
       );
-      return packGridItems(moved, breakpoint, dragPreview.id);
     }
     if (resizePreview) {
       const resized = committedItems.map((it) =>
@@ -312,7 +315,15 @@ export default function DashboardClient({
     if (!preview) return;
     const found = committedItems.find((it) => it.id === String(event.active.id));
     if (!found) return;
-    if (preview.x !== found.x || preview.y !== found.y) {
+    const resolved = moveWidgetInGrid(
+      committedItems,
+      found.id,
+      preview.x,
+      preview.y,
+      breakpoint
+    );
+    const landed = resolved.find((it) => it.id === found.id);
+    if (landed && (landed.x !== found.x || landed.y !== found.y)) {
       dispatch({
         type: "MOVE_WIDGET",
         breakpoint,
@@ -322,7 +333,7 @@ export default function DashboardClient({
       });
       const def = WIDGET_REGISTRY[found.type];
       setLiveAnnouncement(
-        `Moved ${found.title || def.title} to column ${preview.x + 1}, row ${preview.y + 1}.`
+        `Moved ${found.title || def.title} to column ${landed.x + 1}, row ${landed.y + 1}.`
       );
     }
   };
@@ -331,15 +342,18 @@ export default function DashboardClient({
     (id: string, dx: number, dy: number) => {
       const found = committedItems.find((it) => it.id === id);
       if (!found) return;
-      const nextX = Math.max(0, Math.min(spec.cols - found.w, found.x + dx));
-      const nextY = Math.max(0, found.y + dy);
-      dispatch({ type: "MOVE_WIDGET", breakpoint, id, x: nextX, y: nextY });
+      const target = findKeyboardMoveTarget(committedItems, id, dx, dy, breakpoint);
+      if (!target) return;
+      const resolved = moveWidgetInGrid(committedItems, id, target.x, target.y, breakpoint);
+      const landed = resolved.find((it) => it.id === id);
+      if (!landed || (landed.x === found.x && landed.y === found.y)) return;
+      dispatch({ type: "MOVE_WIDGET", breakpoint, id, x: target.x, y: target.y });
       const def = WIDGET_REGISTRY[found.type];
       setLiveAnnouncement(
-        `Moved ${found.title || def.title} to column ${nextX + 1}, row ${nextY + 1}.`
+        `Moved ${found.title || def.title} to column ${landed.x + 1}, row ${landed.y + 1}.`
       );
     },
-    [committedItems, spec.cols, breakpoint]
+    [committedItems, breakpoint]
   );
 
   const handleResizePreview = useCallback(
