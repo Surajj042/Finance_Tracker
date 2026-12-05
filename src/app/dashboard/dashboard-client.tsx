@@ -52,7 +52,6 @@ import {
 import {
   type BreakpointLayoutV2,
   type MultiDeviceLayoutsV2,
-  parseAndMigrateLayout,
   PRESET_META,
 } from "@/lib/dashboard/layout-schema";
 import {
@@ -72,8 +71,6 @@ import {
 import { saveDashboardLayout } from "./layout-actions";
 import { useDashboardData } from "./use-dashboard-data";
 
-const SAVE_DEBOUNCE_MS = 550;
-
 function detectViewportBreakpoint(): BreakpointId {
   if (typeof window === "undefined") return "desktop";
   const w = window.innerWidth;
@@ -82,8 +79,10 @@ function detectViewportBreakpoint(): BreakpointId {
   return "desktop";
 }
 
-function getLocalStorageKey(userId: string | undefined, bp: BreakpointId): string {
-  return `finspace_dashboard_v2_${userId || "anon"}_${bp}`;
+function clearEditQueryParam() {
+  if (typeof window !== "undefined" && window.location.search.includes("edit=")) {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
 }
 
 export default function DashboardClient({
@@ -139,7 +138,7 @@ export default function DashboardClient({
   const [isEditing, setIsEditing] = useState<boolean>(Boolean(initialEditMode));
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [isSaving, setIsSaving] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   const [editorState, dispatch] = useReducer(
@@ -147,6 +146,13 @@ export default function DashboardClient({
     initialLayouts ?? {},
     createInitialEditorState
   );
+
+  // Baseline committed layouts so edits stay in-memory until the user clicks Done
+  const [savedLayouts, setSavedLayouts] = useState<Record<BreakpointId, BreakpointLayoutV2>>(() => ({
+    mobile: editorState.mobile.present,
+    tablet: editorState.tablet.present,
+    desktop: editorState.desktop.present,
+  }));
 
   // Measure live grid container width for exact pointer drag/resize cell steps
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -177,83 +183,10 @@ export default function DashboardClient({
     return () => ro.disconnect();
   }, [breakpoint]);
 
-  const userId = user?.id as string | undefined;
-
-  // Hydrate newer local cache only if user reloaded mid-debounce before server flushed
-  const hydratedCacheRef = useRef(false);
-  useEffect(() => {
-    if (hydratedCacheRef.current) return;
-    hydratedCacheRef.current = true;
-    for (const bp of ["mobile", "tablet", "desktop"] as const) {
-      try {
-        const raw = localStorage.getItem(getLocalStorageKey(userId, bp));
-        if (!raw) continue;
-        const parsed = parseAndMigrateLayout(JSON.parse(raw), bp);
-        if (parsed.usedFallback) continue;
-        const serverTs = Date.parse(initialLayouts?.[bp]?.updatedAt || "") || 0;
-        const localTs = Date.parse(parsed.layout.updatedAt) || 0;
-        // Only replay local cache if written within the last 10s (in-flight debounce before reload)
-        if (localTs > serverTs && Math.abs(Date.now() - localTs) < 10_000) {
-          dispatch({ type: "HYDRATE_BREAKPOINT", breakpoint: bp, layout: parsed.layout });
-        }
-      } catch {
-        // ignore corrupt localStorage
-      }
-    }
-  }, [initialLayouts, userId]);
-
-  // Debounced auto-save per breakpoint on user mutations
-  const pendingSaveTimersRef = useRef<Partial<Record<BreakpointId, ReturnType<typeof setTimeout>>>>({});
-  const lastPersistedRef = useRef<Record<BreakpointId, BreakpointLayoutV2>>({
-    mobile: editorState.mobile.present,
-    tablet: editorState.tablet.present,
-    desktop: editorState.desktop.present,
-  });
-
-  const schedulePersist = useCallback(
-    (bp: BreakpointId, nextLayout: BreakpointLayoutV2) => {
-      try {
-        localStorage.setItem(getLocalStorageKey(userId, bp), JSON.stringify(nextLayout));
-      } catch {
-        // ignore storage quota errors
-      }
-
-      const prevTimer = pendingSaveTimersRef.current[bp];
-      if (prevTimer) clearTimeout(prevTimer);
-
-      setSaveState("saving");
-      pendingSaveTimersRef.current[bp] = setTimeout(async () => {
-        try {
-          await saveDashboardLayout(nextLayout, bp);
-          lastPersistedRef.current[bp] = nextLayout;
-          setSaveState("saved");
-        } catch {
-          toast.error("Could not save dashboard layout");
-          setSaveState("idle");
-        }
-      }, SAVE_DEBOUNCE_MS);
-    },
-    [userId]
-  );
-
-  useEffect(() => {
-    for (const bp of ["mobile", "tablet", "desktop"] as const) {
-      const current = editorState[bp].present;
-      if (current !== lastPersistedRef.current[bp]) {
-        lastPersistedRef.current[bp] = current;
-        schedulePersist(bp, current);
-      }
-    }
-  }, [editorState, schedulePersist]);
-
-  useEffect(() => {
-    const timers = pendingSaveTimersRef.current;
-    return () => {
-      for (const bp of ["mobile", "tablet", "desktop"] as const) {
-        if (timers[bp]) clearTimeout(timers[bp]);
-      }
-    };
-  }, []);
+  const hasUnsavedChanges =
+    editorState.mobile.present !== savedLayouts.mobile ||
+    editorState.tablet.present !== savedLayouts.tablet ||
+    editorState.desktop.present !== savedLayouts.desktop;
 
   // Undo / Redo keyboard shortcuts while in Edit Mode
   useEffect(() => {
@@ -466,14 +399,64 @@ export default function DashboardClient({
     setLiveAnnouncement(`Applied ${preset} layout preset.`);
   };
 
-  const toggleEditing = () => {
-    setIsEditing((prev) => {
-      const next = !prev;
-      if (!next && typeof window !== "undefined" && window.location.search.includes("edit=")) {
-        window.history.replaceState(null, "", window.location.pathname);
-      }
-      return next;
+  const handleStartEditing = () => {
+    setSavedLayouts({
+      mobile: editorState.mobile.present,
+      tablet: editorState.tablet.present,
+      desktop: editorState.desktop.present,
     });
+    setIsEditing(true);
+  };
+
+  const handleCancelEditing = () => {
+    for (const bp of ["mobile", "tablet", "desktop"] as const) {
+      if (editorState[bp].present !== savedLayouts[bp]) {
+        dispatch({ type: "HYDRATE_BREAKPOINT", breakpoint: bp, layout: savedLayouts[bp] });
+      }
+    }
+    setDragPreview(null);
+    setResizePreview(null);
+    setIsAddOpen(false);
+    clearEditQueryParam();
+    setIsEditing(false);
+    setLiveAnnouncement("Discarded dashboard layout changes.");
+  };
+
+  const handleSaveEditing = async () => {
+    const changedBreakpoints = (["mobile", "tablet", "desktop"] as const).filter(
+      (bp) => editorState[bp].present !== savedLayouts[bp]
+    );
+
+    if (changedBreakpoints.length === 0) {
+      setDragPreview(null);
+      setResizePreview(null);
+      setIsAddOpen(false);
+      clearEditQueryParam();
+      setIsEditing(false);
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await Promise.all(
+        changedBreakpoints.map((bp) => saveDashboardLayout(editorState[bp].present, bp))
+      );
+      setSavedLayouts({
+        mobile: editorState.mobile.present,
+        tablet: editorState.tablet.present,
+        desktop: editorState.desktop.present,
+      });
+      setDragPreview(null);
+      setResizePreview(null);
+      setIsAddOpen(false);
+      clearEditQueryParam();
+      setIsEditing(false);
+      toast.success("Dashboard layout saved");
+    } catch {
+      toast.error("Could not save dashboard layout");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const widgetData = useMemo<DashboardWidgetDataProps>(
@@ -545,7 +528,10 @@ export default function DashboardClient({
         onPeriodChange={setSelectedPeriod}
         cycleConfig={effectiveBudgetCycle}
         isEditing={isEditing}
-        onToggleEditing={toggleEditing}
+        isSaving={isSaving}
+        onStartEditing={handleStartEditing}
+        onSaveEditing={handleSaveEditing}
+        onCancelEditing={handleCancelEditing}
         transactions={transactions}
         goals={goals}
         user={user}
@@ -561,7 +547,10 @@ export default function DashboardClient({
                 onPeriodChange={setSelectedPeriod}
                 cycleConfig={effectiveBudgetCycle}
                 isEditing={isEditing}
-                onToggleEditing={toggleEditing}
+                isSaving={isSaving}
+                onStartEditing={handleStartEditing}
+                onSaveEditing={handleSaveEditing}
+                onCancelEditing={handleCancelEditing}
                 transactions={transactions}
                 goals={goals}
                 user={user}
@@ -625,14 +614,14 @@ export default function DashboardClient({
                       <span className="text-xs sm:text-sm font-semibold text-foreground">
                         Editing {spec.label} Layout ({spec.cols}-col grid)
                       </span>
-                      {saveState !== "idle" && (
-                        <span className="text-[11px] text-muted-foreground">
-                          {saveState === "saving" ? "Saving…" : "Saved"}
+                      {hasUnsavedChanges && (
+                        <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          Unsaved changes
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Drag headers to move, drag corners or use arrow keys to resize. Saved independently per device.
+                      Drag headers to move, drag corners or use arrow keys to resize. Click Done to save.
                     </p>
                   </div>
                 </div>
@@ -847,7 +836,6 @@ export default function DashboardClient({
           setIsResetConfirmOpen(false);
           dispatch({ type: "RESET_DEFAULT", breakpoint });
           setLiveAnnouncement(`Reset ${spec.label} layout to default.`);
-          toast.success(`${spec.label} layout reset to default`);
         }}
       />
     </>

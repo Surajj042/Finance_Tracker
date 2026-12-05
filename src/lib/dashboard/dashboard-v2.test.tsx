@@ -197,7 +197,7 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     vi.useRealTimers();
   });
 
-  it("supports edit mode, keyboard resize with aria-live announcement, remove, add, undo, reset, and debounced save", async () => {
+  it("does not save while editing, reverts on Cancel, and persists only when clicking Done", async () => {
     render(
       <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
         <DashboardClient
@@ -252,10 +252,7 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     // Keyboard arrow-key resize on Net Worth (4x2 -> 5x2)
     const resizeBtn = screen.getByRole("button", { name: /Resize Net Worth widget/i });
     fireEvent.keyDown(resizeBtn, { key: "ArrowRight" });
-
-    expect(
-      screen.getByText(/Net Worth resized to 5 columns by 2 rows/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Net Worth resized to 5 columns by 2 rows/i)).toBeInTheDocument();
 
     // Keyboard move on Net Worth grip handle
     const moveBtn = screen.getByRole("button", { name: /^Move Net Worth widget/i });
@@ -274,18 +271,45 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     fireEvent.click(screen.getByRole("button", { name: /Add IOU & Lending/i }));
     expect(screen.getByRole("button", { name: /Remove IOU & Lending widget/i })).toBeInTheDocument();
 
-    // Reset layout via confirmation dialog
+    // Advance timers — nothing is auto-saved while still in Edit Mode
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(mockSaveLayout).not.toHaveBeenCalled();
+
+    // Clicking Cancel discards unsaved edits (IOU & Lending disappears) without saving
+    fireEvent.click(screen.getByRole("button", { name: /Cancel editing dashboard/i }));
+    expect(screen.queryByRole("region", { name: /Dashboard customization toolbar/i })).not.toBeInTheDocument();
+    expect(mockSaveLayout).not.toHaveBeenCalled();
+
+    // Re-enter Edit Mode: verify IOU & Lending was reverted
+    fireEvent.click(screen.getByRole("button", { name: /Edit dashboard/i }));
+    expect(screen.queryByRole("button", { name: /Remove IOU & Lending widget/i })).not.toBeInTheDocument();
+
+    // Add IOU & Lending, reset, then add IOU & Lending again and click Done to persist
+    fireEvent.click(screen.getByRole("button", { name: /Add Widget/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add IOU & Lending/i }));
     fireEvent.click(screen.getByRole("button", { name: /Reset layout to default/i }));
     fireEvent.click(screen.getByRole("button", { name: "Reset Layout" }));
     expect(screen.queryByRole("button", { name: /Remove IOU & Lending widget/i })).not.toBeInTheDocument();
 
-    // Debounced persistence fires once after timer settles
+    fireEvent.click(screen.getByRole("button", { name: /Add Widget/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add IOU & Lending/i }));
+    expect(mockSaveLayout).not.toHaveBeenCalled();
+
+    // Clicking Done persists the layout once and exits Edit Mode
     await act(async () => {
-      vi.advanceTimersByTime(650);
+      fireEvent.click(screen.getByRole("button", { name: /Done editing dashboard/i }));
     });
+    expect(mockSaveLayout).toHaveBeenCalledTimes(1);
     expect(mockSaveLayout).toHaveBeenCalledWith(
-      expect.objectContaining({ version: 2, breakpoint: "desktop" }),
+      expect.objectContaining({
+        version: 2,
+        breakpoint: "desktop",
+        items: expect.arrayContaining([expect.objectContaining({ type: "iou-summary" })]),
+      }),
       "desktop"
     );
+    expect(screen.queryByRole("region", { name: /Dashboard customization toolbar/i })).not.toBeInTheDocument();
   }, 15000);
 });
