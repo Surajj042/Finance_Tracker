@@ -3,11 +3,6 @@ import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 
-// Regression: dashboard widgets must render the EXACT raw JSON shapes the
-// FastAPI backend returns (embedded account/category objects, ISO date
-// strings) — the pre-migration crash was a Category object rendered as a
-// React child in RecentTransactionsWidget.
-
 vi.mock("@/components/providers/preferences-provider", () => ({
   usePreferences: () => ({
     formatCurrency: (cents: number) => `$${(cents / 100).toFixed(2)}`,
@@ -17,9 +12,11 @@ vi.mock("@/components/providers/preferences-provider", () => ({
   }),
 }));
 
-import { RecentTransactionsWidget } from "./recent-transactions-widget";
-import { SummaryWidget } from "./summary-widget";
-import { CashFlowWidget } from "./cash-flow-widget";
+import {
+  RecentTransactionsWidget,
+  NetWorthWidget,
+  CashFlowWidget,
+} from "@/components/dashboard/widgets";
 
 const rawApiTransactions = [
   {
@@ -89,34 +86,31 @@ describe("Raw FastAPI JSON render parity (dashboard widgets)", () => {
   it("renders RecentTransactionsWidget with embedded category/account objects", () => {
     render(
       <RecentTransactionsWidget
-        widget={{ id: "recent-1", type: "recent-transactions", size: "medium", title: "Recent Activity" } as never}
         transactions={rawApiTransactions}
         categories={rawApiCategories}
       />
     );
     expect(screen.getByText(/Whole Foods/)).toBeInTheDocument();
-    // Category resolves via the embedded object -> must NOT throw as a React child
     expect(screen.getByText(/Groceries & Food/)).toBeInTheDocument();
   });
 
-  it("renders SummaryWidget with raw API rows", () => {
+  it("renders NetWorthWidget with raw API rows and accounts", () => {
     render(
-      <SummaryWidget
-        widget={{ id: "summary-1", type: "summary", size: "large", title: "Summary" } as never}
+      <NetWorthWidget
         transactions={rawApiTransactions}
-        accounts={[]}
+        accounts={[
+          { id: "22222222-2222-2222-2222-222222222222", name: "Main Checking", type: "checking", balance: 495750, isArchived: false },
+        ]}
       />
     );
-    // The point is: raw API rows (embedded objects) render without the
-    // "Objects are not valid as a React child" crash.
-    expect(document.querySelector("a[href='/dashboard/accounts']")).not.toBeNull();
+    expect(screen.getByText("$4957.50")).toBeInTheDocument();
   });
 
   it("renders CashFlowWidget with raw API rows and aggregates", () => {
     render(
       <CashFlowWidget
-        widget={{ id: "cash-1", type: "cash-flow", size: "large", title: "Cash Flow" } as never}
         transactions={rawApiTransactions}
+        periodTransactions={rawApiTransactions}
         aggregates={{
           monthlyFlows: [{ year: 2026, month: 10, incomeCents: 500000, expenseCents: 4250 }],
           investmentFlows: [],
@@ -125,9 +119,8 @@ describe("Raw FastAPI JSON render parity (dashboard widgets)", () => {
         }}
       />
     );
-    // The widget no longer renders its own "Cash Flow" title (the dashboard
-    // card wrapper owns it to avoid a duplicated heading) — assert the
-    // subtitle that always renders inside the widget itself.
-    expect(screen.getByText(/Net cash generated over time/i)).toBeInTheDocument();
+    expect(screen.getByText("$4957.50")).toBeInTheDocument();
+    expect(screen.getByText("$5000.00")).toBeInTheDocument();
+    expect(screen.getByText("$42.50")).toBeInTheDocument();
   });
 });

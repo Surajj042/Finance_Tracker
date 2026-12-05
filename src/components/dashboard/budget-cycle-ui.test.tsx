@@ -8,7 +8,7 @@ import { DashboardDateFilter, createCyclePeriod } from "./DashboardDateFilter";
 import { CycleProgressCard, computeCyclePace } from "./CycleProgressCard";
 import { FinancialPreferencesForm } from "@/components/settings/FinancialPreferencesForm";
 import { buildMonthlySeries } from "./widgets/widget-utils";
-import { useKpiCalculations } from "./widgets/kpi-cards";
+import { useKpiCalculations } from "./widgets/kpi-calculations";
 import { getCycleFor } from "@/lib/budget-cycle";
 
 vi.mock("@/app/profile/actions", () => ({

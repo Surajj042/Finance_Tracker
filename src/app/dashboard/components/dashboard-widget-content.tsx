@@ -1,38 +1,26 @@
 "use client";
 
+import React from "react";
 import {
+  AccountsOverviewWidget,
+  BudgetProgressWidget,
   CashFlowWidget,
   CategorySpendingWidget,
-  GoalsWidget,
-  RecentTransactionsWidget,
-  SummaryWidget,
-  BarChartWidget,
-  PieChartWidget,
-  DonutChartWidget,
-  KpiCardsWidget,
-  SingleKpiWidget,
-  TextWidget,
-  GoalCardWidget,
-  NetWorthWidget,
-  SavingsRateWidget,
-  CategoryBreakdownBarsWidget,
-  IncomeVsExpenseWidget,
   InsightsWidget,
-  DividerWidget,
-  SectionHeaderWidget,
-  QuickLinksWidget,
-  MilestoneCountdownWidget,
-  NepseTickerWidget,
+  IouSummaryWidget,
+  MonthlyRecapWidget,
+  NetWorthWidget,
   PortfolioHoldingsWidget,
+  QuickAddWidget,
+  RecentTransactionsWidget,
+  SafeToSpendWidget,
+  SavingsGoalsWidget,
+  SpendingTrendWidget,
+  UpcomingBillsWidget,
 } from "@/components/dashboard/widgets";
-import { CycleProgressCard } from "@/components/dashboard/CycleProgressCard";
-import { QuickAddBar } from "@/components/transactions/quick-add-bar";
-import { PresetStrip } from "@/components/presets/preset-strip";
-import type { WidgetConfig } from "@/components/dashboard/types";
+import type { WidgetType } from "@/lib/dashboard/widget-registry";
 
-interface DashboardWidgetContentProps {
-  widget: WidgetConfig;
-  isEditing: boolean;
+export interface DashboardWidgetDataProps {
   accounts: any[];
   categories: any[];
   transactions: any[];
@@ -45,91 +33,147 @@ interface DashboardWidgetContentProps {
   effectiveBudgetCycle: any;
   goals: any[];
   budgets: any[];
+  recurring: any[];
+  ious: any[];
+  anomalies: any[];
   holdings: any[];
   nepseMarket: any;
   dismissedSuggestions: string[];
-  onConfigure: (widget: WidgetConfig) => void;
 }
 
 export function DashboardWidgetContent({
-  widget,
-  isEditing,
-  accounts,
-  categories,
-  transactions,
-  filteredAccounts,
-  filteredTransactions,
-  accountScopedTransactions,
-  scopedAggregates,
-  aggregates,
-  selectedPeriod,
-  effectiveBudgetCycle,
-  goals,
-  budgets,
-  holdings,
-  nepseMarket,
-  dismissedSuggestions,
-  onConfigure,
-}: DashboardWidgetContentProps) {
-    switch (widget.type) {
-      case 'kpi-cards': return <KpiCardsWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
-      case 'kpi-balance': return <SingleKpiWidget type="balance" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
-      case 'kpi-spending': return <SingleKpiWidget type="spending" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
-      case 'kpi-income': return <SingleKpiWidget type="income" widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
-      case 'single-kpi': return <SingleKpiWidget type={(widget.settings?.metric as any) || "balance"} widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} allTransactions={accountScopedTransactions} selectedPeriod={selectedPeriod} aggregates={scopedAggregates} isEditing={isEditing} />;
-      case 'text': return <TextWidget widget={widget} isEditing={isEditing} onEdit={() => onConfigure(widget)} />;
-      case 'summary': return <SummaryWidget widget={widget} accounts={filteredAccounts} transactions={filteredTransactions} />;
-      case 'cash-flow': return <CashFlowWidget widget={widget} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
-      case 'category-spending': return <CategorySpendingWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'recent-transactions': return <RecentTransactionsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'active-goals': return <GoalsWidget widget={widget} goals={goals} />;
-      case 'bar-chart': return <BarChartWidget widget={widget} transactions={filteredTransactions} />;
-      case 'pie-chart': return <PieChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'donut-chart': return <DonutChartWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'goal-card': return <GoalCardWidget widget={widget} goals={goals} categories={categories} />;
-      case 'net-worth': return <NetWorthWidget widget={widget} accounts={filteredAccounts} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
-      case 'savings-rate': return <SavingsRateWidget widget={widget} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
-      case 'category-breakdown-bars': return <CategoryBreakdownBarsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'income-vs-expenses': return <IncomeVsExpenseWidget widget={widget} transactions={accountScopedTransactions} aggregates={scopedAggregates} budgetCycle={effectiveBudgetCycle} />;
-      case 'insights': return <InsightsWidget widget={widget} transactions={filteredTransactions} categories={categories} />;
-      case 'divider': return <DividerWidget widget={widget} isEditing={isEditing} />;
-      case 'section-header': return <SectionHeaderWidget widget={widget} />;
-      case 'quick-links': return <QuickLinksWidget />;
-      case 'quick-add':
-        return (
-          <QuickAddBar
-            accounts={accounts || []}
-            categories={categories || []}
-            transactions={transactions || []}
-            className="mb-0"
-          />
-        );
-      case 'one-tap-presets':
-        return (
-          <PresetStrip
-            accounts={accounts || []}
-            categories={categories || []}
-            transactions={transactions || []}
-            dismissedSuggestions={dismissedSuggestions}
-            className="mb-0"
-          />
-        );
-      case 'cycle-progress':
-        return (
-          <CycleProgressCard
-            transactions={transactions || []}
-            budgets={budgets || []}
-            aggregates={aggregates}
-            selectedPeriod={selectedPeriod}
-            className="mb-0 sm:mb-0"
-          />
-        );
-      case 'milestone-countdown': return <MilestoneCountdownWidget widget={widget} budgetCycle={effectiveBudgetCycle} />;
-      case 'nepse-ticker': return <NepseTickerWidget widget={widget} marketData={nepseMarket} />;
-      case 'portfolio-top-holdings':
-      case 'portfolio-holdings': return <PortfolioHoldingsWidget widget={widget} holdings={holdings} marketData={nepseMarket} />;
-      default: return null;
-    }
-
-  return null;
+  type,
+  data,
+}: {
+  type: WidgetType;
+  data: DashboardWidgetDataProps;
+}) {
+  switch (type) {
+    case "net-worth":
+      return (
+        <NetWorthWidget
+          accounts={data.filteredAccounts}
+          transactions={data.filteredTransactions}
+          allTransactions={data.accountScopedTransactions}
+          selectedPeriod={data.selectedPeriod}
+          aggregates={data.scopedAggregates}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "safe-to-spend":
+      return (
+        <SafeToSpendWidget
+          accounts={data.filteredAccounts}
+          transactions={data.accountScopedTransactions}
+          budgets={data.budgets}
+          goals={data.goals}
+          recurring={data.recurring}
+          aggregates={data.scopedAggregates}
+          selectedPeriod={data.selectedPeriod}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "cash-flow":
+      return (
+        <CashFlowWidget
+          transactions={data.accountScopedTransactions}
+          periodTransactions={data.filteredTransactions}
+          aggregates={data.scopedAggregates}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "budget-progress":
+      return (
+        <BudgetProgressWidget
+          budgets={data.budgets}
+          categories={data.categories}
+          transactions={data.accountScopedTransactions}
+          selectedPeriod={data.selectedPeriod}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "category-spending":
+      return (
+        <CategorySpendingWidget
+          transactions={data.filteredTransactions}
+          categories={data.categories}
+        />
+      );
+    case "spending-trend":
+      return (
+        <SpendingTrendWidget
+          transactions={data.accountScopedTransactions}
+          aggregates={data.scopedAggregates}
+          selectedPeriod={data.selectedPeriod}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "recent-transactions":
+      return (
+        <RecentTransactionsWidget
+          transactions={data.filteredTransactions}
+          categories={data.categories}
+        />
+      );
+    case "upcoming-bills":
+      return (
+        <UpcomingBillsWidget
+          recurring={data.recurring}
+          categories={data.categories}
+        />
+      );
+    case "savings-goals":
+      return (
+        <SavingsGoalsWidget
+          goals={data.goals}
+          transactions={data.accountScopedTransactions}
+          aggregates={data.scopedAggregates}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "accounts-overview":
+      return <AccountsOverviewWidget accounts={data.filteredAccounts} />;
+    case "iou-summary":
+      return <IouSummaryWidget ious={data.ious} />;
+    case "insights":
+      return (
+        <InsightsWidget
+          transactions={data.filteredTransactions}
+          allTransactions={data.accountScopedTransactions}
+          categories={data.categories}
+          recurring={data.recurring}
+          anomalies={data.anomalies}
+          selectedPeriod={data.selectedPeriod}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "quick-add":
+      return (
+        <QuickAddWidget
+          accounts={data.accounts}
+          categories={data.categories}
+          transactions={data.transactions}
+          dismissedSuggestions={data.dismissedSuggestions}
+        />
+      );
+    case "monthly-recap":
+      return (
+        <MonthlyRecapWidget
+          transactions={data.accountScopedTransactions}
+          categories={data.categories}
+          aggregates={data.scopedAggregates}
+          selectedPeriod={data.selectedPeriod}
+          budgetCycle={data.effectiveBudgetCycle}
+        />
+      );
+    case "portfolio-holdings":
+      return (
+        <PortfolioHoldingsWidget
+          holdings={data.holdings}
+          marketData={data.nepseMarket}
+        />
+      );
+    default:
+      return null;
+  }
 }

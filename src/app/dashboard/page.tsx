@@ -1,49 +1,44 @@
-import { getCurrentUser } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
-import DashboardClient from './dashboard-client'
-import { getDashboardData, getDashboardDevice, apiGet } from '@/lib/api/server'
-import { getAnomalies } from './actions/ai-actions'
-import type { AiAnomaly } from './actions/ai-actions'
-import { DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE } from '@/components/dashboard/types'
-import type { DashboardLayout } from '@/components/dashboard/types'
-import type { Budget } from '@/types/finance'
-import type { NepseHomePageData } from '@/types/nepse'
-import type { IouOverviewData } from '@/lib/ious'
+import { redirect } from "next/navigation";
+import { apiGet, getDashboardData, getDashboardDevice } from "@/lib/api/server";
+import { parseAndMigrateLayout } from "@/lib/dashboard/layout-schema";
+import type { IouOverviewData } from "@/lib/ious";
+import type { Budget, RecurringTransaction } from "@/types/finance";
+import type { NepseHomePageData } from "@/types/nepse";
+import { getCurrentUser } from "@/utils/supabase/server";
+import { type AiAnomaly, getAnomalies } from "./actions/ai-actions";
+import DashboardClient from "./dashboard-client";
 
 export default async function DashboardPage(props: {
-  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const user = await getCurrentUser()
+  const user = await getCurrentUser();
   if (!user) {
-    redirect('/login')
+    redirect("/login");
   }
 
-  const searchParams = props.searchParams ? await props.searchParams : undefined
+  const searchParams = props.searchParams ? await props.searchParams : undefined;
   const initialEditMode =
-    searchParams?.edit === 'true' ||
-    searchParams?.editor === 'true' ||
-    searchParams?.customize === 'true'
+    searchParams?.edit === "true" ||
+    searchParams?.editor === "true" ||
+    searchParams?.customize === "true";
 
-  // Per-device layouts: phones and desktops save to separate buckets so
-  // customizations made on one never overwrite the other. The User-Agent
-  // decides which bucket this render reads.
-  const device = await getDashboardDevice()
+  const initialBreakpoint = await getDashboardDevice();
 
-  // One FastAPI round trip (request-deduplicated via React cache) replaces the
-  // previous 8 parallel Postgres queries + layout fetch + seeding logic. AI
-  // anomaly alerts + NEPSE market data load alongside; both degrade gracefully.
-  const [data, anomalies, nepseMarket, budgets, iouOverview] = await Promise.all([
-    getDashboardData(),
-    getAnomalies().catch(() => ({ anomalies: [] as AiAnomaly[] })),
-    apiGet<NepseHomePageData>('/investments/market').catch(() => null),
-    apiGet<Budget[]>('/budgets').catch(() => [] as Budget[]),
-    apiGet<IouOverviewData>('/ious').catch(() => ({ people: [], ious: [] })),
-  ])
+  const [data, anomalies, nepseMarket, budgets, recurring, iouOverview] =
+    await Promise.all([
+      getDashboardData(),
+      getAnomalies().catch(() => ({ anomalies: [] as AiAnomaly[] })),
+      apiGet<NepseHomePageData>("/investments/market").catch(() => null),
+      apiGet<Budget[]>("/budgets").catch(() => [] as Budget[]),
+      apiGet<RecurringTransaction[]>("/recurring").catch(() => [] as RecurringTransaction[]),
+      apiGet<IouOverviewData>("/ious").catch(() => ({ people: [], ious: [] })),
+    ]);
 
-  const initialLayout: DashboardLayout =
-    device === 'mobile'
-      ? ((data.layoutMobile as DashboardLayout | null | undefined) ?? DEFAULT_LAYOUT_MOBILE)
-      : ((data.layout as DashboardLayout | null | undefined) ?? DEFAULT_LAYOUT)
+  const initialLayouts = {
+    desktop: parseAndMigrateLayout(data.layout, "desktop").layout,
+    tablet: parseAndMigrateLayout(data.layoutTablet, "tablet").layout,
+    mobile: parseAndMigrateLayout(data.layoutMobile, "mobile").layout,
+  };
 
   return (
     <DashboardClient
@@ -53,11 +48,13 @@ export default async function DashboardPage(props: {
       goals={data.goals}
       user={user}
       profile={data.profile}
-      initialLayout={initialLayout}
+      initialLayouts={initialLayouts}
+      initialBreakpoint={initialBreakpoint}
       nepseMarket={nepseMarket}
       holdings={data.holdings}
       aggregates={data.aggregates}
       budgets={budgets}
+      recurring={recurring}
       ious={iouOverview.ious || []}
       anomalies={anomalies.anomalies}
       dismissedSuggestions={
@@ -66,5 +63,5 @@ export default async function DashboardPage(props: {
       }
       initialEditMode={initialEditMode}
     />
-  )
+  );
 }

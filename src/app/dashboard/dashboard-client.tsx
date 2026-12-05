@@ -1,58 +1,128 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { createCyclePeriod } from "@/components/dashboard/DashboardDateFilter";
-import { getCurrentCycle } from "@/lib/budget-cycle";
 import {
   DndContext,
-  closestCenter,
-  KeyboardSensor,
+  type DragEndEvent,
+  type DragMoveEvent,
+  DragOverlay,
+  type DragStartEvent,
   PointerSensor,
   TouchSensor,
   useSensor,
   useSensors,
-  DragEndEvent
 } from "@dnd-kit/core";
-import { 
-  arrayMove, 
-  SortableContext, 
-  sortableKeyboardCoordinates,
-  rectSortingStrategy
-} from "@dnd-kit/sortable";
-import { WidgetConfig, DEFAULT_LAYOUT, DEFAULT_LAYOUT_MOBILE, DashboardLayout } from "@/components/dashboard/types";
-import { WidgetWrapper, getPromotedFullIds } from "@/components/dashboard/WidgetWrapper";
-import { useDashboardData } from "./use-dashboard-data";
-import { DashboardWidgetContent } from "./components/dashboard-widget-content";
-import { saveDashboardLayout } from "./layout-actions";
+import {
+  Laptop,
+  LayoutGrid,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Smartphone,
+  Tablet,
+  Undo2,
+} from "lucide-react";
 import { toast } from "sonner";
-import { useNavPlacement } from "@/components/layout/nav-shell";
-import { DashboardHeader, DashboardTopHeader } from "./components/dashboard-header";
-import { MobileCustomizeSheet } from "./components/mobile-customize-sheet";
-import { WidgetLibraryDialog } from "./components/widget-library-dialog";
-import { WidgetConfigDialog } from "./components/widget-config-dialog";
 import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
+import { createCyclePeriod } from "@/components/dashboard/DashboardDateFilter";
+import { WidgetCard } from "@/components/dashboard/widget-card";
 import { IouRemindersCard } from "@/components/ious/iou-reminders-card";
+import { useNavPlacement } from "@/components/layout/nav-shell";
+import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { getCurrentCycle } from "@/lib/budget-cycle";
+import {
+  estimateContainerPixels,
+  getGridRowCount,
+  packGridItems,
+} from "@/lib/dashboard/grid-engine";
+import {
+  createInitialEditorState,
+  layoutEditorReducer,
+} from "@/lib/dashboard/layout-reducer";
+import {
+  type BreakpointLayoutV2,
+  type MultiDeviceLayoutsV2,
+  parseAndMigrateLayout,
+  PRESET_META,
+} from "@/lib/dashboard/layout-schema";
+import {
+  type BreakpointId,
+  computeSizeTier,
+  GRID_SPECS,
+  type PresetId,
+  WIDGET_REGISTRY,
+  type WidgetType,
+} from "@/lib/dashboard/widget-registry";
+import { AddWidgetDrawer } from "./components/add-widget-drawer";
+import { DashboardHeader, DashboardTopHeader } from "./components/dashboard-header";
+import {
+  DashboardWidgetContent,
+  type DashboardWidgetDataProps,
+} from "./components/dashboard-widget-content";
+import { saveDashboardLayout } from "./layout-actions";
+import { useDashboardData } from "./use-dashboard-data";
 
-export default function DashboardClient({ 
-  accounts, 
-  categories, 
-  transactions, 
-  goals = [], 
-  user, 
-  profile, 
-  initialLayout, 
-  nepseMarket = null, 
-  holdings = [], 
-  aggregates = null, 
+const SAVE_DEBOUNCE_MS = 550;
+
+function detectViewportBreakpoint(): BreakpointId {
+  if (typeof window === "undefined") return "desktop";
+  const w = window.innerWidth;
+  if (w < 768) return "mobile";
+  if (w < 1024) return "tablet";
+  return "desktop";
+}
+
+function getLocalStorageKey(userId: string | undefined, bp: BreakpointId): string {
+  return `finspace_dashboard_v2_${userId || "anon"}_${bp}`;
+}
+
+export default function DashboardClient({
+  accounts = [],
+  categories = [],
+  transactions = [],
+  goals = [],
+  user,
+  profile,
+  initialLayouts,
+  initialBreakpoint = "desktop",
+  nepseMarket = null,
+  holdings = [],
+  aggregates = null,
   budgets = [],
+  recurring = [],
   ious = [],
   anomalies = [],
   dismissedSuggestions = [],
   initialEditMode = false,
-}: any) {
+}: {
+  accounts?: any[];
+  categories?: any[];
+  transactions?: any[];
+  goals?: any[];
+  user?: any;
+  profile?: any;
+  initialLayouts?: Partial<MultiDeviceLayoutsV2>;
+  initialBreakpoint?: BreakpointId;
+  nepseMarket?: any;
+  holdings?: any[];
+  aggregates?: any;
+  budgets?: any[];
+  recurring?: any[];
+  ious?: any[];
+  anomalies?: any[];
+  dismissedSuggestions?: string[];
+  initialEditMode?: boolean;
+}) {
   const { navPlacement } = useNavPlacement();
   const {
     effectiveBudgetCycle,
@@ -65,182 +135,416 @@ export default function DashboardClient({
     filteredTransactions,
   } = useDashboardData({ accounts, transactions, profile, aggregates });
 
-  // Which layout bucket saves apply to. Uses the same UA signal as the
-  // server-side render (getDashboardDevice) so a save always lands in the
-  // bucket that device reads back — not the viewport width.
-  const currentDevice = (): "desktop" | "mobile" =>
-    typeof window !== "undefined" && /Mobi|Android|iPhone/i.test(navigator.userAgent)
-      ? "mobile"
-      : "desktop";
+  const [breakpoint, setBreakpoint] = useState<BreakpointId>(initialBreakpoint);
+  const [isEditing, setIsEditing] = useState<boolean>(Boolean(initialEditMode));
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
-  // Phones & tablets (< lg) edit through the touch-friendly customize sheet,
-  // keeping the top bar clean while the sheet is open.
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 1023px)");
-    const update = () => setIsMobileViewport(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  const [isEditing, setIsEditing] = useState(Boolean(initialEditMode));
-  const [layout, setLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
-  const [lastSavedLayout, setLastSavedLayout] = useState<DashboardLayout>(initialLayout || DEFAULT_LAYOUT);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isWidgetLibraryOpen, setIsWidgetLibraryOpen] = useState(false);
-  const [isMobileCustomizeOpen, setIsMobileCustomizeOpen] = useState(false);
-  const [configWidget, setConfigWidget] = useState<WidgetConfig | null>(null);
-
-  useEffect(() => {
-    if (!initialEditMode || typeof window === "undefined") return;
-    if (!window.matchMedia("(max-width: 1023px)").matches) return;
-    const rafId = window.requestAnimationFrame(() => setIsMobileCustomizeOpen(true));
-    return () => window.cancelAnimationFrame(rafId);
-  }, [initialEditMode]);
-
-  // Desktop uses the inline edit header; phones & tablets use the customize sheet.
-  const headerIsEditing = isEditing && !isMobileViewport;
-
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    // Long-press to drag on touch devices so page scrolling keeps working
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  const [editorState, dispatch] = useReducer(
+    layoutEditorReducer,
+    initialLayouts ?? {},
+    createInitialEditorState
   );
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      setLayout((prev) => {
-        const oldIndex = prev.widgets.findIndex(w => w.id === active.id);
-        const newIndex = prev.widgets.findIndex(w => w.id === over.id);
-        return { widgets: arrayMove(prev.widgets, oldIndex, newIndex) };
-      });
+  // Measure live grid container width for exact pointer drag/resize cell steps
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [gridWidthPx, setGridWidthPx] = useState<number>(
+    GRID_SPECS[initialBreakpoint].nominalWidthPx
+  );
+
+  useEffect(() => {
+    const syncViewport = () => {
+      const nextBp = detectViewportBreakpoint();
+      setBreakpoint((prev) => (prev === nextBp ? prev : nextBp));
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport, { passive: true });
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
+
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 100) setGridWidthPx(w);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [breakpoint]);
+
+  const userId = user?.id as string | undefined;
+
+  // Hydrate newer local cache only if user reloaded mid-debounce before server flushed
+  const hydratedCacheRef = useRef(false);
+  useEffect(() => {
+    if (hydratedCacheRef.current) return;
+    hydratedCacheRef.current = true;
+    for (const bp of ["mobile", "tablet", "desktop"] as const) {
+      try {
+        const raw = localStorage.getItem(getLocalStorageKey(userId, bp));
+        if (!raw) continue;
+        const parsed = parseAndMigrateLayout(JSON.parse(raw), bp);
+        if (parsed.usedFallback) continue;
+        const serverTs = Date.parse(initialLayouts?.[bp]?.updatedAt || "") || 0;
+        const localTs = Date.parse(parsed.layout.updatedAt) || 0;
+        if (localTs > serverTs) {
+          dispatch({ type: "HYDRATE_BREAKPOINT", breakpoint: bp, layout: parsed.layout });
+        }
+      } catch {
+        // ignore corrupt localStorage
+      }
     }
-  };
+  }, [initialLayouts, userId]);
 
-  const startEditing = () => {
-    setLastSavedLayout(layout);
-    setIsEditing(true);
-  };
+  // Debounced auto-save per breakpoint on user mutations
+  const pendingSaveTimersRef = useRef<Partial<Record<BreakpointId, ReturnType<typeof setTimeout>>>>({});
+  const lastPersistedRef = useRef<Record<BreakpointId, BreakpointLayoutV2>>({
+    mobile: editorState.mobile.present,
+    tablet: editorState.tablet.present,
+    desktop: editorState.desktop.present,
+  });
 
-  // Phones & tablets use the touch-friendly customize sheet; lg+ keeps drag-to-edit.
-  const startCustomize = () => {
-    startEditing();
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
-      setIsMobileCustomizeOpen(true);
+  const schedulePersist = useCallback(
+    (bp: BreakpointId, nextLayout: BreakpointLayoutV2) => {
+      try {
+        localStorage.setItem(getLocalStorageKey(userId, bp), JSON.stringify(nextLayout));
+      } catch {
+        // ignore storage quota errors
+      }
+
+      const prevTimer = pendingSaveTimersRef.current[bp];
+      if (prevTimer) clearTimeout(prevTimer);
+
+      setSaveState("saving");
+      pendingSaveTimersRef.current[bp] = setTimeout(async () => {
+        try {
+          await saveDashboardLayout(nextLayout, bp);
+          lastPersistedRef.current[bp] = nextLayout;
+          setSaveState("saved");
+        } catch {
+          toast.error("Could not save dashboard layout");
+          setSaveState("idle");
+        }
+      }, SAVE_DEBOUNCE_MS);
+    },
+    [userId]
+  );
+
+  useEffect(() => {
+    for (const bp of ["mobile", "tablet", "desktop"] as const) {
+      const current = editorState[bp].present;
+      if (current !== lastPersistedRef.current[bp]) {
+        lastPersistedRef.current[bp] = current;
+        schedulePersist(bp, current);
+      }
     }
-  };
+  }, [editorState, schedulePersist]);
 
-  const reorderWidget = (from: number, to: number) => {
-    setLayout(prev => {
-      if (from === to || from < 0 || to < 0 || from >= prev.widgets.length || to >= prev.widgets.length) return prev;
-      return { widgets: arrayMove(prev.widgets, from, to) };
+  useEffect(() => {
+    const timers = pendingSaveTimersRef.current;
+    return () => {
+      for (const bp of ["mobile", "tablet", "desktop"] as const) {
+        if (timers[bp]) clearTimeout(timers[bp]);
+      }
+    };
+  }, []);
+
+  // Undo / Redo keyboard shortcuts while in Edit Mode
+  useEffect(() => {
+    if (!isEditing) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          dispatch({ type: "REDO", breakpoint });
+          setLiveAnnouncement("Redid layout change");
+        } else {
+          dispatch({ type: "UNDO", breakpoint });
+          setLiveAnnouncement("Undid layout change");
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        dispatch({ type: "REDO", breakpoint });
+        setLiveAnnouncement("Redid layout change");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEditing, breakpoint]);
+
+  const activeHistory = editorState[breakpoint];
+  const committedItems = activeHistory.present.items;
+  const spec = GRID_SPECS[breakpoint];
+
+  // Live snapped drag / resize preview (updates only on cell crossings, never per pixel)
+  const [dragPreview, setDragPreview] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+
+  const [resizePreview, setResizePreview] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+
+  const displayItems = useMemo(() => {
+    if (dragPreview) {
+      const moved = committedItems.map((it) =>
+        it.id === dragPreview.id
+          ? { ...it, x: dragPreview.x, y: dragPreview.y }
+          : it
+      );
+      return packGridItems(moved, breakpoint, dragPreview.id);
+    }
+    if (resizePreview) {
+      const resized = committedItems.map((it) =>
+        it.id === resizePreview.id
+          ? { ...it, w: resizePreview.w, h: resizePreview.h }
+          : it
+      );
+      return packGridItems(resized, breakpoint, resizePreview.id);
+    }
+    return committedItems;
+  }, [committedItems, dragPreview, resizePreview, breakpoint]);
+
+  const activePlaceholder = useMemo(() => {
+    const activeId = dragPreview?.id ?? resizePreview?.id;
+    if (!activeId) return null;
+    return displayItems.find((it) => it.id === activeId) ?? null;
+  }, [dragPreview, resizePreview, displayItems]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } })
+  );
+
+  const colStepPx = Math.max(
+    48,
+    (gridWidthPx - spec.gap * (spec.cols - 1)) / spec.cols + spec.gap
+  );
+  const rowStepPx = spec.rowHeight + spec.gap;
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const found = committedItems.find((it) => it.id === String(event.active.id));
+    if (!found) return;
+    setDragPreview({
+      id: found.id,
+      x: found.x,
+      y: found.y,
+      w: found.w,
+      h: found.h,
     });
   };
 
-  const cleanEditUrl = () => {
-    if (typeof window !== "undefined" && window.location.search.includes("edit=")) {
-      window.history.replaceState(null, "", window.location.pathname);
+  const handleDragMove = (event: DragMoveEvent) => {
+    const found = committedItems.find((it) => it.id === String(event.active.id));
+    if (!found) return;
+    const nextX = Math.max(
+      0,
+      Math.min(spec.cols - found.w, found.x + Math.round(event.delta.x / colStepPx))
+    );
+    const nextY = Math.max(0, found.y + Math.round(event.delta.y / rowStepPx));
+    setDragPreview((prev) => {
+      if (prev && prev.id === found.id && prev.x === nextX && prev.y === nextY) {
+        return prev;
+      }
+      return { id: found.id, x: nextX, y: nextY, w: found.w, h: found.h };
+    });
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const preview = dragPreview;
+    setDragPreview(null);
+    if (!preview) return;
+    const found = committedItems.find((it) => it.id === String(event.active.id));
+    if (!found) return;
+    if (preview.x !== found.x || preview.y !== found.y) {
+      dispatch({
+        type: "MOVE_WIDGET",
+        breakpoint,
+        id: found.id,
+        x: preview.x,
+        y: preview.y,
+      });
+      const def = WIDGET_REGISTRY[found.type];
+      setLiveAnnouncement(
+        `Moved ${found.title || def.title} to column ${preview.x + 1}, row ${preview.y + 1}.`
+      );
     }
   };
 
-  const cancelEditing = () => {
-    setLayout(lastSavedLayout);
-    setIsEditing(false);
-    cleanEditUrl();
-  };
-
-  const resetLayout = () => {
-    setLayout(currentDevice() === "mobile" ? DEFAULT_LAYOUT_MOBILE : DEFAULT_LAYOUT);
-    toast.info("Reset to the default layout. Click Save to keep or Cancel to undo.");
-  };
-
-  const saveLayout = async () => {
-    setIsSaving(true);
-    try {
-      await saveDashboardLayout(layout, currentDevice());
-      setLastSavedLayout(layout);
-      toast.success("Dashboard layout saved");
-      setIsEditing(false);
-      cleanEditUrl();
-    } catch {
-      toast.error("Failed to save layout");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const removeWidget = (id: string) => {
-    setLayout(prev => ({ widgets: prev.widgets.filter(w => w.id !== id) }));
-  };
-
-  const duplicateWidget = (widget: WidgetConfig) => {
-    setLayout(prev => ({ 
-      widgets: [...prev.widgets, { ...widget, id: `${widget.type}-${Date.now()}` }] 
-    }));
-  };
-
-  const addWidget = (type: WidgetConfig['type'], size: WidgetConfig['size'], title: string, settings?: Record<string, any>) => {
-    const newWidget: WidgetConfig = {
-      id: `${type}-${Date.now()}`,
-      type,
-      size,
-      title,
-      settings: settings || {}
-    };
-    setLayout(prev => ({
-      widgets: [...prev.widgets, newWidget]
-    }));
-    setIsWidgetLibraryOpen(false);
-    // On phones & tablets, return to the customize sheet so the user can keep arranging
-    // and save — the desktop-style edit banner isn't the compact editor.
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
-      setIsMobileCustomizeOpen(true);
-    }
-  };
-
-  const updateWidgetConfig = (id: string, updates: Partial<WidgetConfig>) => {
-    setLayout(prev => ({
-      widgets: prev.widgets.map(w => w.id === id ? { ...w, ...updates } : w)
-    }));
-    setConfigWidget(null);
-  };
-
-  const handleResize = (id: string, size: WidgetConfig['size']) => {
-    setLayout(prev => ({
-      widgets: prev.widgets.map(w => w.id === id ? { ...w, size } : w)
-    }));
-  };
-
-  const handleHeightChange = (id: string, height: number) => {
-    setLayout(prev => ({
-      widgets: prev.widgets.map(w => w.id === id ? { ...w, height } : w)
-    }));
-  };
-
-  const { promotePhone, promoteTablet } = useMemo(
-    () => getPromotedFullIds(layout.widgets),
-    [layout.widgets]
+  const handleMoveByKeyboard = useCallback(
+    (id: string, dx: number, dy: number) => {
+      const found = committedItems.find((it) => it.id === id);
+      if (!found) return;
+      const nextX = Math.max(0, Math.min(spec.cols - found.w, found.x + dx));
+      const nextY = Math.max(0, found.y + dy);
+      dispatch({ type: "MOVE_WIDGET", breakpoint, id, x: nextX, y: nextY });
+      const def = WIDGET_REGISTRY[found.type];
+      setLiveAnnouncement(
+        `Moved ${found.title || def.title} to column ${nextX + 1}, row ${nextY + 1}.`
+      );
+    },
+    [committedItems, spec.cols, breakpoint]
   );
 
+  const handleResizePreview = useCallback(
+    (id: string, w: number, h: number) => {
+      const found = committedItems.find((it) => it.id === id);
+      if (!found) return;
+      setResizePreview((prev) => {
+        if (prev && prev.id === id && prev.w === w && prev.h === h) return prev;
+        return { id, x: found.x, y: found.y, w, h };
+      });
+    },
+    [committedItems]
+  );
+
+  const handleResizeCommit = useCallback(
+    (id: string, w: number, h: number) => {
+      setResizePreview(null);
+      const found = committedItems.find((it) => it.id === id);
+      if (!found) return;
+      dispatch({ type: "RESIZE_WIDGET", breakpoint, id, w, h });
+      const def = WIDGET_REGISTRY[found.type];
+      const est = estimateContainerPixels(w, h, breakpoint, gridWidthPx);
+      const tier = computeSizeTier(est.width, est.height, def);
+      setLiveAnnouncement(
+        `${found.title || def.title} resized to ${w} columns by ${h} rows, ${tier} tier.`
+      );
+    },
+    [committedItems, breakpoint, gridWidthPx]
+  );
+
+  const handleResizeCancel = useCallback(() => {
+    setResizePreview(null);
+  }, []);
+
+  const handleRemoveWidget = useCallback(
+    (id: string) => {
+      const found = committedItems.find((it) => it.id === id);
+      dispatch({ type: "REMOVE_WIDGET", breakpoint, id });
+      if (found) {
+        setLiveAnnouncement(`Removed ${found.title || WIDGET_REGISTRY[found.type].title} widget.`);
+      }
+    },
+    [committedItems, breakpoint]
+  );
+
+  const handleAddWidget = useCallback(
+    (widgetType: WidgetType) => {
+      dispatch({ type: "ADD_WIDGET", breakpoint, widgetType });
+      setLiveAnnouncement(`Added ${WIDGET_REGISTRY[widgetType].title} widget.`);
+      setIsAddOpen(false);
+    },
+    [breakpoint]
+  );
+
+  const handleApplyPreset = (preset: PresetId) => {
+    dispatch({ type: "APPLY_PRESET", breakpoint, preset });
+    setLiveAnnouncement(`Applied ${preset} layout preset.`);
+  };
+
+  const toggleEditing = () => {
+    setIsEditing((prev) => {
+      const next = !prev;
+      if (!next && typeof window !== "undefined" && window.location.search.includes("edit=")) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      return next;
+    });
+  };
+
+  const widgetData = useMemo<DashboardWidgetDataProps>(
+    () => ({
+      accounts,
+      categories,
+      transactions,
+      filteredAccounts,
+      filteredTransactions,
+      accountScopedTransactions,
+      scopedAggregates,
+      aggregates,
+      selectedPeriod,
+      effectiveBudgetCycle,
+      goals,
+      budgets,
+      recurring,
+      ious,
+      anomalies,
+      holdings,
+      nepseMarket,
+      dismissedSuggestions,
+    }),
+    [
+      accounts,
+      categories,
+      transactions,
+      filteredAccounts,
+      filteredTransactions,
+      accountScopedTransactions,
+      scopedAggregates,
+      aggregates,
+      selectedPeriod,
+      effectiveBudgetCycle,
+      goals,
+      budgets,
+      recurring,
+      ious,
+      anomalies,
+      holdings,
+      nepseMarket,
+      dismissedSuggestions,
+    ]
+  );
+
+  const placedTypes = useMemo(
+    () => new Set(committedItems.map((it) => it.type)),
+    [committedItems]
+  );
+
+  const draggingItem = dragPreview
+    ? committedItems.find((it) => it.id === dragPreview.id) ?? null
+    : null;
+
+  const BpIcon =
+    breakpoint === "mobile"
+      ? Smartphone
+      : breakpoint === "tablet"
+        ? Tablet
+        : Laptop;
+
+  const totalRows = getGridRowCount(displayItems);
 
   return (
     <>
-      {/* Compact header is the only chrome on phones/tablets; desktop sidebar
-          placement shows it too, while top placement hides it at lg+. */}
       <DashboardHeader
         navPlacement={navPlacement}
         selectedPeriod={selectedPeriod}
         onPeriodChange={setSelectedPeriod}
         cycleConfig={effectiveBudgetCycle}
-        isEditing={headerIsEditing}
-        isSaving={isSaving}
-        onStartEditing={startCustomize}
-        onCancelEditing={cancelEditing}
-        onResetLayout={resetLayout}
-        onSaveLayout={saveLayout}
+        isEditing={isEditing}
+        onToggleEditing={toggleEditing}
         transactions={transactions}
         goals={goals}
         user={user}
@@ -248,19 +552,15 @@ export default function DashboardClient({
 
       <main className="flex-1 overflow-y-auto w-full relative z-0">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
-          {navPlacement === 'top' && (
+          {navPlacement === "top" && (
             <div className="hidden lg:block">
               <DashboardTopHeader
                 navPlacement={navPlacement}
                 selectedPeriod={selectedPeriod}
                 onPeriodChange={setSelectedPeriod}
                 cycleConfig={effectiveBudgetCycle}
-                isEditing={headerIsEditing}
-                isSaving={isSaving}
-                onStartEditing={startCustomize}
-                onCancelEditing={cancelEditing}
-                onResetLayout={resetLayout}
-                onSaveLayout={saveLayout}
+                isEditing={isEditing}
+                onToggleEditing={toggleEditing}
                 transactions={transactions}
                 goals={goals}
                 user={user}
@@ -268,18 +568,30 @@ export default function DashboardClient({
             </div>
           )}
 
-
-          {/* Background accent */}
+          {/* Subtle ambient accent */}
           <div className="absolute top-0 right-0 w-full max-w-2xl h-[600px] opacity-[0.03] dark:opacity-10 pointer-events-none -z-10 [mask-image:radial-gradient(ellipse_at_top_right,black_0%,transparent_70%)]">
-            <Image src="/images/dashboard/dashboard-accent.jpg" alt="" fill sizes="(max-width: 768px) 100vw, 672px" className="object-cover object-right-top" priority />
+            <Image
+              src="/images/dashboard/dashboard-accent.jpg"
+              alt=""
+              fill
+              sizes="(max-width: 768px) 100vw, 672px"
+              className="object-cover object-right-top"
+              priority
+            />
           </div>
 
-          {filteredTransactions.length === 0 && transactions?.length > 0 && (
-            <div className="mb-6 flex items-center justify-between p-3.5 rounded-xl border border-border bg-accent/20 text-xs text-muted-foreground animate-in fade-in duration-200">
-              <span>No transactions recorded for <strong>{selectedPeriod.label}</strong>.</span>
-              <button 
-                type="button" 
-                onClick={() => setSelectedPeriod(createCyclePeriod(getCurrentCycle(effectiveBudgetCycle), "cycle", effectiveBudgetCycle))} 
+          {filteredTransactions.length === 0 && transactions.length > 0 && (
+            <div className="mb-5 flex items-center justify-between p-3.5 rounded-xl border border-border bg-accent/20 text-xs text-muted-foreground">
+              <span>
+                No transactions recorded for <strong>{selectedPeriod.label}</strong>.
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedPeriod(
+                    createCyclePeriod(getCurrentCycle(effectiveBudgetCycle), "cycle", effectiveBudgetCycle)
+                  )
+                }
                 className="text-primary hover:underline font-medium cursor-pointer"
               >
                 Reset to current {isCustomCycle ? "cycle" : "month"}
@@ -287,122 +599,255 @@ export default function DashboardClient({
             </div>
           )}
 
-          {!isEditing && ious?.length > 0 && (
-            <div className="mb-6">
-              <IouRemindersCard initialIous={ious} accounts={accounts || []} />
+          {!isEditing && ious.length > 0 && (
+            <div className="mb-5">
+              <IouRemindersCard initialIous={ious} accounts={accounts} />
             </div>
           )}
 
-          {anomalies?.length > 0 && <AnomalyAlertsCard anomalies={anomalies} />}
+          {!isEditing && anomalies.length > 0 && <AnomalyAlertsCard anomalies={anomalies} />}
 
-          {isEditing && !isMobileViewport && (
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-accent/40 p-4 rounded-xl border border-border border-dashed animate-in fade-in duration-200">
-              <div>
-                <h2 className="font-medium text-sm text-foreground">Edit Mode Active</h2>
-                <p className="text-xs text-muted-foreground">
-                  Drag cards by the header (⠿ grip) to reorder — use the ⤢ handle in a card&apos;s
-                  bottom-right corner to resize. This layout saves for{" "}
-                  <span className="text-foreground font-medium">desktop only</span>; your phone
-                  keeps its own.
-                </p>
+          {/* Edit Mode Customization Toolbar */}
+          {isEditing && (
+            <div
+              role="region"
+              aria-label="Dashboard customization toolbar"
+              className="mb-5 flex flex-col gap-3 rounded-xl border border-primary/35 border-dashed bg-card/90 p-3.5 sm:p-4 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0">
+                    <BpIcon size={15} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs sm:text-sm font-semibold text-foreground">
+                        Editing {spec.label} Layout ({spec.cols}-col grid)
+                      </span>
+                      {saveState !== "idle" && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {saveState === "saving" ? "Saving…" : "Saved"}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Drag headers to move, drag corners or use arrow keys to resize. Saved independently per device.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={activeHistory.past.length === 0}
+                    onClick={() => {
+                      dispatch({ type: "UNDO", breakpoint });
+                      setLiveAnnouncement("Undid layout change");
+                    }}
+                    aria-label="Undo layout change"
+                    title="Undo (Ctrl+Z)"
+                    className="gap-1 text-xs cursor-pointer"
+                  >
+                    <Undo2 size={14} />
+                    <span className="hidden sm:inline">Undo</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={activeHistory.future.length === 0}
+                    onClick={() => {
+                      dispatch({ type: "REDO", breakpoint });
+                      setLiveAnnouncement("Redid layout change");
+                    }}
+                    aria-label="Redo layout change"
+                    title="Redo (Ctrl+Shift+Z)"
+                    className="gap-1 text-xs cursor-pointer"
+                  >
+                    <Redo2 size={14} />
+                    <span className="hidden sm:inline">Redo</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsResetConfirmOpen(true)}
+                    aria-label="Reset layout to default"
+                    className="gap-1 text-xs cursor-pointer"
+                  >
+                    <RotateCcw size={13} />
+                    <span className="hidden sm:inline">Reset</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setIsAddOpen(true)}
+                    className="gap-1.5 text-xs cursor-pointer"
+                  >
+                    <Plus size={14} /> Add Widget
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setIsWidgetLibraryOpen(true)} className="gap-1.5 cursor-pointer">
-                  <Plus size={16} /> Add Widget
+
+              {/* Preset Layouts Strip */}
+              <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-border/50">
+                <span className="text-[11px] font-medium text-muted-foreground inline-flex items-center gap-1 mr-1">
+                  <LayoutGrid size={12} /> Presets:
+                </span>
+                {PRESET_META.map((p) => {
+                  const isCurrent = activeHistory.present.preset === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      data-swatch="true"
+                      onClick={() => handleApplyPreset(p.id)}
+                      title={p.description}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                        isCurrent
+                          ? "bg-primary/12 border-primary/50 text-primary"
+                          : "bg-accent/35 border-border/60 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Screen-reader live region for keyboard resize & drag announcements */}
+          <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {liveAnnouncement}
+          </div>
+
+          {/* Empty dashboard state if user removed every card */}
+          {displayItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-card/50 p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-foreground">
+                Your {spec.label.toLowerCase()} dashboard is empty
+              </p>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                Add widgets from the library or restore the default layout.
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <Button size="sm" onClick={() => setIsAddOpen(true)} className="gap-1.5 cursor-pointer">
+                  <Plus size={14} /> Add Widget
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => dispatch({ type: "RESET_DEFAULT", breakpoint })}
+                  className="cursor-pointer"
+                >
+                  Restore Default
                 </Button>
               </div>
             </div>
-          )}
-
-          <DndContext id="dashboard-dnd" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={layout.widgets.map(w => w.id)} strategy={rectSortingStrategy}>
-              {/* 2-col grid on phones (S compact widgets go half-width), 12-col on md+ */}
-              <div className="grid grid-cols-2 md:grid-cols-12 gap-3 sm:gap-4 md:gap-6 lg:gap-8 auto-rows-auto">
-                {layout.widgets.map((widget) => (
-                  <WidgetWrapper 
-                    key={widget.id} 
-                    widget={widget} 
-                    isEditing={isEditing}
-                    promotePhone={promotePhone.has(widget.id)}
-                    promoteTablet={promoteTablet.has(widget.id)}
-                    onRemove={removeWidget}
-                    onDuplicate={duplicateWidget}
-                    onConfigure={setConfigWidget}
-                    onResize={handleResize}
-                    onHeightChange={handleHeightChange}
+          ) : (
+            <DndContext
+              id="dashboard-grid-v2"
+              sensors={sensors}
+              onDragStart={handleDragStart}
+              onDragMove={handleDragMove}
+              onDragEnd={handleDragEnd}
+              onDragCancel={() => setDragPreview(null)}
+            >
+              <div
+                ref={gridRef}
+                data-testid="dashboard-grid"
+                data-breakpoint={breakpoint}
+                style={{
+                  gridTemplateColumns: `repeat(${spec.cols}, minmax(0, 1fr))`,
+                  gridAutoRows: `${spec.rowHeight}px`,
+                  gap: `${spec.gap}px`,
+                  minHeight: isEditing ? `${totalRows * rowStepPx}px` : undefined,
+                }}
+                className="grid w-full relative"
+              >
+                {/* Visual snap-to-grid placeholder during active drag or resize */}
+                {activePlaceholder && (
+                  <div
+                    aria-hidden="true"
+                    data-testid="grid-snap-placeholder"
+                    style={{
+                      gridColumn: `${activePlaceholder.x + 1} / span ${activePlaceholder.w}`,
+                      gridRow: `${activePlaceholder.y + 1} / span ${activePlaceholder.h}`,
+                    }}
+                    className="rounded-xl border-2 border-dashed border-primary/60 bg-primary/[0.06] pointer-events-none z-10 flex items-center justify-center"
                   >
-                    <DashboardWidgetContent
-                      widget={widget}
-                      isEditing={isEditing}
-                      accounts={accounts || []}
-                      categories={categories || []}
-                      transactions={transactions || []}
-                      filteredAccounts={filteredAccounts}
-                      filteredTransactions={filteredTransactions}
-                      accountScopedTransactions={accountScopedTransactions}
-                      scopedAggregates={scopedAggregates}
-                      aggregates={aggregates}
-                      selectedPeriod={selectedPeriod}
-                      effectiveBudgetCycle={effectiveBudgetCycle}
-                      goals={goals || []}
-                      budgets={budgets || []}
-                      holdings={holdings || []}
-                      nepseMarket={nepseMarket}
-                      dismissedSuggestions={dismissedSuggestions || []}
-                      onConfigure={setConfigWidget}
-                    />
-                  </WidgetWrapper>
+                    <span className="text-xs font-numbers font-semibold text-primary px-2 py-0.5 rounded-full bg-background/90 border border-primary/30 shadow-2xs">
+                      {activePlaceholder.w} × {activePlaceholder.h}
+                    </span>
+                  </div>
+                )}
+
+                {displayItems.map((item) => (
+                  <WidgetCard
+                    key={item.id}
+                    item={item}
+                    breakpoint={breakpoint}
+                    gridWidthPx={gridWidthPx}
+                    isEditing={isEditing}
+                    isActivePreview={activePlaceholder?.id === item.id}
+                    onMoveByKeyboard={handleMoveByKeyboard}
+                    onResizePreview={handleResizePreview}
+                    onResizeCommit={handleResizeCommit}
+                    onResizeCancel={handleResizeCancel}
+                    onRemove={handleRemoveWidget}
+                  >
+                    <DashboardWidgetContent type={item.type} data={widgetData} />
+                  </WidgetCard>
                 ))}
               </div>
-            </SortableContext>
-          </DndContext>
+
+              <DragOverlay dropAnimation={null}>
+                {draggingItem ? (
+                  <Card className="p-3.5 border-primary shadow-lg bg-card/95 backdrop-blur-xs opacity-90 pointer-events-none">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-foreground truncate">
+                        {draggingItem.title || WIDGET_REGISTRY[draggingItem.type].title}
+                      </span>
+                      <span className="text-[10px] font-numbers px-1.5 py-0.5 rounded bg-primary/15 text-primary font-semibold">
+                        {draggingItem.w}×{draggingItem.h}
+                      </span>
+                    </div>
+                  </Card>
+                ) : null}
+              </DragOverlay>
+            </DndContext>
+          )}
         </div>
       </main>
 
-      <WidgetLibraryDialog
-        open={isWidgetLibraryOpen}
-        onOpenChange={setIsWidgetLibraryOpen}
-        goals={goals}
-        layout={layout}
-        onAddWidget={addWidget}
+      <AddWidgetDrawer
+        open={isAddOpen}
+        onOpenChange={setIsAddOpen}
+        breakpoint={breakpoint}
+        placedTypes={placedTypes}
+        onAddWidget={handleAddWidget}
+        widgetData={widgetData}
       />
 
-      <MobileCustomizeSheet
-        open={isMobileCustomizeOpen}
-        onOpenChange={setIsMobileCustomizeOpen}
-        widgets={layout.widgets}
-        onReorder={reorderWidget}
-        onResize={handleResize}
-        onRemove={removeWidget}
-        onDuplicate={duplicateWidget}
-        onConfigure={(w) => setConfigWidget(w)}
-        onAddWidget={() => {
-          setIsMobileCustomizeOpen(false);
-          setIsWidgetLibraryOpen(true);
+      <ConfirmDialog
+        open={isResetConfirmOpen}
+        onOpenChange={setIsResetConfirmOpen}
+        title={`Reset ${spec.label} Layout?`}
+        description={`Restore the default Balanced widget arrangement for ${spec.label.toLowerCase()}? You can still undo right after resetting.`}
+        confirmLabel="Reset Layout"
+        variant="destructive"
+        onConfirm={() => {
+          setIsResetConfirmOpen(false);
+          dispatch({ type: "RESET_DEFAULT", breakpoint });
+          setLiveAnnouncement(`Reset ${spec.label} layout to default.`);
+          toast.success(`${spec.label} layout reset to default`);
         }}
-        onReset={resetLayout}
-        onDone={async () => {
-          setIsMobileCustomizeOpen(false);
-          await saveLayout();
-        }}
-        onCancel={() => {
-          setIsMobileCustomizeOpen(false);
-          cancelEditing();
-        }}
-        isSaving={isSaving}
-      />
-
-      <WidgetConfigDialog
-        widget={configWidget}
-        goals={goals}
-        onClose={() => {
-          setConfigWidget(null);
-          // Return to the compact customize sheet after configuring on mobile/tablet
-          if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
-            setIsMobileCustomizeOpen(true);
-          }
-        }}
-        onSave={updateWidgetConfig}
       />
     </>
   );

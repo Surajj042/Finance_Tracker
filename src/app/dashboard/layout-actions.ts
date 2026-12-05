@@ -1,23 +1,34 @@
 "use server";
 
-/** Thin façade over FastAPI /dashboard/layout (logic: backend dashboard_service).
- *  Layouts are stored per device ("desktop" | "mobile") so phone and desktop
- *  customizations never overwrite each other. */
+/**
+ * Thin façade over FastAPI /dashboard/layout (logic: backend dashboard_service).
+ * Layouts are stored independently per breakpoint ("desktop" | "tablet" | "mobile")
+ * using the versioned v2 schema (`BreakpointLayoutV2`).
+ */
 
 import { revalidatePath } from "next/cache";
-import { DashboardLayout } from "@/components/dashboard/types";
+import type { BreakpointLayoutV2 } from "@/lib/dashboard/layout-schema";
+import type { BreakpointId } from "@/lib/dashboard/widget-registry";
 import { apiDelete, apiGet, apiPut } from "@/lib/api/server";
 
-export type LayoutDevice = "desktop" | "mobile";
+export type LayoutDevice = BreakpointId;
 
-export async function saveDashboardLayout(layout: DashboardLayout, device: LayoutDevice = "desktop") {
-  await apiPut(`/dashboard/layout?device=${device}`, layout as unknown as Record<string, unknown>);
+export async function saveDashboardLayout(
+  layout: BreakpointLayoutV2,
+  device: LayoutDevice = "desktop"
+) {
+  await apiPut(
+    `/dashboard/layout?device=${device}`,
+    layout as unknown as Record<string, unknown>
+  );
   revalidatePath("/dashboard");
 }
 
-export async function getDashboardLayout(device?: LayoutDevice): Promise<DashboardLayout | null> {
+export async function getDashboardLayout(
+  device?: LayoutDevice
+): Promise<BreakpointLayoutV2 | null> {
   try {
-    const layout = await apiGet<DashboardLayout | null>(
+    const layout = await apiGet<BreakpointLayoutV2 | null>(
       device ? `/dashboard/layout?device=${device}` : "/dashboard/layout"
     );
     return layout ?? null;
