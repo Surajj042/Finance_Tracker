@@ -227,7 +227,7 @@ export function WidgetCard({
     >
       <Card
         className={cn(
-          "relative flex flex-col w-full h-full min-w-0 min-h-0 overflow-hidden border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
+          "relative flex flex-col w-full h-full min-w-0 min-h-0 py-0 gap-0 overflow-hidden border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-200 motion-reduce:transition-none",
           !isEditing && "hover:border-primary/35 hover:shadow-sm",
           isEditing && "border-primary/35 border-dashed",
           (isResizing || isActivePreview) && "ring-2 ring-primary border-solid shadow-md"
@@ -237,8 +237,8 @@ export function WidgetCard({
         <div
           className={cn(
             "flex items-center justify-between gap-2 shrink-0 px-3.5",
-            isSingleRowCompact ? "pt-2.5 pb-0.5" : "pt-3 pb-1.5",
-            isEditing && "bg-accent/25 border-b border-border/50 py-2"
+            isSingleRowCompact ? "pt-2 pb-0.5" : "pt-3 pb-1.5",
+            isEditing && "bg-accent/25 border-b border-border/50 py-1.5"
           )}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -312,7 +312,7 @@ export function WidgetCard({
           ref={setBodyEl}
           className={cn(
             "widget-size-container relative flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col",
-            isSingleRowCompact ? "px-3.5 pb-2.5 pt-0.5" : "px-3.5 pb-3.5 pt-1"
+            isSingleRowCompact ? "px-3.5 pb-2 pt-0" : "px-3.5 pb-3.5 pt-1"
           )}
         >
           <WidgetSizeProvider

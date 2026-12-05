@@ -867,15 +867,15 @@ export function MonthlyRecapWidget({
 
   if (tier === "S") {
     return (
-      <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
-        <div>
+      <div className="h-full flex flex-col justify-between gap-1 min-w-0">
+        <div className="min-w-0">
           <HeroMoney cents={recap.netCents} showSign />
-          <p className="text-widget-meta text-muted-foreground truncate mt-0.5">
+          <p className="text-widget-meta text-muted-foreground truncate">
             Net saved in {recap.cycle.label}
           </p>
         </div>
 
-        <div className="flex items-center justify-between text-widget-meta pt-1 border-t border-border/50">
+        <div className="flex items-center justify-between text-widget-meta pt-1 border-t border-border/50 shrink-0">
           <span className="font-numbers font-medium text-primary">
             {recap.savingsRate}% savings rate
           </span>

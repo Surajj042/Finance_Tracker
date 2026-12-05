@@ -37,6 +37,12 @@ export function DashboardPreferencesForm({
     try {
       setIsResetting(true);
       await resetDashboardLayout();
+      if (typeof window !== "undefined") {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("finspace_dashboard_v2_")) localStorage.removeItem(k);
+        }
+      }
       setIsCustomLayout(false);
       router.refresh();
       toast.success("Dashboard layout reset to default order");

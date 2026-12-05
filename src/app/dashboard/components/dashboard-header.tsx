@@ -66,7 +66,7 @@ export function DashboardHeader({
           size="sm"
           onClick={onToggleEditing}
           aria-pressed={isEditing}
-          aria-label={isEditing ? "Finish editing dashboard" : "Edit dashboard"}
+          aria-label={isEditing ? "Done editing dashboard" : "Edit dashboard"}
           className="gap-1.5 rounded-lg text-xs cursor-pointer shrink-0"
         >
           {isEditing ? (

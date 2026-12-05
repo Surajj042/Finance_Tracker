@@ -211,7 +211,7 @@ function WidgetPickerBody({
 
           <div className="flex-1 flex items-center justify-center min-h-0 overflow-hidden">
             <Card
-              className="w-full flex flex-col overflow-hidden border-border bg-card shadow-xs pointer-events-none select-none"
+              className="w-full py-0 gap-0 flex flex-col overflow-hidden border-border bg-card shadow-xs pointer-events-none select-none"
               style={{
                 height: `${Math.min(240, Math.max(150, previewPixels.height))}px`,
               }}

@@ -99,7 +99,7 @@ describe("Dashboard v2 Widgets & Size Tiers", () => {
       </WidgetSizeProvider>
     );
 
-    expect(screen.getByText("Groceries")).toBeInTheDocument();
+    expect(screen.getAllByText("Groceries").length).toBeGreaterThan(0);
     expect(screen.getByText("Utilities")).toBeInTheDocument();
   });
 

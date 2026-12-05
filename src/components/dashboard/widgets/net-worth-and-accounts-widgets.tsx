@@ -258,7 +258,7 @@ export function NetWorthWidget({
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  width={isPrivacyMode ? 8 : 52}
+                  width={isPrivacyMode ? 8 : currencySymbol.length > 1 ? 64 : 50}
                   tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }}
                   tickFormatter={(v) =>
                     isPrivacyMode ? "" : formatCompactAxisTick(Number(v || 0), currencySymbol)

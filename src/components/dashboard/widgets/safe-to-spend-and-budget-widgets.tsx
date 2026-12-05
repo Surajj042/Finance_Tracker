@@ -172,7 +172,7 @@ export function SafeToSpendWidget({
   const isNegative = calc.safeCents < 0;
   const daysChip = progress.isCurrentCycle
     ? `${progress.daysLeft}d left`
-    : activeCycle.shortLabel;
+    : "Cycle ended";
 
   if (tier === "XS") {
     return (

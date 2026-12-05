@@ -261,7 +261,7 @@ export function CashFlowWidget({
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  width={isPrivacyMode ? 8 : 50}
+                  width={isPrivacyMode ? 8 : currencySymbol.length > 1 ? 64 : 50}
                   tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }}
                   tickFormatter={(v) =>
                     isPrivacyMode ? "" : formatCompactAxisTick(Number(v || 0), currencySymbol)
@@ -304,7 +304,7 @@ export function CashFlowWidget({
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  width={isPrivacyMode ? 8 : 50}
+                  width={isPrivacyMode ? 8 : currencySymbol.length > 1 ? 64 : 50}
                   tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }}
                   tickFormatter={(v) =>
                     isPrivacyMode ? "" : formatCompactAxisTick(Number(v || 0), currencySymbol)
@@ -484,11 +484,12 @@ export function CategorySpendingWidget({
                 data={data.items.slice(0, 6)}
                 cx="50%"
                 cy="50%"
-                innerRadius="60%"
-                outerRadius="88%"
+                innerRadius="66%"
+                outerRadius="90%"
                 paddingAngle={2}
                 dataKey="value"
                 stroke="none"
+                isAnimationActive={false}
               >
                 {data.items.slice(0, 6).map((entry) => (
                   <Cell key={entry.name} fill={entry.color} />
@@ -497,17 +498,25 @@ export function CategorySpendingWidget({
             </PieChart>
           </ResponsiveContainer>
         </div>
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3 text-center">
-          <span className="text-widget-stat font-semibold font-numbers truncate max-w-full">
-            <Money cents={data.totalCents} variant="display" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-2 text-center">
+          <span className="text-sm font-semibold font-numbers leading-none text-foreground">
+            {top.pct}%
           </span>
-          <span className="text-[10px] text-muted-foreground">Total</span>
+          <span className="text-[10px] text-muted-foreground mt-0.5 truncate max-w-[64px]">
+            {top.name}
+          </span>
         </div>
       </div>
 
       {/* Category Breakdown List */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col justify-between h-full overflow-hidden">
-        <div className="space-y-1.5 overflow-hidden">
+        <div className="flex items-baseline justify-between gap-2 pb-1 mb-1 border-b border-border/40 shrink-0">
+          <span className="text-widget-meta text-muted-foreground">Total spent</span>
+          <span className="text-widget-stat font-semibold font-numbers text-foreground truncate">
+            <Money cents={data.totalCents} variant="display" />
+          </span>
+        </div>
+        <div className="space-y-1 overflow-hidden flex-1 min-h-0">
           {visible.map((cat) => (
             <Link
               key={cat.name}

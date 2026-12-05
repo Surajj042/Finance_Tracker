@@ -162,8 +162,8 @@
     container-name: widget;
     --w-pad: clamp(0.7rem, 3.2cqmin, 1.35rem);
     --w-gap: clamp(0.35rem, 2.1cqmin, 0.85rem);
-    --w-hero: clamp(1.125rem, min(6.6cqw, 16cqh), 2.35rem);
-    --w-hero-compact: clamp(0.95rem, min(4.8cqw, 13cqh), 1.75rem);
+    --w-hero: clamp(1.15rem, min(7.4cqw, 19cqh), 2.5rem);
+    --w-hero-compact: clamp(0.95rem, min(4.8cqw, 14cqh), 1.85rem);
     --w-stat: clamp(0.875rem, min(4.2cqw, 10cqh), 1.2rem);
     --w-title: clamp(0.75rem, min(3.1cqw, 7cqh), 0.9rem);
     --w-body: clamp(0.75rem, min(2.9cqw, 6cqh), 0.875rem);

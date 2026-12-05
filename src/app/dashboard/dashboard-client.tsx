@@ -192,7 +192,8 @@ export default function DashboardClient({
         if (parsed.usedFallback) continue;
         const serverTs = Date.parse(initialLayouts?.[bp]?.updatedAt || "") || 0;
         const localTs = Date.parse(parsed.layout.updatedAt) || 0;
-        if (localTs > serverTs) {
+        // Only replay local cache if written within the last 10s (in-flight debounce before reload)
+        if (localTs > serverTs && Math.abs(Date.now() - localTs) < 10_000) {
           dispatch({ type: "HYDRATE_BREAKPOINT", breakpoint: bp, layout: parsed.layout });
         }
       } catch {
