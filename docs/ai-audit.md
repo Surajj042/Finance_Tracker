@@ -22,12 +22,12 @@
 - **Local Toolchain & Runners:**
   - `git` (`/usr/bin/git`), `psql` (`/usr/bin/psql`), `python3` (`backend/.venv/bin/python3.12` with `pytest`, `ruff`, `httpx`, `uvicorn`, `asyncpg`, `cryptography`, `openai`), Node/npm (`vitest`, `eslint`, `@playwright/test` in `node_modules`).
 - **Missing / Restricted Items & Closest Alternatives:**
-  - *Supabase Marketplace Plugin (`antigravity-plugins-partners/plugin/supabase`):* Available in Marketplace, but programmatic plugin installation is restricted to user UI confirmation in Antigravity (`InstallCustomization` RPC guard). **Alternative used:** Direct inspection of `supabase/migrations/0000..0019*.sql`, SQLAlchemy models (`backend/app/models/*`), `psql`, and `backend/scripts/verify_live_db.py`.
+  - *Supabase Marketplace Plugin (`antigravity-plugins-partners/plugin/supabase`):* Installed & connected (`supabase_mcp` active against project `khyhjgniuxnpreqgifty` — `Finance_Tracker`, PostgreSQL `17.11`, `ap-northeast-1`).
   - *GitHub CLI (`gh`):* Not installed in `PATH`. **Alternative used:** Native `git` CLI for branch, diff, and commit hygiene.
 
 ### 2. Tools Selected for Phases 1–5
-1. **`context7` MCP** — verify current `openai`, `anthropic`, `@google/genai` / `google-genai`, and Ollama API contracts before writing any adapter in Phase 3.
-2. **SQL migrations + `psql` / `asyncpg` scripts** — verify Postgres/pgvector schema, indexes, RLS policies, and reversible migrations.
+1. **`context7` MCP** — verify current `openai`, `anthropic`, `google-genai`, and Ollama API contracts before writing any adapter in Phase 3.
+2. **`supabase_mcp` (`list_tables`, `execute_sql`, `get_advisors`) + SQL migrations** — inspect live Postgres 17 / `pgvector 0.8.2` schema, row counts, advisor lints, RLS policies, and reversible migrations.
 3. **Playwright (`npx playwright test`) + `browser` subagent / `puppeteer` MCP + `a11y-debugging` skill** — verify mobile/tablet/desktop Settings UI, keyboard navigation, and AI flows end-to-end in Phase 5.
 4. **`frontend-design` + `ui-ux-pro-max` + `ponytail` skills** — match FinSpace's existing Tailwind v4 / Base UI / Card token system with minimal surgical code.
 5. **`pytest` + `ruff` + `vitest` + `eslint` + `next build`** — regression, unit, schema-validation, and bundle-secret verification.
@@ -299,7 +299,8 @@ Transaction `merchant`, `notes`, imported CSV fields, synced Plaid descriptions,
 | **F-11** | **MEDIUM** | **No streaming on Chat/Reports, flat 60s timeout, no jittered backoff/circuit breaker, and zero `/ai/*` rate limiting or usage tracking** | `backend/app/ai/client.py:L53-60, L95-184`; `ai_chat.py:L16` | Multi-second spinner wait on chat; slow failures hang workers up to 60s; `response.usage` is discarded; no protection against runaway API spend. |
 | **F-12** | **MEDIUM** | **Inconsistent outlier stdev formula in `check_single_transaction` & missing dashboard cache invalidation in `background_after_save`** | `anomaly.py:L333-334` vs `L86-89`; `categorizer.py:L356-365` | Fixed-amount categories (rent/internet) get false-positive z-score alerts on single-save because `_effective_stdev` (15% floor) was omitted; background categorization leaves stale dashboard cache. |
 | **F-13** | **MEDIUM** | **Raw upstream SDK errors & server `.env` paths leaked to browser clients** | `ocr.py:L71-74`; `quick_parse.py:L166` | HTTP 503 / `reasoning` echoes raw `openai.APIError` payloads and `backend/.env` internals to end users. |
-| **F-14** | **LOW** | **Duplicated 500-line chat UI (`AssistantClient` vs `FloatingAiAssistant`) with hidden FAB** | `assistant-client.tsx` & `floating-ai-assistant.tsx:L224` | Maintenance drift between two near-identical chat implementations; `className="hidden"` hides the floating trigger while keeping global listeners mounted. |
+| **F-14** | **LOW** | **Unindexed foreign keys on AI tables (`supabase_mcp` performance advisor)** | `0015_ai_intelligence.sql:L37-38, L86, L105` | Live Supabase advisor flagged 4 unindexed FKs on AI tables (`ai_anomalies.transaction_id`, `ai_anomalies.category_id`, `ai_category_corrections.category_id`, `ai_chat_messages.user_id`), slowing `ON DELETE CASCADE` when deleting transactions/categories/profiles and `JOIN`s in `list_open_anomalies`. |
+| **F-15** | **LOW** | **Duplicated 500-line chat UI (`AssistantClient` vs `FloatingAiAssistant`) with hidden FAB** | `assistant-client.tsx` & `floating-ai-assistant.tsx:L224` | Maintenance drift between two near-identical chat implementations; `className="hidden"` hides the floating trigger while keeping global listeners mounted. |
 
 ### Concrete Optimization Plan (with Effort Estimates)
 
@@ -315,7 +316,16 @@ Transaction `merchant`, `notes`, imported CSV fields, synced Plaid descriptions,
 | **8** | **Phase 3** | **Multi-Provider AI Layer + BYOK Encryption + Settings UI + Observability:** `AIProvider` interface & registry (`openai`, `anthropic`, `gemini`, `openai_compat`, `ollama`), task router (`categorization`, `quick_parse`, `ocr`, `insights`, `chat`, `embeddings`), fallback chain + circuit breaker, AES-256-GCM encrypted per-user keys, reversible migration `0020_ai_multi_provider.sql`, responsive `/settings/ai` tab, and redacted usage/cost ledger with monthly cap. | Architecture | ~5h |
 | **9** | **Phase 4–5** | **Golden Dataset Eval Harness + Unit/Integration/Playwright E2E Verification:** Anonymized golden dataset + `backend/scripts/eval_ai.py` + `docs/ai-results.md` + comprehensive Pytest, Vitest, and multi-viewport Playwright tests + secret leak scan. | Quality | ~3h |
 
+### Live Database Verification via `supabase_mcp` (`Finance_Tracker` / `khyhjgniuxnpreqgifty`)
+- **Engine & Extensions:** PostgreSQL `17.11.0` (`ap-northeast-1`), `pgvector 0.8.2` (supports `SET LOCAL hnsw.iterative_scan = 'relaxed_order'` to prevent HNSW post-filter under-recall!).
+- **Live AI Row Counts & Stale Index Proof (`F-09` confirmed):**
+  - `transactions`: **160** rows vs `transaction_embeddings`: **74** rows → **86 transactions (`53.8%`) have NO vector embedding in the live database**.
+  - `ai_category_corrections`: **34** rows · `ai_anomalies`: **16** rows · `ai_reports`: **2** rows · `ai_chat_sessions`: **18** rows · `ai_chat_messages`: **50** rows.
+  - Active models recorded in DB rows: `gemini-3.1-flash-lite` (`ai_reports.model`) and `gemini-embedding-001` (`transaction_embeddings.model`).
+- **Supabase Security & Performance Advisors:**
+  - All 6 AI tables have `rls_enabled: true` and already use `(select auth.uid()) = user_id` (clean on `auth_rls_initplan`).
+  - 4 AI foreign keys lack covering indexes (`ai_anomalies.transaction_id`, `ai_anomalies.category_id`, `ai_category_corrections.category_id`, `ai_chat_messages.user_id`) — added to Phase 3 migration `0020_ai_multi_provider.sql`.
+  - `transaction_embeddings_embedding_hnsw_idx` has `0` index scans so far (at 74 rows Postgres prefers `transaction_embeddings_user_id_idx`).
+
 ### Items That Could NOT Be Verified in Phase 1 (and Why)
-1. **Live Supabase `ap-northeast-1` row counts, `pgvector` version (`0.7` vs `0.8` iterative scan), and live HNSW query plans:** Phase 1 strictly obeyed the *"read-only, do NOT change anything"* rule and avoided opening live sessions against the user's production/staging `DATABASE_URL` or running `verify_ai_live.py` (which would also have triggered **F-04**, wiping chat rows!). Schema and index definitions were verified directly from `supabase/migrations/0000..0019*.sql` and `backend/app/models/*`.
-2. **Live hosted provider latency & token billing on the configured `AI_API_KEY`:** No live outbound LLM calls were made during Phase 1 to avoid spending API credits or transmitting local `.env` data prior to audit sign-off. Baseline latency and token counts above are derived from exact prompt templates, `max_tokens` caps, and the measured DB RTT figures recorded in `README.md:L190-205`.
-3. **Supabase Marketplace MCP Plugin:** Could not be auto-installed from CLI (`InstallCustomization` requires interactive user click in Antigravity); local migrations + `psql`/`asyncpg` provide 100% equivalent schema & query inspection.
+1. **Live hosted provider latency & token billing on the configured `AI_API_KEY`:** No live outbound LLM calls were executed during Phase 1 to avoid spending API credits or transmitting user data prior to Phase 1 plan confirmation. Baseline latency and token counts above are derived from exact prompt templates, `max_tokens` caps, and measured DB RTT figures (`README.md:L190-205`).
