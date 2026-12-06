@@ -65,7 +65,9 @@ async def update_profile(session: AsyncSession, user_id: UUID, data: dict) -> No
                 update(Profile).where(Profile.id == user_id).values(**values, updated_at=utcnow())
             )
     app_cache.invalidate(f"profile:{user_id}")
+    app_cache.invalidate(f"ai_ctx:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
 
 
 async def update_preferences(session: AsyncSession, user_id: UUID, patch: dict) -> dict:
@@ -93,7 +95,9 @@ async def update_preferences(session: AsyncSession, user_id: UUID, patch: dict) 
 
         await session.execute(update(Profile).where(Profile.id == user_id).values(**values))
     app_cache.invalidate(f"profile:{user_id}")
+    app_cache.invalidate(f"ai_ctx:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
     return preferences
 
 
@@ -126,5 +130,6 @@ async def delete_all_user_data(session: AsyncSession, user_id: UUID) -> None:
         ):
             await session.execute(sa_delete(model).where(getattr(model, column) == user_id))
         await session.execute(sa_delete(Profile).where(Profile.id == user_id))
-    for prefix in ("dashboard", "profile", "accounts", "categories", "goals", "presets"):
+    for prefix in ("dashboard", "profile", "ai_ctx", "accounts", "categories", "goals", "presets"):
         app_cache.invalidate(f"{prefix}:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")

@@ -51,6 +51,17 @@ class LLMCategoryChoice(BaseModel):
     reasoning: str = ""
 
 
+class BatchCategoryChoiceItem(BaseModel):
+    index: int
+    category_name: str | None = None
+    confidence: float = Field(default=0.5, ge=0, le=1)
+    reasoning: str = ""
+
+
+class BatchCategoryChoices(BaseModel):
+    items: list[BatchCategoryChoiceItem] = Field(default_factory=list)
+
+
 class AnomalyExplanationItem(BaseModel):
     """Feature 3: one alert rewrite, keyed to the flag order in the prompt."""
 

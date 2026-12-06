@@ -1,12 +1,14 @@
 """Feature 1: smart bill & invoice scanner (OCR + information extraction).
 
-Images go to the configured vision model; PDFs are text-extracted with pypdf
-and sent as text (vision fallback not needed — pypdf covers digital PDFs).
-The model transcribes amounts exactly as printed (major units); Python
-converts to minor units deterministically. The result is a DRAFT — nothing is
-inserted into the ledger until the user reviews and saves it in the UI.
+Phase 2 upgrades:
+- Content-hash cache (`sha256(data)`) prevents re-paying vision tokens on repeat uploads.
+- Strict `system` / `user` separation + `<untrusted_data>` delimiter + PII redaction
+  on PDF text before outbound transmission.
+- Server-side Privacy Mode / Local-Only enforcement.
+- Clean client-facing errors (no raw SDK payloads or `.env` internals leaked).
 """
 
+import hashlib
 from datetime import UTC, datetime
 from io import BytesIO
 
@@ -16,30 +18,37 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai import client
 from app.ai.categorizer import load_categories
 from app.ai.client import AIResponseError, AIUnavailableError
-from app.core.errors import ServiceUnavailableError, ValidationError
+from app.ai.privacy import (
+    SYSTEM_INJECTION_GUARD,
+    UserAiPrivacyContext,
+    get_user_ai_context,
+    is_local_base_url,
+    wrap_untrusted,
+)
+from app.core.cache import app_cache
+from app.core.config import get_settings
+from app.core.errors import PermissionDeniedError, ServiceUnavailableError, ValidationError
 from app.schemas.ai import ReceiptExtraction
 from app.utils.money import MAX_AMOUNT, to_minor_units
 
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
-_PROMPT = """\
-You are a receipt and invoice data-extraction engine. Extract exactly what is \
-printed on the document — transcribe, never invent:
-- merchant_name: the business that issued the document.
-- date: the issue/transaction date as YYYY-MM-DD (null if not printed).
-- total_amount: the grand total EXACTLY as printed (major units, e.g. 850.00).
-- tax_amount: printed tax/VAT line if present, else null.
-- currency: ISO-style code inferred from the symbol (Rs/रू/NPR → NPR, $ → USD).
-- suggested_category: pick exactly one name from the user's category list.
-- line_items: every printed line with name, qty, and unit/line price as printed.
-- confidence_score: 0-1 for how legible and unambiguous the document is.
-- is_receipt: MUST be false if the image is blank, unreadable, or not a
-  receipt/invoice — in that case set the other fields to null. NEVER invent
-  values for a document you cannot actually read.
-
-User's expense categories: {categories}
-"""
+_SYSTEM_PROMPT = (
+    "You are a receipt and invoice data-extraction engine. "
+    f"{SYSTEM_INJECTION_GUARD}\n"
+    "Extract ONLY what is printed on the document — transcribe, never invent:\n"
+    "- merchant_name: the business that issued the document.\n"
+    "- date: issue/transaction date as YYYY-MM-DD (null if not printed).\n"
+    "- total_amount: grand total EXACTLY as printed in major units (e.g. 850.00).\n"
+    "- tax_amount: printed tax/VAT line if present, else null.\n"
+    "- currency: ISO code inferred from symbol (Rs/रू/NPR -> NPR, $ -> USD, ₹ -> INR).\n"
+    "- suggested_category: pick ONE exact name from the user's expense categories, or null.\n"
+    "- line_items: printed items with name, qty, and printed price.\n"
+    "- confidence_score: 0-1 legibility score.\n"
+    "- is_receipt: MUST be false if the image/document is blank, unreadable, or not a "
+    "receipt/invoice — set other fields to null and NEVER invent values."
+)
 
 
 def _pdf_text(data: bytes) -> str:
@@ -51,9 +60,33 @@ def _pdf_text(data: bytes) -> str:
 
 
 async def _extract(
-    content_type: str, data: bytes, category_names: list[str]
+    content_type: str,
+    data: bytes,
+    category_names: list[str],
+    privacy_ctx: UserAiPrivacyContext,
 ) -> ReceiptExtraction:
-    prompt = _PROMPT.format(categories=", ".join(category_names) or "(none yet)")
+    if not client.is_ai_allowed(privacy_ctx):
+        if privacy_ctx.privacy_mode or privacy_ctx.local_only:
+            raise PermissionDeniedError(
+                "Receipt scanning via hosted AI is disabled while Privacy Mode or Local-Only AI is active."
+            )
+        raise ServiceUnavailableError(
+            "AI receipt scanning is not configured. Enable an AI provider in Settings → AI."
+        )
+
+    # Extra guard for raw images: images cannot have text regex-redacted client-side,
+    # so Privacy Mode without local vision blocks raw receipt image transmission.
+    if (
+        content_type != "application/pdf"
+        and privacy_ctx.privacy_mode
+        and not is_local_base_url(get_settings().ai_base_url)
+    ):
+        raise PermissionDeniedError(
+            "Uploading receipt images to hosted AI is blocked while Privacy Mode is active. "
+            "Switch to a local vision model or turn off Privacy Mode temporarily."
+        )
+
+    user_prompt = f"User's expense categories: {', '.join(category_names) or '(none yet)'}"
     try:
         if content_type == "application/pdf":
             text = _pdf_text(data)
@@ -62,15 +95,29 @@ async def _extract(
                     "PDF has no extractable text (scanned image?) — upload the "
                     "receipt as a JPG/PNG/WEBP image instead"
                 )
+            wrapped_pdf = wrap_untrusted(
+                "receipt_pdf_text", text, redact=privacy_ctx.redact_pii, max_len=8000
+            )
             return await client.chat_structured(
-                [{"role": "user", "content": f"{prompt}\n\nRECEIPT TEXT:\n{text}"}],
+                [
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": f"{user_prompt}\n\n{wrapped_pdf}"},
+                ],
                 ReceiptExtraction,
                 max_tokens=2000,
+                timeout=35.0,
             )
-        return await client.vision_structured(prompt, data, content_type, ReceiptExtraction)
+        return await client.vision_structured(
+            user_prompt,
+            data,
+            content_type,
+            ReceiptExtraction,
+            system_prompt=_SYSTEM_PROMPT,
+            timeout=35.0,
+        )
     except (AIUnavailableError, AIResponseError) as exc:
         raise ServiceUnavailableError(
-            f"AI receipt scan unavailable: {exc}. Configure AI_API_KEY in backend/.env."
+            "Receipt extraction is temporarily unavailable. Check your AI provider settings or try again."
         ) from exc
 
 
@@ -79,7 +126,7 @@ def _iso_date_or_today(raw: str | None) -> str:
         try:
             return datetime.strptime(raw.strip(), "%Y-%m-%d").date().isoformat()
         except ValueError:
-            pass  # printed in another format — fall back to today, user reviews anyway
+            pass
     return datetime.now(UTC).date().isoformat()
 
 
@@ -91,12 +138,17 @@ async def scan_receipt(
     session: AsyncSession, user_id, content_type: str, data: bytes
 ) -> dict:
     """Validate, extract, and shape a user-reviewed draft transaction."""
+    digest = hashlib.sha256(data).hexdigest()[:32]
+    cache_key = f"ocr:{user_id}:{digest}"
+    cached = app_cache.get(cache_key)
+    if isinstance(cached, dict):
+        return cached
+
+    privacy_ctx = await get_user_ai_context(session, user_id)
     categories = await load_categories(session, user_id)
     expense_names = [c["name"] for c in categories if c["type"] == "expense"]
-    extraction = await _extract(content_type, data, expense_names)
+    extraction = await _extract(content_type, data, expense_names, privacy_ctx)
 
-    # Anti-hallucination guard: a blank/blurry image must come back as
-    # "no receipt", never as invented merchant/total values.
     if not extraction.is_receipt or extraction.total_amount is None:
         raise ValidationError(
             "Could not detect a readable receipt or invoice in this image — "
@@ -120,22 +172,24 @@ async def scan_receipt(
         None,
     )
 
-    return {
-        "merchantName": (extraction.merchant_name or "Unknown merchant").strip(),
+    draft = {
+        "merchantName": (extraction.merchant_name or "Unknown merchant").strip()[:255],
         "date": _iso_date_or_today(extraction.date),
         "totalAmount": total_minor,
         "taxAmount": tax_minor,
-        "currency": (extraction.currency or "NPR").strip(),
+        "currency": (extraction.currency or privacy_ctx.currency or "NPR").strip().upper()[:10],
         "suggestedCategoryId": suggested["id"] if suggested else None,
         "suggestedCategoryName": suggested["name"] if suggested else None,
         "lineItems": [
             {
-                "name": item.name.strip(),
+                "name": item.name.strip()[:200],
                 "qty": item.qty if item.qty else 1,
                 "price": to_minor_units(item.price),
             }
             for item in extraction.line_items
-            if item.name.strip()
+            if item.name.strip() and 0 <= to_minor_units(item.price) <= MAX_AMOUNT
         ],
         "confidence": extraction.confidence_score,
     }
+    app_cache.set(cache_key, draft, ttl_seconds=900.0)
+    return draft

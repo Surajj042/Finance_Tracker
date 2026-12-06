@@ -138,7 +138,46 @@ export default function AssistantClient({ user }: { user?: any }) {
 
     startSend(async () => {
       try {
-        const turn: ChatTurn = await sendChatMessage(sessionId, question);
+        let finalTurn: ChatTurn | null = null;
+        if (typeof window !== "undefined" && typeof window.fetch === "function") {
+          try {
+            const res = await fetch("/api/ai/chat/stream", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ sessionId, content: question }),
+            });
+            if (res.ok && res.body) {
+              const reader = res.body.getReader();
+              const decoder = new TextDecoder();
+              let buffer = "";
+              let streamed = "";
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n\n");
+                buffer = lines.pop() ?? "";
+                for (const block of lines) {
+                  if (!block.startsWith("data: ")) continue;
+                  const payload = JSON.parse(block.slice(6));
+                  if (payload.type === "delta" && typeof payload.delta === "string") {
+                    streamed += payload.delta;
+                    setMessages((prev) => [
+                      ...prev.slice(0, -1),
+                      { role: "assistant", content: streamed, pending: false },
+                    ]);
+                  } else if (payload.type === "done") {
+                    finalTurn = payload as ChatTurn;
+                  }
+                }
+              }
+            }
+          } catch {
+            // Fall back to Server Action JSON path if SSE route isn't active
+          }
+        }
+
+        const turn: ChatTurn = finalTurn ?? (await sendChatMessage(sessionId, question));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {
           const exists = prev.some((s) => s.id === turn.sessionId);
@@ -148,7 +187,7 @@ export default function AssistantClient({ user }: { user?: any }) {
             : [{ id: turn.sessionId, title, updatedAt: new Date().toISOString() }, ...prev];
         });
         setMessages((prev) => [
-          ...prev.filter((m) => !m.pending),
+          ...prev.slice(0, -1),
           { role: "assistant", content: turn.answer, sources: turn.sources },
         ]);
       } catch (err: unknown) {

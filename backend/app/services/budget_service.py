@@ -199,6 +199,7 @@ async def save_budget(
             )
     from app.core.cache import app_cache
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
 
 
 async def delete_budget(session: AsyncSession, user_id: UUID, budget_id: UUID) -> None:
@@ -210,3 +211,6 @@ async def delete_budget(session: AsyncSession, user_id: UUID, budget_id: UUID) -
         )
         if result.rowcount == 0:
             raise NotFoundError("Budget not found or access denied")
+    from app.core.cache import app_cache
+    app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")

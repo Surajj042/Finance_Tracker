@@ -1,14 +1,14 @@
 """Feature 5: automated financial reports.
 
-Exact metrics computed in SQL/Python (income, expenses, net savings, savings
-rate, top categories, MoM changes, top merchants); the LLM turns those exact
-numbers into an executive narrative. The metrics table in the saved markdown
-is rendered deterministically from the computed numbers — a reader never has
-to trust the LLM for a figure. Reports persist in ai_reports so viewing and
-exporting never re-pays for generation.
+Phase 2 upgrades:
+- Resolves the user's actual `Profile.currency` instead of hardcoding `"NPR"` (F-02).
+- Passes pre-formatted major-unit currency strings (`"USD 5,000.00"`) into
+  `_ai_sections` so the LLM NEVER divides minor units by 100 (F-02).
+- Parallelizes the 4 SQL aggregate queries via `read_parallel`.
+- `system` role separation, `<untrusted_data>` wrapping, PII redaction, and
+  server-side Privacy Mode enforcement (`privacy.py`).
 """
 
-import statistics  # noqa: F401 — reserved for deeper stats in future revisions
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
@@ -17,8 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import client
 from app.ai.client import AIResponseError, AIUnavailableError
+from app.ai.privacy import (
+    SYSTEM_INJECTION_GUARD,
+    UserAiPrivacyContext,
+    get_user_ai_context,
+    wrap_untrusted,
+)
+from app.core.database import read_parallel
 from app.core.errors import NotFoundError, ValidationError
-from app.models import AiReport, Category, Profile, Transaction
+from app.models import AiReport, Budget, Category, Profile, Transaction
 from app.schemas.ai import FinancialReport
 from app.utils.dates import (
     BudgetCycleConfig,
@@ -37,8 +44,6 @@ def resolve_period(
     end_date: str | None,
     budget_cycle: BudgetCycleConfig | None = None,
 ) -> tuple[date, date]:
-    """Monthly/quarterly resolve to the LAST COMPLETE period (respecting custom
-    budget cycle dates when configured); custom takes explicit YYYY-MM-DD dates."""
     today = date.today()
     if period_type == "monthly":
         if budget_cycle and budget_cycle.is_custom:
@@ -50,7 +55,6 @@ def resolve_period(
         last_month_end = first_of_current - timedelta(days=1)
         return last_month_end.replace(day=1), last_month_end
     if period_type == "quarterly":
-        # Step back from the current quarter's first day to the previous quarter.
         quarter = (today.month - 1) // 3
         current_q_start = date(today.year, quarter * 3 + 1, 1)
         prev_q_end = current_q_start - timedelta(days=1)
@@ -84,86 +88,107 @@ def _previous_period(start: date, end: date) -> tuple[date, date]:
 async def _period_metrics(
     session: AsyncSession, user_id: UUID, start: date, end: date
 ) -> dict:
-    """All numbers from SQL — sums, counts, rankings, MoM deltas. Naive-UTC
-    datetimes per the project convention (timestamp columns are without TZ)."""
+    """All numbers computed deterministically in SQL (parallel fan-out)."""
     start_dt = datetime(start.year, start.month, start.day)
     end_exclusive = datetime(end.year, end.month, end.day) + timedelta(days=1)
+    prev_start, prev_end = _previous_period(start, end)
+    prev_start_dt = datetime(prev_start.year, prev_start.month, prev_start.day)
+    prev_end_excl = datetime(prev_end.year, prev_end.month, prev_end.day) + timedelta(days=1)
 
-    async def sums(s: datetime, e_exclusive: datetime) -> dict:
-        row = (
-            await session.execute(
-                select(
-                    Transaction.type,
-                    func.count(),
-                    func.sum(Transaction.amount),
-                )
-                .where(
-                    Transaction.user_id == user_id,
-                    Transaction.type.in_(["income", "expense"]),
-                    Transaction.date >= s,
-                    Transaction.date < e_exclusive,
-                )
-                .group_by(Transaction.type)
+    def _sums_query(s: datetime, e_excl: datetime):
+        return (
+            select(Transaction.type, func.count(), func.sum(Transaction.amount))
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.type.in_(["income", "expense"]),
+                Transaction.date >= s,
+                Transaction.date < e_excl,
             )
-        ).all()
+            .group_by(Transaction.type)
+        )
+
+    q_cur = _sums_query(start_dt, end_exclusive)
+    q_prev = _sums_query(prev_start_dt, prev_end_excl)
+    q_cats = (
+        select(Category.name, func.sum(Transaction.amount))
+        .join(Category, Category.id == Transaction.category_id)
+        .where(
+            Transaction.user_id == user_id,
+            Transaction.type == "expense",
+            Transaction.date >= start_dt,
+            Transaction.date < end_exclusive,
+        )
+        .group_by(Category.name)
+        .order_by(func.sum(Transaction.amount).asc())
+        .limit(TOP_N)
+    )
+    q_merch = (
+        select(Transaction.merchant, func.sum(Transaction.amount), func.count())
+        .where(
+            Transaction.user_id == user_id,
+            Transaction.type == "expense",
+            Transaction.date >= start_dt,
+            Transaction.date < end_exclusive,
+        )
+        .group_by(Transaction.merchant)
+        .order_by(func.sum(Transaction.amount).asc())
+        .limit(TOP_N)
+    )
+    q_budgets = (
+        select(Category.name, Budget.amount)
+        .join(Category, Category.id == Budget.category_id)
+        .where(Budget.user_id == user_id, Budget.period == "monthly")
+    )
+
+    if isinstance(session, AsyncSession):
+        r_cur, r_prev, r_cats, r_merch, r_budgets = await read_parallel(
+            [
+                lambda s: s.execute(q_cur),
+                lambda s: s.execute(q_prev),
+                lambda s: s.execute(q_cats),
+                lambda s: s.execute(q_merch),
+                lambda s: s.execute(q_budgets),
+            ]
+        )
+        cur_rows, prev_rows = r_cur.all(), r_prev.all()
+        top_categories, top_merchants = r_cats.all(), r_merch.all()
+        budget_rows = r_budgets.all()
+    else:
+        cur_rows = (await session.execute(q_cur)).all()
+        prev_rows = (await session.execute(q_prev)).all()
+        top_categories = (await session.execute(q_cats)).all()
+        top_merchants = (await session.execute(q_merch)).all()
+        budget_rows = (await session.execute(q_budgets)).all()
+
+    def _unpack_sums(rows) -> dict:
         out = {"income": 0, "expense": 0, "incomeCount": 0, "expenseCount": 0}
-        for tx_type, count, total in row:
-            # SUM(bigint) arrives as Decimal via asyncpg — coerce to int.
+        for tx_type, count, total in rows:
             if tx_type == "income":
-                out["income"] = int(total)
-                out["incomeCount"] = int(count)
+                out["income"] = int(total or 0)
+                out["incomeCount"] = int(count or 0)
             else:
-                out["expense"] = int(-total)
-                out["expenseCount"] = int(count)
+                out["expense"] = int(-(total or 0))
+                out["expenseCount"] = int(count or 0)
         return out
 
-    current = await sums(start_dt, end_exclusive)
-    prev_start, prev_end = _previous_period(start, end)
-    previous = await sums(
-        datetime(prev_start.year, prev_start.month, prev_start.day),
-        datetime(prev_end.year, prev_end.month, prev_end.day) + timedelta(days=1),
-    )
-
-    # Expense amounts are stored negative → ASCending sum ranks biggest spend first.
-    top_categories = (
-        (
-            await session.execute(
-                select(Category.name, func.sum(Transaction.amount))
-                .join(Category, Category.id == Transaction.category_id)
-                .where(
-                    Transaction.user_id == user_id,
-                    Transaction.type == "expense",
-                    Transaction.date >= start_dt,
-                    Transaction.date < end_exclusive,
-                )
-                .group_by(Category.name)
-                .order_by(func.sum(Transaction.amount).asc())
-                .limit(TOP_N)
-            )
-        ).all()
-    )
-
-    top_merchants = (
-        (
-            await session.execute(
-                select(Transaction.merchant, func.sum(Transaction.amount), func.count())
-                .where(
-                    Transaction.user_id == user_id,
-                    Transaction.type == "expense",
-                    Transaction.date >= start_dt,
-                    Transaction.date < end_exclusive,
-                )
-                .group_by(Transaction.merchant)
-                .order_by(func.sum(Transaction.amount).asc())
-                .limit(TOP_N)
-            )
-        ).all()
-    )
+    current = _unpack_sums(cur_rows)
+    previous = _unpack_sums(prev_rows)
 
     def mom(current_v: int, previous_v: int) -> float | None:
         if previous_v <= 0:
             return None
         return round((current_v - previous_v) / previous_v * 100, 1)
+
+    cat_spend = {name: int(-total) for name, total in top_categories if name}
+    budgets_summary = [
+        {
+            "name": b_name,
+            "budgetAmount": int(b_amt),
+            "spentAmount": cat_spend.get(b_name, 0),
+        }
+        for b_name, b_amt in budget_rows
+        if b_name
+    ]
 
     return {
         "periodStart": start.isoformat(),
@@ -183,22 +208,69 @@ async def _period_metrics(
             for name, total, count in top_merchants
             if name
         ],
+        "budgets": budgets_summary,
+    }
+
+
+def _money(minor: int, currency: str) -> str:
+    return f"{currency} {minor / 100:,.2f}"
+
+
+def fmt_pct(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:+.1f}%"
+
+
+def _format_metrics_for_llm(
+    metrics: dict, currency: str, *, redact: bool = True
+) -> dict:
+    """Pre-format every monetary figure into major-unit display strings so the LLM
+    NEVER divides by 100 or guesses currency symbols."""
+    return {
+        "currency": currency,
+        "period": f"{metrics['periodStart']} to {metrics['periodEnd']}",
+        "totalIncome": _money(metrics["totalIncome"], currency),
+        "totalExpenses": _money(metrics["totalExpenses"], currency),
+        "netSavings": _money(metrics["netSavings"], currency),
+        "savingsRatePct": f"{metrics['savingsRate']}%",
+        "transactionCount": metrics["transactionCount"],
+        "momIncomeChange": fmt_pct(metrics["momIncomeChangePct"]),
+        "momExpenseChange": fmt_pct(metrics["momExpenseChangePct"]),
+        "topCategories": [
+            {
+                "category": wrap_untrusted("category", c["name"], redact=redact, max_len=80),
+                "spent": _money(c["amount"], currency),
+            }
+            for c in metrics.get("topCategories", [])
+        ],
+        "topMerchants": [
+            {
+                "merchant": wrap_untrusted("merchant", m["name"], redact=redact, max_len=120),
+                "spent": _money(m["amount"], currency),
+                "transactions": m["count"],
+            }
+            for m in metrics.get("topMerchants", [])
+        ],
+        "monthlyBudgets": [
+            {
+                "category": wrap_untrusted("budget", b["name"], redact=redact, max_len=80),
+                "monthlyLimit": _money(b["budgetAmount"], currency),
+                "periodSpend": _money(b["spentAmount"], currency),
+            }
+            for b in metrics.get("budgets", [])
+        ],
     }
 
 
 def _metrics_markdown(metrics: dict, currency: str) -> str:
-    def money(minor: int) -> str:
-        return f"{currency} {minor / 100:,.2f}"
-
     lines = [
         "## Exact Metrics",
         "",
         "| Metric | Value |",
         "| --- | --- |",
         f"| Period | {metrics['periodStart']} → {metrics['periodEnd']} |",
-        f"| Total income | {money(metrics['totalIncome'])} |",
-        f"| Total expenses | {money(metrics['totalExpenses'])} |",
-        f"| Net savings | {money(metrics['netSavings'])} |",
+        f"| Total income | {_money(metrics['totalIncome'], currency)} |",
+        f"| Total expenses | {_money(metrics['totalExpenses'], currency)} |",
+        f"| Net savings | {_money(metrics['netSavings'], currency)} |",
         f"| Savings rate | {metrics['savingsRate']}% |",
         f"| Transactions | {metrics['transactionCount']} |",
         f"| Income MoM | {fmt_pct(metrics['momIncomeChangePct'])} |",
@@ -208,65 +280,85 @@ def _metrics_markdown(metrics: dict, currency: str) -> str:
         lines.append("")
         lines.append("### Top categories")
         for c in metrics["topCategories"]:
-            lines.append(f"- {c['name']}: {money(c['amount'])}")
+            lines.append(f"- {c['name']}: {_money(c['amount'], currency)}")
     if metrics["topMerchants"]:
         lines.append("")
         lines.append("### Top merchants")
         for m in metrics["topMerchants"]:
-            lines.append(f"- {m['name']}: {money(m['amount'])} ({m['count']} transactions)")
+            lines.append(f"- {m['name']}: {_money(m['amount'], currency)} ({m['count']} transactions)")
     return "\n".join(lines)
 
 
-def fmt_pct(value: float | None) -> str:
-    return "n/a" if value is None else f"{value:+.1f}%"
-
-
-async def _ai_sections(metrics: dict, currency: str) -> FinancialReport | None:
-    if not client.ai_enabled():
+async def _ai_sections(
+    metrics: dict,
+    currency: str,
+    *,
+    privacy_ctx: UserAiPrivacyContext | None = None,
+) -> FinancialReport | None:
+    ctx = privacy_ctx or UserAiPrivacyContext(currency=currency)
+    if not client.is_ai_allowed(ctx):
         return None
-    prompt = (
-        "You are a personal-finance report writer. Using ONLY the exact computed "
-        "metrics below, produce an executive report. Do not compute, convert, or "
-        "invent any number — reference the figures exactly as given. Amounts are "
-        f"in minor units (divide by 100 for display, currency {currency}).\n\n"
-        f"METRICS JSON:\n{metrics}\n\n"
-        "Write: executive_summary (3-4 sentences), key_wins (2-4 bullets), "
-        "spending_drivers (2-4 bullets), budget_adherence (1-2 sentences; say what "
-        "the data supports — if no budget data exists, say so), and exactly 3 "
-        "concrete personalized recommendations tied to the top categories/merchants."
+    formatted = _format_metrics_for_llm(metrics, currency, redact=ctx.redact_pii)
+    system_prompt = (
+        "You are an executive personal-finance report writer. "
+        f"{SYSTEM_INJECTION_GUARD}\n"
+        "Using ONLY the pre-formatted metrics JSON provided, produce an executive report. "
+        "Every monetary figure is ALREADY formatted in major units with its currency code — "
+        "quote figures verbatim and NEVER compute, divide, or invent any number."
+    )
+    user_prompt = (
+        f"PRE-FORMATTED METRICS:\n{formatted}\n\n"
+        "Write: title, executive_summary (3-4 sentences), key_wins (2-4 bullets), "
+        "spending_drivers (2-4 bullets), budget_adherence (1-2 sentences based on "
+        "monthlyBudgets; if empty, state that no monthly budgets are configured), and "
+        "3 concrete personalized recommendations tied to the top categories/merchants."
     )
     try:
         return await client.chat_structured(
-            [{"role": "user", "content": prompt}], FinancialReport, max_tokens=1200
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            FinancialReport,
+            max_tokens=1200,
+            timeout=30.0,
         )
     except (AIUnavailableError, AIResponseError):
         return None
 
 
 def _fallback_sections(metrics: dict, currency: str) -> FinancialReport:
-    def money(minor: int) -> str:
-        return f"{currency} {minor / 100:,.2f}"
-
     top = metrics["topCategories"][0]["name"] if metrics["topCategories"] else "spending"
     expense_mom = fmt_pct(metrics["momExpenseChangePct"])
+    budgets = metrics.get("budgets") or []
+    if budgets:
+        over = [b for b in budgets if b["spentAmount"] > b["budgetAmount"]]
+        adherence = (
+            f"{len(over)} of {len(budgets)} monthly budgets exceeded during this period."
+            if over
+            else f"All {len(budgets)} configured monthly budgets stayed within their limits."
+        )
+    else:
+        adherence = "No monthly category budgets are configured yet."
+
     return FinancialReport(
         title=f"Financial Report · {metrics['periodStart']} → {metrics['periodEnd']}",
         executive_summary=(
             f"During {metrics['periodStart']} → {metrics['periodEnd']} you earned "
-            f"{money(metrics['totalIncome'])} and spent {money(metrics['totalExpenses'])}, "
-            f"netting {money(metrics['netSavings'])} (savings rate {metrics['savingsRate']}%). "
+            f"{_money(metrics['totalIncome'], currency)} and spent {_money(metrics['totalExpenses'], currency)}, "
+            f"netting {_money(metrics['netSavings'], currency)} (savings rate {metrics['savingsRate']}%). "
             f"Expense change vs the prior period: {expense_mom}."
         ),
         key_wins=(
-            [f"Net savings of {money(metrics['netSavings'])}"]
+            [f"Net savings of {_money(metrics['netSavings'], currency)}"]
             if metrics["netSavings"] >= 0
-            else ["Connect AI (AI_API_KEY) for richer narrative insights"]
+            else ["Expenses exceeded income this period — review top spending drivers below"]
         ),
         spending_drivers=(
-            [f"{c['name']}: {money(c['amount'])}" for c in metrics["topCategories"][:3]]
+            [f"{c['name']}: {_money(c['amount'], currency)}" for c in metrics["topCategories"][:3]]
             or ["No categorized expenses in this period"]
         ),
-        budget_adherence="Budget-level adherence analysis requires AI configuration.",
+        budget_adherence=adherence,
         recommendations=[
             f"Review {top} spending — it is your largest category this period.",
             "Set monthly budgets for your top 3 categories to track adherence.",
@@ -276,7 +368,6 @@ def _fallback_sections(metrics: dict, currency: str) -> FinancialReport:
 
 
 def compose_markdown(sections: FinancialReport, metrics: dict, currency: str) -> str:
-    """Deterministic assembly — narrative sections + the exact metrics table."""
     def bullets(items: list[str]) -> str:
         return "\n".join(f"- {item}" for item in items)
 
@@ -313,17 +404,23 @@ async def generate_report(
     start_date: str | None = None,
     end_date: str | None = None,
 ) -> dict:
-    profile_prefs = (
-        await session.execute(select(Profile.preferences).where(Profile.id == user_id))
-    ).scalar_one_or_none()
+    from app.core.config import get_settings
+
+    row = (
+        await session.execute(
+            select(Profile.currency, Profile.preferences).where(Profile.id == user_id)
+        )
+    ).first()
+    prof_currency = row[0] if row else None
+    profile_prefs = row[1] if row else None
+
+    privacy_ctx = await get_user_ai_context(session, user_id)
+    currency = (prof_currency or privacy_ctx.currency or "NPR").strip().upper()
     cycle_cfg = parse_budget_cycle_config(profile_prefs)
     start, end = resolve_period(period_type, start_date, end_date, budget_cycle=cycle_cfg)
     metrics = await _period_metrics(session, user_id, start, end)
 
-    from app.core.config import get_settings
-
-    currency = "NPR"  # profile-driven currency resolution lives with the frontend prefs
-    sections = await _ai_sections(metrics, currency)
+    sections = await _ai_sections(metrics, currency, privacy_ctx=privacy_ctx)
     ai_used = sections is not None
     if sections is None:
         sections = _fallback_sections(metrics, currency)
@@ -398,13 +495,9 @@ async def get_report(session: AsyncSession, user_id: UUID, report_id: UUID) -> A
 
 
 def report_to_pdf(title: str, markdown: str) -> bytes:
-    """Plain-text PDF via fpdf2 — markdown markers stripped, sections kept.
-    Core Helvetica is latin-1 only (transliterated below); every multi_cell
-    resets x to the left margin explicitly (fpdf2 defaults advance it right,
-    which would give the next full-width cell zero width)."""
     from fpdf import FPDF
 
-    def cell(text: str, height: float, style: str = "") -> None:
+    def cell(text: str, height: float) -> None:
         pdf.multi_cell(0, height, text, new_x="LMARGIN", new_y="NEXT")
 
     pdf = FPDF()
@@ -419,20 +512,18 @@ def report_to_pdf(title: str, markdown: str) -> bytes:
     return bytes(pdf.output())
 
 
-# Keys are latin-1-unrepresentable glyphs written as escapes to keep ruff's
-# ambiguous-unicode check quiet; values are their ASCII transliterations.
 _NON_LATIN1 = {
-    "\u2192": "->",  # RIGHTWARDS ARROW
-    "\u2190": "<-",  # LEFTWARDS ARROW
-    "\u00b7": "-",   # MIDDLE DOT
-    "\u2014": "--",  # EM DASH
-    "\u2013": "-",   # EN DASH
-    "\u00d7": "x",   # MULTIPLICATION SIGN
-    "\u2265": ">=",  # GREATER-OR-EQUAL
-    "\u2264": "<=",  # LESS-OR-EQUAL
-    "\u2248": "~",   # ALMOST EQUAL
-    "\u2022": "*",   # BULLET
-    "\u2026": "...",  # ELLIPSIS
+    "\u2192": "->",
+    "\u2190": "<-",
+    "\u00b7": "-",
+    "\u2014": "--",
+    "\u2013": "-",
+    "\u00d7": "x",
+    "\u2265": ">=",
+    "\u2264": "<=",
+    "\u2248": "~",
+    "\u2022": "*",
+    "\u2026": "...",
 }
 
 

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import anomaly
+from app.ai.rate_limit import enforce_ai_rate_limit
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db
 
@@ -18,12 +19,13 @@ async def get_anomalies(
     user: AuthUser = Depends(get_current_user),
 ):
     """Open anomaly alerts. If the user has none persisted yet (fresh install
-    or historical data), run the full 90-day scan once, then return."""
+    or historical data), run a fast deterministic 90-day scan once, then return."""
+    await anomaly.bootstrap_anomalies_if_empty(session, user.id)
     open_anomalies = await anomaly.list_open_anomalies(session, user.id)
     return {"anomalies": open_anomalies}
 
 
-@router.post("/anomalies/scan")
+@router.post("/anomalies/scan", dependencies=[Depends(enforce_ai_rate_limit)])
 async def scan_anomalies(
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),

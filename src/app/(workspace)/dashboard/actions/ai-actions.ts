@@ -15,7 +15,7 @@ export interface AiCategoryResult {
   categoryName: string | null
   confidence: number
   reasoning: string
-  source: 'cache' | 'history' | 'ai' | 'rules' | 'none'
+  source: 'cache' | 'history' | 'ai' | 'rules' | 'fuzzy' | 'none'
 }
 
 export async function autoCategorize(input: {

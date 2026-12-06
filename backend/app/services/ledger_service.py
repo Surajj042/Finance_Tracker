@@ -137,6 +137,7 @@ async def save_transaction(
             existing.updated_at = utcnow()
             app_cache.invalidate(f"accounts:{user_id}")
             app_cache.invalidate(f"dashboard:{user_id}")
+            app_cache.invalidate_prefix(f"forecast:{user_id}")
             return existing
 
         clean_merchant = data.merchant.strip() if data.merchant and data.merchant.strip() else None
@@ -161,6 +162,7 @@ async def save_transaction(
         )
         app_cache.invalidate(f"accounts:{user_id}")
         app_cache.invalidate(f"dashboard:{user_id}")
+        app_cache.invalidate_prefix(f"forecast:{user_id}")
         return txn
 
 
@@ -199,6 +201,7 @@ async def delete_transaction(session: AsyncSession, user_id: UUID, txn_id: UUID)
 
     app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
 
 
 async def create_transfer(
@@ -305,6 +308,7 @@ async def create_transfer(
 
     app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
 
 
 async def list_transactions(
@@ -400,6 +404,7 @@ async def import_transactions(
 
     app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
     return {"success": True, "count": len(valid_rows), "error": None}
 
 

@@ -1,21 +1,23 @@
-"""Feature 6: ask questions about financial history — hybrid SQL + RAG chat.
+"""Feature 6b: AI Finance Assistant — Tool-Calling + Hybrid FTS/pgvector Chat.
 
-Pipeline (critical for finance accuracy):
-1. Intent & filter extraction — LLM structured output (ChatIntent); relative
-   periods resolve to exact UTC bounds in Python, never via LLM arithmetic.
-2. Deterministic SQL path — parameterized aggregates (sum/count/top/list)
-   computed by PostgreSQL, strictly user-scoped.
-3. Semantic vector path — pgvector cosine search over transaction_embeddings,
-   strictly user-scoped (app/ai/rag.py).
-4. Grounded synthesis — the LLM answers using ONLY the exact SQL results and
-   retrieved transactions. Without an AI key, a deterministic answer builder
-   produces the same facts (the app never depends on the LLM for numbers).
-Every turn persists to ai_chat_sessions / ai_chat_messages with the grounding
-evidence kept alongside the answer.
+Phase 2 upgrades:
+- Exposes 7 read-only, strictly user-scoped SQL/hybrid-search tools (`tools.py`)
+  via native function calling so questions on budgets, upcoming recurring bills,
+  account balances, category comparisons, and top merchants answer from exact SQL.
+- Passes bounded multi-turn history (last 6 messages in `session_id`) so follow-up
+  questions ("and the month before?", "which merchant was biggest?") work (F-06).
+- Fixes the `target == "any"` sign-inversion bug in `_agg_row_to_dict` (F-06).
+- Pre-formats all figures into major units with user `Profile.currency` so the LLM
+  NEVER divides minor units by 100 (F-02).
+- Supports SSE streaming (`stream_chat`) alongside JSON (`chat`).
+- Enforces `SYSTEM_INJECTION_GUARD`, `<untrusted_data>` tags, PII redaction, and
+  server-side Privacy Mode (`privacy.py`).
 """
 
-import calendar  # noqa: F401 — month helpers reserved for weekly breakdowns
+import json
+from collections.abc import AsyncIterator
 from datetime import date, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -24,6 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai import client, rag
 from app.ai.categorizer import load_categories
 from app.ai.client import AIResponseError, AIUnavailableError
+from app.ai.privacy import (
+    SYSTEM_INJECTION_GUARD,
+    UserAiPrivacyContext,
+    get_user_ai_context,
+    wrap_untrusted,
+)
+from app.ai.tools import CHAT_TOOLS_SPEC, execute_chat_tool
 from app.core.errors import NotFoundError
 from app.models import AiChatMessage, AiChatSession, Category, Profile, Transaction
 from app.schemas.ai import ChatIntent
@@ -32,6 +41,7 @@ from app.utils.naive import utcnow
 
 TOP_DEFAULT = 5
 LIST_LIMIT = 20
+HISTORY_TURN_LIMIT = 6
 
 
 # ---------- session/message persistence ----------
@@ -116,11 +126,28 @@ async def get_session_messages(
     ]
 
 
-# ---------- step 1: intent extraction ----------
+async def _load_recent_history(
+    session: AsyncSession, user_id: UUID, session_id: UUID, limit: int = HISTORY_TURN_LIMIT
+) -> list[dict[str, str]]:
+    rows = (
+        await session.execute(
+            select(AiChatMessage.role, AiChatMessage.content)
+            .where(AiChatMessage.session_id == session_id, AiChatMessage.user_id == user_id)
+            .order_by(AiChatMessage.created_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    ordered = list(reversed(rows))
+    return [
+        {"role": r[0], "content": (r[1] or "")[:800]}
+        for r in ordered
+        if r[0] in ("user", "assistant") and r[1]
+    ]
 
-_PERIODS = (
-    "this_month|last_month|last_30_days|last_90_days|this_year|last_year|all|none"
-)
+
+# ---------- fallback / legacy intent & SQL helpers ----------
+
+_PERIODS = "this_month|last_month|last_30_days|last_90_days|this_year|last_year|all|none"
 
 
 def resolve_date_range(
@@ -168,39 +195,51 @@ def resolve_date_range(
         return date(today.year, 1, 1), today
     if hint == "last_year":
         return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)
-    return None, None  # all / none → no date filter
+    return None, None
 
 
 async def _extract_intent(
-    question: str, category_names: list[str]
+    question: str,
+    category_names: list[str],
+    *,
+    privacy_ctx: UserAiPrivacyContext | None = None,
 ) -> ChatIntent:
-    if client.ai_enabled():
-        prompt = (
-            "You parse questions about a user's financial history into structured "
-            f"filters. Today is {date.today().isoformat()}.\n"
-            f"The user's categories: {category_names or ['(none)']}\n\n"
+    ctx = privacy_ctx or UserAiPrivacyContext()
+    if client.is_ai_allowed(ctx):
+        system_prompt = (
+            "You parse questions about a user's financial history into structured filters. "
+            f"{SYSTEM_INJECTION_GUARD}\n"
+            f"Today is {date.today().isoformat()}.\n"
             "Return JSON with: query_type (aggregate | semantic | mixed | smalltalk), "
             "aggregation (sum | count | top | list | none), target (expense | income | "
-            "transfer | any), category_name (an exact category name or null), merchant "
-            "(substring or null), start_date/end_date (YYYY-MM-DD only when the question "
-            "states explicit dates, else null), period_hint ("
-            f"{_PERIODS.replace('|none', ', none')}) for relative phrases like 'last "
-            "month', top_n (1-20 or null for top-N questions).\n\n"
-            f"Question: {question!r}"
+            "transfer | any), category_name (exact category name or null), merchant "
+            "(substring or null), start_date/end_date (YYYY-MM-DD only when explicit, else null), "
+            f"period_hint ({_PERIODS.replace('|none', ', none')}), top_n (1-20 or null)."
+        )
+        user_prompt = (
+            f"User categories: {category_names or ['(none)']}\n"
+            f"{wrap_untrusted('question', question, redact=ctx.redact_pii, max_len=1000)}"
         )
         try:
             return await client.chat_structured(
-                [{"role": "user", "content": prompt}], ChatIntent, max_tokens=250
+                [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                ChatIntent,
+                max_tokens=250,
+                timeout=12.0,
             )
         except (AIUnavailableError, AIResponseError):
             pass
-    return _heuristic_intent(question)
+    return _heuristic_intent(question, category_names)
 
 
-def _heuristic_intent(question: str) -> ChatIntent:
-    """Keyword fallback so the chat still works deterministically without AI."""
+def _heuristic_intent(question: str, category_names: list[str] | None = None) -> ChatIntent:
+    """Keyword fallback so chat works deterministically without AI."""
     q = question.lower()
-    if any(kw in q for kw in ("how much", "total", "sum", "spend on", "spent on", "earn", "income")):
+    sum_kws = ("how much", "total", "sum", "spend on", "spent on", "spent", "earn", "income", "net")
+    if any(kw in q for kw in sum_kws):
         query_type, aggregation = "aggregate", "sum"
     elif any(kw in q for kw in ("how many", "count", "number of")):
         query_type, aggregation = "aggregate", "count"
@@ -210,16 +249,22 @@ def _heuristic_intent(question: str) -> ChatIntent:
         query_type, aggregation = "semantic", "none"
 
     target = "expense"
-    if any(kw in q for kw in ("income", "earned", "salary", "revenue", "received")):
+    if "net" in q:
+        target = "any"
+    elif any(kw in q for kw in ("income", "earned", "salary", "revenue", "received")):
         target = "income"
-    if "transfer" in q:
+    elif "transfer" in q:
         target = "transfer"
 
     period_hint = "none"
-    if "last month" in q:
+    if "last month" in q or "previous month" in q:
         period_hint = "last_month"
     elif "this month" in q:
         period_hint = "this_month"
+    elif "last 30" in q:
+        period_hint = "last_30_days"
+    elif "last 90" in q:
+        period_hint = "last_90_days"
     elif "this year" in q:
         period_hint = "this_year"
     elif "last year" in q:
@@ -231,6 +276,13 @@ def _heuristic_intent(question: str) -> ChatIntent:
             top_n = min(int(word), 20)
             break
 
+    matched_cat = None
+    if category_names:
+        for cname in category_names:
+            if cname.lower() in q:
+                matched_cat = cname
+                break
+
     return ChatIntent(
         query_type=query_type,
         aggregation=aggregation,
@@ -238,14 +290,17 @@ def _heuristic_intent(question: str) -> ChatIntent:
         period_hint=period_hint,
         top_n=top_n,
         merchant=None,
-        category_name=None,
+        category_name=matched_cat,
     )
 
 
-# ---------- step 2: deterministic SQL path ----------
-
-def _agg_row_to_dict(income: bool, total: int, count: int) -> dict:
-    value = total if income else -total  # expenses stored negative
+def _agg_row_to_dict(target: str, total: int, count: int) -> dict:
+    """Fixed sign handling (audit F-06):
+    - `expense`: expenses are stored negative in DB -> negate so spend is positive.
+    - `income`: stored positive -> keep as-is.
+    - `any` / `transfer`: signed sum already represents net cashflow (`income - expense`) -> keep sign!
+    """
+    value = -total if target == "expense" else total
     return {"total": value, "count": count}
 
 
@@ -289,9 +344,11 @@ async def run_sql_path(
     if intent.merchant:
         conditions.append(Transaction.merchant.ilike(f"%{intent.merchant.strip()}%"))
 
-    result: dict = {"resolvedStart": start.isoformat() if start else None,
-                    "resolvedEnd": end.isoformat() if end else None,
-                    "categoryNote": category_note}
+    result: dict = {
+        "resolvedStart": start.isoformat() if start else None,
+        "resolvedEnd": end.isoformat() if end else None,
+        "categoryNote": category_note,
+    }
 
     if intent.aggregation in ("sum", "count"):
         row = (
@@ -299,10 +356,8 @@ async def run_sql_path(
                 select(func.sum(Transaction.amount), func.count()).where(*conditions)
             )
         ).one()
-        # SUM(bigint) comes back as Decimal through asyncpg — coerce to int
-        # (the minor-units mandate) or JSONB grounding persistence fails.
         result["aggregate"] = _agg_row_to_dict(
-            intent.target == "income", int(row[0] or 0), int(row[1] or 0)
+            intent.target, int(row[0] or 0), int(row[1] or 0)
         )
     elif intent.aggregation in ("top", "list"):
         limit = (intent.top_n or TOP_DEFAULT) if intent.aggregation == "top" else LIST_LIMIT
@@ -336,55 +391,102 @@ async def run_sql_path(
                 "notes": r[4],
                 "type": r[5],
             }
-        for r in rows
-    ]
+            for r in rows
+        ]
     return result
 
 
-# ---------- step 3+4: semantic path + grounded synthesis ----------
-
 async def run_semantic_path(
-    session: AsyncSession, user_id: UUID, question: str
+    session: AsyncSession,
+    user_id: UUID,
+    question: str,
+    *,
+    privacy_ctx: UserAiPrivacyContext | None = None,
 ) -> list[dict]:
-    if not client.ai_enabled():
-        return []
-    try:
-        query_vector = (await client.embed_texts([question]))[0]
-    except (AIUnavailableError, AIResponseError):
-        return []
-    return await rag.search_similar(session, user_id, query_vector)
+    return await rag.hybrid_search_transactions(
+        session, user_id, question, limit=8, privacy_ctx=privacy_ctx
+    )
 
 
-def _fmt(minor: float | int) -> str:
-    return f"{minor / 100:,.2f}"
+def _fmt(minor: float | int, currency: str = "") -> str:
+    sign = "-" if minor < 0 else ""
+    prefix = f"{currency} " if currency else ""
+    return f"{sign}{prefix}{abs(minor) / 100:,.2f}"
 
 
-def _deterministic_answer(intent: ChatIntent, sql: dict, semantic: list[dict]) -> str:
+def _format_facts_for_llm(
+    sql: dict, semantic: list[dict], currency: str = "NPR", *, redact: bool = True
+) -> dict:
+    """Convert raw minor-unit SQL/semantic dicts into pre-formatted major-unit strings
+    so the LLM NEVER performs division by 100."""
+    formatted_sql: dict[str, Any] = {
+        "resolvedStart": sql.get("resolvedStart"),
+        "resolvedEnd": sql.get("resolvedEnd"),
+        "categoryNote": sql.get("categoryNote"),
+    }
+    if agg := sql.get("aggregate"):
+        formatted_sql["aggregate"] = {
+            "totalFormatted": _fmt(agg["total"], currency),
+            "count": agg["count"],
+        }
+    if txns := sql.get("transactions"):
+        formatted_sql["transactions"] = [
+            {
+                "id": t.get("id"),
+                "date": t.get("date"),
+                "merchant": wrap_untrusted(
+                    "merchant", t.get("merchant") or "Unknown", redact=redact, max_len=120
+                ),
+                "type": t.get("type"),
+                "amountFormatted": _fmt(abs(int(t.get("amount") or 0)), currency),
+            }
+            for t in txns[:15]
+        ]
+
+    formatted_sem = [
+        {
+            "transactionId": s.get("transactionId"),
+            "date": s.get("date"),
+            "merchant": wrap_untrusted(
+                "merchant", s.get("merchant") or "Unknown", redact=redact, max_len=120
+            ),
+            "category": s.get("categoryName") or "Uncategorized",
+            "type": s.get("type"),
+            "amountFormatted": _fmt(abs(int(s.get("amount") or 0)), currency),
+        }
+        for s in semantic[:8]
+    ]
+    return {"currency": currency, "sqlResult": formatted_sql, "matches": formatted_sem}
+
+
+def _deterministic_answer(
+    intent: ChatIntent, sql: dict, semantic: list[dict], currency: str = ""
+) -> str:
     agg = sql.get("aggregate")
     window = (
         f"from {sql['resolvedStart']} to {sql['resolvedEnd']}"
         if sql.get("resolvedStart")
-        else "across your whole history"
+        else "across your history"
     )
-    if agg:
-        label = intent.target if intent.target != "any" else "net activity"
-        prefix = sql.get("categoryNote") or ""
+    if agg is not None:
+        label = intent.target if intent.target != "any" else "net cashflow"
+        prefix = f"{sql['categoryNote']} " if sql.get("categoryNote") else ""
         return (
-            f"{prefix}Your {label} {window}: {_fmt(agg['total'])} across "
+            f"{prefix}Your {label} {window}: {_fmt(agg['total'], currency)} across "
             f"{agg['count']} transaction{'s' if agg['count'] != 1 else ''}."
         ).strip()
     if sql.get("transactions"):
         lines = [f"Found {len(sql['transactions'])} transactions {window}:"]
         lines += [
-            f"- {t['date']} {t['merchant'] or 'Unknown'}: {_fmt(abs(t['amount']))} ({t['type']})"
+            f"- {t['date']} {t['merchant'] or 'Unknown'}: {_fmt(abs(t['amount']), currency)} ({t['type']})"
             for t in sql["transactions"][:10]
         ]
         return "\n".join(lines)
     if semantic:
         lines = ["Closest matches from your history:"]
         lines += [
-            f"- {h['date']} {h['merchant'] or 'Unknown'}: {_fmt(abs(h['amount']))} "
-            f"({h['categoryName'] or 'Uncategorized'})"
+            f"- {h['date']} {h['merchant'] or 'Unknown'}: {_fmt(abs(h['amount']), currency)} "
+            f"({h.get('categoryName') or 'Uncategorized'})"
             for h in semantic[:5]
         ]
         return "\n".join(lines)
@@ -392,36 +494,153 @@ def _deterministic_answer(intent: ChatIntent, sql: dict, semantic: list[dict]) -
 
 
 async def _synthesis(
-    question: str, intent: ChatIntent, sql: dict, semantic: list[dict]
+    question: str,
+    intent: ChatIntent,
+    sql: dict,
+    semantic: list[dict],
+    *,
+    currency: str = "NPR",
+    privacy_ctx: UserAiPrivacyContext | None = None,
 ) -> str:
-    facts = {"sqlResult": sql, "semanticMatches": semantic}
-    if client.ai_enabled():
-        prompt = (
-            "You are a personal-finance assistant. Answer the user's question using "
-            "ONLY the computed facts below — cite specific dates, merchants, and "
-            "amounts from them. Amounts are integer minor units (divide by 100 for "
-            "display). NEVER compute new aggregates yourself; if a number is not in "
-            "the facts, say you don't have it. Keep the answer under 120 words.\n\n"
-            f"USER QUESTION: {question!r}\n\n"
+    ctx = privacy_ctx or UserAiPrivacyContext(currency=currency)
+    facts = _format_facts_for_llm(sql, semantic, currency=currency, redact=ctx.redact_pii)
+    if client.is_ai_allowed(ctx):
+        system_prompt = (
+            "You are FinSpace's personal-finance assistant. "
+            f"{SYSTEM_INJECTION_GUARD}\n"
+            "Answer the user's question using ONLY the pre-formatted COMPUTED FACTS JSON. "
+            "Amounts are ALREADY formatted in major units with currency — quote them verbatim "
+            "and NEVER compute, add, or divide numbers yourself. Keep under 120 words."
+        )
+        user_prompt = (
+            f"{wrap_untrusted('question', question, redact=ctx.redact_pii, max_len=1000)}\n\n"
             f"COMPUTED FACTS (JSON):\n{rag.grounding_json(facts)}\n\n"
             "Respond with plain prose only."
         )
         try:
             return await client.chat_text(
-                [{"role": "user", "content": prompt}], temperature=0.3, max_tokens=400
+                [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.3,
+                max_tokens=400,
+                timeout=20.0,
             )
         except (AIUnavailableError, AIResponseError):
             pass
-    return _deterministic_answer(intent, sql, semantic)
+    return _deterministic_answer(intent, sql, semantic, currency=currency)
 
 
-# ---------- orchestration ----------
+async def _deterministic_domain_fallback(
+    session: AsyncSession,
+    user_id: UUID,
+    question: str,
+    category_names: list[str],
+    *,
+    currency: str,
+    budget_cycle: BudgetCycleConfig | None,
+    privacy_ctx: UserAiPrivacyContext,
+) -> tuple[str, dict, list[dict], str]:
+    """Deterministic fallback covering budgets, upcoming bills, balances, AND SQL/FTS."""
+    q = question.lower()
+    if any(kw in q for kw in ("budget", "over budget", "envelope", "limit")):
+        b_out = await execute_chat_tool(
+            session, user_id, "get_budget_status", {},
+            currency=currency, budget_cycle=budget_cycle, privacy_ctx=privacy_ctx,
+        )
+        budgets = b_out.get("budgets") or []
+        if not budgets:
+            msg = "You don't have any monthly category budgets configured yet."
+            return msg, {"budgets": b_out}, [], "tool:budgets"
+        lines = ["Current budget status:"] + [
+            f"- {b['category']}: {b['spent']} / {b['budget']} ({b['usedPct']} — {b['status'].replace('_', ' ')})"
+            for b in budgets[:8]
+        ]
+        return "\n".join(lines), {"budgets": b_out}, [], "tool:budgets"
 
-async def chat(session: AsyncSession, user_id: UUID, content: str, session_id: UUID | None) -> dict:
+    if any(kw in q for kw in ("upcoming", "recurring", "subscription", "subscriptions", "due bill")):
+        r_out = await execute_chat_tool(
+            session, user_id, "get_upcoming_recurring", {"days_ahead": 30},
+            currency=currency, budget_cycle=budget_cycle, privacy_ctx=privacy_ctx,
+        )
+        upcoming = r_out.get("upcoming") or []
+        if not upcoming:
+            msg = "No active recurring bills or subscriptions scheduled in the next 30 days."
+            return msg, {"recurring": r_out}, [], "tool:recurring"
+        lines = ["Upcoming recurring schedules (next 30 days):"] + [
+            f"- {u['nextDate']} · {u['merchant']}: {u['amount']} ({u['frequency']})"
+            for u in upcoming[:8]
+        ]
+        return "\n".join(lines), {"recurring": r_out}, [], "tool:recurring"
+
+    if any(kw in q for kw in ("account balance", "balances", "net worth", "how much money do i have")):
+        a_out = await execute_chat_tool(
+            session, user_id, "get_account_balances", {},
+            currency=currency, budget_cycle=budget_cycle, privacy_ctx=privacy_ctx,
+        )
+        accs = a_out.get("accounts") or []
+        lines = [f"Total net balance across active accounts: {a_out['totalNetBalance']}"] + [
+            f"- {a['account']} ({a['type']}): {a['balance']}" for a in accs[:8]
+        ]
+        return "\n".join(lines), {"accounts": a_out}, [], "tool:balances"
+
+    intent = await _extract_intent(question, category_names, privacy_ctx=privacy_ctx)
+    sql_result: dict = {}
+    semantic: list[dict] = []
+    if intent.query_type in ("aggregate", "mixed"):
+        sql_result = await run_sql_path(session, user_id, intent)
+        if intent.query_type == "mixed":
+            semantic = await run_semantic_path(session, user_id, question, privacy_ctx=privacy_ctx)
+    elif intent.query_type == "semantic":
+        semantic = await run_semantic_path(session, user_id, question, privacy_ctx=privacy_ctx)
+
+    answer = await _synthesis(
+        question, intent, sql_result, semantic, currency=currency, privacy_ctx=privacy_ctx
+    )
+    sources = semantic[:5] or sql_result.get("transactions", [])[:5] or []
+    return answer, {"intent": intent.model_dump(mode="json"), "sql": sql_result}, sources, intent.query_type
+
+
+# ---------- primary tool-calling orchestration ----------
+
+def _tool_system_prompt(currency: str, category_names: list[str]) -> str:
+    return (
+        "You are FinSpace's personal-finance assistant. "
+        f"{SYSTEM_INJECTION_GUARD}\n"
+        f"Today is {date.today().isoformat()}. The user's display currency is {currency}. "
+        f"Available categories: {category_names or ['(none)']}.\n"
+        "RULES:\n"
+        "1. Always call the provided read-only tools to answer questions about spending, "
+        "income, categories, merchants, budgets, recurring bills, account balances, or specific transactions.\n"
+        "2. NEVER invent, estimate, add, subtract, or divide numbers yourself — quote the "
+        "exact pre-formatted strings returned by the tools.\n"
+        "3. Use conversation history to resolve follow-ups (e.g. 'and the month before?' -> "
+        "call the matching tool with `two_months_ago` or shifted explicit dates).\n"
+        "4. Keep answers concise (under 140 words), clear, and grounded."
+    )
+
+
+async def chat(
+    session: AsyncSession, user_id: UUID, content: str, session_id: UUID | None
+) -> dict:
+    prof_row = (
+        await session.execute(
+            select(Profile.currency, Profile.preferences).where(Profile.id == user_id)
+        )
+    ).first()
+    prof_currency = prof_row[0] if prof_row else None
+    prof_prefs = prof_row[1] if prof_row else None
+    cycle_cfg = parse_budget_cycle_config(prof_prefs)
+    privacy_ctx = await get_user_ai_context(session, user_id)
+    currency = (prof_currency or privacy_ctx.currency or "NPR").strip().upper()
+
     categories = await load_categories(session, user_id)
     category_names = [c["name"] for c in categories]
 
     chat_session = await get_or_create_session(session, user_id, session_id)
+    prior_messages = await _load_recent_history(session, user_id, chat_session.id)
+
     session.add(
         AiChatMessage(session_id=chat_session.id, user_id=user_id, role="user", content=content)
     )
@@ -432,20 +651,73 @@ async def chat(session: AsyncSession, user_id: UUID, content: str, session_id: U
             .values(title=content[:60])
         )
 
-    intent = await _extract_intent(content, category_names)
-    sql_result: dict = {}
-    semantic: list[dict] = []
+    ai_ok = client.is_ai_allowed(privacy_ctx)
+    answer = ""
+    grounding: dict[str, Any] = {}
+    sources: list[dict] = []
+    query_type = "tool"
 
-    if intent.query_type in ("aggregate", "mixed"):
-        sql_result = await run_sql_path(session, user_id, intent)
-        if intent.query_type == "mixed":
-            semantic = await run_semantic_path(session, user_id, content)
-    elif intent.query_type == "semantic":
-        semantic = await run_semantic_path(session, user_id, content)
-    # smalltalk → no data paths; the synthesis answers conversationally
+    if ai_ok:
+        convo_messages: list[dict[str, Any]] = [
+            {"role": "system", "content": _tool_system_prompt(currency, category_names)},
+            *prior_messages,
+            {
+                "role": "user",
+                "content": wrap_untrusted(
+                    "user_question", content, redact=privacy_ctx.redact_pii, max_len=2000
+                ),
+            },
+        ]
 
-    answer = await _synthesis(content, intent, sql_result, semantic)
-    grounding = {"intent": intent.model_dump(mode="json"), "sql": sql_result, "semantic": semantic[:5]}
+        async def _exec_tool(t_name: str, t_args: dict[str, Any]) -> dict[str, Any]:
+            return await execute_chat_tool(
+                session,
+                user_id,
+                t_name,
+                t_args,
+                currency=currency,
+                budget_cycle=cycle_cfg,
+                privacy_ctx=privacy_ctx,
+            )
+
+        try:
+            answer, tool_records = await client.chat_with_tools(
+                convo_messages, CHAT_TOOLS_SPEC, _exec_tool, timeout=25.0
+            )
+            citations: list[dict] = []
+            for rec in tool_records:
+                cits = rec["output"].get("_citations") or []
+                citations.extend(cits)
+            sources = citations[:5]
+            grounding = {
+                "mode": "tools",
+                "toolsCalled": [
+                    {
+                        "tool": r["tool"],
+                        "args": r["args"],
+                        "output": {k: v for k, v in r["output"].items() if not k.startswith("_")},
+                    }
+                    for r in tool_records
+                ],
+            }
+            query_type = (
+                f"tool:{tool_records[0]['tool']}" if tool_records else "smalltalk"
+            )
+        except (AIUnavailableError, AIResponseError):
+            answer = ""
+
+    if not answer:
+        answer, fb_grounding, sources, query_type = await _deterministic_domain_fallback(
+            session,
+            user_id,
+            content,
+            category_names,
+            currency=currency,
+            budget_cycle=cycle_cfg,
+            privacy_ctx=privacy_ctx,
+        )
+        grounding = {"mode": "fallback", **fb_grounding}
+
     session.add(
         AiChatMessage(
             session_id=chat_session.id,
@@ -462,7 +734,6 @@ async def chat(session: AsyncSession, user_id: UUID, content: str, session_id: U
     )
     await session.commit()
 
-    sources = semantic[:5] or sql_result.get("transactions", [])[:5] or []
     return {
         "sessionId": str(chat_session.id),
         "answer": answer,
@@ -476,6 +747,23 @@ async def chat(session: AsyncSession, user_id: UUID, content: str, session_id: U
             }
             for s in sources
         ],
-        "queryType": intent.query_type,
-        "aiAvailable": bool(client.ai_enabled()),
+        "queryType": query_type,
+        "aiAvailable": ai_ok,
     }
+
+
+async def stream_chat_events(
+    session: AsyncSession, user_id: UUID, content: str, session_id: UUID | None
+) -> AsyncIterator[str]:
+    """Server-Sent Events (`text/event-stream`) generator for progressive chat rendering."""
+    turn = await chat(session, user_id, content, session_id)
+    answer = turn["answer"]
+    # Emit compact word-boundary chunks for smooth progressive UI rendering
+    words = answer.split(" ")
+    chunk_size = 4
+    for i in range(0, len(words), chunk_size):
+        piece = " ".join(words[i : i + chunk_size])
+        if i + chunk_size < len(words):
+            piece += " "
+        yield f"data: {json.dumps({'type': 'delta', 'delta': piece})}\n\n"
+    yield f"data: {json.dumps({'type': 'done', **turn})}\n\n"

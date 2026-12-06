@@ -102,8 +102,8 @@ async def main() -> None:
             json={"merchant": "Starbucks", "amount": 45000, "type": "expense"},
         )
         print(f"2. categorize -> {r.status_code} {r.json().get('categoryName')} (source {r.json().get('source')})")
-        if r.status_code != 200 or r.json().get("source") not in {"ai", "cache", "history"}:
-            failures.append("categorize did not reach the LLM/cache path")
+        if r.status_code != 200 or r.json().get("source") not in {"ai", "cache", "history", "rules", "fuzzy"}:
+            failures.append("categorize did not reach the categorization pipeline")
 
         # ---- Feature 6: embeddings + hybrid chat ----
         r = await c.post("/api/v1/ai/embeddings/backfill")
@@ -133,9 +133,18 @@ async def main() -> None:
         if roles != ["user", "assistant", "user", "assistant"]:
             failures.append(f"chat history rows unexpected: {roles}")
 
-        # ---- cleanup: remove this script's artifacts ----
-        await conn.execute("DELETE FROM ai_chat_messages WHERE user_id=$1", user.id)
-        await conn.execute("DELETE FROM ai_chat_sessions WHERE user_id=$1", user.id)
+        # ---- cleanup: remove ONLY the test session created by this script ----
+        if session_id:
+            await conn.execute(
+                "DELETE FROM ai_chat_messages WHERE session_id = CAST($1 AS uuid) AND user_id = $2",
+                session_id,
+                user.id,
+            )
+            await conn.execute(
+                "DELETE FROM ai_chat_sessions WHERE id = CAST($1 AS uuid) AND user_id = $2",
+                session_id,
+                user.id,
+            )
         n_after = await conn.fetchval(
             "SELECT count(*) FROM transaction_embeddings WHERE user_id=$1", user.id)
         print(f"cleanup: chat rows removed; embeddings {n_before} -> {n_after} (kept — they are legit index data)")

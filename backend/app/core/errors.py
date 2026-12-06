@@ -43,3 +43,9 @@ class ConflictError(AppError):
 class ServiceUnavailableError(AppError):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     detail = "External service unavailable"
+
+
+class RateLimitError(AppError):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    detail = "Too many AI requests — please wait a moment and try again"
+
