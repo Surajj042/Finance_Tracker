@@ -155,17 +155,17 @@
       "defaultBaseUrl": "https://generativelanguage.googleapis.com/v1beta",
       "isLocal": false,
       "taskDefaults": {
-        "categorization": "gemini-2.5-flash-lite",
-        "quick_parse": "gemini-2.5-flash-lite",
-        "ocr": "gemini-2.5-flash",
-        "insights": "gemini-2.5-flash",
-        "chat": "gemini-2.5-flash",
+        "categorization": "gemini-flash-lite-latest",
+        "quick_parse": "gemini-flash-lite-latest",
+        "ocr": "gemini-flash-lite-latest",
+        "insights": "gemini-flash-lite-latest",
+        "chat": "gemini-3-flash-preview",
         "embeddings": "gemini-embedding-001"
       },
       "models": [
         {
-          "id": "gemini-2.5-flash-lite",
-          "name": "Gemini 2.5 Flash-Lite",
+          "id": "gemini-flash-lite-latest",
+          "name": "Gemini Flash-Lite (Latest)",
           "maxContext": 1048576,
           "inputCostPer1M": 0.10,
           "outputCostPer1M": 0.40,
@@ -173,8 +173,8 @@
           "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
         },
         {
-          "id": "gemini-2.5-flash",
-          "name": "Gemini 2.5 Flash",
+          "id": "gemini-flash-latest",
+          "name": "Gemini Flash (Latest)",
           "maxContext": 1048576,
           "inputCostPer1M": 0.30,
           "outputCostPer1M": 2.50,
@@ -182,8 +182,17 @@
           "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
         },
         {
-          "id": "gemini-2.5-pro",
-          "name": "Gemini 2.5 Pro",
+          "id": "gemini-3-flash-preview",
+          "name": "Gemini 3 Flash Preview",
+          "maxContext": 1048576,
+          "inputCostPer1M": 0.30,
+          "outputCostPer1M": 2.50,
+          "cachedInputCostPer1M": 0.075,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gemini-3.1-pro-preview",
+          "name": "Gemini 3.1 Pro Preview",
           "maxContext": 1048576,
           "inputCostPer1M": 1.25,
           "outputCostPer1M": 10.00,

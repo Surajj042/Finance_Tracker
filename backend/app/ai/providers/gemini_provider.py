@@ -40,14 +40,20 @@ from app.core.cache import app_cache
 
 
 def _clean_gemini_schema(node: Any) -> Any:
-    """Strip JSON Schema keys rejected by Gemini's OpenAPI-subset validator."""
+    """Normalize JSON Schema 2020-12 into Gemini's OpenAPI 3.0 Protobuf Schema subset."""
     if isinstance(node, list):
         return [_clean_gemini_schema(x) for x in node]
     if not isinstance(node, dict):
         return node
     out: dict[str, Any] = {}
     for k, v in node.items():
-        if k in ("additionalProperties", "title", "default", "$schema"):
+        if k in ("additionalProperties", "title", "default", "$schema", "minimum", "maximum"):
+            continue
+        if k == "type" and isinstance(v, list):
+            non_null = [t for t in v if t != "null"]
+            out["type"] = non_null[0] if non_null else "string"
+            if "null" in v:
+                out["nullable"] = True
             continue
         out[k] = _clean_gemini_schema(v)
     return out
@@ -113,7 +119,9 @@ class GeminiProvider(AIProvider):
     def _usage(self, data: dict[str, Any], model: str) -> NormalizedUsage:
         meta = data.get("usageMetadata") or {}
         in_tok = int(meta.get("promptTokenCount", 0) or 0)
-        out_tok = int(meta.get("candidatesTokenCount", 0) or 0)
+        out_tok = int(meta.get("candidatesTokenCount", 0) or 0) + int(
+            meta.get("thoughtsTokenCount", 0) or 0
+        )
         cached = int(meta.get("cachedContentTokenCount", 0) or 0)
         usage = NormalizedUsage(input_tokens=in_tok, output_tokens=out_tok, cached_tokens=cached)
         usage.estimated_cost_usd = self.estimate_cost(usage, model)
@@ -203,7 +211,9 @@ class GeminiProvider(AIProvider):
                 "content_filter", f"gemini: blocked ({finish})", provider_id=self.id
             )
         parts = (cands[0].get("content") or {}).get("parts") or []
-        return "".join(p.get("text", "") for p in parts if "text" in p).strip()
+        return "".join(
+            p.get("text", "") for p in parts if "text" in p and not p.get("thought")
+        ).strip()
 
     async def generate_text(self, req: TextRequest) -> TextResult:
         sys_inst, contents = _to_gemini_contents(req.messages)
@@ -331,7 +341,7 @@ class GeminiProvider(AIProvider):
                         cands = chunk.get("candidates") or []
                         if cands:
                             for p in (cands[0].get("content") or {}).get("parts") or []:
-                                if p.get("text"):
+                                if p.get("text") and not p.get("thought"):
                                     yield StreamChunk(delta=p["text"])
             else:
                 async with httpx.AsyncClient(timeout=req.timeout) as c, c.stream(
@@ -349,7 +359,7 @@ class GeminiProvider(AIProvider):
                         cands = chunk.get("candidates") or []
                         if cands:
                             for p in (cands[0].get("content") or {}).get("parts") or []:
-                                if p.get("text"):
+                                if p.get("text") and not p.get("thought"):
                                     yield StreamChunk(delta=p["text"])
             yield StreamChunk(delta="", done=True, usage=usage)
         except httpx.TimeoutException as exc:
