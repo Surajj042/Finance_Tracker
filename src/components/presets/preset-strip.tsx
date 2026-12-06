@@ -55,7 +55,7 @@ import {
   deletePresetAction,
   dismissPresetSuggestionAction,
   savePresetAction,
-} from "@/app/dashboard/actions";
+} from "@/app/(workspace)/dashboard/actions";
 
 const LONG_PRESS_MS = 480;
 

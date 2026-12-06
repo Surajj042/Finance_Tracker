@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { saveGoal } from "@/app/dashboard/actions";
+import { saveGoal } from "@/app/(workspace)/dashboard/actions";
 import { toast } from "sonner";
 
 interface GoalFormSheetProps {

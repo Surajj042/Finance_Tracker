@@ -22,7 +22,7 @@ const mockGetChatSessions = vi.fn();
 const mockGetChatMessages = vi.fn();
 const mockSendChatMessage = vi.fn();
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   getChatSessions: () => mockGetChatSessions(),
   getChatMessages: (id: string) => mockGetChatMessages(id),
   sendChatMessage: (sessionId: string | null, content: string) =>

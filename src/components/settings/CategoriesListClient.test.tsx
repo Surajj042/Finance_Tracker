@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 const mockSaveCategory = vi.fn().mockResolvedValue({ id: "cat-1", name: "Groceries & Dining", type: "expense" });
 const mockDeleteCategory = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   saveCategory: (...args: any[]) => mockSaveCategory(...args),
   deleteCategory: (...args: any[]) => mockDeleteCategory(...args),
 }));

@@ -3,7 +3,7 @@
 import React, { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { deleteGoal } from "@/app/dashboard/actions";
+import { deleteGoal } from "@/app/(workspace)/dashboard/actions";
 import { toast } from "sonner";
 
 interface GoalDeleteSheetProps {

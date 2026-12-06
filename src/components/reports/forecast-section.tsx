@@ -12,7 +12,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsT
 import { Brain, CalendarClock, Loader2, TrendingDown, TrendingUp, Minus, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { getForecast, type AiForecast } from "@/app/dashboard/actions/ai-actions";
+import { getForecast, type AiForecast } from "@/app/(workspace)/dashboard/actions/ai-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";

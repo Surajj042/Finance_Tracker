@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
-  Key, MonitorSmartphone, Trash2, ShieldCheck, Lock, AlertOctagon, 
+  Key, MonitorSmartphone, Trash2, Lock, AlertOctagon, 
   Eye, EyeOff, Loader2, Shield
 } from "lucide-react";
-import { updatePassword, signOutOtherSessions, deleteAccount, updatePreferences } from "@/app/profile/actions";
+import { updatePassword, signOutOtherSessions, deleteAccount, updatePreferences } from "@/app/(workspace)/profile/actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -188,28 +188,8 @@ export function PrivacySecurityForm({
 
   return (
     <div className="space-y-6">
-      {/* Security Health Summary Banner */}
-      <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-            <ShieldCheck size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
-              <span>Security Posture: Protected</span>
-              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
-                Active SSL / TLS
-              </Badge>
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Encrypted session cookies with PKCE authentication and Row Level Security database isolation.
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* Privacy & Data Governance Card */}
-      <Card className="border-border bg-card shadow-xs">
+      <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <EyeOff size={16} className="text-primary" />
@@ -634,7 +614,7 @@ export function PrivacySecurityForm({
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder="Type DELETE"
-                className="bg-background border-rose-500/30 text-foreground text-xs"
+                className="bg-background border-rose-500/30 text-foreground text-base lg:text-xs"
                 autoFocus
               />
             </div>

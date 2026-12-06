@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { updateGoalProgress } from "@/app/dashboard/actions";
+import { updateGoalProgress } from "@/app/(workspace)/dashboard/actions";
 import { Money } from "@/components/ui/money";
 import { toast } from "sonner";
 

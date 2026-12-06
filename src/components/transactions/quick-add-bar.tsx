@@ -50,8 +50,8 @@ import { fromMinorUnits, toMinorUnits, dateOnlyToLocalNoonISO } from "@/lib/fina
 import { formatMoney } from "@/lib/currency";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
-import { quickSaveTransactions, deleteTransactions } from "@/app/dashboard/actions";
-import { recordCategoryCorrection, quickParseWithAi } from "@/app/dashboard/actions/ai-actions";
+import { quickSaveTransactions, deleteTransactions } from "@/app/(workspace)/dashboard/actions";
+import { recordCategoryCorrection, quickParseWithAi } from "@/app/(workspace)/dashboard/actions/ai-actions";
 import type { QuickAddTransactionInput } from "@/lib/schemas";
 
 export const QUICK_ADD_AI_STORAGE_KEY = "finspace_quickadd_ai_fallback";

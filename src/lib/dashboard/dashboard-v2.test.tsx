@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import DashboardClient from "@/app/dashboard/dashboard-client";
+import DashboardClient from "@/app/(workspace)/dashboard/dashboard-client";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import {
   clampSizeForWidget,
@@ -28,7 +28,7 @@ import {
 
 const mockSaveLayout = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("@/app/dashboard/layout-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/layout-actions", () => ({
   saveDashboardLayout: (...args: unknown[]) => mockSaveLayout(...args),
   getDashboardLayout: vi.fn(),
   resetDashboardLayoutAction: vi.fn(),

@@ -29,7 +29,7 @@ import {
   type IouRecord,
   type PersonRecord,
 } from "@/lib/ious";
-import { createIouAction } from "@/app/dashboard/actions/iou-actions";
+import { createIouAction } from "@/app/(workspace)/dashboard/actions/iou-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { cn } from "cn";
 

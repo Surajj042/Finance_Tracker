@@ -32,7 +32,7 @@ import {
   type ChatSessionSummary,
   type ChatSource,
   type ChatTurn,
-} from "@/app/dashboard/actions/ai-actions";
+} from "@/app/(workspace)/dashboard/actions/ai-actions";
 
 const STARTER_PROMPTS = [
   {

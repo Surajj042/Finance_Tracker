@@ -38,12 +38,12 @@ vi.mock("@/components/presets/presets-context", () => ({
   useNavPresets: () => ({ presets: [], triggerLogPreset: vi.fn() }),
 }));
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   quickSaveTransactions: (...args: unknown[]) => mockQuickSave(...args),
   deleteTransactions: (...args: unknown[]) => mockDeleteTx(...args),
 }));
 
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   setNavPlacementAction: vi.fn(),
 }));
 

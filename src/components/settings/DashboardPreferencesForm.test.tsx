@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 const mockUpdatePreferences = vi.fn().mockResolvedValue({ success: true });
 const mockResetDashboardLayout = vi.fn().mockResolvedValue({ success: true });
 
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   updatePreferences: (...args: unknown[]) => mockUpdatePreferences(...args),
   resetDashboardLayout: (...args: unknown[]) => mockResetDashboardLayout(...args),
 }));

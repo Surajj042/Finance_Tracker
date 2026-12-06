@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { updatePreferences } from "@/app/profile/actions";
+import { updatePreferences } from "@/app/(workspace)/profile/actions";
 import { usePreferences, DEFAULT_NOTIFICATION_TOGGLES } from "@/components/providers/preferences-provider";
 import { 
   Mail, Smartphone, AlertTriangle, CreditCard, Calendar, Target, ShieldCheck, FileText, Moon, Clock, Sparkles
@@ -19,25 +19,18 @@ interface ToggleRowProps {
   email: boolean;
   push: boolean;
   icon: React.ComponentType<{ size?: number; className?: string }>;
-  iconColor: string;
-  iconBg: string;
-  onToggle: (id: string, type: 'email' | 'push') => void;
+  onToggle: (id: string, type: "email" | "push") => void;
 }
 
-function ToggleRow({ id, title, description, email, push, icon: Icon, iconColor, iconBg, onToggle }: ToggleRowProps) {
+function ToggleRow({ id, title, description, email, push, icon: Icon, onToggle }: ToggleRowProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between py-4 border-b border-border/60 last:border-0 gap-4 hover:bg-accent/20 px-3 rounded-xl transition-colors">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between py-3.5 border-b border-border/60 last:border-0 gap-4">
       <div className="flex items-start gap-3 min-w-0 flex-1">
-        <div className={`p-2 rounded-xl shrink-0 mt-0.5 border ${iconBg} ${iconColor}`}>
-          <Icon size={16} />
+        <div className="size-8 rounded-lg bg-accent/70 text-muted-foreground flex items-center justify-center shrink-0 mt-0.5">
+          <Icon size={15} />
         </div>
         <div className="space-y-0.5 min-w-0">
-          <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <span>{title}</span>
-            {push && (
-              <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" title="In-App Active" />
-            )}
-          </h4>
+          <h4 className="text-sm font-medium text-foreground">{title}</h4>
           <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
         </div>
       </div>
@@ -159,39 +152,31 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
     <div className="space-y-6">
       {/* Alert Rule Channels Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-3.5 rounded-xl border border-border/70 bg-card/50 flex flex-col justify-between">
-          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Active In-App Rules</p>
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-xl sm:text-2xl font-bold font-numbers text-primary">{activePushCount}</span>
-            <Badge variant="outline" className="text-[10px] uppercase font-semibold border-primary/30 text-primary">Live Bell</Badge>
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
+          <p className="text-xs font-medium text-muted-foreground">Active In-App Rules</p>
+          <div className="flex items-center justify-between">
+            <span className="text-xl sm:text-2xl font-semibold font-numbers text-foreground">{activePushCount}</span>
+            <Badge variant="secondary" className="text-[10px] font-medium">In-App</Badge>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-border/70 bg-card/50 flex flex-col justify-between">
-          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Email Digest Rules</p>
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-xl sm:text-2xl font-bold font-numbers text-foreground">{activeEmailCount}</span>
-            <Badge variant="outline" className="text-[10px] uppercase font-semibold border-border">Inbox</Badge>
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
+          <p className="text-xs font-medium text-muted-foreground">Email Digest Rules</p>
+          <div className="flex items-center justify-between">
+            <span className="text-xl sm:text-2xl font-semibold font-numbers text-foreground">{activeEmailCount}</span>
+            <Badge variant="secondary" className="text-[10px] font-medium">Email</Badge>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-border/70 bg-card/50 flex flex-col justify-between">
-          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Quick Presets</p>
-          <div className="flex items-center gap-2 mt-1">
-            <button
-              type="button"
-              onClick={handleEnableAll}
-              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
-            >
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
+          <p className="text-xs font-medium text-muted-foreground">Quick Presets</p>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={handleEnableAll} className="text-xs cursor-pointer h-8">
               Enable All
-            </button>
-            <button
-              type="button"
-              onClick={handleCriticalOnly}
-              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={handleCriticalOnly} className="text-xs cursor-pointer h-8">
               Critical Only
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -199,15 +184,12 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
       {/* Financial & Spending Alerts */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-amber-500" />
-            <CardTitle className="text-base">Financial & Spending Alerts</CardTitle>
-          </div>
-          <CardDescription>
-            Real-time threshold notifications triggered by your budget calculations and account activity.
+          <CardTitle className="text-base">Financial &amp; Spending Alerts</CardTitle>
+          <CardDescription className="text-xs">
+            Threshold notifications triggered by your budget calculations and account activity.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-1 pt-1">
+        <CardContent className="pt-1">
           <ToggleRow 
             id="budgetLimits"
             title="Budget Limit Warnings" 
@@ -215,8 +197,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.budgetLimits?.email ?? false}
             push={toggles.budgetLimits?.push ?? false}
             icon={AlertTriangle}
-            iconColor="text-amber-500"
-            iconBg="bg-amber-500/10 border-amber-500/20"
             onToggle={handleToggle}
           />
           <ToggleRow 
@@ -226,8 +206,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.largeSpending?.email ?? false}
             push={toggles.largeSpending?.push ?? false}
             icon={CreditCard}
-            iconColor="text-rose-500"
-            iconBg="bg-rose-500/10 border-rose-500/20"
             onToggle={handleToggle}
           />
           <ToggleRow 
@@ -237,8 +215,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.upcomingBills?.email ?? false}
             push={toggles.upcomingBills?.push ?? false}
             icon={Calendar}
-            iconColor="text-blue-500"
-            iconBg="bg-blue-500/10 border-blue-500/20"
             onToggle={handleToggle}
           />
           <ToggleRow 
@@ -248,8 +224,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.savingsGoals?.email ?? false}
             push={toggles.savingsGoals?.push ?? false}
             icon={Target}
-            iconColor="text-emerald-500"
-            iconBg="bg-emerald-500/10 border-emerald-500/20"
             onToggle={handleToggle}
           />
         </CardContent>
@@ -258,15 +232,12 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
       {/* Account Security & Summaries */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-indigo-500" />
-            <CardTitle className="text-base">Security & Monthly Intelligence</CardTitle>
-          </div>
-          <CardDescription>
-            Account integrity alerts and comprehensive financial trajectory summaries.
+          <CardTitle className="text-base">Security &amp; Monthly Digest</CardTitle>
+          <CardDescription className="text-xs">
+            Account sign-in alerts and periodic financial summaries.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-1 pt-1">
+        <CardContent className="pt-1">
           <ToggleRow 
             id="newSignins"
             title="New Device Sign-ins" 
@@ -274,8 +245,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.newSignins?.email ?? false}
             push={toggles.newSignins?.push ?? false}
             icon={ShieldCheck}
-            iconColor="text-indigo-500"
-            iconBg="bg-indigo-500/10 border-indigo-500/20"
             onToggle={handleToggle}
           />
           <ToggleRow 
@@ -285,8 +254,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.monthlySummaries?.email ?? false}
             push={toggles.monthlySummaries?.push ?? false}
             icon={FileText}
-            iconColor="text-purple-500"
-            iconBg="bg-purple-500/10 border-purple-500/20"
             onToggle={handleToggle}
           />
           <ToggleRow 
@@ -296,8 +263,6 @@ export function NotificationsForm({ initialData = {} }: { initialData?: any }) {
             email={toggles.productAnnouncements?.email ?? false}
             push={toggles.productAnnouncements?.push ?? false}
             icon={Sparkles}
-            iconColor="text-teal-500"
-            iconBg="bg-teal-500/10 border-teal-500/20"
             onToggle={handleToggle}
           />
         </CardContent>

@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
-vi.mock("@/app/dashboard/investments/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/investments/actions", () => ({
   recordStockTransaction: (...args: unknown[]) => mockRecordStockTransaction(...args),
 }));
 

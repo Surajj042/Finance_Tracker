@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Edit2, RefreshCw, LayoutDashboard, Calendar, Wallet } from "lucide-react";
-import { updatePreferences, resetDashboardLayout } from "@/app/profile/actions";
+import { updatePreferences, resetDashboardLayout } from "@/app/(workspace)/profile/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
 

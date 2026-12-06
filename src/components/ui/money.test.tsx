@@ -6,7 +6,7 @@ import { Money } from "./money";
 import { CurrencyInput } from "./currency-input";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   persistPrivacyPreferences: vi.fn().mockResolvedValue({ success: true }),
 }));
 

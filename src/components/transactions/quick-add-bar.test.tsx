@@ -29,12 +29,12 @@ vi.mock("@/components/providers/preferences-provider", () => ({
   }),
 }));
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   quickSaveTransactions: (...args: unknown[]) => mockQuickSave(...args),
   deleteTransactions: (...args: unknown[]) => mockDeleteTransactions(...args),
 }));
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   recordCategoryCorrection: (...args: unknown[]) => mockRecordCorrection(...args),
   quickParseWithAi: (...args: unknown[]) => mockQuickParseAi(...args),
 }));

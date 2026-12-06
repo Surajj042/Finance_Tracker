@@ -7,7 +7,7 @@ import {
   Eye, EyeOff, Zap, Users
 } from "lucide-react";
 import { toast } from "sonner";
-import { setNavPlacementAction } from "@/app/profile/actions";
+import { setNavPlacementAction } from "@/app/(workspace)/profile/actions";
 import { formatMoney } from "@/lib/currency";
 import type { PresetItem } from "@/lib/presets";
 

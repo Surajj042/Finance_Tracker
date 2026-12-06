@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { dismissAnomaly, type AiAnomaly } from "@/app/dashboard/actions/ai-actions";
+import { dismissAnomaly, type AiAnomaly } from "@/app/(workspace)/dashboard/actions/ai-actions";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { MarketStatusBadge } from "@/components/investments/market-status-badge";
 import { useQuickActions } from "@/components/layout/nav-shell";

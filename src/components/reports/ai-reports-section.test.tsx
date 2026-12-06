@@ -4,7 +4,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import { AiReportsSection } from "./ai-reports-section";
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   getAiReports: vi.fn().mockResolvedValue({ reports: [] }),
   generateAiReport: vi.fn().mockResolvedValue({
     id: "test-report-1",

@@ -36,7 +36,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const mockUpdateAppearance = vi.fn().mockResolvedValue({ success: true });
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   updateAppearance: (...args: any[]) => mockUpdateAppearance(...args),
 }));
 

@@ -49,7 +49,7 @@ vi.mock("@/components/layout/privacy-toggle", () => ({ PrivacyToggle: () => <div
 vi.mock("@/components/notifications/NotificationDropdown", () => ({ NotificationDropdown: () => <div /> }));
 vi.mock("@/components/layout/ProfileDropdown", () => ({ ProfileDropdown: () => <div /> }));
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   logPresetAction: (...args: unknown[]) => mockLogPreset(...args),
   undoPresetLogAction: (...args: unknown[]) => mockUndoPresetLog(...args),
   savePresetAction: (...args: unknown[]) => mockSavePreset(...args),

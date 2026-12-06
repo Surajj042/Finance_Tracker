@@ -21,7 +21,11 @@ function walkDirs(dir: string): string[] {
 const pageFiles = walk(APP_DIR).filter((file) => path.basename(file) === "page.tsx");
 const routes = pageFiles
   .map((file) => {
-    const rel = path.relative(APP_DIR, path.dirname(file)).split(path.sep).join("/");
+    const rel = path
+      .relative(APP_DIR, path.dirname(file))
+      .split(path.sep)
+      .filter((seg) => !(seg.startsWith("(") && seg.endsWith(")")))
+      .join("/");
     return rel ? `/${rel}` : "/";
   })
   .sort();

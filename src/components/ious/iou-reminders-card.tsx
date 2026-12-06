@@ -11,7 +11,7 @@ import {
   isIouDueAlert,
   type IouRecord,
 } from "@/lib/ious";
-import { snoozeIouAction } from "@/app/dashboard/actions/iou-actions";
+import { snoozeIouAction } from "@/app/(workspace)/dashboard/actions/iou-actions";
 import { RepaymentDialog } from "./repayment-dialog";
 import { ReminderDialog } from "./reminder-dialog";
 import { cn } from "cn";

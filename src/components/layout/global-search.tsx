@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/currency";
 import { dateOnlyToLocalNoonISO } from "@/lib/financial";
 import { parseQuickAdd } from "@/lib/quick-add/parser";
 import { loadLearnedMappings } from "@/lib/quick-add/learning";
-import { quickSaveTransactions, deleteTransactions } from "@/app/dashboard/actions";
+import { quickSaveTransactions, deleteTransactions } from "@/app/(workspace)/dashboard/actions";
 import { cn } from "@/lib/utils";
 import { SearchItem, buildSearchItems } from "./global-search-registry";
 

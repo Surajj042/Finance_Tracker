@@ -4,7 +4,7 @@ import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ForecastSection } from "./forecast-section";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
-import * as aiActions from "@/app/dashboard/actions/ai-actions";
+import * as aiActions from "@/app/(workspace)/dashboard/actions/ai-actions";
 
 // Mock recharts responsive container and charts
 global.ResizeObserver = class {
@@ -13,7 +13,7 @@ global.ResizeObserver = class {
   disconnect() {}
 };
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   getForecast: vi.fn(),
 }));
 

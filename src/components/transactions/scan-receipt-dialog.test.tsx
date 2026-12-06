@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ScanReceiptDialog } from "./scan-receipt-dialog";
-import * as aiActions from "@/app/dashboard/actions/ai-actions";
+import * as aiActions from "@/app/(workspace)/dashboard/actions/ai-actions";
 import { toast } from "sonner";
 
 vi.mock("sonner", () => ({
@@ -14,11 +14,11 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   scanReceipt: vi.fn(),
 }));
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   saveTransaction: vi.fn(),
 }));
 

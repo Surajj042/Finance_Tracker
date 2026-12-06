@@ -21,7 +21,7 @@ import {
   SelectValue 
 } from "@/components/ui/select";
 import { Tag, Trash2, Edit2, Search, TrendingDown, TrendingUp, ArrowRightLeft, Check } from "lucide-react";
-import { deleteCategory, saveCategory } from "@/app/dashboard/actions";
+import { deleteCategory, saveCategory } from "@/app/(workspace)/dashboard/actions";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 
@@ -139,30 +139,41 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
     <div className="space-y-6">
       {/* Category Summary Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl border border-border/70 bg-card/50 flex flex-col justify-between">
-          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Categories</p>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-foreground mt-1">{stats.total}</p>
-        </div>
-        <div className="p-3.5 rounded-xl border border-rose-500/20 bg-rose-500/5 flex flex-col justify-between">
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400 uppercase tracking-wider">Expense Envelopes</p>
-            <TrendingDown size={14} className="text-rose-700 dark:text-rose-400" />
+            <p className="text-xs font-medium text-muted-foreground">Total Categories</p>
+            <div className="size-7 rounded-lg bg-accent/70 text-muted-foreground flex items-center justify-center">
+              <Tag size={14} />
+            </div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-rose-700 dark:text-rose-400 mt-1">{stats.expenses}</p>
+          <p className="text-xl sm:text-2xl font-semibold font-numbers text-foreground">{stats.total}</p>
         </div>
-        <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex flex-col justify-between">
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">Income Streams</p>
-            <TrendingUp size={14} className="text-emerald-800 dark:text-emerald-400" />
+            <p className="text-xs font-medium text-muted-foreground">Expense</p>
+            <div className="size-7 rounded-lg bg-accent/70 text-muted-foreground flex items-center justify-center">
+              <TrendingDown size={14} />
+            </div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-emerald-800 dark:text-emerald-400 mt-1">{stats.income}</p>
+          <p className="text-xl sm:text-2xl font-semibold font-numbers text-foreground">{stats.expenses}</p>
         </div>
-        <div className="p-3.5 rounded-xl border border-slate-500/20 bg-slate-500/5 flex flex-col justify-between">
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wider">Transfers</p>
-            <ArrowRightLeft size={14} className="text-slate-600 dark:text-slate-400" />
+            <p className="text-xs font-medium text-muted-foreground">Income</p>
+            <div className="size-7 rounded-lg bg-accent/70 text-muted-foreground flex items-center justify-center">
+              <TrendingUp size={14} />
+            </div>
           </div>
-          <p className="text-xl sm:text-2xl font-bold font-numbers text-slate-600 dark:text-slate-400 mt-1">{stats.transfers}</p>
+          <p className="text-xl sm:text-2xl font-semibold font-numbers text-foreground">{stats.income}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-card ring-1 ring-foreground/10 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">Transfers</p>
+            <div className="size-7 rounded-lg bg-accent/70 text-muted-foreground flex items-center justify-center">
+              <ArrowRightLeft size={14} />
+            </div>
+          </div>
+          <p className="text-xl sm:text-2xl font-semibold font-numbers text-foreground">{stats.transfers}</p>
         </div>
       </div>
 
@@ -257,7 +268,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  className="h-8 w-8 max-lg:min-h-[44px] max-lg:min-w-[44px] text-muted-foreground hover:text-foreground lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                   onClick={() => openEdit(cat)}
                   title={`Edit ${cat.name}`}
                   aria-label={`Edit ${cat.name}`}
@@ -267,7 +278,7 @@ export function CategoriesListClient({ categories }: { categories: CategoryItem[
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  className="h-8 w-8 max-lg:min-h-[44px] max-lg:min-w-[44px] text-muted-foreground hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
                   onClick={() => setCategoryToDelete({ id: cat.id, name: cat.name })}
                   title={`Delete ${cat.name}`}
                   aria-label={`Delete ${cat.name}`}

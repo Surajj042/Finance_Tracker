@@ -181,6 +181,7 @@ async def ensure_default_categories(
 
     if added:
         app_cache.invalidate(f"categories:{user_id}")
+        app_cache.invalidate(f"profile:{user_id}")
         app_cache.invalidate(f"dashboard:{user_id}")
     return await list_categories(session, user_id)
 

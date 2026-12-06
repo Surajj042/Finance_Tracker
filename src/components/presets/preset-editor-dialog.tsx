@@ -22,7 +22,7 @@ import {
   PRESET_EMOJI_OPTIONS,
   type PresetItem,
 } from "@/lib/presets";
-import { savePresetAction } from "@/app/dashboard/actions";
+import { savePresetAction } from "@/app/(workspace)/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 
 export interface PresetDraft {

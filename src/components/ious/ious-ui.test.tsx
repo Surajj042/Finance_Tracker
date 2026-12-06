@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PreferencesProvider, PRIVACY_STORAGE_KEY } from "@/components/providers/preferences-provider";
-import { IousClient } from "@/app/dashboard/ious/ious-client";
+import { IousClient } from "@/app/(workspace)/dashboard/ious/ious-client";
 import { IouRemindersCard } from "@/components/ious/iou-reminders-card";
 import { SplitToIouSheet } from "@/components/ious/split-to-iou-sheet";
 import type { IouRecord, PersonRecord } from "@/lib/ious";
@@ -25,7 +25,7 @@ vi.mock("@/components/layout/privacy-toggle", () => ({ PrivacyToggle: () => <div
 vi.mock("@/components/notifications/NotificationDropdown", () => ({ NotificationDropdown: () => <div /> }));
 vi.mock("@/components/layout/ProfileDropdown", () => ({ ProfileDropdown: () => <div /> }));
 
-vi.mock("@/app/dashboard/actions/iou-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/iou-actions", () => ({
   createIouAction: vi.fn(),
   recordIouPaymentAction: vi.fn(),
   forgiveIouAction: vi.fn(),

@@ -20,7 +20,7 @@ import {
   getAiReports,
   type AiReportFull,
   type AiReportSummary,
-} from "@/app/dashboard/actions/ai-actions";
+} from "@/app/(workspace)/dashboard/actions/ai-actions";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { redactMonetaryText } from "@/lib/currency";
 

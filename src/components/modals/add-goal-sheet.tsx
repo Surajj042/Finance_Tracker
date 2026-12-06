@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
-import { saveGoal } from "@/app/dashboard/actions";
+import { saveGoal } from "@/app/(workspace)/dashboard/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
 

@@ -17,7 +17,7 @@ import {
   buildShareUrls,
   type IouRecord,
 } from "@/lib/ious";
-import { snoozeIouAction } from "@/app/dashboard/actions/iou-actions";
+import { snoozeIouAction } from "@/app/(workspace)/dashboard/actions/iou-actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { cn } from "cn";
 

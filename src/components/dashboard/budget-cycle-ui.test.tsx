@@ -11,7 +11,7 @@ import { buildMonthlySeries } from "./widgets/widget-utils";
 import { useKpiCalculations } from "./widgets/kpi-calculations";
 import { getCycleFor } from "@/lib/budget-cycle";
 
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   updateFinancialPreferences: vi.fn().mockResolvedValue({ success: true }),
   persistPrivacyPreferences: vi.fn().mockResolvedValue({ success: true }),
 }));

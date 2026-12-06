@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { updateFinancialPreferences } from "@/app/profile/actions";
+import { updateFinancialPreferences } from "@/app/(workspace)/profile/actions";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { formatMoney } from "@/lib/currency";
 import {
@@ -15,17 +15,17 @@ import {
   shiftCycle,
 } from "@/lib/budget-cycle";
 import { toast } from "sonner";
-import { Sparkles, Calendar, TrendingDown, Gauge, CalendarRange } from "lucide-react";
+import { Calendar, TrendingDown, Gauge, CalendarRange } from "lucide-react";
 
 const CURRENCIES = [
-  { code: "USD", symbol: "$", name: "US Dollar", flag: "🇺🇸" },
-  { code: "NPR", symbol: "Rs", name: "Nepalese Rupee", flag: "🇳🇵" },
-  { code: "INR", symbol: "₹", name: "Indian Rupee", flag: "🇮🇳" },
-  { code: "EUR", symbol: "€", name: "Euro", flag: "🇪🇺" },
-  { code: "GBP", symbol: "£", name: "British Pound", flag: "🇬🇧" },
-  { code: "JPY", symbol: "¥", name: "Japanese Yen", flag: "🇯🇵" },
-  { code: "CAD", symbol: "$", name: "Canadian Dollar", flag: "🇨🇦" },
-  { code: "AUD", symbol: "$", name: "Australian Dollar", flag: "🇦🇺" },
+  { code: "USD", symbol: "$", name: "US Dollar" },
+  { code: "NPR", symbol: "Rs", name: "Nepalese Rupee" },
+  { code: "INR", symbol: "₹", name: "Indian Rupee" },
+  { code: "EUR", symbol: "€", name: "Euro" },
+  { code: "GBP", symbol: "£", name: "British Pound" },
+  { code: "JPY", symbol: "¥", name: "Japanese Yen" },
+  { code: "CAD", symbol: "$", name: "Canadian Dollar" },
+  { code: "AUD", symbol: "$", name: "Australian Dollar" },
 ];
 
 const NUMBER_FORMATS = [
@@ -146,39 +146,36 @@ export function FinancialPreferencesForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Live Ledger Format Sandbox Ticker */}
-      <Card className="border-primary/30 bg-gradient-to-br from-card via-card to-primary/5 shadow-xs overflow-hidden">
+      {/* Live Format Preview */}
+      <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              <CardTitle className="text-base font-semibold">Live Ledger Format Sandbox</CardTitle>
-            </div>
-            <Badge variant="outline" className="border-primary/40 text-primary font-mono text-xs">
+            <CardTitle className="text-base">Format Preview</CardTitle>
+            <Badge variant="outline" className="font-mono text-xs">
               {currency} • {numberFormatting.toUpperCase()}
             </Badge>
           </div>
-          <CardDescription>
-            See exactly how numbers and monetary amounts will render across your FinSpace accounts, portfolios, and reports.
+          <CardDescription className="text-xs">
+            Live preview of how monetary figures appear across accounts, budgets, and reports.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-background/80 rounded-xl border border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-background/60 rounded-xl border border-border">
             <div className="space-y-1">
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Portfolio</p>
-              <p className="text-base sm:text-lg font-bold font-numbers text-foreground truncate">
+              <p className="text-xs text-muted-foreground">Total Balance</p>
+              <p className="text-base sm:text-lg font-semibold font-numbers text-foreground truncate">
                 {sampleBalanceFormatted}
               </p>
             </div>
             <div className="space-y-1 border-t sm:border-t-0 sm:border-l border-border pt-2 sm:pt-0 sm:pl-3">
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Sample Expense</p>
-              <p className="text-base sm:text-lg font-bold font-numbers text-rose-500 truncate">
+              <p className="text-xs text-muted-foreground">Sample Expense</p>
+              <p className="text-base sm:text-lg font-semibold font-numbers text-rose-500 truncate">
                 -{sampleExpenseFormatted}
               </p>
             </div>
             <div className="space-y-1 border-t sm:border-t-0 sm:border-l border-border pt-2 sm:pt-0 sm:pl-3">
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">High Net Worth Value</p>
-              <p className="text-base sm:text-lg font-bold font-numbers text-primary truncate">
+              <p className="text-xs text-muted-foreground">Large Holding</p>
+              <p className="text-base sm:text-lg font-semibold font-numbers text-foreground truncate">
                 {sampleHighHoldingFormatted}
               </p>
             </div>
@@ -188,14 +185,14 @@ export function FinancialPreferencesForm({
 
       {/* Currency & Numeric Styling */}
       <Card>
-        <CardHeader>
-          <CardTitle>Currency & Number Styling</CardTitle>
-          <CardDescription>Select your base financial denomination and decimal conventions.</CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Currency &amp; Number Styling</CardTitle>
+          <CardDescription className="text-xs">Select your base currency and decimal conventions.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-              Default Ledger Currency
+            <label className="text-xs font-medium text-muted-foreground block">
+              Default Currency
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {CURRENCIES.map((curr) => {
@@ -205,19 +202,18 @@ export function FinancialPreferencesForm({
                     key={curr.code}
                     type="button"
                     onClick={() => setCurrency(curr.code)}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      isSelected 
-                        ? 'border-primary bg-primary/10 ring-1 ring-primary shadow-2xs' 
-                        : 'border-border bg-card/60 hover:border-primary/40'
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                        : "border-border bg-background/50 hover:bg-accent/40"
                     }`}
                   >
-                    <span className="text-xl shrink-0">{curr.flag}</span>
+                    <span className="size-8 rounded-lg bg-accent/70 text-foreground font-mono text-xs font-medium flex items-center justify-center shrink-0">
+                      {curr.symbol}
+                    </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold leading-tight flex items-center gap-1">
-                        <span>{curr.code}</span>
-                        <span className="text-[10px] text-muted-foreground font-normal">({curr.symbol})</span>
-                      </p>
-                      <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">{curr.name}</p>
+                      <p className="text-xs font-semibold leading-tight text-foreground">{curr.code}</p>
+                      <p className="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">{curr.name}</p>
                     </div>
                   </button>
                 );

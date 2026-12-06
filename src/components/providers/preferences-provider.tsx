@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { formatMoney, getCurrencySymbol, redactMonetaryText, FormatMoneyOptions, DEFAULT_CURRENCY } from "@/lib/currency";
 import { mergeClientUiPrefsCookie } from "@/lib/profile-preferences";
 import { PartialPrivacySettingsSchema } from "@/lib/schemas";
-import { persistPrivacyPreferences } from "@/app/profile/actions";
+import { persistPrivacyPreferences } from "@/app/(workspace)/profile/actions";
 import {
   BudgetCycleConfig,
   DEFAULT_BUDGET_CYCLE,

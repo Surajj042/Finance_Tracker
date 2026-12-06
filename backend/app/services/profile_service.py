@@ -30,9 +30,15 @@ from app.utils.naive import utcnow
 
 
 async def get_profile(session: AsyncSession, user_id: UUID) -> Profile | None:
-    return (
+    cached = app_cache.get(f"profile:{user_id}")
+    if cached is not None:
+        return cached
+    row = (
         await session.execute(select(Profile).where(Profile.id == user_id))
     ).scalar_one_or_none()
+    if row is not None:
+        app_cache.set(f"profile:{user_id}", row, ttl_seconds=60)
+    return row
 
 
 async def update_profile(session: AsyncSession, user_id: UUID, data: dict) -> None:
@@ -58,7 +64,7 @@ async def update_profile(session: AsyncSession, user_id: UUID, data: dict) -> No
             await session.execute(
                 update(Profile).where(Profile.id == user_id).values(**values, updated_at=utcnow())
             )
-    from app.core.cache import app_cache
+    app_cache.invalidate(f"profile:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
 
 
@@ -86,7 +92,7 @@ async def update_preferences(session: AsyncSession, user_id: UUID, patch: dict) 
             values["theme_preference"] = patch["themePreference"]
 
         await session.execute(update(Profile).where(Profile.id == user_id).values(**values))
-    from app.core.cache import app_cache
+    app_cache.invalidate(f"profile:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
     return preferences
 
@@ -120,5 +126,5 @@ async def delete_all_user_data(session: AsyncSession, user_id: UUID) -> None:
         ):
             await session.execute(sa_delete(model).where(getattr(model, column) == user_id))
         await session.execute(sa_delete(Profile).where(Profile.id == user_id))
-    for prefix in ("dashboard", "accounts", "categories", "goals", "presets"):
+    for prefix in ("dashboard", "profile", "accounts", "categories", "goals", "presets"):
         app_cache.invalidate(f"{prefix}:{user_id}")

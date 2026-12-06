@@ -18,7 +18,7 @@ import {
 } from "@/lib/presets";
 import { formatMoney } from "@/lib/currency";
 import { usePrivacy } from "@/hooks/use-privacy";
-import { logPresetAction, undoPresetLogAction } from "@/app/dashboard/actions";
+import { logPresetAction, undoPresetLogAction } from "@/app/(workspace)/dashboard/actions";
 
 interface PresetsNavContextValue {
   presets: PresetItem[];

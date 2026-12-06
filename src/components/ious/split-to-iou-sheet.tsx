@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Money } from "@/components/ui/money";
 import { calculateEqualSplit, calculatePercentageSplit } from "@/lib/household";
-import { convertSplitToIousAction } from "@/app/dashboard/actions/iou-actions";
+import { convertSplitToIousAction } from "@/app/(workspace)/dashboard/actions/iou-actions";
 import { type IouRecord, type PersonRecord } from "@/lib/ious";
 import { cn } from "cn";
 

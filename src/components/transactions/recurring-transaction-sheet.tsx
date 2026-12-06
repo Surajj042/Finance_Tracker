@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { saveRecurringTransaction, deleteRecurringTransaction } from "@/app/dashboard/import-actions";
+import { saveRecurringTransaction, deleteRecurringTransaction } from "@/app/(workspace)/dashboard/import-actions";
 import { dateOnlyToLocalNoonISO } from "@/lib/financial";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";

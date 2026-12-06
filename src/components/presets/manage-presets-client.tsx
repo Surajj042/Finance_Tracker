@@ -57,7 +57,7 @@ import {
   deletePresetAction,
   reorderPresetsAction,
   savePresetAction,
-} from "@/app/dashboard/actions";
+} from "@/app/(workspace)/dashboard/actions";
 
 interface ManagePresetsClientProps {
   initialPresets: PresetItem[];

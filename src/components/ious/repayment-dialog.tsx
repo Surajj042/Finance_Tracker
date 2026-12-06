@@ -24,7 +24,7 @@ import { Money } from "@/components/ui/money";
 import { getCurrencySymbol } from "@/lib/currency";
 import { fromMinorUnits, parseUserAmount, toMinorUnits } from "@/lib/financial";
 import { type IouRecord, validateRepaymentAmount } from "@/lib/ious";
-import { recordIouPaymentAction } from "@/app/dashboard/actions/iou-actions";
+import { recordIouPaymentAction } from "@/app/(workspace)/dashboard/actions/iou-actions";
 import { cn } from "cn";
 
 function todayLocalISO(): string {

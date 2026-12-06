@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, ShieldCheck, RefreshCw, Loader2 } from "lucide-react";
+import { Globe, Mail, Landmark, Building2, Plus, CheckCircle2, Trash2, RefreshCw, Loader2 } from "lucide-react";
 import { signInWithProvider } from "@/app/auth/actions";
 import {
   saveAccount,
@@ -17,7 +17,7 @@ import {
   createPlaidLinkToken,
   exchangePlaidToken,
   syncPlaidTransactions,
-} from "@/app/dashboard/actions";
+} from "@/app/(workspace)/dashboard/actions";
 import { Money } from "@/components/ui/money";
 import { toast } from "sonner";
 
@@ -162,40 +162,8 @@ export function ConnectedAccountsClient({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">
-            Connected Accounts & Integrations
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            Manage your financial institution connections, bank pipelines, and OAuth credentials.
-          </p>
-        </div>
-      </div>
-
-      {/* Institutional Security Banner */}
-      <div className="p-5 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-            <ShieldCheck size={20} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground flex flex-wrap items-center gap-2">
-              <span>Read-only Bank Connections</span>
-              <Badge variant="secondary" className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-400">
-                No withdrawals
-              </Badge>
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Plaid connections can read balances and transactions but cannot move funds. Access tokens are encrypted at rest. Manual accounts are tracked without storing bank credentials.
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* Login & Identity Providers */}
-      <Card className="border-border bg-card shadow-xs">
+      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium">Authentication Providers</CardTitle>
           <CardDescription className="text-xs text-muted-foreground">Single sign-on accounts used to securely access your FinSpace ledger.</CardDescription>
@@ -285,7 +253,7 @@ export function ConnectedAccountsClient({
       </Card>
 
       {/* Connected Bank Accounts */}
-      <Card className="border-border bg-card shadow-xs">
+      <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -480,9 +448,10 @@ export function ConnectedAccountsClient({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 text-muted-foreground hover:text-destructive flex items-center justify-center cursor-pointer shrink-0 max-sm:opacity-100"
+                    className="h-9 w-9 max-lg:min-h-[44px] max-lg:min-w-[44px] text-muted-foreground hover:text-destructive flex items-center justify-center cursor-pointer shrink-0"
                     onClick={() => handleDisconnectAccount(account.id, account.name)}
                     title={`Archive ${account.name}`}
+                    aria-label={`Archive ${account.name}`}
                   >
                     <Trash2 size={14} />
                   </Button>

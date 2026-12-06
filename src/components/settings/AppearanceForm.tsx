@@ -5,9 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "next-themes";
-import { Monitor, Moon, Sun, CheckCircle2, Sparkles } from "lucide-react";
+import { Monitor, Moon, Sun, CheckCircle2, PanelLeft, PanelTop } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { updateAppearance } from "@/app/profile/actions";
+import { updateAppearance } from "@/app/(workspace)/profile/actions";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { toast } from "sonner";
@@ -25,16 +25,16 @@ export const COLOR_PRESETS = [
   { name: "Slate Minimal", hex: "#475569" },
 ];
 
-export function AppearanceForm({ 
-  initialData 
-}: { 
+export function AppearanceForm({
+  initialData,
+}: {
   initialData: {
     themePreference: string;
     accentColor: string;
     compactDensity: boolean;
     reducedMotion: boolean;
-    navPlacement?: 'side' | 'top';
-  } 
+    navPlacement?: "side" | "top";
+  };
 }) {
   const router = useRouter();
   const { setTheme, theme } = useTheme();
@@ -42,15 +42,15 @@ export function AppearanceForm({
   const { updateClientPreferences } = usePreferences();
   const [isLoading, setIsLoading] = useState(false);
 
-  const initialNavPlacement = initialData.navPlacement || 'side';
-  const initialTheme = initialData.themePreference || 'system';
-  const initialAccent = initialData.accentColor || '#5B8CFF';
+  const initialNavPlacement = initialData.navPlacement || "side";
+  const initialTheme = initialData.themePreference || "system";
+  const initialAccent = initialData.accentColor || "#5B8CFF";
 
   const [accentColor, setAccentColor] = useState(initialAccent);
   const [customColorInput, setCustomColorInput] = useState(initialAccent);
   const [compactDensity, setCompactDensity] = useState(initialData.compactDensity || false);
   const [reducedMotion, setReducedMotion] = useState(initialData.reducedMotion || false);
-  const [navPlacement, setLocalNavPlacement] = useState<'side' | 'top'>(initialNavPlacement);
+  const [navPlacement, setLocalNavPlacement] = useState<"side" | "top">(initialNavPlacement);
   const [localThemePref, setLocalThemePref] = useState(initialTheme);
 
   const isSavedRef = useRef(false);
@@ -73,7 +73,6 @@ export function AppearanceForm({
     };
   }, [initialNavPlacement, initialTheme, initialAccent, initialData.compactDensity, initialData.reducedMotion]);
 
-  // Keep references stable for unmount cleanup so unstable context callbacks never trigger premature revert
   const setThemeRef = useRef(setTheme);
   useEffect(() => {
     setThemeRef.current = setTheme;
@@ -84,16 +83,14 @@ export function AppearanceForm({
     previewNavPlacementRef.current = previewNavPlacement;
   }, [previewNavPlacement]);
 
-  // Sync localThemePref when theme changes externally (e.g. from header ThemeToggle)
   const [prevTheme, setPrevTheme] = useState(theme);
   if (theme !== prevTheme) {
     setPrevTheme(theme);
-    if (theme === 'light' || theme === 'dark' || theme === 'system') {
+    if (theme === "light" || theme === "dark" || theme === "system") {
       setLocalThemePref(theme);
     }
   }
 
-  // Sync state if server initialData updates
   const [prevProps, setPrevProps] = useState({ initialNavPlacement, initialTheme, initialAccent });
   if (
     prevProps.initialNavPlacement !== initialNavPlacement ||
@@ -107,22 +104,19 @@ export function AppearanceForm({
     setCustomColorInput(initialAccent);
   }
 
-  // Live preview layout change in-memory without saving to database or cookies
-  const handleNavPlacementChange = (placement: 'side' | 'top') => {
+  const handleNavPlacementChange = (placement: "side" | "top") => {
     setLocalNavPlacement(placement);
     previewNavPlacement(placement);
   };
 
-  // Live preview theme change on this page without saving to database
   const handleThemeSelect = (t: string) => {
     setLocalThemePref(t);
     setTheme(t);
   };
 
-  // Live preview accent color on this page without saving to database
   const applyAccentPreview = (color: string) => {
-    document.documentElement.style.setProperty('--primary', color, 'important');
-    document.documentElement.style.setProperty('--ring', color, 'important');
+    document.documentElement.style.setProperty("--primary", color, "important");
+    document.documentElement.style.setProperty("--ring", color, "important");
   };
 
   const handleAccentSelect = (color: string) => {
@@ -139,29 +133,20 @@ export function AppearanceForm({
     }
   };
 
-  // Live preview compact density toggle
   const handleToggleCompact = () => {
     const next = !compactDensity;
     setCompactDensity(next);
-    if (next) {
-      document.documentElement.setAttribute('data-density', 'compact');
-    } else {
-      document.documentElement.removeAttribute('data-density');
-    }
+    if (next) document.documentElement.setAttribute("data-density", "compact");
+    else document.documentElement.removeAttribute("data-density");
   };
 
-  // Live preview reduced motion toggle
   const handleToggleReducedMotion = () => {
     const next = !reducedMotion;
     setReducedMotion(next);
-    if (next) {
-      document.documentElement.setAttribute('data-reduced-motion', 'true');
-    } else {
-      document.documentElement.removeAttribute('data-reduced-motion');
-    }
+    if (next) document.documentElement.setAttribute("data-reduced-motion", "true");
+    else document.documentElement.removeAttribute("data-reduced-motion");
   };
 
-  // Revert preview back to saved initial preferences
   const handleDiscard = () => {
     const init = initialRef.current;
     setLocalNavPlacement(init.navPlacement);
@@ -175,61 +160,47 @@ export function AppearanceForm({
     applyAccentPreview(init.accent);
 
     setCompactDensity(init.compactDensity);
-    if (init.compactDensity) {
-      document.documentElement.setAttribute('data-density', 'compact');
-    } else {
-      document.documentElement.removeAttribute('data-density');
-    }
+    if (init.compactDensity) document.documentElement.setAttribute("data-density", "compact");
+    else document.documentElement.removeAttribute("data-density");
 
     setReducedMotion(init.reducedMotion);
-    if (init.reducedMotion) {
-      document.documentElement.setAttribute('data-reduced-motion', 'true');
-    } else {
-      document.documentElement.removeAttribute('data-reduced-motion');
-    }
+    if (init.reducedMotion) document.documentElement.setAttribute("data-reduced-motion", "true");
+    else document.documentElement.removeAttribute("data-reduced-motion");
 
     try {
-      localStorage.setItem('theme', init.theme);
+      localStorage.setItem("theme", init.theme);
     } catch {}
 
     toast.info("Changes discarded");
   };
 
-  // Cleanup: if user navigates away or reloads without saving, revert previewed states back to initial!
-  // Empty dependency array ensures this cleanup ONLY runs on actual unmount, never on render or theme change.
   useEffect(() => {
     const handleBeforeUnload = () => {
       if (!isSavedRef.current) {
         try {
-          localStorage.setItem('theme', initialRef.current.theme);
+          localStorage.setItem("theme", initialRef.current.theme);
         } catch {}
       }
     };
-    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
       if (!isSavedRef.current) {
         const init = initialRef.current;
         previewNavPlacementRef.current(init.navPlacement);
         setThemeRef.current(init.theme);
         try {
-          localStorage.setItem('theme', init.theme);
+          localStorage.setItem("theme", init.theme);
         } catch {}
         if (init.accent) {
-          document.documentElement.style.setProperty('--primary', init.accent, 'important');
-          document.documentElement.style.setProperty('--ring', init.accent, 'important');
+          document.documentElement.style.setProperty("--primary", init.accent, "important");
+          document.documentElement.style.setProperty("--ring", init.accent, "important");
         }
-        if (init.compactDensity) {
-          document.documentElement.setAttribute('data-density', 'compact');
-        } else {
-          document.documentElement.removeAttribute('data-density');
-        }
-        if (init.reducedMotion) {
-          document.documentElement.setAttribute('data-reduced-motion', 'true');
-        } else {
-          document.documentElement.removeAttribute('data-reduced-motion');
-        }
+        if (init.compactDensity) document.documentElement.setAttribute("data-density", "compact");
+        else document.documentElement.removeAttribute("data-density");
+        if (init.reducedMotion) document.documentElement.setAttribute("data-reduced-motion", "true");
+        else document.documentElement.removeAttribute("data-reduced-motion");
       }
     };
   }, []);
@@ -239,10 +210,8 @@ export function AppearanceForm({
       setIsLoading(true);
       isSavedRef.current = true;
 
-      // Save all preferences together to database and set cookie
       await updateAppearance(localThemePref, accentColor, compactDensity, reducedMotion, navPlacement);
 
-      // Persist client state, cookie, and theme permanently
       setNavPlacement(navPlacement, true);
       setTheme(localThemePref);
       applyAccentPreview(accentColor);
@@ -262,7 +231,9 @@ export function AppearanceForm({
     }
   }
 
-  const isPresetSelected = COLOR_PRESETS.some(p => p.hex.toLowerCase() === accentColor.toLowerCase());
+  const isPresetSelected = COLOR_PRESETS.some(
+    (p) => p.hex.toLowerCase() === accentColor.toLowerCase()
+  );
 
   const hasChanges =
     navPlacement !== initialNavPlacement ||
@@ -271,325 +242,175 @@ export function AppearanceForm({
     compactDensity !== Boolean(initialData.compactDensity) ||
     reducedMotion !== Boolean(initialData.reducedMotion);
 
+  const themeOptions = [
+    { id: "light", label: "Light Mode", description: "Warm editorial daylight surface", icon: Sun },
+    { id: "dark", label: "Dark Mode", description: "Low-glare dark workspace", icon: Moon },
+    { id: "system", label: "System Sync", description: "Follows your device theme", icon: Monitor },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Live Interactive Preview Card */}
-      <Card className="border-primary/30 bg-primary/5 transition-all">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              <CardTitle className="text-base font-semibold">Live Interface Preview</CardTitle>
-            </div>
-            <Badge variant="outline" className="border-primary/40 text-primary font-mono text-xs">
-              {accentColor.toUpperCase()}
-            </Badge>
-          </div>
-          <CardDescription>
-            Changes to accent color, density, and theme are rendered in real-time below.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="p-4 rounded-xl bg-card border border-border shadow-xs flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div 
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-sm font-semibold text-sm transition-transform"
-                style={{ backgroundColor: accentColor }}
-              >
-                FS
-              </div>
-              <div>
-                <p className="text-sm font-medium">FinSpace Elements</p>
-                <p className="text-xs text-muted-foreground">
-                  Density: <span className="font-semibold text-foreground">{compactDensity ? "Compact" : "Standard"}</span> • Motion: <span className="font-semibold text-foreground">{reducedMotion ? "Reduced" : "Standard"}</span>
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button size="sm" style={{ backgroundColor: accentColor, color: '#ffffff' }}>
-                Primary Action
-              </Button>
-              <Button size="sm" variant="outline" className="border-primary/50 text-foreground">
-                Secondary
-              </Button>
-              <Badge className="bg-primary/15 text-primary border-primary/30 hover:bg-primary/20 whitespace-nowrap">
-                Active State
-              </Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        {/* Theme Preferences */}
+        <Card className="h-full">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Theme</CardTitle>
+            <CardDescription className="text-xs">
+              Select your lighting mode or match your operating system.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {themeOptions.map((opt) => {
+              const Icon = opt.icon;
+              const active = localThemePref === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleThemeSelect(opt.id)}
+                  className={`flex flex-col justify-between gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                    active
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/25"
+                      : "border-border bg-background/50 hover:bg-accent/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div className="size-8 rounded-lg bg-accent/70 text-foreground flex items-center justify-center">
+                      <Icon size={15} className={active ? "text-primary" : "text-muted-foreground"} />
+                    </div>
+                    {active && <CheckCircle2 size={15} className="text-primary shrink-0" />}
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm text-foreground">{opt.label}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{opt.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
 
-      {/* Desktop-only: phones and tablets always keep their own bottom navigation. */}
-      <Card className="hidden lg:block">
-        <CardHeader>
-          <CardTitle>Desktop Navigation Placement</CardTitle>
-          <CardDescription>
-            Choose between a classic sidebar on the left or a top horizontal navbar. This applies to
-            desktop screens only — phones and tablets always use the bottom navigation bar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <button 
-              type="button"
-              onClick={() => handleNavPlacementChange('side')}
-              className={`flex flex-col items-start p-5 border-2 rounded-xl transition-all text-left cursor-pointer ${
-                navPlacement === 'side' ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
-              }`}
-            >
-              <div className="w-full h-24 rounded-lg bg-card border border-border/80 mb-3 p-2 flex gap-2">
-                <div className="w-8 h-full rounded bg-primary/20 border border-primary/30 flex flex-col gap-1.5 p-1">
-                  <div className="w-full h-1.5 bg-primary/80 rounded-xs" />
-                  <div className="w-full h-1 bg-primary/50 rounded-xs" />
-                  <div className="w-full h-1 bg-primary/50 rounded-xs" />
-                  <div className="w-full h-1 bg-primary/50 rounded-xs" />
-                </div>
-                <div className="flex-1 h-full rounded bg-muted/40 p-1.5 flex flex-col gap-1.5">
-                  <div className="w-16 h-2 bg-muted-foreground/30 rounded" />
-                  <div className="w-full flex-1 bg-background/60 rounded border border-border/40" />
-                </div>
-              </div>
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <span className="font-medium text-sm">Sidebar (Left)</span>
-                  <p className="text-xs text-muted-foreground">Classic dashboard with vertical left menu</p>
-                </div>
-                {navPlacement === 'side' && <CheckCircle2 size={18} className="text-primary shrink-0 ml-2" />}
-              </div>
-            </button>
-
-            <button 
-              type="button"
-              onClick={() => handleNavPlacementChange('top')}
-              className={`flex flex-col items-start p-5 border-2 rounded-xl transition-all text-left cursor-pointer ${
-                navPlacement === 'top' ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'
-              }`}
-            >
-              <div className="w-full h-24 rounded-lg bg-card border border-border/80 mb-3 p-2 flex flex-col gap-2">
-                <div className="w-full h-6 rounded bg-primary/20 border border-primary/30 flex items-center justify-between px-2">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-primary" />
-                    <div className="w-8 h-1 bg-primary/80 rounded" />
+        {/* Desktop Navigation Placement */}
+        <Card className="hidden lg:flex h-full">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Navigation Bar</CardTitle>
+            <CardDescription className="text-xs">
+              Choose between the left sidebar or horizontal top bar on desktop screens.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              {
+                id: "side" as const,
+                label: "Sidebar (Left)",
+                description: "Persistent vertical menu with quick actions",
+                icon: PanelLeft,
+              },
+              {
+                id: "top" as const,
+                label: "Top Navbar",
+                description: "Full-width header across the top of the workspace",
+                icon: PanelTop,
+              },
+            ].map((opt) => {
+              const Icon = opt.icon;
+              const active = navPlacement === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleNavPlacementChange(opt.id)}
+                  className={`flex flex-col justify-between gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                    active
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/25"
+                      : "border-border bg-background/50 hover:bg-accent/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <div className="size-8 rounded-lg bg-accent/70 text-foreground flex items-center justify-center">
+                      <Icon size={15} className={active ? "text-primary" : "text-muted-foreground"} />
+                    </div>
+                    {active && <CheckCircle2 size={15} className="text-primary shrink-0" />}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <div className="w-4 h-1 bg-primary/50 rounded" />
-                    <div className="w-4 h-1 bg-primary/50 rounded" />
-                    <div className="w-4 h-1 bg-primary/50 rounded" />
+                  <div>
+                    <p className="font-medium text-sm text-foreground">{opt.label}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{opt.description}</p>
                   </div>
-                </div>
-                <div className="flex-1 w-full rounded bg-muted/40 p-1.5 flex flex-col gap-1.5">
-                  <div className="w-20 h-2 bg-muted-foreground/30 rounded" />
-                  <div className="w-full flex-1 bg-background/60 rounded border border-border/40" />
-                </div>
-              </div>
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <span className="font-medium text-sm">Top Navbar</span>
-                  <p className="text-xs text-muted-foreground">Modern horizontal header across the top of the screen</p>
-                </div>
-                {navPlacement === 'top' && <CheckCircle2 size={18} className="text-primary shrink-0 ml-2" />}
-              </div>
-            </button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Theme Preferences */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Theme & Atmosphere</CardTitle>
-          <CardDescription>Select your preferred lighting mode or match your operating system.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* Light Mode Card */}
-            <button 
-              type="button"
-              onClick={() => handleThemeSelect('light')}
-              className={`flex flex-col items-start p-4 border-2 rounded-2xl transition-all cursor-pointer text-left ${
-                localThemePref === 'light' 
-                  ? 'border-primary bg-primary/5 shadow-xs ring-1 ring-primary/30' 
-                  : 'border-border hover:border-primary/50 bg-card/40'
-              }`}
-            >
-              {/* Light UI Mockup Window */}
-              <div className="w-full h-24 rounded-xl bg-slate-100 border border-slate-300 p-2 flex flex-col gap-1.5 mb-3 shadow-2xs">
-                <div className="flex items-center gap-1 pb-1 border-b border-slate-200">
-                  <div className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                </div>
-                <div className="flex gap-2 flex-1 items-center">
-                  <div className="w-6 h-full rounded-md bg-slate-200 flex flex-col gap-1 p-1">
-                    <div className="w-full h-1 bg-slate-400 rounded-xs" />
-                    <div className="w-full h-1 bg-slate-300 rounded-xs" />
-                  </div>
-                  <div className="flex-1 h-full rounded-md bg-white border border-slate-200 p-1.5 flex flex-col justify-between">
-                    <div className="w-12 h-1.5 bg-primary/80 rounded-xs" />
-                    <div className="w-full h-1 bg-slate-300 rounded-xs" />
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <p className="font-semibold text-sm text-foreground flex items-center gap-1.5">
-                    <Sun size={14} className="text-amber-500" />
-                    <span>Light Mode</span>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">High-contrast daytime view</p>
-                </div>
-                {localThemePref === 'light' && <CheckCircle2 size={16} className="text-primary shrink-0 ml-1" />}
-              </div>
-            </button>
-
-            {/* Dark Mode Card */}
-            <button 
-              type="button"
-              onClick={() => handleThemeSelect('dark')}
-              className={`flex flex-col items-start p-4 border-2 rounded-2xl transition-all cursor-pointer text-left ${
-                localThemePref === 'dark' 
-                  ? 'border-primary bg-primary/5 shadow-xs ring-1 ring-primary/30' 
-                  : 'border-border hover:border-primary/50 bg-card/40'
-              }`}
-            >
-              {/* Dark UI Mockup Window */}
-              <div className="w-full h-24 rounded-xl bg-slate-900 border border-slate-700/80 p-2 flex flex-col gap-1.5 mb-3 shadow-2xs">
-                <div className="flex items-center gap-1 pb-1 border-b border-slate-800">
-                  <div className="w-1.5 h-1.5 rounded-full bg-rose-500/70" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-500/70" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500/70" />
-                </div>
-                <div className="flex gap-2 flex-1 items-center">
-                  <div className="w-6 h-full rounded-md bg-slate-800 flex flex-col gap-1 p-1">
-                    <div className="w-full h-1 bg-primary/80 rounded-xs" />
-                    <div className="w-full h-1 bg-slate-700 rounded-xs" />
-                  </div>
-                  <div className="flex-1 h-full rounded-md bg-slate-950 border border-slate-800 p-1.5 flex flex-col justify-between">
-                    <div className="w-12 h-1.5 bg-primary rounded-xs" />
-                    <div className="w-full h-1 bg-slate-700 rounded-xs" />
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <p className="font-semibold text-sm text-foreground flex items-center gap-1.5">
-                    <Moon size={14} className="text-indigo-400" />
-                    <span>Dark Mode</span>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Cinematic luxury night view</p>
-                </div>
-                {localThemePref === 'dark' && <CheckCircle2 size={16} className="text-primary shrink-0 ml-1" />}
-              </div>
-            </button>
-
-            {/* System Default Card */}
-            <button 
-              type="button"
-              onClick={() => handleThemeSelect('system')}
-              className={`flex flex-col items-start p-4 border-2 rounded-2xl transition-all cursor-pointer text-left ${
-                localThemePref === 'system' 
-                  ? 'border-primary bg-primary/5 shadow-xs ring-1 ring-primary/30' 
-                  : 'border-border hover:border-primary/50 bg-card/40'
-              }`}
-            >
-              {/* Split UI Mockup Window */}
-              <div className="w-full h-24 rounded-xl border border-border p-2 flex flex-col gap-1.5 mb-3 shadow-2xs overflow-hidden relative bg-gradient-to-r from-slate-100 via-slate-200 to-slate-900">
-                <div className="flex items-center gap-1 pb-1 border-b border-border/40">
-                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                </div>
-                <div className="flex gap-2 flex-1 items-center">
-                  <div className="w-6 h-full rounded-md bg-white/60 dark:bg-black/40 flex flex-col gap-1 p-1">
-                    <div className="w-full h-1 bg-primary/70 rounded-xs" />
-                  </div>
-                  <div className="flex-1 h-full rounded-md bg-white/80 dark:bg-black/60 p-1.5 flex flex-col justify-between">
-                    <div className="w-12 h-1.5 bg-primary/80 rounded-xs" />
-                    <div className="w-full h-1 bg-slate-400/50 rounded-xs" />
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <p className="font-semibold text-sm text-foreground flex items-center gap-1.5">
-                    <Monitor size={14} className="text-muted-foreground" />
-                    <span>System Sync</span>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Auto-matches device OS</p>
-                </div>
-                {localThemePref === 'system' && <CheckCircle2 size={16} className="text-primary shrink-0 ml-1" />}
-              </div>
-            </button>
-          </div>
-        </CardContent>
-      </Card>
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Accent Color Selection */}
       <Card>
-        <CardHeader>
-          <CardTitle>Accent Color</CardTitle>
-          <CardDescription>Choose from curated signature colors or enter your own custom hex.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-3">
-              Curated Color Palettes
-            </label>
-            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-5 gap-3">
-              {COLOR_PRESETS.map((preset) => {
-                const isSelected = accentColor.toLowerCase() === preset.hex.toLowerCase();
-                return (
-                  <button 
-                    key={preset.hex}
-                    type="button"
-                    onClick={() => handleAccentSelect(preset.hex)}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer hover:border-primary/60 ${
-                      isSelected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-card'
-                    }`}
-                  >
-                    <div 
-                      className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center shadow-xs"
-                      style={{ backgroundColor: preset.hex }}
-                    >
-                      {isSelected && <CheckCircle2 size={14} className="text-white" />}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium leading-tight">{preset.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-mono">{preset.hex}</p>
-                    </div>
-                  </button>
-                );
-              })}
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Accent Color</CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Choose a curated accent color or enter a custom hex code.
+              </CardDescription>
             </div>
+            <Badge variant="outline" className="font-mono text-xs shrink-0">
+              {accentColor.toUpperCase()}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {COLOR_PRESETS.map((preset) => {
+              const isSelected = accentColor.toLowerCase() === preset.hex.toLowerCase();
+              return (
+                <button
+                  key={preset.hex}
+                  type="button"
+                  onClick={() => handleAccentSelect(preset.hex)}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                      : "border-border bg-background/50 hover:bg-accent/40"
+                  }`}
+                >
+                  <div
+                    className="size-6 rounded-full shrink-0 flex items-center justify-center shadow-2xs"
+                    style={{ backgroundColor: preset.hex }}
+                  >
+                    {isSelected && <CheckCircle2 size={13} className="text-white" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium leading-tight truncate">{preset.name}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">{preset.hex}</p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="pt-4 border-t border-border/60">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-3">
-              Custom Accent Color
-            </label>
-            <div className="flex items-center gap-3 max-w-sm">
-              <div className="relative flex items-center">
-                <input 
-                  type="color"
-                  value={accentColor.startsWith('#') && accentColor.length === 7 ? accentColor : '#5B8CFF'}
-                  onChange={(e) => handleAccentSelect(e.target.value)}
-                  className="w-10 h-10 rounded-lg cursor-pointer border border-border p-0.5 bg-background overflow-hidden"
-                  aria-label="Pick custom color"
-                />
-              </div>
-              <div className="relative flex-1">
-                <input 
-                  type="text"
-                  value={customColorInput}
-                  onChange={(e) => handleCustomColorChange(e.target.value)}
-                  placeholder="#5B8CFF"
-                  maxLength={7}
-                  className="w-full px-3 py-2 text-sm font-mono uppercase bg-background border border-border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-primary"
-                />
-              </div>
+          <div className="pt-4 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Custom Hex Color</p>
+              <p className="text-xs text-muted-foreground">Pick any brand or personal accent shade.</p>
+            </div>
+            <div className="flex items-center gap-2.5 w-full sm:w-64">
+              <input
+                type="color"
+                value={accentColor.startsWith("#") && accentColor.length === 7 ? accentColor : "#5B8CFF"}
+                onChange={(e) => handleAccentSelect(e.target.value)}
+                className="size-10 rounded-lg cursor-pointer border border-border p-0.5 bg-background shrink-0"
+                aria-label="Pick custom color"
+              />
+              <input
+                type="text"
+                value={customColorInput}
+                onChange={(e) => handleCustomColorChange(e.target.value)}
+                placeholder="#5B8CFF"
+                maxLength={7}
+                className="flex-1 min-w-0 px-3 py-2 text-base lg:text-sm font-mono uppercase bg-background border border-border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-primary"
+              />
               {!isPresetSelected && (
-                <Badge variant="outline" className="border-primary/50 text-primary shrink-0">
+                <Badge variant="secondary" className="text-xs shrink-0">
                   Custom
                 </Badge>
               )}
@@ -598,61 +419,76 @@ export function AppearanceForm({
         </CardContent>
       </Card>
 
-      {/* Interface Settings */}
+      {/* Density & Motion */}
       <Card>
-        <CardHeader>
-          <CardTitle>Interface Settings</CardTitle>
-          <CardDescription>Adjust layout spacing, table densities, and animation behavior.</CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Density &amp; Motion</CardTitle>
+          <CardDescription className="text-xs">
+            Adjust spacing across tables and cards, or minimize animations.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between gap-4">
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4 py-1">
             <div className="space-y-0.5 min-w-0 flex-1">
-              <label className="text-sm font-medium">Compact Density</label>
-              <p className="text-xs text-muted-foreground">Reduce vertical padding in tables, lists, and widget cards for denser data.</p>
+              <p className="text-sm font-medium text-foreground">Compact Density</p>
+              <p className="text-xs text-muted-foreground">
+                Reduce vertical padding in tables, lists, and widget cards.
+              </p>
             </div>
-            <button 
+            <button
               type="button"
               role="switch"
               aria-checked={compactDensity}
               onClick={handleToggleCompact}
-              className={`w-11 h-6 rounded-full p-1 cursor-pointer transition-colors shrink-0 ${compactDensity ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${
+                compactDensity ? "bg-primary" : "bg-muted border border-border"
+              }`}
               aria-label="Toggle compact density"
             >
-              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${compactDensity ? 'translate-x-5' : 'translate-x-0'}`} />
+              <div
+                className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                  compactDensity ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4">
+          <div className="h-px bg-border/60" />
+
+          <div className="flex items-center justify-between gap-4 py-1">
             <div className="space-y-0.5 min-w-0 flex-1">
-              <label className="text-sm font-medium">Reduced Motion</label>
-              <p className="text-xs text-muted-foreground">Minimize decorative animations, chart transitions, and floating effects.</p>
+              <p className="text-sm font-medium text-foreground">Reduced Motion</p>
+              <p className="text-xs text-muted-foreground">
+                Minimize decorative animations and chart transitions.
+              </p>
             </div>
-            <button 
+            <button
               type="button"
               role="switch"
               aria-checked={reducedMotion}
               onClick={handleToggleReducedMotion}
-              className={`w-11 h-6 rounded-full p-1 cursor-pointer transition-colors shrink-0 ${reducedMotion ? 'bg-primary' : 'bg-muted border border-border'}`}
+              className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${
+                reducedMotion ? "bg-primary" : "bg-muted border border-border"
+              }`}
               aria-label="Toggle reduced motion"
             >
-              <div className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${reducedMotion ? 'translate-x-5' : 'translate-x-0'}`} />
+              <div
+                className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                  reducedMotion ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
             </button>
           </div>
-          
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-border/50">
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-border/60">
             <p className="text-xs text-muted-foreground">
               {hasChanges
-                ? "Previewing unsaved changes. Click Save Preferences to apply or Discard Changes to revert."
-                : "Preferences are saved to your account and persist across sessions."}
+                ? "Previewing unsaved changes. Save to apply across sessions or discard to revert."
+                : "Preferences are saved to your account and persist across devices."}
             </p>
-            <div className="flex items-center gap-2 self-end sm:self-auto">
+            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
               {hasChanges && (
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={handleDiscard} 
-                  disabled={isLoading}
-                >
+                <Button type="button" variant="outline" onClick={handleDiscard} disabled={isLoading}>
                   Discard Changes
                 </Button>
               )}

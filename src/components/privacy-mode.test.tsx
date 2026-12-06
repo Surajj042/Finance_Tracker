@@ -6,8 +6,8 @@ import { PreferencesProvider, PRIVACY_STORAGE_KEY } from "@/components/providers
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { NetWorthWidget, CashFlowWidget, SafeToSpendWidget, CategorySpendingWidget, RecentTransactionsWidget } from "@/components/dashboard/widgets";
 import { TransactionTable } from "@/components/transactions/transaction-table";
-import PlanningClient from "@/app/dashboard/budgets/planning-client";
-import ReportsClient from "@/app/dashboard/reports/reports-client";
+import PlanningClient from "@/app/(workspace)/dashboard/budgets/planning-client";
+import ReportsClient from "@/app/(workspace)/dashboard/reports/reports-client";
 import { AnomalyAlertsCard } from "@/components/dashboard/anomaly-alerts-card";
 import { GoalStatsSummary } from "@/components/goals/goal-stats-summary";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
@@ -25,17 +25,17 @@ vi.mock("@/components/layout/nav-shell", () => ({
   useQuickActions: () => ({ openAddTransaction: vi.fn(), openAddGoal: vi.fn() }),
 }));
 
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   persistPrivacyPreferences: vi.fn().mockResolvedValue({ success: true }),
 }));
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   saveBudget: vi.fn().mockResolvedValue({}),
   deleteBudget: vi.fn().mockResolvedValue({}),
   deleteTransaction: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   dismissAnomaly: vi.fn().mockResolvedValue({}),
   dismissAllAnomalies: vi.fn().mockResolvedValue({}),
   deleteAllAnomalyTransactions: vi.fn().mockResolvedValue({}),

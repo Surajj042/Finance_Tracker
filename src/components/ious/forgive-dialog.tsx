@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Money } from "@/components/ui/money";
 import { type IouRecord } from "@/lib/ious";
-import { forgiveIouAction } from "@/app/dashboard/actions/iou-actions";
+import { forgiveIouAction } from "@/app/(workspace)/dashboard/actions/iou-actions";
 import { filterCategoriesByType } from "@/lib/transaction-utils";
 
 interface ForgiveDialogProps {

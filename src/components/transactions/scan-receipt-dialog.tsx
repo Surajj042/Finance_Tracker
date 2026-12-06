@@ -15,8 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScanLine, Upload, Loader2, FileText, RotateCcw, Camera } from "lucide-react";
 import { toast } from "sonner";
-import { scanReceipt, type ScanReceiptDraft } from "@/app/dashboard/actions/ai-actions";
-import { saveTransaction } from "@/app/dashboard/actions";
+import { scanReceipt, type ScanReceiptDraft } from "@/app/(workspace)/dashboard/actions/ai-actions";
+import { saveTransaction } from "@/app/(workspace)/dashboard/actions";
 
 interface ScanReceiptDialogProps {
   open: boolean;

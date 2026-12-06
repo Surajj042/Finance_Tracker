@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { recordStockTransaction } from "@/app/dashboard/investments/actions";
+import { recordStockTransaction } from "@/app/(workspace)/dashboard/investments/actions";
 import { 
   calculateBrokerCommissionPaisa, 
   calculateSebonFeePaisa, 

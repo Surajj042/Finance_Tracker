@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -27,17 +27,8 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
   const { openAddTransaction } = useQuickActions();
   const { preferences } = usePreferences();
   const homeHref = resolveLandingPath(preferences?.defaultLandingPage);
-  const isSettingsPage = pathname.startsWith('/settings');
 
   const [overrideCollapsed, setOverrideCollapsed] = useState<boolean | null>(null);
-  const prevIsSettingsRef = useRef(isSettingsPage);
-
-  useEffect(() => {
-    if (prevIsSettingsRef.current !== isSettingsPage) {
-      setOverrideCollapsed(null);
-      prevIsSettingsRef.current = isSettingsPage;
-    }
-  }, [isSettingsPage]);
 
   const storedCollapsed = useSyncExternalStore(
     subscribeStorage,
@@ -50,19 +41,14 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
     },
     () => false
   );
-  // On settings/profile, default to collapsed so the secondary nav has room,
-  // but allow the user to explicitly expand or collapse it.
-  const defaultCollapsed = isSettingsPage ? true : storedCollapsed;
-  const isCollapsed = overrideCollapsed !== null ? overrideCollapsed : defaultCollapsed;
+  const isCollapsed = overrideCollapsed !== null ? overrideCollapsed : storedCollapsed;
 
   const toggleCollapsed = () => {
     const next = !isCollapsed;
     setOverrideCollapsed(next);
-    if (!isSettingsPage) {
-      try {
-        localStorage.setItem("finspace_sidebar_collapsed", String(next));
-      } catch {}
-    }
+    try {
+      localStorage.setItem("finspace_sidebar_collapsed", String(next));
+    } catch {}
   };
 
   const isItemActive = (href: string, exact: boolean = false) => {

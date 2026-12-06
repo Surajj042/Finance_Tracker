@@ -29,7 +29,7 @@ vi.mock("@/components/presets/presets-context", () => ({
   }),
 }));
 
-vi.mock("@/app/dashboard/actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions", () => ({
   saveTransaction: vi.fn(),
   deleteTransaction: vi.fn(),
   createTransfer: vi.fn(),
@@ -37,7 +37,7 @@ vi.mock("@/app/dashboard/actions", () => ({
   deleteTransactions: vi.fn(),
 }));
 
-vi.mock("@/app/dashboard/actions/ai-actions", () => ({
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   autoCategorize: vi.fn(),
   recordCategoryCorrection: vi.fn().mockResolvedValue({ success: true }),
   quickParseWithAi: vi.fn(),

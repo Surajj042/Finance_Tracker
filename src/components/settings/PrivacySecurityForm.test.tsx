@@ -4,9 +4,9 @@ import React from "react";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { PrivacySecurityForm } from "./PrivacySecurityForm";
-import * as profileActions from "@/app/profile/actions";
+import * as profileActions from "@/app/(workspace)/profile/actions";
 
-vi.mock("@/app/profile/actions", () => ({
+vi.mock("@/app/(workspace)/profile/actions", () => ({
   updatePassword: vi.fn().mockResolvedValue({ success: true }),
   signOutOtherSessions: vi.fn().mockResolvedValue({ success: true, message: "Signed out other sessions" }),
   deleteAccount: vi.fn().mockResolvedValue({ success: true }),

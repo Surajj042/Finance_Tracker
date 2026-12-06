@@ -13,7 +13,7 @@ import {
   UpcomingBillsWidget,
 } from "./index";
 import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
-import { AddWidgetDrawer } from "@/app/dashboard/components/add-widget-drawer";
+import { AddWidgetDrawer } from "@/app/(workspace)/dashboard/components/add-widget-drawer";
 
 vi.mock("@/components/providers/preferences-provider", () => ({
   usePreferences: () => ({
