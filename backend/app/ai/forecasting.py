@@ -25,6 +25,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope
 from app.core.cache import app_cache
 from app.core.database import read_parallel
 from app.models import Budget, Category, Transaction
@@ -230,16 +231,17 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
             )
 
     ai_ok = client.is_ai_allowed(privacy_ctx)
-    narrative = await _narrative(
-        history,
-        forecast_amount,
-        method,
-        projected_total,
-        spent_so_far,
-        budget_alerts,
-        per_category,
-        privacy_ctx=privacy_ctx,
-    )
+    with ai_execution_scope(user_id, "insights"):
+        narrative = await _narrative(
+            history,
+            forecast_amount,
+            method,
+            projected_total,
+            spent_so_far,
+            budget_alerts,
+            per_category,
+            privacy_ctx=privacy_ctx,
+        )
 
     payload = {
         "history": history,

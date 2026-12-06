@@ -32,6 +32,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope
 from app.ai.tools import CHAT_TOOLS_SPEC, execute_chat_tool
 from app.core.errors import NotFoundError
 from app.models import AiChatMessage, AiChatSession, Category, Profile, Transaction
@@ -681,9 +682,10 @@ async def chat(
             )
 
         try:
-            answer, tool_records = await client.chat_with_tools(
-                convo_messages, CHAT_TOOLS_SPEC, _exec_tool, timeout=25.0
-            )
+            with ai_execution_scope(user_id, "chat"):
+                answer, tool_records = await client.chat_with_tools(
+                    convo_messages, CHAT_TOOLS_SPEC, _exec_tool, timeout=25.0
+                )
             citations: list[dict] = []
             for rec in tool_records:
                 cits = rec["output"].get("_citations") or []

@@ -25,6 +25,7 @@ from app.ai.privacy import (
     is_local_base_url,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope
 from app.core.cache import app_cache
 from app.core.config import get_settings
 from app.core.errors import PermissionDeniedError, ServiceUnavailableError, ValidationError
@@ -79,7 +80,7 @@ async def _extract(
     if (
         content_type != "application/pdf"
         and privacy_ctx.privacy_mode
-        and not is_local_base_url(get_settings().ai_base_url)
+        and not (is_local_base_url(get_settings().ai_base_url) or privacy_ctx.has_local_provider)
     ):
         raise PermissionDeniedError(
             "Uploading receipt images to hosted AI is blocked while Privacy Mode is active. "
@@ -147,7 +148,8 @@ async def scan_receipt(
     privacy_ctx = await get_user_ai_context(session, user_id)
     categories = await load_categories(session, user_id)
     expense_names = [c["name"] for c in categories if c["type"] == "expense"]
-    extraction = await _extract(content_type, data, expense_names, privacy_ctx)
+    with ai_execution_scope(user_id, "ocr"):
+        extraction = await _extract(content_type, data, expense_names, privacy_ctx)
 
     if not extraction.is_receipt or extraction.total_amount is None:
         raise ValidationError(

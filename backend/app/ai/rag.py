@@ -30,6 +30,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     redact_sensitive_text,
 )
+from app.ai.router import ai_execution_scope
 from app.core.database import SessionLocal
 from app.utils.naive import utcnow
 
@@ -132,7 +133,8 @@ async def embed_transaction(
         if existing == content:
             return True
 
-        vectors = await client.embed_texts([content])
+        with ai_execution_scope(user_id, "embeddings"):
+            vectors = await client.embed_texts([content])
         await upsert_embedding(session, user_id, txn["id"], content, vectors[0])
         await session.commit()
         return True
@@ -214,7 +216,8 @@ async def refresh_embeddings_for_transactions(
     for i in range(0, len(pending), EMBED_BATCH):
         batch = pending[i : i + EMBED_BATCH]
         try:
-            vectors = await client.embed_texts([c for _, c in batch])
+            with ai_execution_scope(user_id, "embeddings"):
+                vectors = await client.embed_texts([c for _, c in batch])
         except (AIUnavailableError, AIResponseError):
             break
         for (tid, content), vector in zip(batch, vectors, strict=True):
@@ -285,7 +288,8 @@ async def backfill_embeddings(session: AsyncSession, user_id: UUID, limit: int =
     for i in range(0, len(pending), EMBED_BATCH):
         batch = pending[i : i + EMBED_BATCH]
         try:
-            vectors = await client.embed_texts([c for _, c in batch])
+            with ai_execution_scope(user_id, "embeddings"):
+                vectors = await client.embed_texts([c for _, c in batch])
         except (AIUnavailableError, AIResponseError):
             break
         for (tid, content), vector in zip(batch, vectors, strict=True):
@@ -467,7 +471,8 @@ async def hybrid_search_transactions(
     if client.is_ai_allowed(ctx) and query.strip():
         try:
             redacted_q = redact_sensitive_text(query) if ctx.redact_pii else query
-            q_vec = (await client.embed_texts([redacted_q]))[0]
+            with ai_execution_scope(user_id, "embeddings"):
+                q_vec = (await client.embed_texts([redacted_q]))[0]
             vector_hits = await search_similar(
                 session,
                 user_id,

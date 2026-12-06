@@ -22,6 +22,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope
 from app.schemas.ai import LLMQuickParse
 from app.services import account_service
 from app.utils.money import MAX_AMOUNT, to_minor_units
@@ -288,17 +289,18 @@ async def parse_quick_add_with_ai(
     )
 
     try:
-        extracted = await client.chat_structured(
-            [
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            LLMQuickParse,
-            max_tokens=350,
-            timeout=10.0,
-            cache_key=ck,
-            cache_ttl=600.0,
-        )
+        with ai_execution_scope(user_id, "quick_parse"):
+            extracted = await client.chat_structured(
+                [
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                LLMQuickParse,
+                max_tokens=350,
+                timeout=10.0,
+                cache_key=ck,
+                cache_ttl=600.0,
+            )
     except (AIUnavailableError, AIResponseError):
         return {
             "type": pre["type"],

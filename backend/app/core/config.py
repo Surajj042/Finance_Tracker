@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     ai_vision_model: str = "gpt-4o-mini"
     ai_embedding_model: str = "text-embedding-3-small"
     ai_embedding_dimensions: int = 1536
+    ai_key_encryption_secret: str | None = None
+    openai_api_key: str | None = None
+    anthropic_api_key: str | None = None
+    openai_compat_api_key: str | None = None
+    openai_compat_base_url: str | None = None
+    ollama_base_url: str = "http://localhost:11434"
 
     @property
     def cors_origin_list(self) -> list[str]:

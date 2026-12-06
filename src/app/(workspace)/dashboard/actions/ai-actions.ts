@@ -7,7 +7,7 @@
  */
 
 import { revalidatePath } from 'next/cache'
-import { apiDelete, apiGet, apiPatch, apiPost, getApiToken } from '@/lib/api/server'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, getApiToken } from '@/lib/api/server'
 import { apiFetch } from '@/lib/api/client'
 
 export interface AiCategoryResult {
@@ -296,4 +296,180 @@ export async function quickParseWithAi(input: {
   defaultCurrency?: string
 }): Promise<AiQuickParseResult> {
   return apiPost<AiQuickParseResult>('/ai/quick-parse', input)
+}
+
+// ---------- Phase 3: Multi-Provider AI Settings & Observability ----------
+
+export interface AiModelCapabilities {
+  structured: boolean
+  tools: boolean
+  vision: boolean
+  embeddings: boolean
+  streaming: boolean
+  isLocal: boolean
+}
+
+export interface AiModelInfo {
+  id: string
+  name: string
+  providerId: string
+  maxContext: number
+  inputCostPer1M: number
+  outputCostPer1M: number
+  cachedInputCostPer1M: number
+  embeddingDimensions?: number | null
+  capabilities: AiModelCapabilities
+}
+
+export interface AiProviderPreset {
+  id: string
+  label: string
+  baseUrl: string
+}
+
+export interface AiProviderStatus {
+  id: string
+  displayName: string
+  description: string
+  isLocal: boolean
+  requiresKey: boolean
+  supportsCustomBaseUrl: boolean
+  defaultBaseUrl: string
+  presets: AiProviderPreset[]
+  taskDefaults: Record<string, string>
+  isEnabled: boolean
+  hasKey: boolean
+  keySource: 'user' | 'env' | 'none'
+  maskedKey: string | null
+  baseUrl: string
+  preset: string | null
+  lastHealthStatus: 'healthy' | 'error' | 'unconfigured' | string
+  lastHealthMessage: string | null
+  lastCheckedAt: string | null
+  models: AiModelInfo[]
+}
+
+export interface AiTaskSpec {
+  id: string
+  label: string
+  description: string
+  requiredCapabilities: string[]
+}
+
+export interface AiUsageSummary {
+  windowDays: number
+  totalCalls: number
+  totalTokens: number
+  totalEstimatedCostUsd: number
+  currentMonthSpendUsd: number
+  byProvider: {
+    providerId: string
+    calls: number
+    inputTokens: number
+    outputTokens: number
+    cachedTokens: number
+    estimatedCostUsd: number
+    avgLatencyMs: number
+    errorCount: number
+  }[]
+  byTask: {
+    task: string
+    calls: number
+    totalTokens: number
+    estimatedCostUsd: number
+    avgLatencyMs: number
+  }[]
+}
+
+export interface AiSettingsOverview {
+  aiEnabled: boolean
+  defaultProvider: string | null
+  redactPii: boolean
+  localOnly: boolean
+  allowRedactedInPrivacyMode: boolean
+  debugRedactedLogs: boolean
+  monthlyBudgetUsd: number | null
+  privacyModeActive: boolean
+  tasks: AiTaskSpec[]
+  taskRoutes: Record<string, { providerId: string; model: string }>
+  fallbackOrder: string[]
+  routeWarnings: { task: string; message: string }[]
+  providers: AiProviderStatus[]
+  usage: AiUsageSummary
+}
+
+export async function getAiSettingsOverview(): Promise<AiSettingsOverview> {
+  return apiGet<AiSettingsOverview>('/ai/settings')
+}
+
+export async function saveAiSettings(payload: {
+  aiEnabled: boolean
+  defaultProvider?: string | null
+  applyProviderToAll?: string | null
+  redactPii: boolean
+  localOnly: boolean
+  allowRedactedInPrivacyMode: boolean
+  debugRedactedLogs: boolean
+  monthlyBudgetUsd: number | null
+  taskRoutes: Record<string, { providerId: string; model: string }>
+  fallbackOrder: string[]
+}): Promise<{ success: boolean; warnings: { task: string; message: string }[] }> {
+  const res = await apiPut<{ success: boolean; warnings: { task: string; message: string }[] }>(
+    '/ai/settings',
+    payload
+  )
+  revalidatePath('/settings/ai')
+  revalidatePath('/dashboard')
+  return res
+}
+
+export async function saveAiProviderConfig(
+  providerId: string,
+  payload: {
+    isEnabled: boolean
+    apiKey?: string | null
+    clearApiKey?: boolean
+    baseUrl?: string | null
+    preset?: string | null
+  }
+): Promise<{
+  providerId: string
+  isEnabled: boolean
+  hasKey: boolean
+  keySource: 'user' | 'env' | 'none'
+  maskedKey: string | null
+  baseUrl: string
+}> {
+  const res = await apiPut<{
+    providerId: string
+    isEnabled: boolean
+    hasKey: boolean
+    keySource: 'user' | 'env' | 'none'
+    maskedKey: string | null
+    baseUrl: string
+  }>(`/ai/settings/providers/${encodeURIComponent(providerId)}`, payload)
+  revalidatePath('/settings/ai')
+  return res
+}
+
+export async function testAiProviderConnection(
+  providerId: string,
+  payload: {
+    apiKey?: string | null
+    baseUrl?: string | null
+  }
+): Promise<{
+  ok: boolean
+  providerId: string
+  status: string
+  message: string
+  latencyMs: number
+  modelsCount: number
+  models: AiModelInfo[]
+}> {
+  return apiPost(`/ai/settings/providers/${encodeURIComponent(providerId)}/test`, payload)
+}
+
+export async function getAiUsageSummary(): Promise<AiUsageSummary> {
+  return apiGet<AiUsageSummary>('/ai/settings/usage')
 }

@@ -23,6 +23,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope, get_last_routed_model
 from app.core.database import read_parallel
 from app.core.errors import NotFoundError, ValidationError
 from app.models import AiReport, Budget, Category, Profile, Transaction
@@ -420,7 +421,9 @@ async def generate_report(
     start, end = resolve_period(period_type, start_date, end_date, budget_cycle=cycle_cfg)
     metrics = await _period_metrics(session, user_id, start, end)
 
-    sections = await _ai_sections(metrics, currency, privacy_ctx=privacy_ctx)
+    with ai_execution_scope(user_id, "insights"):
+        sections = await _ai_sections(metrics, currency, privacy_ctx=privacy_ctx)
+        routed_model = get_last_routed_model()
     ai_used = sections is not None
     if sections is None:
         sections = _fallback_sections(metrics, currency)
@@ -434,7 +437,7 @@ async def generate_report(
         period_end=end,
         metrics=metrics,
         content=content,
-        model=get_settings().ai_model if ai_used else None,
+        model=(routed_model or get_settings().ai_model) if ai_used else None,
     )
     session.add(report)
     await session.commit()

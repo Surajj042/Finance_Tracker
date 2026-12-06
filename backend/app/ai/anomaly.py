@@ -29,6 +29,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope
 from app.core.database import SessionLocal
 from app.models import AiAnomaly, Category, Transaction
 from app.schemas.ai import AnomalyExplanations
@@ -325,9 +326,10 @@ async def scan_user_anomalies(
                 )
             ).all()
         }
-        rewrites = await _ai_rewrite(
-            new_flags, privacy_ctx.currency, category_names, privacy_ctx
-        )
+        with ai_execution_scope(user_id, "insights"):
+            rewrites = await _ai_rewrite(
+                new_flags, privacy_ctx.currency, category_names, privacy_ctx
+            )
         for i, text in rewrites.items():
             new_flags[i]["explanation"] = text
 

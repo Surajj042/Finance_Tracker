@@ -26,6 +26,7 @@ from app.ai.privacy import (
     get_user_ai_context,
     wrap_untrusted,
 )
+from app.ai.router import ai_execution_scope
 from app.core.cache import app_cache
 from app.core.database import SessionLocal
 from app.core.errors import NotFoundError, ValidationError
@@ -591,9 +592,10 @@ async def categorize_transaction(
     # 5. LLM structured output as last resort
     if privacy_ctx is None:
         privacy_ctx = await get_user_ai_context(session, user_id)
-    ai_result = await _llm_choice(
-        merchant, description, amount, txn_type, categories, privacy_ctx=privacy_ctx
-    )
+    with ai_execution_scope(user_id, "categorization"):
+        ai_result = await _llm_choice(
+            merchant, description, amount, txn_type, categories, privacy_ctx=privacy_ctx
+        )
     if ai_result:
         return ai_result
 
@@ -710,25 +712,26 @@ async def bulk_categorize_uncategorized(
     # Batch remaining unique unknown merchants into chunks of <= 25 per LLM call
     if unknown_groups and client.is_ai_allowed(privacy_ctx):
         group_keys = list(unknown_groups.keys())
-        for start_idx in range(0, len(group_keys), _BATCH_LLM_SIZE):
-            chunk_keys = group_keys[start_idx : start_idx + _BATCH_LLM_SIZE]
-            batch_payload = [
-                {
-                    "type": unknown_groups[gk][0].type,
-                    "merchant": unknown_groups[gk][0].merchant or "",
-                    "description": unknown_groups[gk][0].notes,
-                    "amount": abs(unknown_groups[gk][0].amount),
-                }
-                for gk in chunk_keys
-            ]
-            batch_hits = await _llm_batch_choices(
-                batch_payload, categories, privacy_ctx=privacy_ctx
-            )
-            for local_i, gk in enumerate(chunk_keys):
-                hit = batch_hits.get(local_i)
-                if hit and hit["categoryId"]:
-                    for txn in unknown_groups[gk]:
-                        resolved_by_txn_id[txn.id] = hit
+        with ai_execution_scope(user_id, "categorization"):
+            for start_idx in range(0, len(group_keys), _BATCH_LLM_SIZE):
+                chunk_keys = group_keys[start_idx : start_idx + _BATCH_LLM_SIZE]
+                batch_payload = [
+                    {
+                        "type": unknown_groups[gk][0].type,
+                        "merchant": unknown_groups[gk][0].merchant or "",
+                        "description": unknown_groups[gk][0].notes,
+                        "amount": abs(unknown_groups[gk][0].amount),
+                    }
+                    for gk in chunk_keys
+                ]
+                batch_hits = await _llm_batch_choices(
+                    batch_payload, categories, privacy_ctx=privacy_ctx
+                )
+                for local_i, gk in enumerate(chunk_keys):
+                    hit = batch_hits.get(local_i)
+                    if hit and hit["categoryId"]:
+                        for txn in unknown_groups[gk]:
+                            resolved_by_txn_id[txn.id] = hit
 
     updated_ids: list[UUID] = []
     for txn in txns:
