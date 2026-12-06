@@ -386,7 +386,7 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     expect(screen.queryByRole("region", { name: /Dashboard customization toolbar/i })).not.toBeInTheDocument();
   }, 15000);
 
-  it("supports S/M/L quick-size pills, inline widget settings, cross-device switcher, beforeunload guard, account filter, and folded banners", async () => {
+  it("supports S/M/L quick-size pills, inline widget settings, beforeunload guard, account filter, and folded banners", async () => {
     render(
       <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
         <DashboardClient
@@ -447,17 +447,11 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     window.dispatchEvent(unloadEvt);
     expect(unloadEvt.defaultPrevented).toBe(true);
 
-    // 7. Device Layout Switcher previews and edits Mobile layout directly from Desktop
-    const switcher = screen.getByRole("group", { name: /Device layout switcher/i });
-    fireEvent.click(switcher.querySelector("button:last-child")!);
-    expect(screen.getByTestId("dashboard-grid")).toHaveAttribute("data-breakpoint", "mobile");
-    fireEvent.click(screen.getByRole("button", { name: /^Minimal$/i }));
-
-    // 8. Clicking Done saves BOTH modified desktop and mobile breakpoints at once
+    // 7. Clicking Done saves the modified desktop layout
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Done editing dashboard/i }));
     });
-    expect(mockSaveLayout).toHaveBeenCalledTimes(2);
+    expect(mockSaveLayout).toHaveBeenCalledTimes(1);
     expect(mockSaveLayout).toHaveBeenCalledWith(
       expect.objectContaining({
         breakpoint: "desktop",
@@ -467,10 +461,6 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
         ]),
       }),
       "desktop"
-    );
-    expect(mockSaveLayout).toHaveBeenCalledWith(
-      expect.objectContaining({ breakpoint: "mobile", preset: "minimal" }),
-      "mobile"
     );
 
     // After Done, beforeunload no longer blocks navigation

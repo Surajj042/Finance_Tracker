@@ -137,15 +137,11 @@ export default function DashboardClient({
   } = useDashboardData({ accounts, transactions, profile, aggregates });
 
   const [breakpoint, setBreakpoint] = useState<BreakpointId>(initialBreakpoint);
-  const [previewBreakpoint, setPreviewBreakpoint] = useState<BreakpointId | null>(null);
   const [isEditing, setIsEditing] = useState<boolean>(Boolean(initialEditMode));
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
-
-  const activeBreakpoint: BreakpointId =
-    isEditing && previewBreakpoint ? previewBreakpoint : breakpoint;
 
   const [editorState, dispatch] = useReducer(
     layoutEditorReducer,
@@ -187,7 +183,7 @@ export default function DashboardClient({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [activeBreakpoint]);
+  }, [breakpoint]);
 
   const hasUnsavedChanges =
     editorState.mobile.present !== savedLayouts.mobile ||
@@ -221,25 +217,25 @@ export default function DashboardClient({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) {
-          dispatch({ type: "REDO", breakpoint: activeBreakpoint });
+          dispatch({ type: "REDO", breakpoint });
           setLiveAnnouncement("Redid layout change");
         } else {
-          dispatch({ type: "UNDO", breakpoint: activeBreakpoint });
+          dispatch({ type: "UNDO", breakpoint });
           setLiveAnnouncement("Undid layout change");
         }
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
-        dispatch({ type: "REDO", breakpoint: activeBreakpoint });
+        dispatch({ type: "REDO", breakpoint });
         setLiveAnnouncement("Redid layout change");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isEditing, activeBreakpoint]);
+  }, [isEditing, breakpoint]);
 
-  const activeHistory = editorState[activeBreakpoint];
+  const activeHistory = editorState[breakpoint];
   const committedItems = activeHistory.present.items;
-  const spec = GRID_SPECS[activeBreakpoint];
+  const spec = GRID_SPECS[breakpoint];
 
   // Live snapped drag / resize preview (updates only on cell crossings, never per pixel)
   const [dragPreview, setDragPreview] = useState<{
@@ -265,7 +261,7 @@ export default function DashboardClient({
         dragPreview.id,
         dragPreview.x,
         dragPreview.y,
-        activeBreakpoint
+        breakpoint
       );
     }
     if (resizePreview) {
@@ -274,10 +270,10 @@ export default function DashboardClient({
           ? { ...it, w: resizePreview.w, h: resizePreview.h }
           : it
       );
-      return packGridItems(resized, activeBreakpoint, resizePreview.id);
+      return packGridItems(resized, breakpoint, resizePreview.id);
     }
     return committedItems;
-  }, [committedItems, dragPreview, resizePreview, activeBreakpoint]);
+  }, [committedItems, dragPreview, resizePreview, breakpoint]);
 
   const activePlaceholder = useMemo(() => {
     const activeId = dragPreview?.id ?? resizePreview?.id;
@@ -335,13 +331,13 @@ export default function DashboardClient({
       found.id,
       preview.x,
       preview.y,
-      activeBreakpoint
+      breakpoint
     );
     const landed = resolved.find((it) => it.id === found.id);
     if (landed && (landed.x !== found.x || landed.y !== found.y)) {
       dispatch({
         type: "MOVE_WIDGET",
-        breakpoint: activeBreakpoint,
+        breakpoint,
         id: found.id,
         x: preview.x,
         y: preview.y,
@@ -357,18 +353,18 @@ export default function DashboardClient({
     (id: string, dx: number, dy: number) => {
       const found = committedItems.find((it) => it.id === id);
       if (!found) return;
-      const target = findKeyboardMoveTarget(committedItems, id, dx, dy, activeBreakpoint);
+      const target = findKeyboardMoveTarget(committedItems, id, dx, dy, breakpoint);
       if (!target) return;
-      const resolved = moveWidgetInGrid(committedItems, id, target.x, target.y, activeBreakpoint);
+      const resolved = moveWidgetInGrid(committedItems, id, target.x, target.y, breakpoint);
       const landed = resolved.find((it) => it.id === id);
       if (!landed || (landed.x === found.x && landed.y === found.y)) return;
-      dispatch({ type: "MOVE_WIDGET", breakpoint: activeBreakpoint, id, x: target.x, y: target.y });
+      dispatch({ type: "MOVE_WIDGET", breakpoint, id, x: target.x, y: target.y });
       const def = WIDGET_REGISTRY[found.type];
       setLiveAnnouncement(
         `Moved ${found.title || def.title} to column ${landed.x + 1}, row ${landed.y + 1}.`
       );
     },
-    [committedItems, activeBreakpoint]
+    [committedItems, breakpoint]
   );
 
   const handleResizePreview = useCallback(
@@ -388,15 +384,15 @@ export default function DashboardClient({
       setResizePreview(null);
       const found = committedItems.find((it) => it.id === id);
       if (!found) return;
-      dispatch({ type: "RESIZE_WIDGET", breakpoint: activeBreakpoint, id, w, h });
+      dispatch({ type: "RESIZE_WIDGET", breakpoint, id, w, h });
       const def = WIDGET_REGISTRY[found.type];
-      const est = estimateContainerPixels(w, h, activeBreakpoint, gridWidthPx);
+      const est = estimateContainerPixels(w, h, breakpoint, gridWidthPx);
       const tier = computeSizeTier(est.width, est.height, def);
       setLiveAnnouncement(
         `${found.title || def.title} resized to ${w} columns by ${h} rows, ${tier} tier.`
       );
     },
-    [committedItems, activeBreakpoint, gridWidthPx]
+    [committedItems, breakpoint, gridWidthPx]
   );
 
   const handleResizeCancel = useCallback(() => {
@@ -406,32 +402,32 @@ export default function DashboardClient({
   const handleRemoveWidget = useCallback(
     (id: string) => {
       const found = committedItems.find((it) => it.id === id);
-      dispatch({ type: "REMOVE_WIDGET", breakpoint: activeBreakpoint, id });
+      dispatch({ type: "REMOVE_WIDGET", breakpoint, id });
       if (found) {
         setLiveAnnouncement(`Removed ${found.title || WIDGET_REGISTRY[found.type].title} widget.`);
       }
     },
-    [committedItems, activeBreakpoint]
+    [committedItems, breakpoint]
   );
 
   const handleUpdateSettings = useCallback(
     (id: string, settings: Record<string, unknown>) => {
-      dispatch({ type: "UPDATE_WIDGET_SETTINGS", breakpoint: activeBreakpoint, id, settings });
+      dispatch({ type: "UPDATE_WIDGET_SETTINGS", breakpoint, id, settings });
     },
-    [activeBreakpoint]
+    [breakpoint]
   );
 
   const handleAddWidget = useCallback(
     (widgetType: WidgetType) => {
-      dispatch({ type: "ADD_WIDGET", breakpoint: activeBreakpoint, widgetType });
+      dispatch({ type: "ADD_WIDGET", breakpoint, widgetType });
       setLiveAnnouncement(`Added ${WIDGET_REGISTRY[widgetType].title} widget.`);
       setIsAddOpen(false);
     },
-    [activeBreakpoint]
+    [breakpoint]
   );
 
   const handleApplyPreset = (preset: PresetId) => {
-    dispatch({ type: "APPLY_PRESET", breakpoint: activeBreakpoint, preset });
+    dispatch({ type: "APPLY_PRESET", breakpoint, preset });
     setLiveAnnouncement(`Applied ${preset} layout preset.`);
   };
 
@@ -441,7 +437,6 @@ export default function DashboardClient({
       tablet: editorState.tablet.present,
       desktop: editorState.desktop.present,
     });
-    setPreviewBreakpoint(null);
     setIsEditing(true);
   };
 
@@ -453,7 +448,6 @@ export default function DashboardClient({
     }
     setDragPreview(null);
     setResizePreview(null);
-    setPreviewBreakpoint(null);
     setIsAddOpen(false);
     clearEditQueryParam();
     setIsEditing(false);
@@ -468,7 +462,6 @@ export default function DashboardClient({
     if (changedBreakpoints.length === 0) {
       setDragPreview(null);
       setResizePreview(null);
-      setPreviewBreakpoint(null);
       setIsAddOpen(false);
       clearEditQueryParam();
       setIsEditing(false);
@@ -487,7 +480,6 @@ export default function DashboardClient({
       });
       setDragPreview(null);
       setResizePreview(null);
-      setPreviewBreakpoint(null);
       setIsAddOpen(false);
       clearEditQueryParam();
       setIsEditing(false);
@@ -560,15 +552,14 @@ export default function DashboardClient({
     : null;
 
   const BpIcon =
-    activeBreakpoint === "mobile"
+    breakpoint === "mobile"
       ? Smartphone
-      : activeBreakpoint === "tablet"
+      : breakpoint === "tablet"
         ? Tablet
         : Laptop;
 
   const totalRows = getGridRowCount(displayItems);
   const guideCellCount = Math.min(totalRows + 1, 20) * spec.cols;
-  const isCrossDevicePreview = isEditing && activeBreakpoint !== breakpoint;
 
   return (
     <>
@@ -681,7 +672,7 @@ export default function DashboardClient({
                     size="sm"
                     disabled={activeHistory.past.length === 0}
                     onClick={() => {
-                      dispatch({ type: "UNDO", breakpoint: activeBreakpoint });
+                      dispatch({ type: "UNDO", breakpoint });
                       setLiveAnnouncement("Undid layout change");
                     }}
                     aria-label="Undo layout change"
@@ -698,7 +689,7 @@ export default function DashboardClient({
                     size="sm"
                     disabled={activeHistory.future.length === 0}
                     onClick={() => {
-                      dispatch({ type: "REDO", breakpoint: activeBreakpoint });
+                      dispatch({ type: "REDO", breakpoint });
                       setLiveAnnouncement("Redid layout change");
                     }}
                     aria-label="Redo layout change"
@@ -732,70 +723,30 @@ export default function DashboardClient({
                 </div>
               </div>
 
-              {/* Device Layout Switcher + Preset Layouts Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
-                <div
-                  role="group"
-                  aria-label="Device layout switcher"
-                  className="inline-flex items-center gap-1 rounded-lg bg-accent/40 p-0.5 border border-border/60"
-                >
-                  {(
-                    [
-                      { id: "desktop", label: "Desktop", Icon: Laptop },
-                      { id: "tablet", label: "Tablet", Icon: Tablet },
-                      { id: "mobile", label: "Mobile", Icon: Smartphone },
-                    ] as const
-                  ).map(({ id, label, Icon }) => {
-                    const selected = activeBreakpoint === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        data-swatch="true"
-                        aria-pressed={selected}
-                        onClick={() => {
-                          setDragPreview(null);
-                          setResizePreview(null);
-                          setPreviewBreakpoint(id === breakpoint ? null : id);
-                          setGridWidthPx(GRID_SPECS[id].nominalWidthPx);
-                        }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                          selected
-                            ? "bg-background text-foreground shadow-2xs font-semibold"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        <Icon size={12} aria-hidden="true" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-medium text-muted-foreground inline-flex items-center gap-1 mr-1">
-                    <LayoutGrid size={12} /> Presets:
-                  </span>
-                  {PRESET_META.map((p) => {
-                    const isCurrent = activeHistory.present.preset === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        data-swatch="true"
-                        onClick={() => handleApplyPreset(p.id)}
-                        title={p.description}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                          isCurrent
-                            ? "bg-primary/12 border-primary/50 text-primary"
-                            : "bg-accent/35 border-border/60 text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* Preset Layouts Strip */}
+              <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-border/50">
+                <span className="text-[11px] font-medium text-muted-foreground inline-flex items-center gap-1 mr-1">
+                  <LayoutGrid size={12} /> Presets:
+                </span>
+                {PRESET_META.map((p) => {
+                  const isCurrent = activeHistory.present.preset === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      data-swatch="true"
+                      onClick={() => handleApplyPreset(p.id)}
+                      title={p.description}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                        isCurrent
+                          ? "bg-primary/12 border-primary/50 text-primary"
+                          : "bg-accent/35 border-border/60 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -821,7 +772,7 @@ export default function DashboardClient({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => dispatch({ type: "RESET_DEFAULT", breakpoint: activeBreakpoint })}
+                  onClick={() => dispatch({ type: "RESET_DEFAULT", breakpoint })}
                   className="cursor-pointer"
                 >
                   Restore Default
@@ -838,92 +789,78 @@ export default function DashboardClient({
               onDragCancel={() => setDragPreview(null)}
             >
               <div
-                className={
-                  isCrossDevicePreview
-                    ? activeBreakpoint === "mobile"
-                      ? "max-w-[380px] mx-auto w-full rounded-2xl border border-dashed border-border/70 p-3 bg-accent/10"
-                      : activeBreakpoint === "tablet"
-                        ? "max-w-[780px] mx-auto w-full rounded-2xl border border-dashed border-border/70 p-3 bg-accent/10"
-                        : "overflow-x-auto w-full"
-                    : "w-full"
-                }
+                ref={gridRef}
+                data-testid="dashboard-grid"
+                data-breakpoint={breakpoint}
+                style={{
+                  gridTemplateColumns: `repeat(${spec.cols}, minmax(0, 1fr))`,
+                  gridAutoRows: `${spec.rowHeight}px`,
+                  gap: `${spec.gap}px`,
+                  minHeight: isEditing ? `${totalRows * rowStepPx}px` : undefined,
+                }}
+                className="grid w-full relative"
               >
-                <div
-                  ref={gridRef}
-                  data-testid="dashboard-grid"
-                  data-breakpoint={activeBreakpoint}
-                  style={{
-                    gridTemplateColumns: `repeat(${spec.cols}, minmax(0, 1fr))`,
-                    gridAutoRows: `${spec.rowHeight}px`,
-                    gap: `${spec.gap}px`,
-                    minHeight: isEditing ? `${totalRows * rowStepPx}px` : undefined,
-                  }}
-                  className={`grid w-full relative ${
-                    isCrossDevicePreview && activeBreakpoint === "desktop" ? "min-w-[1040px]" : ""
-                  }`}
-                >
-                  {/* Subtle grid cell track guides shown only during active drag or resize */}
-                  {isEditing && activePlaceholder && (
-                    <div
-                      aria-hidden="true"
-                      data-testid="grid-track-guides"
-                      style={{
-                        gridTemplateColumns: `repeat(${spec.cols}, minmax(0, 1fr))`,
-                        gridAutoRows: `${spec.rowHeight}px`,
-                        gap: `${spec.gap}px`,
-                      }}
-                      className="pointer-events-none absolute inset-0 grid z-0"
-                    >
-                      {Array.from({ length: guideCellCount }).map((_, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-xl border border-dashed border-primary/20 bg-primary/[0.015]"
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Visual snap-to-grid placeholder during active drag or resize */}
-                  {activePlaceholder && (
-                    <div
-                      aria-hidden="true"
-                      data-testid="grid-snap-placeholder"
-                      style={{
-                        gridColumn: `${activePlaceholder.x + 1} / span ${activePlaceholder.w}`,
-                        gridRow: `${activePlaceholder.y + 1} / span ${activePlaceholder.h}`,
-                      }}
-                      className="rounded-xl border-2 border-dashed border-primary/60 bg-primary/[0.06] pointer-events-none z-20 flex items-center justify-center"
-                    >
-                      <span className="text-xs font-numbers font-semibold text-primary px-2 py-0.5 rounded-full bg-background/90 border border-primary/30 shadow-2xs">
-                        {activePlaceholder.w} × {activePlaceholder.h}
-                      </span>
-                    </div>
-                  )}
-
-                  {displayItems.map((item) => (
-                    <WidgetCard
-                      key={item.id}
-                      item={item}
-                      breakpoint={activeBreakpoint}
-                      gridWidthPx={gridWidthPx}
-                      isEditing={isEditing}
-                      isActivePreview={activePlaceholder?.id === item.id}
-                      onMoveByKeyboard={handleMoveByKeyboard}
-                      onResizePreview={handleResizePreview}
-                      onResizeCommit={handleResizeCommit}
-                      onResizeCancel={handleResizeCancel}
-                      onRemove={handleRemoveWidget}
-                      onUpdateSettings={handleUpdateSettings}
-                      availableGoals={availableGoals}
-                    >
-                      <DashboardWidgetContent
-                        type={item.type}
-                        data={widgetData}
-                        settings={item.settings}
+                {/* Subtle grid cell track guides shown only during active drag or resize */}
+                {isEditing && activePlaceholder && (
+                  <div
+                    aria-hidden="true"
+                    data-testid="grid-track-guides"
+                    style={{
+                      gridTemplateColumns: `repeat(${spec.cols}, minmax(0, 1fr))`,
+                      gridAutoRows: `${spec.rowHeight}px`,
+                      gap: `${spec.gap}px`,
+                    }}
+                    className="pointer-events-none absolute inset-0 grid z-0"
+                  >
+                    {Array.from({ length: guideCellCount }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-dashed border-primary/20 bg-primary/[0.015]"
                       />
-                    </WidgetCard>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Visual snap-to-grid placeholder during active drag or resize */}
+                {activePlaceholder && (
+                  <div
+                    aria-hidden="true"
+                    data-testid="grid-snap-placeholder"
+                    style={{
+                      gridColumn: `${activePlaceholder.x + 1} / span ${activePlaceholder.w}`,
+                      gridRow: `${activePlaceholder.y + 1} / span ${activePlaceholder.h}`,
+                    }}
+                    className="rounded-xl border-2 border-dashed border-primary/60 bg-primary/[0.06] pointer-events-none z-20 flex items-center justify-center"
+                  >
+                    <span className="text-xs font-numbers font-semibold text-primary px-2 py-0.5 rounded-full bg-background/90 border border-primary/30 shadow-2xs">
+                      {activePlaceholder.w} × {activePlaceholder.h}
+                    </span>
+                  </div>
+                )}
+
+                {displayItems.map((item) => (
+                  <WidgetCard
+                    key={item.id}
+                    item={item}
+                    breakpoint={breakpoint}
+                    gridWidthPx={gridWidthPx}
+                    isEditing={isEditing}
+                    isActivePreview={activePlaceholder?.id === item.id}
+                    onMoveByKeyboard={handleMoveByKeyboard}
+                    onResizePreview={handleResizePreview}
+                    onResizeCommit={handleResizeCommit}
+                    onResizeCancel={handleResizeCancel}
+                    onRemove={handleRemoveWidget}
+                    onUpdateSettings={handleUpdateSettings}
+                    availableGoals={availableGoals}
+                  >
+                    <DashboardWidgetContent
+                      type={item.type}
+                      data={widgetData}
+                      settings={item.settings}
+                    />
+                  </WidgetCard>
+                ))}
               </div>
 
               <DragOverlay dropAnimation={null}>
@@ -948,7 +885,7 @@ export default function DashboardClient({
       <AddWidgetDrawer
         open={isAddOpen}
         onOpenChange={setIsAddOpen}
-        breakpoint={activeBreakpoint}
+        breakpoint={breakpoint}
         placedTypes={placedTypes}
         onAddWidget={handleAddWidget}
         widgetData={widgetData}
@@ -963,7 +900,7 @@ export default function DashboardClient({
         variant="destructive"
         onConfirm={() => {
           setIsResetConfirmOpen(false);
-          dispatch({ type: "RESET_DEFAULT", breakpoint: activeBreakpoint });
+          dispatch({ type: "RESET_DEFAULT", breakpoint });
           setLiveAnnouncement(`Reset ${spec.label} layout to default.`);
         }}
       />
