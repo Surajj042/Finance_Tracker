@@ -21,6 +21,7 @@ import {
 } from "./layout-schema";
 import {
   computeSizeTier,
+  getQuickSizePresets,
   WIDGET_REGISTRY,
   type WidgetInstance,
 } from "./widget-registry";
@@ -222,6 +223,39 @@ describe("Dashboard v2 Grid Engine, Tiers, Migration & Reducer", () => {
     expect(swappedDown.find((i) => i.id === "cash-flow-default")).toMatchObject({ x: 0, y: 0, w: 2, h: 3 });
     expect(swappedDown.find((i) => i.id === "net-worth-default")).toMatchObject({ x: 0, y: 5, w: 2, h: 2 });
   });
+
+  it("computes bounded S/M/L quick-size presets and persists per-widget focus settings", () => {
+    const desktopPresets = getQuickSizePresets("net-worth", "desktop");
+    expect(desktopPresets).toEqual([
+      { label: "S", w: 3, h: 2 },
+      { label: "M", w: 4, h: 2 },
+      { label: "L", w: 6, h: 3 },
+    ]);
+
+    const mobileQuickAdd = getQuickSizePresets("quick-add", "mobile");
+    expect(mobileQuickAdd).toEqual([
+      { label: "S", w: 2, h: 2 },
+      { label: "M", w: 2, h: 3 },
+      { label: "L", w: 2, h: 4 },
+    ]);
+
+    let state = createInitialEditorState({});
+    state = layoutEditorReducer(state, {
+      type: "UPDATE_WIDGET_SETTINGS",
+      breakpoint: "desktop",
+      id: "category-spending-default",
+      settings: { chartType: "bar" },
+    });
+
+    const updated = state.desktop.present.items.find((i) => i.id === "category-spending-default");
+    expect(updated?.settings).toEqual({ chartType: "bar" });
+
+    // Round-trip through parseAndMigrateLayout preserves settings
+    const roundTrip = parseAndMigrateLayout(state.desktop.present, "desktop");
+    expect(
+      roundTrip.layout.items.find((i) => i.id === "category-spending-default")?.settings
+    ).toEqual({ chartType: "bar" });
+  });
 });
 
 describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
@@ -350,5 +384,98 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
       "desktop"
     );
     expect(screen.queryByRole("region", { name: /Dashboard customization toolbar/i })).not.toBeInTheDocument();
+  }, 15000);
+
+  it("supports S/M/L quick-size pills, inline widget settings, cross-device switcher, beforeunload guard, account filter, and folded banners", async () => {
+    render(
+      <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
+        <DashboardClient
+          user={{ id: "user-1", email: "test@example.com" }}
+          initialBreakpoint="desktop"
+          accounts={[
+            { id: "acc-1", name: "Checking Account", type: "checking", balance: 500000, isArchived: false },
+            { id: "acc-2", name: "Credit Card", type: "credit", balance: 100000, isArchived: false },
+          ]}
+          categories={[{ id: "c1", name: "Dining", type: "expense", color: "#5B8CFF" }]}
+          transactions={[
+            {
+              id: "t1",
+              accountId: "acc-1",
+              categoryId: "c1",
+              amount: -25000,
+              type: "expense",
+              merchant: "Cafe",
+              date: "2026-12-01T10:00:00Z",
+            },
+          ]}
+          anomalies={[
+            {
+              id: "anom-1",
+              transactionId: "t1",
+              anomalyType: "amount_outlier",
+              severity: "high",
+              amount: 25000,
+              merchant: "Cafe",
+              categoryName: "Dining",
+              explanation: "Higher than typical Cafe spend",
+              createdAt: "2026-12-01T10:00:00Z",
+            },
+          ]}
+        />
+      </PreferencesProvider>
+    );
+
+    // 1. Fixed top banner ("Unusual Activity Alerts") is no longer rendered above the grid
+    expect(screen.queryByText("Unusual Activity Alerts")).not.toBeInTheDocument();
+
+    // 2. Live Account Scope filter is available in the header outside Edit Mode
+    expect(screen.getByRole("combobox", { name: /Account scope filter/i })).toBeInTheDocument();
+
+    // 3. Enter Edit Mode
+    fireEvent.click(screen.getByRole("button", { name: /Edit dashboard/i }));
+
+    // 4. One-tap S/M/L quick-size preset pill resizes Net Worth to L (6x3)
+    fireEvent.click(screen.getByRole("button", { name: /Set Net Worth to L size \(6 by 3\)/i }));
+    expect(screen.getByText(/Net Worth resized to 6 columns by 3 rows/i)).toBeInTheDocument();
+
+    // 5. Inline per-widget focus setting switches Spending by Category to Bar mode
+    fireEvent.click(screen.getByRole("button", { name: /Configure Spending by Category widget/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^bar$/i }));
+
+    // 6. Unsaved-changes tab guard cancels beforeunload while dirty in Edit Mode
+    const unloadEvt = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unloadEvt);
+    expect(unloadEvt.defaultPrevented).toBe(true);
+
+    // 7. Device Layout Switcher previews and edits Mobile layout directly from Desktop
+    const switcher = screen.getByRole("group", { name: /Device layout switcher/i });
+    fireEvent.click(switcher.querySelector("button:last-child")!);
+    expect(screen.getByTestId("dashboard-grid")).toHaveAttribute("data-breakpoint", "mobile");
+    fireEvent.click(screen.getByRole("button", { name: /^Minimal$/i }));
+
+    // 8. Clicking Done saves BOTH modified desktop and mobile breakpoints at once
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Done editing dashboard/i }));
+    });
+    expect(mockSaveLayout).toHaveBeenCalledTimes(2);
+    expect(mockSaveLayout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        breakpoint: "desktop",
+        items: expect.arrayContaining([
+          expect.objectContaining({ type: "category-spending", settings: { chartType: "bar" } }),
+          expect.objectContaining({ type: "net-worth", w: 6, h: 3 }),
+        ]),
+      }),
+      "desktop"
+    );
+    expect(mockSaveLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ breakpoint: "mobile", preset: "minimal" }),
+      "mobile"
+    );
+
+    // After Done, beforeunload no longer blocks navigation
+    const cleanUnloadEvt = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(cleanUnloadEvt);
+    expect(cleanUnloadEvt.defaultPrevented).toBe(false);
   }, 15000);
 });

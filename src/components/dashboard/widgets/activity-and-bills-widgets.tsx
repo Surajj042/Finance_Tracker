@@ -38,15 +38,21 @@ function formatShortDate(raw: string): string {
 export function RecentTransactionsWidget({
   transactions = [],
   categories = [],
+  settings,
 }: {
   widget?: unknown;
   transactions: any[];
   categories: any[];
+  settings?: Record<string, unknown>;
 }) {
   const { tier } = useWidgetSize();
   const { preferences } = usePreferences();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const txFilter =
+    settings?.txFilter === "expense" || settings?.txFilter === "income"
+      ? settings.txFilter
+      : "all";
 
   const formatOpts = useMemo(
     () => ({
@@ -60,10 +66,10 @@ export function RecentTransactionsWidget({
 
   const sorted = useMemo(
     () =>
-      [...(transactions || [])].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      ),
-    [transactions]
+      [...(transactions || [])]
+        .filter((t) => (txFilter === "all" ? true : t.type === txFilter))
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    [transactions, txFilter]
   );
 
   const topCategories = useMemo(() => {

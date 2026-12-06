@@ -3,12 +3,20 @@
 import React, { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowUpRight, GripVertical, MoveDiagonal2, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  GripVertical,
+  MoveDiagonal2,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { clampSizeForWidget } from "@/lib/dashboard/grid-engine";
 import {
   type BreakpointId,
+  getQuickSizePresets,
   GRID_SPECS,
+  hasWidgetFocusSettings,
   WIDGET_REGISTRY,
   type WidgetInstance,
 } from "@/lib/dashboard/widget-registry";
@@ -29,6 +37,8 @@ interface WidgetCardProps {
   onResizeCommit: (id: string, w: number, h: number) => void;
   onResizeCancel: () => void;
   onRemove: (id: string) => void;
+  onUpdateSettings?: (id: string, settings: Record<string, unknown>) => void;
+  availableGoals?: Array<{ id: string; name: string }>;
   children: React.ReactNode;
 }
 
@@ -51,11 +61,16 @@ export function WidgetCard({
   onResizeCommit,
   onResizeCancel,
   onRemove,
+  onUpdateSettings,
+  availableGoals = [],
   children,
 }: WidgetCardProps) {
   const def = WIDGET_REGISTRY[item.type];
   const spec = GRID_SPECS[breakpoint];
   const title = item.title || def.title;
+  const quickPresets = getQuickSizePresets(item.type, breakpoint);
+  const canConfigure = Boolean(onUpdateSettings) && hasWidgetFocusSettings(item.type);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: item.id,
@@ -220,7 +235,7 @@ export function WidgetCard({
         gridRow: `${item.y + 1} / span ${item.h}`,
       }}
       className={cn(
-        "relative flex min-w-0 min-h-0 transition-[transform,opacity] duration-150 motion-reduce:transition-none",
+        "relative z-10 flex min-w-0 min-h-0 transition-[transform,opacity] duration-150 motion-reduce:transition-none",
         isDragging && "opacity-35 z-30 will-change-transform",
         (isResizing || isActivePreview) && "z-30"
       )}
@@ -284,14 +299,65 @@ export function WidgetCard({
 
             {isEditing && (
               <>
+                {def.resizable && (
+                  <div
+                    role="group"
+                    aria-label={`Quick size presets for ${title}`}
+                    className="inline-flex items-center rounded-md bg-background/85 border border-border/70 p-0.5"
+                  >
+                    {quickPresets.map((preset) => {
+                      const active = item.w === preset.w && item.h === preset.h;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          data-swatch="true"
+                          onClick={() => onResizeCommit(item.id, preset.w, preset.h)}
+                          aria-label={`Set ${title} to ${preset.label} size (${preset.w} by ${preset.h})`}
+                          title={`${preset.label} (${preset.w}×${preset.h})`}
+                          className={cn(
+                            "px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none transition-colors cursor-pointer",
+                            active
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <span
                   aria-hidden="true"
-                  className="text-[10px] font-numbers font-medium px-1.5 py-0.5 rounded bg-background/80 border border-border/70 text-muted-foreground"
+                  className="hidden sm:inline-block text-[10px] font-numbers font-medium px-1.5 py-0.5 rounded bg-background/80 border border-border/70 text-muted-foreground"
                 >
                   {item.w}×{item.h}
                 </span>
+
+                {canConfigure && (
+                  <button
+                    type="button"
+                    data-swatch="true"
+                    onClick={() => setIsSettingsOpen((v) => !v)}
+                    aria-expanded={isSettingsOpen}
+                    aria-label={`Configure ${title} widget`}
+                    title={`Configure ${title}`}
+                    className={cn(
+                      "p-1 rounded-md transition-colors cursor-pointer",
+                      isSettingsOpen
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                    )}
+                  >
+                    <SlidersHorizontal size={13} aria-hidden="true" />
+                  </button>
+                )}
+
                 <button
                   type="button"
+                  data-swatch="true"
                   onClick={() => onRemove(item.id)}
                   aria-label={`Remove ${title} widget`}
                   title={`Remove ${title}`}
@@ -303,6 +369,124 @@ export function WidgetCard({
             )}
           </div>
         </div>
+
+        {/* Inline Per-Widget Focus Settings Strip (Edit Mode Only) */}
+        {isEditing && canConfigure && isSettingsOpen && onUpdateSettings && (
+          <div className="px-3.5 py-1.5 bg-accent/40 border-b border-border/60 flex items-center justify-between gap-2 flex-wrap shrink-0 text-[11px]">
+            {item.type === "category-spending" && (
+              <>
+                <span className="text-muted-foreground font-medium">Chart style</span>
+                <div className="inline-flex items-center gap-1">
+                  {(["donut", "bar"] as const).map((mode) => {
+                    const active = (item.settings?.chartType ?? "donut") === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        data-swatch="true"
+                        onClick={() => onUpdateSettings(item.id, { chartType: mode })}
+                        className={cn(
+                          "px-2 py-0.5 rounded-md font-medium capitalize transition-colors cursor-pointer",
+                          active
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-background/80 text-muted-foreground hover:text-foreground border border-border/60"
+                        )}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {item.type === "recent-transactions" && (
+              <>
+                <span className="text-muted-foreground font-medium">Show</span>
+                <div className="inline-flex items-center gap-1">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "expense", label: "Expenses" },
+                      { id: "income", label: "Income" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = (item.settings?.txFilter ?? "all") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-swatch="true"
+                        onClick={() => onUpdateSettings(item.id, { txFilter: opt.id })}
+                        className={cn(
+                          "px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer",
+                          active
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-background/80 text-muted-foreground hover:text-foreground border border-border/60"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {item.type === "net-worth" && (
+              <>
+                <span className="text-muted-foreground font-medium">Metric</span>
+                <div className="inline-flex items-center gap-1">
+                  {(
+                    [
+                      { id: "net", label: "Net Worth" },
+                      { id: "assets", label: "Assets Only" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = (item.settings?.balanceScope ?? "net") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-swatch="true"
+                        onClick={() => onUpdateSettings(item.id, { balanceScope: opt.id })}
+                        className={cn(
+                          "px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer",
+                          active
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-background/80 text-muted-foreground hover:text-foreground border border-border/60"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {item.type === "savings-goals" && (
+              <>
+                <label htmlFor={`goal-pin-${item.id}`} className="text-muted-foreground font-medium">
+                  Focus goal
+                </label>
+                <select
+                  id={`goal-pin-${item.id}`}
+                  value={typeof item.settings?.pinnedGoalId === "string" ? item.settings.pinnedGoalId : "all"}
+                  onChange={(e) => onUpdateSettings(item.id, { pinnedGoalId: e.target.value })}
+                  className="h-6 rounded-md border border-border/70 bg-background px-2 text-[11px] font-medium text-foreground max-w-[160px]"
+                >
+                  <option value="all">All Active Goals</option>
+                  {availableGoals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Size-Container Body (`container-type: size`) */}
         <div

@@ -64,6 +64,12 @@ export type LayoutAction =
       id: string;
     }
   | {
+      type: "UPDATE_WIDGET_SETTINGS";
+      breakpoint: BreakpointId;
+      id: string;
+      settings: Record<string, unknown>;
+    }
+  | {
       type: "APPLY_PRESET";
       breakpoint: BreakpointId;
       preset: PresetId;
@@ -218,6 +224,25 @@ export function layoutEditorReducer(
           version: DASHBOARD_SCHEMA_VERSION,
           breakpoint: bp,
           items: packed,
+          updatedAt: nowIso,
+        }),
+      };
+    }
+
+    case "UPDATE_WIDGET_SETTINGS": {
+      const target = current.items.find((it) => it.id === action.id);
+      if (!target) return state;
+      const updated = current.items.map((it) =>
+        it.id === action.id
+          ? { ...it, settings: { ...it.settings, ...action.settings } }
+          : it
+      );
+      return {
+        ...state,
+        [bp]: commitPresent(currentHist, {
+          version: DASHBOARD_SCHEMA_VERSION,
+          breakpoint: bp,
+          items: updated,
           updatedAt: nowIso,
         }),
       };

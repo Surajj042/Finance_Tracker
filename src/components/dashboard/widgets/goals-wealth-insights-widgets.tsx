@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { addMonths, format, parseISO } from "date-fns";
 import {
@@ -14,8 +14,10 @@ import {
   Target,
   TrendingDown,
   TrendingUp,
+  X,
 } from "lucide-react";
-import type { AiAnomaly } from "@/app/dashboard/actions/ai-actions";
+import { toast } from "sonner";
+import { dismissAnomaly, type AiAnomaly } from "@/app/dashboard/actions/ai-actions";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { MarketStatusBadge } from "@/components/investments/market-status-badge";
 import { useQuickActions } from "@/components/layout/nav-shell";
@@ -33,6 +35,7 @@ import { redactMonetaryText } from "@/lib/currency";
 import {
   getDueBadge,
   type IouRecord,
+  isIouDueAlert,
   isIouTransactionType,
   summarizePortfolio,
 } from "@/lib/ious";
@@ -95,12 +98,14 @@ export function SavingsGoalsWidget({
   transactions = [],
   aggregates,
   budgetCycle: propBudgetCycle,
+  settings,
 }: {
   widget?: unknown;
   goals: any[];
   transactions?: any[];
   aggregates?: DashboardAggregates | null;
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
+  settings?: Record<string, unknown>;
 }) {
   const { tier } = useWidgetSize();
   const quickActions = useQuickActions();
@@ -181,9 +186,15 @@ export function SavingsGoalsWidget({
     );
   }
 
-  const primary = activeGoals[0];
-  const totalSaved = activeGoals.reduce((s, g) => s + g.cur, 0);
-  const totalTarget = activeGoals.reduce((s, g) => s + g.tgt, 0);
+  const pinnedGoalId =
+    typeof settings?.pinnedGoalId === "string" ? settings.pinnedGoalId : "all";
+  const pinnedMatch =
+    pinnedGoalId !== "all" ? activeGoals.find((g) => g.id === pinnedGoalId) : undefined;
+  const displayGoals = pinnedMatch ? [pinnedMatch] : activeGoals;
+
+  const primary = displayGoals[0];
+  const totalSaved = displayGoals.reduce((s, g) => s + g.cur, 0);
+  const totalTarget = displayGoals.reduce((s, g) => s + g.tgt, 0);
 
   if (tier === "XS") {
     return (
@@ -218,14 +229,14 @@ export function SavingsGoalsWidget({
         </div>
 
         <div className="flex items-center justify-between text-widget-meta text-muted-foreground pt-1 border-t border-border/50">
-          <span>{primary.projectedLabel || `${activeGoals.length} active`}</span>
-          {activeGoals.length > 1 && <span>+{activeGoals.length - 1} more</span>}
+          <span>{primary.projectedLabel || `${displayGoals.length} active`}</span>
+          {displayGoals.length > 1 && <span>+{displayGoals.length - 1} more</span>}
         </div>
       </div>
     );
   }
 
-  const visible = activeGoals.slice(0, fittingCount);
+  const visible = displayGoals.slice(0, fittingCount);
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
@@ -292,7 +303,7 @@ export function SavingsGoalsWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={activeGoals.length - visible.length}
+        remainingCount={displayGoals.length - visible.length}
         href="/dashboard/goals"
         label="more goals"
       />
@@ -325,6 +336,9 @@ export function IouSummaryWidget({
     };
 
     const sortedActive = [...active].sort((a, b) => {
+      const aAlert = isIouDueAlert(a) ? 0 : 1;
+      const bAlert = isIouDueAlert(b) ? 0 : 1;
+      if (aAlert !== bAlert) return aAlert - bAlert;
       const aDue = a.dueDate || "9999-99-99";
       const bDue = b.dueDate || "9999-99-99";
       return aDue.localeCompare(bDue);
@@ -459,13 +473,20 @@ export function IouSummaryWidget({
                   {initial}
                 </div>
                 <div className="min-w-0">
-                  <TruncatedLabel
-                    text={iou.person?.name || "Contact"}
-                    className="text-widget-body font-medium text-foreground group-hover:text-primary transition-colors"
-                  />
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <TruncatedLabel
+                      text={iou.person?.name || "Contact"}
+                      className="text-widget-body font-medium text-foreground group-hover:text-primary transition-colors"
+                    />
+                    {badge?.kind === "overdue" && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                        {badge.label}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-widget-meta text-muted-foreground truncate">
                     {isLent ? "Owes you" : "You owe"}
-                    {badge ? ` • ${badge.label}` : ""}
+                    {badge && badge.kind !== "overdue" ? ` • ${badge.label}` : ""}
                   </p>
                 </div>
               </div>
@@ -501,6 +522,7 @@ export function IouSummaryWidget({
 
 interface ComputedInsight {
   id: string;
+  anomalyId?: string;
   tone: "warning" | "positive" | "neutral";
   title: string;
   detail: string;
@@ -528,6 +550,24 @@ export function InsightsWidget({
   const { tier } = useWidgetSize();
   const { formatCurrency, budgetCycle: ctxBudgetCycle } = usePreferences();
   const { isPrivacyMode } = usePrivacy();
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
+  const [isPending, startTransition] = useTransition();
+
+  const handleDismissAnomaly = (anomalyId: string) => {
+    setDismissedIds((prev) => new Set(prev).add(anomalyId));
+    startTransition(async () => {
+      try {
+        await dismissAnomaly(anomalyId);
+      } catch {
+        setDismissedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(anomalyId);
+          return next;
+        });
+        toast.error("Could not dismiss alert");
+      }
+    });
+  };
   const budgetCycle = useMemo(
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? ctxBudgetCycle ?? DEFAULT_BUDGET_CYCLE),
     [propBudgetCycle, ctxBudgetCycle]
@@ -546,10 +586,12 @@ export function InsightsWidget({
     const list: ComputedInsight[] = [];
     const fullTx = allTransactions && allTransactions.length > 0 ? allTransactions : transactions;
 
-    // 1. Real statistical anomalies from backend AI engine
-    for (const a of (anomalies || []).slice(0, 2)) {
+    // 1. Real statistical anomalies from backend AI engine (with inline dismiss support)
+    const activeAnomalies = (anomalies || []).filter((a) => !dismissedIds.has(a.id));
+    for (const a of activeAnomalies.slice(0, 3)) {
       list.push({
         id: `anom-${a.id}`,
+        anomalyId: a.id,
         tone: "warning",
         title: `Unusual charge: ${a.merchant || a.categoryName || "Transaction"}`,
         detail: isPrivacyMode ? redactMonetaryText(a.explanation) : a.explanation,
@@ -656,6 +698,7 @@ export function InsightsWidget({
     return list;
   }, [
     anomalies,
+    dismissedIds,
     recurring,
     allTransactions,
     transactions,
@@ -714,39 +757,53 @@ export function InsightsWidget({
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
       <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
         {visible.map((item) => (
-          <Link
+          <div
             key={item.id}
-            href={item.href}
-            className="flex items-start gap-2.5 p-2 rounded-lg bg-accent/30 border border-border/50 hover:border-primary/40 transition-colors group shrink-0"
+            className="flex items-start gap-2 p-2 rounded-lg bg-accent/30 border border-border/50 hover:border-primary/40 transition-colors group shrink-0"
           >
-            <div
-              className={cn(
-                "mt-0.5 shrink-0",
-                item.tone === "warning"
-                  ? "text-amber-500"
-                  : item.tone === "positive"
-                    ? "text-emerald-500"
-                    : "text-primary"
-              )}
-            >
-              {item.tone === "warning" ? (
-                <AlertTriangle size={14} />
-              ) : (
-                <TrendingUp size={14} />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <TruncatedLabel
-                text={item.title}
-                className="text-widget-body font-medium text-foreground group-hover:text-primary"
-              />
-              {tier !== "S" && (
-                <p className="text-widget-meta text-muted-foreground line-clamp-1 mt-0.5">
-                  {item.detail}
-                </p>
-              )}
-            </div>
-          </Link>
+            <Link href={item.href} className="flex items-start gap-2.5 min-w-0 flex-1">
+              <div
+                className={cn(
+                  "mt-0.5 shrink-0",
+                  item.tone === "warning"
+                    ? "text-amber-500"
+                    : item.tone === "positive"
+                      ? "text-emerald-500"
+                      : "text-primary"
+                )}
+              >
+                {item.tone === "warning" ? (
+                  <AlertTriangle size={14} />
+                ) : (
+                  <TrendingUp size={14} />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <TruncatedLabel
+                  text={item.title}
+                  className="text-widget-body font-medium text-foreground group-hover:text-primary"
+                />
+                {tier !== "S" && (
+                  <p className="text-widget-meta text-muted-foreground line-clamp-1 mt-0.5">
+                    {item.detail}
+                  </p>
+                )}
+              </div>
+            </Link>
+            {item.anomalyId && (
+              <button
+                type="button"
+                data-swatch="true"
+                disabled={isPending}
+                onClick={() => handleDismissAnomaly(item.anomalyId!)}
+                aria-label="Dismiss alert"
+                title="Dismiss alert"
+                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         ))}
       </div>
 

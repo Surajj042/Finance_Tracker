@@ -33,22 +33,30 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     (profile?.preferences as Record<string, any>)?.defaultAccountFilter ??
     prefs?.preferences?.defaultAccountFilter ??
     'all';
+  const [manualAccountFilter, setManualAccountFilter] = useState<string | null>(null);
+  const selectedAccountFilter = manualAccountFilter ?? userAccountFilter;
+
   const filteredAccounts = useMemo(() => {
     if (!accounts || accounts.length === 0) return [];
-    if (userAccountFilter === 'checking') {
+    if (selectedAccountFilter === 'checking') {
       return accounts.filter((a: any) => {
         const t = a.type?.toLowerCase() || '';
         return t.includes('bank') || t.includes('check') || t.includes('deposit') || t.includes('saving') || t === 'cash';
       });
     }
-    if (userAccountFilter === 'credit') {
+    if (selectedAccountFilter === 'credit') {
       return accounts.filter((a: any) => {
         const t = a.type?.toLowerCase() || '';
         return t.includes('credit') || t.includes('loan') || t.includes('liab');
       });
     }
+    if (selectedAccountFilter.startsWith('account:')) {
+      const targetId = selectedAccountFilter.slice('account:'.length);
+      const matched = accounts.filter((a: any) => a.id === targetId);
+      return matched.length > 0 ? matched : accounts;
+    }
     return accounts;
-  }, [accounts, userAccountFilter]);
+  }, [accounts, selectedAccountFilter]);
 
   const filteredAccountIds = useMemo(
     () => new Set(filteredAccounts.map((a: any) => a.id)),
@@ -57,11 +65,11 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
 
   const accountScopedTransactions = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
-    if (userAccountFilter === 'all') return transactions;
+    if (selectedAccountFilter === 'all') return transactions;
     return transactions.filter((t: any) => filteredAccountIds.has(t.accountId));
-  }, [transactions, userAccountFilter, filteredAccountIds]);
+  }, [transactions, selectedAccountFilter, filteredAccountIds]);
 
-  const scopedAggregates = userAccountFilter === 'all' ? aggregates : null;
+  const scopedAggregates = selectedAccountFilter === 'all' ? aggregates : null;
 
   const cycleSignature = `${effectiveBudgetCycle.cycleStartDay}:${effectiveBudgetCycle.shiftWeekendToFriday}`;
   const defaultPeriod = useMemo<PeriodFilter>(() => {
@@ -147,6 +155,8 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
   return {
     effectiveBudgetCycle,
     isCustomCycle,
+    selectedAccountFilter,
+    setSelectedAccountFilter: setManualAccountFilter,
     filteredAccounts,
     accountScopedTransactions,
     scopedAggregates,

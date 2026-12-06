@@ -58,6 +58,7 @@ export function NetWorthWidget({
   selectedPeriod,
   aggregates,
   budgetCycle: propBudgetCycle,
+  settings,
 }: {
   widget?: unknown;
   accounts: any[];
@@ -66,6 +67,7 @@ export function NetWorthWidget({
   selectedPeriod?: any;
   aggregates?: DashboardAggregates | null;
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
+  settings?: Record<string, unknown>;
 }) {
   const { tier, width } = useWidgetSize();
   const { formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
@@ -101,16 +103,19 @@ export function NetWorthWidget({
     aggregates
   );
 
+  const balanceScope = settings?.balanceScope === "assets" ? "assets" : "net";
+  const heroTotalCents = balanceScope === "assets" ? assetsCents : netWorthCents;
+
   const history = useMemo(() => {
     const months = buildMonthlySeries(txSource, aggregates, 12, new Date(), false, budgetCycle);
-    let runningCents = netWorthCents;
+    let runningCents = heroTotalCents;
     for (let i = months.length - 1; i >= 0; i--) {
       const m = months[i];
       m.netWorth = runningCents / 100;
       runningCents -= m.incomeCents - m.expenseCents;
     }
     return months;
-  }, [txSource, aggregates, netWorthCents, budgetCycle]);
+  }, [txSource, aggregates, heroTotalCents, budgetCycle]);
 
   const fittingAccounts = useFittingRowCount({ reservedPx: 210, rowHeightPx: 38, minRows: 2, maxRows: 5 });
 
@@ -135,8 +140,9 @@ export function NetWorthWidget({
   if (tier === "XS") {
     return (
       <div className="h-full flex flex-col justify-center min-w-0">
-        <HeroMoney cents={netWorthCents} />
+        <HeroMoney cents={heroTotalCents} />
         <p className="text-widget-meta text-muted-foreground truncate mt-0.5">
+          {balanceScope === "assets" ? "Assets only · " : ""}
           {activeAccounts.length} {activeAccounts.length === 1 ? "account" : "accounts"}
         </p>
       </div>
@@ -147,7 +153,7 @@ export function NetWorthWidget({
     return (
       <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
         <div className="min-w-0">
-          <HeroMoney cents={netWorthCents} />
+          <HeroMoney cents={heroTotalCents} />
           <div className="flex items-center gap-1.5 mt-1 text-widget-meta">
             {hasPriorBalanceData ? (
               <>
@@ -186,7 +192,7 @@ export function NetWorthWidget({
     <div className="h-full flex flex-col justify-between gap-2.5 min-w-0 min-h-0">
       <div className="flex flex-wrap items-end justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <HeroMoney cents={netWorthCents} />
+          <HeroMoney cents={heroTotalCents} />
           <div className="flex items-center gap-2 mt-0.5 text-widget-meta">
             {hasPriorBalanceData ? (
               <span
@@ -201,7 +207,9 @@ export function NetWorthWidget({
                 {balanceTrend} <span className="text-muted-foreground font-normal ml-1">{vsLabel}</span>
               </span>
             ) : (
-              <span className="text-muted-foreground">Current net balance</span>
+              <span className="text-muted-foreground">
+                {balanceScope === "assets" ? "Total positive assets" : "Current net balance"}
+              </span>
             )}
           </div>
         </div>

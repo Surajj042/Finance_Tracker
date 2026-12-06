@@ -44,9 +44,11 @@ export interface DashboardWidgetDataProps {
 export function DashboardWidgetContent({
   type,
   data,
+  settings,
 }: {
   type: WidgetType;
   data: DashboardWidgetDataProps;
+  settings?: Record<string, unknown>;
 }) {
   switch (type) {
     case "net-worth":
@@ -58,6 +60,7 @@ export function DashboardWidgetContent({
           selectedPeriod={data.selectedPeriod}
           aggregates={data.scopedAggregates}
           budgetCycle={data.effectiveBudgetCycle}
+          settings={settings}
         />
       );
     case "safe-to-spend":
@@ -97,6 +100,7 @@ export function DashboardWidgetContent({
         <CategorySpendingWidget
           transactions={data.filteredTransactions}
           categories={data.categories}
+          settings={settings}
         />
       );
     case "spending-trend":
@@ -113,6 +117,7 @@ export function DashboardWidgetContent({
         <RecentTransactionsWidget
           transactions={data.filteredTransactions}
           categories={data.categories}
+          settings={settings}
         />
       );
     case "upcoming-bills":
@@ -129,6 +134,7 @@ export function DashboardWidgetContent({
           transactions={data.accountScopedTransactions}
           aggregates={data.scopedAggregates}
           budgetCycle={data.effectiveBudgetCycle}
+          settings={settings}
         />
       );
     case "accounts-overview":

@@ -348,13 +348,16 @@ const FALLBACK_COLORS = [
 export function CategorySpendingWidget({
   transactions = [],
   categories = [],
+  settings,
 }: {
   widget?: unknown;
   transactions: any[];
   categories: any[];
+  settings?: Record<string, unknown>;
 }) {
   const { tier, width } = useWidgetSize();
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
+  const chartType = settings?.chartType === "bar" ? "bar" : "donut";
 
   const data = useMemo(() => {
     const map = new Map<string, { name: string; color: string; valueCents: number }>();
@@ -390,10 +393,10 @@ export function CategorySpendingWidget({
     return { items, totalCents };
   }, [transactions, categories]);
 
-  const sideBySide = (tier === "L" || tier === "XL") && width >= 460;
+  const sideBySide = chartType === "donut" && (tier === "L" || tier === "XL") && width >= 460;
   const fittingRows = useFittingRowCount({
-    reservedPx: sideBySide ? 40 : 155,
-    rowHeightPx: 34,
+    reservedPx: chartType === "bar" ? 48 : sideBySide ? 40 : 155,
+    rowHeightPx: chartType === "bar" ? 42 : 34,
     minRows: 2,
     maxRows: 7,
   });
@@ -457,6 +460,57 @@ export function CategorySpendingWidget({
   }
 
   const visible = data.items.slice(0, fittingRows);
+
+  if (chartType === "bar") {
+    return (
+      <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
+        <div className="flex items-baseline justify-between gap-2 pb-1 border-b border-border/40 shrink-0">
+          <span className="text-widget-meta text-muted-foreground">Total spent</span>
+          <span className="text-widget-stat font-semibold font-numbers text-foreground truncate">
+            <Money cents={data.totalCents} variant="display" />
+          </span>
+        </div>
+
+        <div className="flex-1 min-h-0 space-y-2 overflow-hidden">
+          {visible.map((cat) => (
+            <Link
+              key={cat.name}
+              href="/dashboard/budgets"
+              className="block py-0.5 rounded-lg hover:bg-accent/35 transition-colors group"
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: cat.color }}
+                  />
+                  <TruncatedLabel
+                    text={cat.name}
+                    className="text-widget-body font-medium text-foreground group-hover:text-primary"
+                  />
+                </div>
+                <span className="text-widget-meta font-numbers text-foreground shrink-0">
+                  <Money cents={cat.valueCents} /> ({cat.pct}%)
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-accent/55 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-[width] duration-200"
+                  style={{ width: `${Math.max(4, cat.pct)}%`, backgroundColor: cat.color }}
+                />
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <MoreItemsFooter
+          remainingCount={data.items.length - visible.length}
+          href="/dashboard/budgets"
+          label="more categories"
+        />
+      </div>
+    );
+  }
 
   return (
     <div

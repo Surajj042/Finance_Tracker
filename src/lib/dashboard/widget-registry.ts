@@ -392,3 +392,59 @@ export function computeSizeTier(
   }
   return tiers[0] ?? "M";
 }
+
+export interface QuickSizePreset {
+  label: "S" | "M" | "L";
+  w: number;
+  h: number;
+}
+
+/**
+ * Computes canonical S / M / L one-tap grid spans for a widget on the given breakpoint,
+ * guaranteed within `[min, max]` bounds.
+ */
+export function getQuickSizePresets(
+  type: WidgetType,
+  breakpoint: BreakpointId
+): QuickSizePreset[] {
+  const spec = GRID_SPECS[breakpoint];
+  const bounds = WIDGET_REGISTRY[type].sizes[breakpoint];
+  const maxW = Math.min(bounds.max.w, spec.cols);
+  const minW = Math.min(bounds.min.w, maxW);
+
+  const s: GridSize = {
+    w: minW,
+    h: Math.min(bounds.max.h, Math.max(bounds.min.h, 2)),
+  };
+
+  const m: GridSize = {
+    w: Math.min(maxW, Math.max(minW, bounds.default.w)),
+    h:
+      s.w === bounds.default.w && s.h === bounds.default.h
+        ? Math.min(bounds.max.h, bounds.default.h + 1)
+        : Math.min(bounds.max.h, Math.max(bounds.min.h, bounds.default.h)),
+  };
+
+  const l: GridSize = {
+    w:
+      breakpoint === "desktop"
+        ? Math.min(maxW, Math.max(m.w + 2, 6))
+        : maxW,
+    h: Math.min(bounds.max.h, m.h + 1),
+  };
+
+  return [
+    { label: "S", ...s },
+    { label: "M", ...m },
+    { label: "L", ...l },
+  ];
+}
+
+export function hasWidgetFocusSettings(type: WidgetType): boolean {
+  return (
+    type === "net-worth" ||
+    type === "category-spending" ||
+    type === "recent-transactions" ||
+    type === "savings-goals"
+  );
+}

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import { Check, Edit2, X } from "lucide-react";
+import { Check, Edit2, Wallet, X } from "lucide-react";
 import { DashboardDateFilter, type PeriodFilter } from "@/components/dashboard/DashboardDateFilter";
 import { CompactHeader } from "@/components/layout/compact-header";
 import { GlobalSearch } from "@/components/layout/global-search";
@@ -10,6 +10,13 @@ import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { ProfileDropdown } from "@/components/layout/ProfileDropdown";
 import { NotificationDropdown } from "@/components/notifications/NotificationDropdown";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { BudgetCycleConfig } from "@/lib/budget-cycle";
 
 interface DashboardHeaderProps {
@@ -17,6 +24,9 @@ interface DashboardHeaderProps {
   selectedPeriod: PeriodFilter;
   onPeriodChange: (period: PeriodFilter) => void;
   cycleConfig?: Partial<BudgetCycleConfig> | null;
+  accounts?: any[];
+  selectedAccountFilter?: string;
+  onAccountFilterChange?: (scope: string) => void;
   isEditing: boolean;
   isSaving?: boolean;
   onStartEditing: () => void;
@@ -27,11 +37,57 @@ interface DashboardHeaderProps {
   user: any;
 }
 
+function AccountScopeSelect({
+  accounts = [],
+  value = "all",
+  onChange,
+  className,
+}: {
+  accounts?: any[];
+  value?: string;
+  onChange?: (scope: string) => void;
+  className?: string;
+}) {
+  const activeAccounts = accounts.filter((a) => !a.isArchived);
+  if (!onChange || activeAccounts.length === 0) return null;
+
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        if (next) onChange(next);
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label="Account scope filter"
+        className={className}
+      >
+        <Wallet size={13} className="text-muted-foreground shrink-0" />
+        <SelectValue className="text-xs" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All Accounts</SelectItem>
+        <SelectItem value="checking">Bank &amp; Cash</SelectItem>
+        <SelectItem value="credit">Credit &amp; Loans</SelectItem>
+        {activeAccounts.map((acc) => (
+          <SelectItem key={acc.id} value={`account:${acc.id}`}>
+            {acc.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function DashboardHeader({
   navPlacement,
   selectedPeriod,
   onPeriodChange,
   cycleConfig,
+  accounts,
+  selectedAccountFilter,
+  onAccountFilterChange,
   isEditing,
   isSaving = false,
   onStartEditing,
@@ -46,7 +102,7 @@ export function DashboardHeader({
       placement={navPlacement}
       className="h-16 border-b border-border px-3 sm:px-4 md:px-8 flex items-center justify-between max-lg:bg-background max-lg:backdrop-blur-none bg-background/80 backdrop-blur-md z-20 sticky top-0 shrink-0"
     >
-      <div className="flex items-center gap-1.5 sm:gap-4 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <div className="hidden sm:block lg:hidden shrink-0">
           <Image
             src="/brand/icon.svg"
@@ -63,6 +119,14 @@ export function DashboardHeader({
           cycleConfig={cycleConfig}
           className="ml-0.5 sm:ml-2"
         />
+        {!isEditing && (
+          <AccountScopeSelect
+            accounts={accounts}
+            value={selectedAccountFilter}
+            onChange={onAccountFilterChange}
+            className="hidden sm:flex w-auto max-w-[175px] h-8 rounded-lg text-xs"
+          />
+        )}
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -132,6 +196,9 @@ export function DashboardTopHeader({
   selectedPeriod,
   onPeriodChange,
   cycleConfig,
+  accounts,
+  selectedAccountFilter,
+  onAccountFilterChange,
   isEditing,
   isSaving = false,
   onStartEditing,
@@ -154,6 +221,14 @@ export function DashboardTopHeader({
           onPeriodChange={onPeriodChange}
           cycleConfig={cycleConfig}
         />
+        {!isEditing && (
+          <AccountScopeSelect
+            accounts={accounts}
+            value={selectedAccountFilter}
+            onChange={onAccountFilterChange}
+            className="w-auto max-w-[185px] h-8 rounded-lg text-xs"
+          />
+        )}
         {isEditing ? (
           <>
             <Button
