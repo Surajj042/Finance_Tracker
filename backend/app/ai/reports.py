@@ -121,7 +121,6 @@ async def _period_metrics(
         )
         .group_by(Category.name)
         .order_by(func.sum(Transaction.amount).asc())
-        .limit(TOP_N)
     )
     q_merch = (
         select(Transaction.merchant, func.sum(Transaction.amount), func.count())
@@ -136,9 +135,9 @@ async def _period_metrics(
         .limit(TOP_N)
     )
     q_budgets = (
-        select(Category.name, Budget.amount)
+        select(Category.name, Budget.amount, Budget.period)
         .join(Category, Category.id == Budget.category_id)
-        .where(Budget.user_id == user_id, Budget.period == "monthly")
+        .where(Budget.user_id == user_id)
     )
 
     if isinstance(session, AsyncSession):
@@ -152,14 +151,15 @@ async def _period_metrics(
             ]
         )
         cur_rows, prev_rows = r_cur.all(), r_prev.all()
-        top_categories, top_merchants = r_cats.all(), r_merch.all()
+        all_categories, top_merchants = r_cats.all(), r_merch.all()
         budget_rows = r_budgets.all()
     else:
         cur_rows = (await session.execute(q_cur)).all()
         prev_rows = (await session.execute(q_prev)).all()
-        top_categories = (await session.execute(q_cats)).all()
+        all_categories = (await session.execute(q_cats)).all()
         top_merchants = (await session.execute(q_merch)).all()
         budget_rows = (await session.execute(q_budgets)).all()
+    top_categories = all_categories[:TOP_N]
 
     def _unpack_sums(rows) -> dict:
         out = {"income": 0, "expense": 0, "incomeCount": 0, "expenseCount": 0}
@@ -180,14 +180,31 @@ async def _period_metrics(
             return None
         return round((current_v - previous_v) / previous_v * 100, 1)
 
-    cat_spend = {name: int(-total) for name, total in top_categories if name}
+    span_days = (end - start).days + 1
+    cat_spend = {name: int(-total) for name, total in all_categories if name}
+
+    def _scale_budget_for_span(b_amt: int, b_period: str | None) -> int:
+        import calendar
+
+        if b_period == "weekly":
+            return round(int(b_amt) * span_days / 7)
+        if 25 <= span_days <= 35:
+            return int(b_amt)
+        end_dim = calendar.monthrange(end.year, end.month)[1]
+        if start.day == 1 and end.day == end_dim:
+            whole_months = (end.year - start.year) * 12 + (end.month - start.month) + 1
+            return int(b_amt) * whole_months
+        if 84 <= span_days <= 94:
+            return int(b_amt) * 3
+        return max(1, round(int(b_amt) * (span_days / 30.0)))
+
     budgets_summary = [
         {
             "name": b_name,
-            "budgetAmount": int(b_amt),
+            "budgetAmount": _scale_budget_for_span(int(b_amt), b_period),
             "spentAmount": cat_spend.get(b_name, 0),
         }
-        for b_name, b_amt in budget_rows
+        for b_name, b_amt, b_period in budget_rows
         if b_name
     ]
 

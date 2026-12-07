@@ -403,7 +403,6 @@ async def test_report_service_category_rankings_includes_today_before_noon_utc(p
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-004: ai.reports._period_metrics zeros budgets outside top 5 spending categories")
 async def test_ai_reports_budget_spent_beyond_top_5_categories(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -440,6 +439,14 @@ async def test_ai_reports_budget_spent_beyond_top_5_categories(pg_audit):
         )
         cat5_budget = next(b for b in metrics["budgets"] if b["name"] == "Cat5")
         assert cat5_budget["spentAmount"] == 10000
+        assert cat5_budget["budgetAmount"] == 20000
+
+        # Quarterly (~90d) report scales monthly 20000 budget to 3 months (60000)
+        q_metrics = await ai_reports._period_metrics(
+            session, uid, datetime(2026, 9, 1).date(), datetime(2026, 11, 30).date()
+        )
+        q_cat5 = next(b for b in q_metrics["budgets"] if b["name"] == "Cat5")
+        assert q_cat5["budgetAmount"] == 60000
 
 
 @pytest.mark.asyncio
