@@ -180,8 +180,13 @@ export function calculateGoalProgress(targetAmountCents: number, currentAmountCe
   const target = Math.max(0, targetAmountCents);
   const saved = Math.max(0, currentAmountCents);
   const remainingCents = Math.max(0, target - saved);
-  const percent = target > 0 ? Math.min(100, Math.round((saved / target) * 100)) : 0;
   const isCompleted = saved >= target && target > 0;
+  const percent =
+    target <= 0
+      ? 0
+      : isCompleted
+        ? 100
+        : Math.min(99, Math.round((saved / target) * 100));
 
   return {
     percent,

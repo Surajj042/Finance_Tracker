@@ -33,7 +33,7 @@ from app.core.cache import app_cache, market_cache
 from app.models.investments import Portfolio, PortfolioHolding
 from app.models.ious import Iou
 from app.models.ledger import Account, Category, FxRate, Transaction
-from app.models.planning import Budget, RecurringTransaction
+from app.models.planning import Budget, RecurringTransaction, SavingsGoal
 from app.models.profile import Profile
 from app.schemas.ious import IouCreate, IouForgiveRequest, IouPaymentCreate, IouSplitConvertRequest, IouSplitShareItem
 from app.schemas.ledger import TransactionSave, TransferSave
@@ -42,6 +42,7 @@ from app.services import (
     budget_service,
     cron_service,
     dashboard_service,
+    goal_service,
     iou_service,
     ledger_service,
     plaid_service,
@@ -1176,3 +1177,44 @@ async def test_dashboard_investment_flows_excludes_savings_accounts(pg_audit):
     assert aggs["investmentFlows"] == [
         {"year": 2026, "month": 10, "incomeCents": 50000, "expenseCents": 0}
     ]
+
+
+@pytest.mark.asyncio
+async def test_save_goal_syncs_status_on_target_change(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        await goal_service.save_goal(
+            session,
+            uid,
+            {"name": "Laptop", "targetAmount": 100000, "currentAmount": 60000},
+        )
+        goal = (
+            await session.execute(select(SavingsGoal).where(SavingsGoal.user_id == uid))
+        ).scalar_one()
+        assert goal.status == "active"
+        goal_id = goal.id
+
+    # Lowering target below current_amount auto-completes goal
+    async with SessionLocal() as session:
+        await goal_service.save_goal(
+            session,
+            uid,
+            {"id": str(goal_id), "name": "Laptop", "targetAmount": 50000},
+        )
+        reloaded = (
+            await session.execute(select(SavingsGoal).where(SavingsGoal.id == goal_id))
+        ).scalar_one()
+        assert reloaded.status == "completed"
+
+    # Raising target above current_amount re-activates completed goal
+    async with SessionLocal() as session:
+        await goal_service.save_goal(
+            session,
+            uid,
+            {"id": str(goal_id), "name": "Laptop", "targetAmount": 120000},
+        )
+        reopened = (
+            await session.execute(select(SavingsGoal).where(SavingsGoal.id == goal_id))
+        ).scalar_one()
+        assert reopened.status == "active"

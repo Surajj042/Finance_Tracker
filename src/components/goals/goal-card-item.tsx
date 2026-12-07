@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ResponsiveContainer, PieChart as RechartsPie, Pie, Cell } from "recharts";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";
+import { calculateGoalProgress } from "@/lib/financial";
 import { cn } from "cn";
 
 interface GoalCardItemProps {
@@ -90,7 +91,12 @@ export function GoalCardItem({
             </ResponsiveContainer>
           </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <p className="text-2xl font-medium font-numbers tracking-tight">{goal.percent.toFixed(0)}%</p>
+            <p className="text-2xl font-medium font-numbers tracking-tight">
+              {calculateGoalProgress(
+                goal.targetAmount ?? goal.target_amount ?? Math.round((goal.target ?? 0) * 100),
+                goal.currentAmount ?? goal.current_amount ?? Math.round((goal.saved ?? 0) * 100)
+              ).percent}%
+            </p>
           </div>
         </div>
         

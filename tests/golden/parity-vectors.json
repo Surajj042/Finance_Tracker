@@ -35,7 +35,7 @@
     { "budget": 0, "spent": 5000, "expected": { "remainingCents": -5000, "overspentCents": 5000, "percentSpent": 0, "isOverBudget": true } }
   ],
   "goalProgress": [
-    { "target": 2000000, "current": 1993000, "expected": { "percent": 100, "remainingCents": 7000, "isCompleted": false } },
+    { "target": 2000000, "current": 1993000, "expected": { "percent": 99, "remainingCents": 7000, "isCompleted": false } },
     { "target": 500000, "current": 600000, "expected": { "percent": 100, "remainingCents": 0, "isCompleted": true } },
     { "target": 0, "current": 100, "expected": { "percent": 0, "remainingCents": 0, "isCompleted": false } }
   ],

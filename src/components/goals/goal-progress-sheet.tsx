@@ -2,7 +2,6 @@
 
 import React, { useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { updateGoalProgress } from "@/app/(workspace)/dashboard/actions";
@@ -24,7 +23,11 @@ export function GoalProgressSheet({
 
   const target = (progressGoal?.targetAmount ?? progressGoal?.target_amount ?? 1);
   const current = (progressGoal?.currentAmount ?? progressGoal?.current_amount ?? 0);
-  const pct = progressGoal?.percent ?? (target > 0 ? (current / target) * 100 : 0);
+  const rawPct = target > 0 ? (current / target) * 100 : 0;
+  const displayPct =
+    current >= target && target > 0
+      ? 100
+      : Math.min(99.9, Math.floor(rawPct * 10) / 10);
   const remaining = progressGoal?.remaining ?? Math.max(0, (target - current) / 100);
 
   return (
@@ -57,7 +60,7 @@ export function GoalProgressSheet({
           <div className="bg-accent/20 border border-border p-4 rounded-lg mb-6 flex justify-between items-center">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Current Progress</p>
-              <p className="font-medium font-numbers text-lg">{Number.isFinite(pct) ? Math.min(pct, 100).toFixed(1) : "0.0"}%</p>
+              <p className="font-medium font-numbers text-lg">{Number.isFinite(displayPct) ? displayPct.toFixed(1) : "0.0"}%</p>
             </div>
             <div className="text-right">
               <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Remaining</p>
@@ -69,14 +72,6 @@ export function GoalProgressSheet({
             <div className="space-y-2">
               <label className="text-sm font-medium">Contribution Amount <span className="text-rose-500">*</span></label>
               <CurrencyInput name="addAmount" min="0.01" required placeholder="0.00" />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Date</label>
-              <Input name="date" type="date" defaultValue={new Date().toISOString().split('T')[0]} />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Note (Optional)</label>
-              <Input name="note" maxLength={500} placeholder="What's this for?" />
             </div>
           </div>
           <div className="pt-6 mt-6 border-t border-border flex justify-end gap-2">

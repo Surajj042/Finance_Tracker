@@ -165,11 +165,16 @@ def calculate_goal_progress(target_minor: int, current_minor: int) -> dict[str, 
     target = max(0, target_minor)
     saved = max(0, current_minor)
     remaining = max(0, target - saved)
-    percent = min(100, js_round((saved / target) * 100)) if target > 0 else 0
+    is_completed = saved >= target > 0
+    percent = (
+        0
+        if target <= 0
+        else (100 if is_completed else min(99, js_round((saved / target) * 100)))
+    )
     return {
         "percent": percent,
         "remainingCents": remaining,
-        "isCompleted": saved >= target > 0,
+        "isCompleted": is_completed,
     }
 
 

@@ -19,6 +19,7 @@ import { GoalCardItem } from "@/components/goals/goal-card-item";
 import { GoalFormSheet } from "@/components/goals/goal-form-sheet";
 import { GoalProgressSheet } from "@/components/goals/goal-progress-sheet";
 import { GoalDeleteSheet } from "@/components/goals/goal-delete-sheet";
+import { calculateGoalProgress } from "@/lib/financial";
 
 function getComputedStatus(goal: any, now = new Date()) {
   const current = goal.currentAmount ?? goal.current_amount ?? 0;
@@ -49,6 +50,7 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
       const current = goal.currentAmount ?? goal.current_amount ?? 0;
       const target = goal.targetAmount ?? goal.target_amount ?? 0;
       const categoryId = goal.categoryId ?? goal.category_id;
+      const progress = calculateGoalProgress(target, current);
       return {
         ...goal,
         currentAmount: current,
@@ -57,8 +59,8 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
         computedStatus: getComputedStatus(goal),
         saved: current / 100,
         target: target / 100,
-        remaining: Math.max(0, (target - current) / 100),
-        percent: target > 0 ? Math.min((current / target) * 100, 100) : 0,
+        remaining: progress.remainingCents / 100,
+        percent: progress.percent,
         categoryName: categories.find(c => c.id === categoryId)?.name || 'Uncategorized'
       };
     });
@@ -84,8 +86,10 @@ export default function GoalsClient({ goals, categories, user }: { goals: any[],
     return result;
   }, [goals, categories, searchQuery, filterCategory, filterStatus, sortBy]);
 
-  const totalTargetCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.targetAmount ?? g.target_amount ?? 0), 0);
-  const totalSavedCents = goals.filter(g => getComputedStatus(g) === "Active").reduce((sum, g) => sum + (g.currentAmount ?? g.current_amount ?? 0), 0);
+  // Include Active and Overdue unfunded goals consistently with SavingsGoalsWidget
+  const unfundedGoals = goals.filter(g => getComputedStatus(g) !== "Completed" && g.status !== "archived");
+  const totalTargetCents = unfundedGoals.reduce((sum, g) => sum + (g.targetAmount ?? g.target_amount ?? 0), 0);
+  const totalSavedCents = unfundedGoals.reduce((sum, g) => sum + (g.currentAmount ?? g.current_amount ?? 0), 0);
   const remainingCents = Math.max(0, totalTargetCents - totalSavedCents);
   const totalTarget = totalTargetCents / 100;
   const totalSaved = totalSavedCents / 100;

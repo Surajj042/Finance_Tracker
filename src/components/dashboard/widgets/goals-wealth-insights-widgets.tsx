@@ -31,6 +31,7 @@ import { useQuickActions } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";
+import { calculateGoalProgress } from "@/lib/financial";
 import {
   DEFAULT_BUDGET_CYCLE,
   isDateInCycle,
@@ -173,8 +174,7 @@ export function SavingsGoalsWidget({
       .map((g) => {
         const cur = Number(g.currentAmount ?? g.current_amount ?? 0);
         const tgt = Number(g.targetAmount ?? g.target_amount ?? 0);
-        const rem = Math.max(0, tgt - cur);
-        const pct = tgt > 0 ? Math.min(100, Math.round((cur / tgt) * 100)) : 0;
+        const { remainingCents: rem, percent: pct } = calculateGoalProgress(tgt, cur);
 
         let projectedLabel: string | null = null;
         if (perGoalVelocity > 0 && rem > 0) {

@@ -89,7 +89,21 @@ async def save_goal(
                 raise NotFoundError("Category not found or access denied")
 
         if goal_id:
-            result = await session.execute(
+            existing = (
+                await session.execute(
+                    select(SavingsGoal).where(
+                        SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id
+                    )
+                )
+            ).scalar_one_or_none()
+            if not existing:
+                raise NotFoundError("Goal not found or access denied")
+            synced_status = (
+                "completed"
+                if existing.current_amount >= target_amount
+                else ("active" if existing.status == "completed" else existing.status)
+            )
+            await session.execute(
                 update(SavingsGoal)
                 .where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
                 .values(
@@ -98,11 +112,10 @@ async def save_goal(
                     deadline=deadline,
                     description=data.get("description"),
                     category_id=category_id,
+                    status=synced_status,
                     updated_at=utcnow(),
                 )
             )
-            if result.rowcount == 0:
-                raise NotFoundError("Goal not found or access denied")
         else:
             session.add(
                 SavingsGoal(
@@ -113,7 +126,7 @@ async def save_goal(
                     deadline=deadline,
                     description=data.get("description"),
                     category_id=category_id,
-                    status="active",
+                    status="completed" if current_amount >= target_amount else "active",
                 )
             )
     app_cache.invalidate(f"goals:{user_id}")

@@ -262,7 +262,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     expect(document.body.textContent).toContain("125% spent");
   });
 
-  it.fails("AUD-025: GoalCardItem does not render uncompleted 99.65% goal as '100%'", () => {
+  it("AUD-025: GoalCardItem does not render uncompleted 99.65% goal as '100%'", () => {
     render(
       React.createElement(
         PreferencesProvider,
@@ -289,6 +289,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     );
 
     expect(screen.queryByText("100%")).toBeNull();
+    expect(screen.getByText("99%")).toBeTruthy();
   });
 
   it("AUD-008: BudgetProgressWidget does not mix current-cycle b.spent when viewing a prior cycle with zero transactions", () => {
