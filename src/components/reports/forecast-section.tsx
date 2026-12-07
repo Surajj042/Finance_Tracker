@@ -8,6 +8,7 @@
  */
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 import { Brain, CalendarClock, Loader2, TrendingDown, TrendingUp, Minus, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -112,7 +113,14 @@ export function ForecastSection() {
       <p className="text-sm text-foreground/90 leading-relaxed mb-6 relative z-10 max-w-3xl">
         {isPrivacyMode ? redactMonetaryText(forecast.narrative) : forecast.narrative}
         {!forecast.aiAvailable && (
-          <span className="text-xs text-muted-foreground"> (deterministic summary — set AI_API_KEY for narrative AI)</span>
+          <span className="text-xs text-muted-foreground">
+            {" "}
+            (deterministic summary —{" "}
+            <Link href="/settings/ai" className="text-primary hover:underline font-medium">
+              add your API key in Settings → AI &amp; Models
+            </Link>{" "}
+            for AI narrative)
+          </span>
         )}
       </p>
 

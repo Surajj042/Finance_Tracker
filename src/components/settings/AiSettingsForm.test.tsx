@@ -355,4 +355,27 @@ describe("AiSettingsForm Component", () => {
     const saveBtn = screen.getByRole("button", { name: "Save AI Routing & Controls" });
     expect(saveBtn).toBeDisabled();
   });
+
+  it("shows BYOK setup callout when no provider is configured and hides it when one is enabled", () => {
+    const unconfigured = buildMockOverview();
+    unconfigured.providers = unconfigured.providers.map((p) => ({
+      ...p,
+      isEnabled: false,
+      hasKey: false,
+      keySource: "none",
+      maskedKey: null,
+    }));
+
+    const { unmount } = render(<AiSettingsForm initialData={unconfigured} />);
+    const callout = screen.getByTestId("byok-setup-callout");
+    expect(callout).toHaveTextContent("Bring Your Own API Key (BYOK)");
+    expect(screen.getByRole("link", { name: /step-by-step setup guide/i })).toHaveAttribute(
+      "href",
+      "/dashboard/help"
+    );
+    unmount();
+
+    render(<AiSettingsForm initialData={buildMockOverview()} />);
+    expect(screen.queryByTestId("byok-setup-callout")).not.toBeInTheDocument();
+  });
 });

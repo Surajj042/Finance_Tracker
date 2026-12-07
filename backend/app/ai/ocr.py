@@ -66,13 +66,23 @@ async def _extract(
     category_names: list[str],
     privacy_ctx: UserAiPrivacyContext,
 ) -> ReceiptExtraction:
+    pdf_text: str | None = None
+    if content_type == "application/pdf":
+        pdf_text = _pdf_text(data)
+        if len(pdf_text.strip()) < 20:
+            raise ValidationError(
+                "PDF has no extractable text (scanned image?) — upload the "
+                "receipt as a JPG/PNG/WEBP image instead"
+            )
+
     if not client.is_ai_allowed(privacy_ctx):
         if privacy_ctx.privacy_mode or privacy_ctx.local_only:
             raise PermissionDeniedError(
                 "Receipt scanning via hosted AI is disabled while Privacy Mode or Local-Only AI is active."
             )
         raise ServiceUnavailableError(
-            "AI receipt scanning is not configured. Enable an AI provider in Settings → AI."
+            "Add your own AI API key (OpenAI, Gemini, Anthropic, or local Ollama) "
+            "in Settings → AI & Models to scan receipts."
         )
 
     # Extra guard for raw images: images cannot have text regex-redacted client-side,
@@ -89,15 +99,9 @@ async def _extract(
 
     user_prompt = f"User's expense categories: {', '.join(category_names) or '(none yet)'}"
     try:
-        if content_type == "application/pdf":
-            text = _pdf_text(data)
-            if len(text.strip()) < 20:
-                raise ValidationError(
-                    "PDF has no extractable text (scanned image?) — upload the "
-                    "receipt as a JPG/PNG/WEBP image instead"
-                )
+        if pdf_text is not None:
             wrapped_pdf = wrap_untrusted(
-                "receipt_pdf_text", text, redact=privacy_ctx.redact_pii, max_len=8000
+                "receipt_pdf_text", pdf_text, redact=privacy_ctx.redact_pii, max_len=8000
             )
             return await client.chat_structured(
                 [

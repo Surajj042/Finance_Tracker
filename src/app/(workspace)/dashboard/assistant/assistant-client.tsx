@@ -10,6 +10,7 @@ import { CompactHeader } from "@/components/layout/compact-header";
  */
 
 import React, { useEffect, useRef, useState, useTransition, useCallback } from "react";
+import Link from "next/link";
 import {
   History,
   Loader2,
@@ -83,6 +84,7 @@ export default function AssistantClient({ user }: { user?: any }) {
   const [input, setInput] = useState("");
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [sending, startSend] = useTransition();
+  const [aiAvailable, setAiAvailable] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -178,6 +180,7 @@ export default function AssistantClient({ user }: { user?: any }) {
         }
 
         const turn: ChatTurn = finalTurn ?? (await sendChatMessage(sessionId, question));
+        setAiAvailable(Boolean(turn.aiAvailable));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {
           const exists = prev.some((s) => s.id === turn.sessionId);
@@ -452,7 +455,22 @@ export default function AssistantClient({ user }: { user?: any }) {
               </div>
 
               {/* Composer */}
-              <div className="p-3 md:p-4 border-t border-border/60 dark:border-white/[0.07] bg-card/20 dark:bg-white/[0.01] shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-4">
+              <div className="p-3 md:p-4 border-t border-border/60 dark:border-white/[0.07] bg-card/20 dark:bg-white/[0.01] shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-4 space-y-2">
+                {!aiAvailable && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-primary/25 bg-primary/5 text-xs">
+                    <span className="text-muted-foreground">
+                      Running in deterministic SQL fallback. Add your own API key for conversational answers.
+                    </span>
+                    <div className="flex items-center gap-3 shrink-0 font-medium">
+                      <Link href="/settings/ai" className="text-primary hover:underline">
+                        Add API key →
+                      </Link>
+                      <Link href="/dashboard/help" className="text-muted-foreground hover:text-foreground">
+                        How to get a key
+                      </Link>
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center gap-2.5 rounded-2xl bg-background/80 dark:bg-white/[0.04] border border-border/80 dark:border-white/[0.08] focus-within:border-blue-500/50 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all px-3.5 py-2 shadow-xs">
                   <textarea
                     ref={textareaRef}

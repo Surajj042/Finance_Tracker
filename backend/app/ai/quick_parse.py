@@ -242,7 +242,10 @@ async def parse_quick_add_with_ai(
         reason = (
             "AI fallback paused while Privacy Mode or Local-Only AI is active."
             if (privacy_ctx.privacy_mode or privacy_ctx.local_only)
-            else "AI assistant is not configured; using deterministic parser only."
+            else (
+                "Add your own AI API key in Settings → AI & Models to enable AI "
+                "quick-add parsing (using deterministic parser)."
+            )
         )
         return {
             "type": pre["type"],

@@ -627,7 +627,7 @@ async def run_evaluation(*, include_live: bool = False) -> list[dict[str, Any]]:
         from app.ai.providers.base import load_catalog
 
         cat = load_catalog()["providers"]
-        for pid, cred in env_provider_defaults().items():
+        for pid, cred in env_provider_defaults(include_env_keys=True).items():
             if not cred.is_enabled:
                 continue
             prov = build_provider(pid, api_key=cred.api_key, base_url=cred.base_url)

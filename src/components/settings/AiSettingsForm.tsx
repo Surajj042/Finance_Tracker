@@ -146,6 +146,11 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
   const [testingProvider, setTestingProvider] = useState<Record<string, boolean>>({});
   const [isSavingGlobal, setIsSavingGlobal] = useState(false);
 
+  const hasConfiguredProvider = useMemo(
+    () => providers.some((p) => Boolean(enabledMap[p.id]) && (p.hasKey || p.isLocal)),
+    [providers, enabledMap]
+  );
+
   const providersById = useMemo(
     () => Object.fromEntries(providers.map((p) => [p.id, p])),
     [providers]
@@ -420,7 +425,30 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="pt-1">
+          <CardContent className="pt-1 space-y-3">
+            {aiEnabled && !hasConfiguredProvider && (
+              <div
+                data-testid="byok-setup-callout"
+                className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+              >
+                <div className="space-y-0.5 min-w-0 flex-1">
+                  <p className="font-semibold text-foreground">
+                    Bring Your Own API Key (BYOK)
+                  </p>
+                  <p className="text-muted-foreground leading-relaxed">
+                    FinSpace never shares a host API key across accounts. Add your own OpenAI,
+                    Google Gemini, Anthropic, or OpenRouter/Groq key below — or connect local
+                    Ollama for free on-device AI.
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/help"
+                  className="text-primary hover:underline font-medium shrink-0 inline-flex items-center gap-1"
+                >
+                  <span>Step-by-step setup guide →</span>
+                </Link>
+              </div>
+            )}
             <div className="p-3.5 rounded-xl border border-border/80 bg-background/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">

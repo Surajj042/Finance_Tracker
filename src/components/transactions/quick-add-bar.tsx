@@ -450,7 +450,7 @@ export function QuickAddBar({
         defaultCurrency,
       });
       if (!ai.aiAvailable) {
-        toast.info(ai.reasoning || "AI fallback is not configured on this server.");
+        toast.info(ai.reasoning || "Add your own API key in Settings → AI & Models to use AI quick-add.");
         return;
       }
       setOverrides((prev) => ({

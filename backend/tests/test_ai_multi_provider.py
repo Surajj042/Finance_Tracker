@@ -605,3 +605,60 @@ async def test_ai_settings_api_masks_keys_and_validates_payloads(monkeypatch):
             )
             assert r_test.status_code == 200
             assert r_test.json()["ok"] is True
+
+
+@pytest.mark.asyncio
+async def test_shared_env_keys_disabled_by_default_enforces_byok(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ai_allow_shared_env_keys", False)
+    monkeypatch.setattr(settings, "ai_api_key", "host-secret-should-not-share-9999")
+    monkeypatch.setattr(settings, "gemini_api_key", "host-gemini-should-not-share-8888")
+    monkeypatch.setattr(settings, "supabase_jwt_secret", TEST_JWT_SECRET)
+    monkeypatch.setattr(settings, "supabase_audience", "authenticated")
+    monkeypatch.setattr(security, "settings", settings)
+
+    # 1. env_provider_defaults returns all providers disabled with no key when BYOK is enforced
+    defaults = ai_router.env_provider_defaults()
+    assert all(not c.is_enabled and c.api_key is None and c.key_source == "none" for c in defaults.values())
+    assert ai_router.any_env_provider_configured() is False
+
+    # 2. Without a user-saved AiProviderConfig, build_runtime_plan yields zero candidates
+    plan = await ai_router.build_runtime_plan(None, "categorization")
+    assert plan.candidates == []
+
+    # 3. GET /api/v1/ai/settings reports keySource='none' for all providers and never shares host env keys
+    token = jwt.encode(
+        {
+            "sub": str(uuid4()),
+            "email": "byok@example.com",
+            "aud": "authenticated",
+            "role": "authenticated",
+            "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp()),
+        },
+        TEST_JWT_SECRET,
+        algorithm="HS256",
+    )
+    from app.deps import get_read_db
+
+    fake_session = AsyncMock()
+    empty_res = MagicMock()
+    empty_res.scalar_one_or_none.return_value = None
+    empty_res.scalar_one.return_value = 0.0
+    empty_res.scalars.return_value.all.return_value = []
+    empty_res.all.return_value = []
+    fake_session.execute = AsyncMock(return_value=empty_res)
+
+    async def _override_read():
+        yield fake_session
+
+    app = create_app()
+    app.dependency_overrides[get_read_db] = _override_read
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        r = await client.get("/api/v1/ai/settings", headers={"Authorization": f"Bearer {token}"})
+        assert r.status_code == 200
+        providers = r.json()["providers"]
+        assert all(p["keySource"] == "none" and not p["hasKey"] and not p["isEnabled"] for p in providers)
+        assert "9999" not in r.text
+        assert "8888" not in r.text

@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     ai_embedding_model: str = "text-embedding-3-small"
     ai_embedding_dimensions: int = 1536
     ai_key_encryption_secret: str | None = None
+    ai_allow_shared_env_keys: bool = False  # BYOK: never share host .env keys across users unless opted in
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
     openai_compat_api_key: str | None = None

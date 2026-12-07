@@ -122,11 +122,27 @@ class ResolvedProviderCreds:
     preset: str | None = None
 
 
-def env_provider_defaults() -> dict[str, ResolvedProviderCreds]:
-    """Discover self-hosted environment keys without exposing secrets."""
+def env_provider_defaults(*, include_env_keys: bool | None = None) -> dict[str, ResolvedProviderCreds]:
+    """Discover provider defaults; shared host env keys are opt-in (BYOK by default)."""
     s = get_settings()
     cat = load_catalog()["providers"]
     out: dict[str, ResolvedProviderCreds] = {}
+    allow_env = s.ai_allow_shared_env_keys if include_env_keys is None else include_env_keys
+
+    if not allow_env:
+        for pid in list_provider_ids():
+            default_url = (
+                s.ollama_base_url if pid == "ollama" else cat.get(pid, {}).get("defaultBaseUrl")
+            )
+            out[pid] = ResolvedProviderCreds(
+                provider_id=pid,
+                is_enabled=False,
+                api_key=None,
+                key_source="none",
+                key_last4=None,
+                base_url=default_url,
+            )
+        return out
 
     base_lower = (s.ai_base_url or "").lower()
     ai_key = (s.ai_api_key or "").strip() or None

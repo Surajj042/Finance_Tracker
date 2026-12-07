@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   Dialog,
   DialogContent,
@@ -75,18 +76,29 @@ export function QuickGuidesDialog({
           ))}
         </div>
 
-        <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+        <div className="mt-6 pt-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <CheckCircle2 size={14} className="text-emerald-500" />
             Verified for FinSpace v2.1
           </span>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs font-medium transition-colors"
-          >
-            Done Reading
-          </button>
+          <div className="flex items-center gap-2">
+            {guide.id === "guide-ai-api-keys" && (
+              <Link
+                href="/settings/ai"
+                onClick={() => onOpenChange(false)}
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium transition-colors"
+              >
+                Open AI &amp; Models Settings
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="px-4 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs font-medium transition-colors cursor-pointer"
+            >
+              Done Reading
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
