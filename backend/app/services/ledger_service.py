@@ -5,6 +5,7 @@ Every mutation: (1) validate ownership, (2) mutate inside one transaction,
 """
 
 import json
+from datetime import UTC
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete as sa_delete, func, select, update
@@ -16,6 +17,7 @@ from app.models import Account, Category, Iou, IouPayment, RecurringTransaction,
 from app.schemas.ledger import ImportRequest, RecurringSave, TransactionSave, TransferSave
 from app.utils.dates import parse_date_input
 from app.utils.naive import to_naive_utc, utcnow
+from app.utils.recurring import calculate_next_recurring_date
 from app.services.fx_service import load_fx_table
 from app.services.iou_service import derive_iou_status
 
@@ -142,6 +144,19 @@ async def save_transaction(
             app_cache.invalidate_prefix(f"forecast:{user_id}")
             return existing
 
+        linked_recurring = None
+        if data.recurring_id:
+            linked_recurring = (
+                await session.execute(
+                    select(RecurringTransaction).where(
+                        RecurringTransaction.id == data.recurring_id,
+                        RecurringTransaction.user_id == user_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if not linked_recurring:
+                raise NotFoundError("Recurring transaction not found")
+
         clean_merchant = data.merchant.strip() if data.merchant and data.merchant.strip() else None
         txn = Transaction(
             user_id=user_id,
@@ -152,11 +167,24 @@ async def save_transaction(
             merchant=clean_merchant,
             date=txn_date,
             notes=data.notes,
+            recurring_id=linked_recurring.id if linked_recurring else None,
             status="completed",
         )
         txn.account = account
         txn.category = category
         session.add(txn)
+        if linked_recurring and linked_recurring.status == "active":
+            base_dt = linked_recurring.next_date or txn_date
+            anchor_dt = linked_recurring.start_date or base_dt
+            advanced = calculate_next_recurring_date(
+                base_dt.replace(tzinfo=UTC) if base_dt.tzinfo is None else base_dt,
+                linked_recurring.frequency,
+                anchor_dt.replace(tzinfo=UTC) if anchor_dt.tzinfo is None else anchor_dt,
+            )
+            linked_recurring.next_date = to_naive_utc(advanced)
+            if linked_recurring.end_date and linked_recurring.next_date > linked_recurring.end_date:
+                linked_recurring.status = "inactive"
+            linked_recurring.updated_at = utcnow()
         await session.execute(
             update(Account)
             .where(Account.id == account.id)

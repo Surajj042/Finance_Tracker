@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { calculateNextRecurringDate } from "../financial";
+import { calculateNextRecurringDate, expandRecurringDueDates } from "../financial";
 import { UpcomingBillsWidget } from "@/components/dashboard/widgets/activity-and-bills-widgets";
-import { WidgetSizeContext } from "@/components/dashboard/widget-primitives";
+import { SafeToSpendWidget } from "@/components/dashboard/widgets/safe-to-spend-and-budget-widgets";
+import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 
 // Mock next/navigation for widget tests
@@ -39,7 +40,7 @@ describe("AUD Recurring & Upcoming Bills", () => {
     expect(y2028.toISOString()).toBe("2028-02-29T12:00:00.000Z");
   });
 
-  it.fails("AUD-016: UpcomingBillsWidget counts all weekly occurrences within 30 days and separates overdue from upcoming", () => {
+  it("AUD-016: UpcomingBillsWidget counts all weekly occurrences within 30 days and separates overdue from upcoming", () => {
     // Weekly bill of Rs. 100 (10000 minor) due tomorrow (2026-11-02) occurs 5 times in 30 days
     // (Nov 2, 9, 16, 23, 30) = Rs. 500, not Rs. 100!
     // Plus an overdue bill of Rs. 200 due 2026-10-29 should not inflate dueWeekCents/dueMonthCents.
@@ -77,8 +78,8 @@ describe("AUD Recurring & Upcoming Bills", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeContext.Provider,
-          { value: { tier: "M", colSpan: 2, rowSpan: 2, isCompact: false } },
+          WidgetSizeProvider,
+          { widgetType: "upcoming-bills", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(UpcomingBillsWidget as React.ComponentType<Record<string, unknown>>, {
             recurring,
             categories: [{ id: "c1", name: "Bills", type: "expense" }],
@@ -87,9 +88,33 @@ describe("AUD Recurring & Upcoming Bills", () => {
       )
     );
 
-    // Currently UpcomingBillsWidget shows dueWeekCents = 10000 + 20000 = Rs. 300.00 (includes overdue, single weekly hit)
+    // Now UpcomingBillsWidget shows 5 weekly hits (Rs. 500.00) and keeps Rs. 200 overdue separate
     const body = document.body.textContent || "";
     expect(body).toContain("Rs. 500.00");
     expect(body).not.toContain("Rs. 300.00");
+
+    // SafeToSpendWidget agrees with all 5 weekly occurrences remaining inside November cycle
+    expect(
+      expandRecurringDueDates(recurring[0], "2026-11-01", "2026-11-30")
+    ).toEqual(["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"]);
+    const { container } = render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(
+          WidgetSizeProvider,
+          { widgetType: "safe-to-spend", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
+          React.createElement(SafeToSpendWidget as React.ComponentType<Record<string, unknown>>, {
+            accounts: [{ id: "a1", name: "Cash", type: "checking", balance: 100000, isArchived: false }],
+            transactions: [],
+            budgets: [{ id: "b1", userId: "u1", categoryId: "c1", amount: 100000, period: "monthly", createdAt: "", updatedAt: "", spent: 0 }],
+            goals: [],
+            recurring,
+          })
+        )
+      )
+    );
+    // 100000 budget - 5 * 10000 upcoming weekly bills = 50000 (Rs. 500.00 safe to spend)
+    expect(container.textContent || "").toContain("Rs. 500.00");
   });
 });

@@ -31,6 +31,7 @@ export async function saveTransaction(formData: FormData) {
   const merchant = rawMerchant || undefined
   const dateStr = formData.get('date') as string
   const notes = formData.get('notes') as string | null
+  const recurringId = formData.get('recurringId') as string | null
 
   const parsedAmount = parseUserAmount(amountStr)
   if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
@@ -46,6 +47,7 @@ export async function saveTransaction(formData: FormData) {
     merchant,
     date: dateStr,
     notes: notes || undefined,
+    recurringId: recurringId || undefined,
   })
 
   revalidateAll()

@@ -1075,3 +1075,46 @@ async def test_timezone_profile_sql_and_cycle_boundaries(pg_audit, monkeypatch):
     # 2026-10-31T19:00 UTC is 2026-10-31 15:00 EDT; 2026-11-24T19:00 UTC is 2026-11-24 14:00 EST
     assert by_day_ny.get("2026-10-31") == 12000
     assert by_day_ny.get("2026-11-24") == 30000
+
+
+@pytest.mark.asyncio
+async def test_save_transaction_with_recurring_id_advances_next_date(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=50000)
+            session.add(acc)
+            await session.flush()
+            rec = RecurringTransaction(
+                user_id=uid,
+                account_id=acc.id,
+                amount=-10000,
+                type="expense",
+                merchant="Internet",
+                frequency="weekly",
+                start_date=datetime(2026, 11, 1, 12, 0),
+                next_date=datetime(2026, 11, 2, 12, 0),
+                status="active",
+            )
+            session.add(rec)
+            await session.flush()
+            acc_id, rec_id = acc.id, rec.id
+
+        saved = await ledger_service.save_transaction(
+            session,
+            uid,
+            TransactionSave(
+                account_id=acc_id,
+                amount=10000,
+                type="expense",
+                merchant="Internet",
+                date="2026-11-02",
+                recurring_id=rec_id,
+            ),
+        )
+        assert saved.recurring_id == rec_id
+        reloaded_rec = (
+            await session.execute(select(RecurringTransaction).where(RecurringTransaction.id == rec_id))
+        ).scalar_one()
+        assert reloaded_rec.next_date.date().isoformat() == "2026-11-09"

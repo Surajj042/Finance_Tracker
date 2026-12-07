@@ -566,6 +566,7 @@ export default function DashboardClient({
         accountId: bill.accountId,
         dateStr: new Date().toISOString(),
         notes: bill.notes || "",
+        recurringId: bill.id,
       });
       setTxSheetType("expense");
       setIsTxSheetOpen(true);

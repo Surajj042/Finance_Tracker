@@ -13,6 +13,7 @@ import {
   normalizeBudgetCycleConfig,
   toLocalDateString,
 } from "@/lib/budget-cycle";
+import { expandRecurringDueDates } from "@/lib/financial";
 import { isIouTransactionType } from "@/lib/ious";
 import type { Budget, DashboardAggregates, RecurringTransaction } from "@/types/finance";
 import { computeCyclePace, resolveCycleFromPeriod } from "../CycleProgressCard";
@@ -113,14 +114,8 @@ export function SafeToSpendWidget({
     let upcomingBillsCents = 0;
     for (const r of recurring || []) {
       if (r.status !== "active" || r.type !== "expense" || !r.nextDate) continue;
-      try {
-        const dueKey = toLocalDateString(r.nextDate);
-        if (dueKey >= todayStr && dueKey <= activeCycle.end) {
-          upcomingBillsCents += Math.abs(r.amount || 0);
-        }
-      } catch {
-        // ignore malformed date
-      }
+      const occurrences = expandRecurringDueDates(r, todayStr, activeCycle.end, prefs?.timezone);
+      upcomingBillsCents += occurrences.length * Math.abs(r.amount || 0);
     }
 
     // Monthly/cycle goal contribution pace for active goals with deadlines

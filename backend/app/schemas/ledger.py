@@ -131,6 +131,7 @@ class TransactionSave(ApiModel):
     merchant: str | None = Field(default=None, max_length=255)
     date: str  # ISO date or datetime; anchored per parse_date_input
     notes: str | None = Field(default=None, max_length=1000)
+    recurring_id: UUID | None = None
 
 
 class TransferSave(ApiModel):

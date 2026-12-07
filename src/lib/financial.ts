@@ -1,4 +1,5 @@
 import { getCurrencyMinorScale } from './currency';
+import { parseUtcDate, toLocalDateString } from './budget-cycle';
 
 /**
  * Deterministic Financial Calculations & Minor-Unit Math Engine for FinSpace
@@ -205,6 +206,48 @@ export function calculateNextRecurringDate(currentDate: Date, frequency: string,
     return new Date(Date.UTC(targetYear, targetMonth, day, anchor.getUTCHours(), anchor.getUTCMinutes(), anchor.getUTCSeconds(), anchor.getUTCMilliseconds()));
   }
   return next;
+}
+
+/**
+ * Expand all due calendar dates (YYYY-MM-DD) for an active recurring rule
+ * falling within [windowStartStr, windowEndStr] inclusive (respecting endDate).
+ * Overdue rules (nextDate before windowStartStr) return [] so callers keep
+ * overdue bills separate from upcoming window totals.
+ */
+export function expandRecurringDueDates(
+  rule: {
+    nextDate?: string | Date | null;
+    startDate?: string | Date | null;
+    endDate?: string | Date | null;
+    frequency: string;
+  },
+  windowStartStr: string,
+  windowEndStr: string,
+  timeZone?: string
+): string[] {
+  if (!rule.nextDate || windowEndStr < windowStartStr) return [];
+  const firstDate = parseUtcDate(rule.nextDate);
+  if (Number.isNaN(firstDate.getTime())) return [];
+
+  const firstDueStr = toLocalDateString(firstDate, timeZone);
+  if (firstDueStr < windowStartStr || firstDueStr > windowEndStr) return [];
+
+  const endStr = rule.endDate ? toLocalDateString(parseUtcDate(rule.endDate), timeZone) : null;
+  const limitStr = endStr && endStr < windowEndStr ? endStr : windowEndStr;
+  const anchor = rule.startDate ? parseUtcDate(rule.startDate) : firstDate;
+  const effectiveAnchor = Number.isNaN(anchor.getTime()) ? firstDate : anchor;
+
+  const dates: string[] = [];
+  let cur = firstDate;
+  for (let i = 0; i < 366; i++) {
+    const dueStr = toLocalDateString(cur, timeZone);
+    if (dueStr > limitStr) break;
+    if (dueStr >= windowStartStr) dates.push(dueStr);
+    const next = calculateNextRecurringDate(cur, rule.frequency, effectiveAnchor);
+    if (next.getTime() <= cur.getTime()) break;
+    cur = next;
+  }
+  return dates;
 }
 
 /**

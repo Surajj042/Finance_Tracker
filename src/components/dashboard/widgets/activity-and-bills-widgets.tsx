@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { CalendarClock, Receipt, RefreshCw, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Money } from "@/components/ui/money";
@@ -10,6 +10,7 @@ import { PresetStrip } from "@/components/presets/preset-strip";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 import { toLocalDateString } from "@/lib/budget-cycle";
+import { expandRecurringDueDates } from "@/lib/financial";
 import {
   formatTransactionAmount,
   getTransactionCategoryName,
@@ -319,22 +320,36 @@ export function UpcomingBillsWidget({
   onLogBill?: (bill: RecurringTransaction) => void;
 }) {
   const { tier } = useWidgetSize();
+  const { timezone } = usePreferences();
 
   const bills = useMemo(() => {
-    const todayStr = toLocalDateString(new Date());
+    const todayStr = toLocalDateString(new Date(), timezone);
     const todayDate = parseISO(todayStr);
+    const weekEndStr = format(addDays(todayDate, 7), "yyyy-MM-dd");
+    const monthEndStr = format(addDays(todayDate, 30), "yyyy-MM-dd");
+
+    let dueWeekCents = 0;
+    let dueMonthCents = 0;
 
     const items = (recurring || [])
       .filter((r) => r.status === "active" && r.type === "expense" && Boolean(r.nextDate))
       .map((r) => {
         let dueStr = todayStr;
         try {
-          dueStr = toLocalDateString(r.nextDate);
+          dueStr = toLocalDateString(r.nextDate, timezone);
         } catch {
           // fallback
         }
         const dueDate = parseISO(dueStr);
         const daysUntil = differenceInCalendarDays(dueDate, todayDate);
+        const amountCents = Math.abs(r.amount || 0);
+        if (daysUntil >= 0) {
+          const occs = expandRecurringDueDates(r, todayStr, monthEndStr, timezone);
+          for (const d of occs) {
+            dueMonthCents += amountCents;
+            if (d <= weekEndStr) dueWeekCents += amountCents;
+          }
+        }
         const cat = (categories || []).find((c) => c.id === r.categoryId);
         return {
           ...r,
@@ -343,22 +358,16 @@ export function UpcomingBillsWidget({
           daysUntil,
           isOverdue: daysUntil < 0,
           categoryName: cat?.name || "Subscription",
-          amountCents: Math.abs(r.amount || 0),
+          amountCents,
         };
       })
       .sort((a, b) => a.daysUntil - b.daysUntil);
 
     const overdueCount = items.filter((i) => i.isOverdue).length;
     const overdueCents = items.filter((i) => i.isOverdue).reduce((s, i) => s + i.amountCents, 0);
-    const dueWeekCents = items
-      .filter((i) => i.daysUntil <= 7)
-      .reduce((s, i) => s + i.amountCents, 0);
-    const dueMonthCents = items
-      .filter((i) => i.daysUntil <= 30)
-      .reduce((s, i) => s + i.amountCents, 0);
 
     return { items, overdueCount, overdueCents, dueWeekCents, dueMonthCents };
-  }, [recurring, categories]);
+  }, [recurring, categories, timezone]);
 
   const fittingRows = useFittingRowCount({
     reservedPx: tier === "L" || tier === "XL" ? 96 : 64,

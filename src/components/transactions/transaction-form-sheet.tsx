@@ -353,6 +353,7 @@ function TransactionFormContent({
 
         if (selectedTx) {
           if (selectedTx.id) formData.append('id', selectedTx.id as string);
+          if (selectedTx.recurringId) formData.append('recurringId', selectedTx.recurringId as string);
           if (selectedTx.transferGroupId) formData.append('transferGroupId', selectedTx.transferGroupId as string);
         }
 
