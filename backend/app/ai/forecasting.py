@@ -193,7 +193,7 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
         series[_month_key(month)] = series.get(_month_key(month), 0) + int(-total)
 
     spent_by_category = {cid: int(-total) for cid, total in pace_rows if cid is not None}
-    spent_so_far = sum(spent_by_category.values())
+    spent_so_far = sum(int(-total) for _cid, total in pace_rows)
 
     ordered_keys = sorted(flows.keys())
     history = [

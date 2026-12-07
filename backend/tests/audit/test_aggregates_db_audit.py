@@ -856,7 +856,6 @@ async def test_ai_tools_exclude_expense_with_transfer_group_id(pg_audit):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-021: forecasting spentSoFar drops uncategorized expenses")
 async def test_forecasting_includes_uncategorized_expenses_in_spent_so_far(pg_audit, monkeypatch):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -866,7 +865,10 @@ async def test_forecasting_includes_uncategorized_expenses_in_spent_so_far(pg_au
             acc = Account(user_id=uid, name="Cash", type="cash", balance=100000)
             session.add(acc)
             await session.flush()
-            session.add(
+            cat = Category(user_id=uid, name="Food", type="expense")
+            session.add(cat)
+            await session.flush()
+            session.add_all([
                 Transaction(
                     user_id=uid,
                     account_id=acc.id,
@@ -876,10 +878,20 @@ async def test_forecasting_includes_uncategorized_expenses_in_spent_so_far(pg_au
                     date=datetime(2026, 11, 10, 12, 0, 0),
                     merchant="Uncat",
                     status="completed",
-                )
-            )
-        fc = await forecasting.get_forecast(session, uid, currency="NPR")
-        assert fc["pace"]["spentSoFar"] == 25000
+                ),
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-15000,
+                    date=datetime(2026, 11, 11, 12, 0, 0),
+                    merchant="Cafe",
+                    status="completed",
+                ),
+            ])
+        fc = await forecasting.get_forecast(session, uid)
+        assert fc["pace"]["spentSoFar"] == 40000
 
 
 @pytest.mark.asyncio
