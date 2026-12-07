@@ -39,7 +39,6 @@ def test_anomaly_frequency_spike_baseline_amount_is_not_count_times_100():
     assert flags[0]["baseline_amount"] is None or flags[0]["baseline_amount"] == 50000
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-020: detect_amount_outliers divides by zero when historical mean == 0")
 def test_anomaly_zero_mean_does_not_raise_zero_division():
     cat_id = uuid4()
     now = datetime.utcnow()
@@ -50,6 +49,7 @@ def test_anomaly_zero_mean_does_not_raise_zero_division():
     txns.append({"id": uuid4(), "category_id": cat_id, "type": "expense", "amount": 5000, "date": now})
     flags = anomaly.detect_amount_outliers(txns)
     assert len(flags) >= 1
+    assert "significantly exceeds" in flags[0]["explanation"]
 
 
 @pytest.mark.xfail(strict=True, reason="AUD-030: _heuristic_intent('top 0 expenses') raises ValidationError for top_n=0")

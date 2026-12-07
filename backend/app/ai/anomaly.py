@@ -101,6 +101,20 @@ def _effective_stdev(stdev: float, mean: float) -> float:
     return max(stdev, mean * 0.15, 1.0)
 
 
+def _outlier_explanation(amount_minor: int, mean: float, z: float) -> str:
+    if mean > 0:
+        return (
+            f"{_fmt(amount_minor)} is {amount_minor / mean:.1f}x the "
+            f"category average of {_fmt(round(mean))} across the last "
+            f"{WINDOW_DAYS} days (z-score {z:.1f})."
+        )
+    return (
+        f"{_fmt(amount_minor)} significantly exceeds the "
+        f"category average of {_fmt(round(mean))} across the last "
+        f"{WINDOW_DAYS} days (z-score {z:.1f})."
+    )
+
+
 def detect_amount_outliers(txns: list[dict]) -> list[dict]:
     """Per-category leave-one-out z-score + IQR-fence flags over the 90-day window."""
     by_category: dict[tuple[UUID | None, str], list[dict]] = {}
@@ -131,11 +145,7 @@ def detect_amount_outliers(txns: list[dict]) -> list[dict]:
                     "amount": t["amount"],
                     "baseline_amount": round(mean),
                     "z_score": round(z, 2),
-                    "explanation": (
-                        f"{_fmt(t['amount'])} is {t['amount'] / mean:.1f}x the "
-                        f"category average of {_fmt(round(mean))} across the last "
-                        f"{WINDOW_DAYS} days (z-score {z:.1f})."
-                    ),
+                    "explanation": _outlier_explanation(t["amount"], mean, z),
                 }
             )
     return flags
@@ -389,11 +399,7 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
                         "amount": abs(transaction.amount),
                         "baseline_amount": round(mean),
                         "z_score": round(z, 2),
-                        "explanation": (
-                            f"{_fmt(abs(transaction.amount))} is {abs(transaction.amount) / mean:.1f}x "
-                            f"the category average of {_fmt(round(mean))} across the last "
-                            f"{WINDOW_DAYS} days (z-score {z:.1f})."
-                        ),
+                        "explanation": _outlier_explanation(abs(transaction.amount), mean, z),
                     }
                 )
 
