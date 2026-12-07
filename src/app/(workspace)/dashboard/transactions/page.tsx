@@ -17,6 +17,13 @@ export default async function TransactionsPage() {
     redirect('/login')
   }
 
+  const loadErrors: string[] = []
+  const track = <T,>(label: string, p: Promise<T>, fallback: T): Promise<T> =>
+    p.catch(() => {
+      loadErrors.push(label)
+      return fallback
+    })
+
   // Fetch ledger, cached reference data, recurring schedules, and open AI
   // anomaly flags concurrently from the FastAPI backend.
   const [dbTransactions, dbAccounts, dbCategories, dbRecurring, anomalies, iouOverview] = await Promise.all([
@@ -24,8 +31,8 @@ export default async function TransactionsPage() {
     apiGet<Account[]>('/accounts'),
     apiPost<Category[]>('/categories/ensure-defaults'),
     apiGet<RecurringTransaction[]>('/recurring'),
-    getAnomalies().catch(() => ({ anomalies: [] })),
-    apiGet<IouOverviewData>('/ious').catch(() => ({ people: [], ious: [] })),
+    track('anomalies', getAnomalies(), { anomalies: [] }),
+    track('IOUs', apiGet<IouOverviewData>('/ious'), { people: [], ious: [] }),
   ])
 
   // Map to the format expected by the client UI
@@ -82,6 +89,7 @@ export default async function TransactionsPage() {
       user={user}
       flaggedIds={anomalies.anomalies.map(a => a.transactionId)}
       initialPeople={iouOverview.people || []}
+      partialLoadErrors={loadErrors}
     />
   )
 }

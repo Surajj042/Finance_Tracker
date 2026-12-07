@@ -11,10 +11,14 @@ export default async function PlanningPage() {
   }
 
   // Budgets + cycle-aligned spending per category + categories + profile cycle prefs
+  const loadErrors: string[] = []
   const [budgets, categories, profile] = await Promise.all([
     apiGet<Budget[]>('/budgets'),
     apiGet<Category[]>('/categories'),
-    apiGet<Profile | null>('/profile').catch(() => null),
+    apiGet<Profile | null>('/profile').catch(() => {
+      loadErrors.push('profile preferences')
+      return null
+    }),
   ])
 
   const prefs = (profile?.preferences as Record<string, any> | undefined) ?? undefined
@@ -26,6 +30,7 @@ export default async function PlanningPage() {
       categories={categories}
       user={user}
       budgetCycle={budgetCycle}
+      partialLoadErrors={loadErrors}
     />
   )
 }

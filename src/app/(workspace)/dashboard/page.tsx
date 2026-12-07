@@ -24,14 +24,21 @@ export default async function DashboardPage(props: {
 
   const initialBreakpoint = await getDashboardDevice();
 
+  const loadErrors: string[] = [];
+  const track = <T,>(label: string, p: Promise<T>, fallback: T): Promise<T> =>
+    p.catch(() => {
+      loadErrors.push(label);
+      return fallback;
+    });
+
   const [data, anomalies, nepseMarket, budgets, recurring, iouOverview] =
     await Promise.all([
       getDashboardData(),
-      getAnomalies().catch(() => ({ anomalies: [] as AiAnomaly[] })),
-      apiGet<NepseHomePageData>("/investments/market").catch(() => null),
-      apiGet<Budget[]>("/budgets").catch(() => [] as Budget[]),
-      apiGet<RecurringTransaction[]>("/recurring").catch(() => [] as RecurringTransaction[]),
-      apiGet<IouOverviewData>("/ious").catch(() => ({ people: [], ious: [] })),
+      track("anomalies", getAnomalies(), { anomalies: [] as AiAnomaly[] }),
+      track<NepseHomePageData | null>("market data", apiGet<NepseHomePageData>("/investments/market"), null),
+      track("budgets", apiGet<Budget[]>("/budgets"), [] as Budget[]),
+      track("recurring bills", apiGet<RecurringTransaction[]>("/recurring"), [] as RecurringTransaction[]),
+      track("IOUs", apiGet<IouOverviewData>("/ious"), { people: [], ious: [] }),
     ]);
 
   const initialLayouts = {
@@ -62,6 +69,7 @@ export default async function DashboardPage(props: {
           ?.dismissedPresetSuggestions as string[] | undefined) ?? []
       }
       initialEditMode={initialEditMode}
+      partialLoadErrors={loadErrors}
     />
   );
 }

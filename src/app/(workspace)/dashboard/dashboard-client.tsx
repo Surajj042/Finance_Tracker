@@ -41,6 +41,7 @@ import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PartialLoadBanner } from "@/components/ui/partial-load-banner";
 import { getCurrentCycle } from "@/lib/budget-cycle";
 import { isIouTransactionType } from "@/lib/ious";
 import {
@@ -123,6 +124,7 @@ export default function DashboardClient({
   anomalies = [],
   dismissedSuggestions = [],
   initialEditMode = false,
+  partialLoadErrors = [],
 }: {
   accounts?: any[];
   categories?: any[];
@@ -141,6 +143,7 @@ export default function DashboardClient({
   anomalies?: any[];
   dismissedSuggestions?: string[];
   initialEditMode?: boolean;
+  partialLoadErrors?: string[];
 }) {
   const router = useRouter();
   const { navPlacement } = useNavPlacement();
@@ -754,6 +757,8 @@ export default function DashboardClient({
               priority
             />
           </div>
+
+          <PartialLoadBanner errors={partialLoadErrors} />
 
           {filteredTransactions.length === 0 && transactions.length > 0 && (
             <div className="mb-5 flex items-center justify-between p-3.5 rounded-xl border border-border bg-accent/20 text-xs text-muted-foreground">

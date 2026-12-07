@@ -8,6 +8,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Plus, Download, Upload, ScanLine, Sparkles, Loader2, Trash2, Tag, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PartialLoadBanner } from "@/components/ui/partial-load-banner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,6 +67,7 @@ export default function TransactionsClient({
   user,
   flaggedIds = [],
   initialPeople = [],
+  partialLoadErrors = [],
 }: {
   initialTransactions: any[];
   accounts: any[];
@@ -74,6 +76,7 @@ export default function TransactionsClient({
   user?: any;
   flaggedIds?: string[];
   initialPeople?: PersonRecord[];
+  partialLoadErrors?: string[];
 }) {
   const { navPlacement } = useNavPlacement();
   
@@ -400,6 +403,7 @@ export default function TransactionsClient({
 
       <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col">
+          <PartialLoadBanner errors={partialLoadErrors} />
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0">
             <div>
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Transactions</h1>

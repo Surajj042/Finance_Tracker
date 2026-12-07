@@ -18,6 +18,7 @@ import { NotificationDropdown } from "@/components/notifications/NotificationDro
 import { GlobalSearch } from "@/components/layout/global-search";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { Money } from "@/components/ui/money";
+import { PartialLoadBanner } from "@/components/ui/partial-load-banner";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -50,11 +51,13 @@ export default function PlanningClient({
   categories, 
   user,
   budgetCycle: propBudgetCycle,
+  partialLoadErrors = [],
 }: { 
   budgets: any[]; 
   categories: any[]; 
   user?: any; 
   budgetCycle?: Partial<BudgetCycleConfig> | null;
+  partialLoadErrors?: string[];
 }) {
   const { navPlacement } = useNavPlacement();
   const prefs = usePreferences();
@@ -164,6 +167,7 @@ export default function PlanningClient({
 
       <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+          <PartialLoadBanner errors={partialLoadErrors} />
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-8 shrink-0 border-b border-border pb-6">
             <div>
               <div className="flex flex-wrap items-center gap-3">

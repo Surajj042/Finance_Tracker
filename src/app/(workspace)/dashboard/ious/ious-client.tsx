@@ -23,6 +23,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Money } from "@/components/ui/money";
+import { PartialLoadBanner } from "@/components/ui/partial-load-banner";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import {
   Sheet,
@@ -58,6 +59,7 @@ interface IousClientProps {
   initialIous: IouRecord[];
   accounts: Array<{ id: string; name: string; type?: string; isArchived?: boolean }>;
   categories: Array<{ id: string; name: string; type: string }>;
+  partialLoadErrors?: string[];
 }
 
 export function IousClient({
@@ -65,6 +67,7 @@ export function IousClient({
   initialIous,
   accounts,
   categories,
+  partialLoadErrors = [],
 }: IousClientProps) {
   const { navPlacement } = useNavPlacement();
   const navUser = useNavUser();
@@ -528,6 +531,7 @@ export function IousClient({
 
       <div className="flex-1 overflow-y-auto w-full">
         <main className="px-4 sm:px-6 lg:px-8 pt-6 max-w-6xl w-full mx-auto space-y-5 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
+        <PartialLoadBanner errors={partialLoadErrors} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight flex items-center gap-2.5">

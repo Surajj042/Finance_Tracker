@@ -10,9 +10,13 @@ export default async function IousPage() {
     redirect("/login");
   }
 
+  const loadErrors: string[] = [];
   const [dashboard, overview] = await Promise.all([
     getDashboardData(),
-    apiGet<IouOverviewData>("/ious").catch(() => ({ people: [], ious: [] })),
+    apiGet<IouOverviewData>("/ious").catch(() => {
+      loadErrors.push("IOUs");
+      return { people: [], ious: [] };
+    }),
   ]);
 
   return (
@@ -21,6 +25,7 @@ export default async function IousPage() {
       initialIous={overview.ious || []}
       accounts={dashboard.accounts || []}
       categories={dashboard.categories || []}
+      partialLoadErrors={loadErrors}
     />
   );
 }
