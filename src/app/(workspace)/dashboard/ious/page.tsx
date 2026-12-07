@@ -25,6 +25,7 @@ export default async function IousPage() {
       initialIous={overview.ious || []}
       accounts={dashboard.accounts || []}
       categories={dashboard.categories || []}
+      fxRates={dashboard.aggregates?.fxRates}
       partialLoadErrors={loadErrors}
     />
   );

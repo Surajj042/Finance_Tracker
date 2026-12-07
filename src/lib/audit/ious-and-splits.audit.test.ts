@@ -12,9 +12,31 @@ import {
   type PersonRecord,
 } from "../ious";
 import { SplitToIouSheet } from "@/components/ious/split-to-iou-sheet";
+import { IousClient } from "@/app/(workspace)/dashboard/ious/ious-client";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/dashboard/ious",
+}));
+
+vi.mock("@/components/layout/nav-shell", () => ({
+  useNavPlacement: () => ({ navPlacement: "side" }),
+  useNavUser: () => ({ email: "user@example.com" }),
+  useQuickActions: () => ({ openAddTransaction: vi.fn(), openAddGoal: vi.fn() }),
+}));
+
+vi.mock("@/components/layout/global-search", () => ({ GlobalSearch: () => null }));
+vi.mock("@/components/layout/privacy-toggle", () => ({ PrivacyToggle: () => null }));
+vi.mock("@/components/notifications/NotificationDropdown", () => ({ NotificationDropdown: () => null }));
+vi.mock("@/components/layout/ProfileDropdown", () => ({ ProfileDropdown: () => null }));
+
 vi.mock("@/app/(workspace)/dashboard/actions/iou-actions", () => ({
+  createIouAction: vi.fn(),
+  recordIouPaymentAction: vi.fn(),
+  forgiveIouAction: vi.fn(),
+  snoozeIouAction: vi.fn(),
+  deleteIouAction: vi.fn().mockResolvedValue(undefined),
   convertSplitToIousAction: vi.fn(),
 }));
 
@@ -137,5 +159,56 @@ describe("AUD IOUs & Splits", () => {
 
     const submitBtn = screen.getByRole("button", { name: /create iou/i });
     expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("AUD-013: IousClient ranks multi-currency persons by converted base value rather than raw minor units", () => {
+    render(
+      React.createElement(
+        PreferencesProvider,
+        { initialPreferences: { currency: "NPR" } },
+        React.createElement(IousClient as React.ComponentType<Record<string, unknown>>, {
+          initialPeople: [
+            { id: "alice", name: "Alice" },
+            { id: "bob", name: "Bob" },
+          ],
+          initialIous: [
+            {
+              id: "i-usd",
+              personId: "alice",
+              person: { id: "alice", name: "Alice" },
+              direction: "lent",
+              principalMinor: 5000, // USD 50.00 == NPR 6,750.00
+              paidMinor: 0,
+              outstandingMinor: 5000,
+              currency: "USD",
+              status: "open",
+              date: "2026-11-10",
+              payments: [],
+            },
+            {
+              id: "i-npr",
+              personId: "bob",
+              person: { id: "bob", name: "Bob" },
+              direction: "lent",
+              principalMinor: 200000, // NPR 2,000.00
+              paidMinor: 0,
+              outstandingMinor: 200000,
+              currency: "NPR",
+              status: "open",
+              date: "2026-11-10",
+              payments: [],
+            },
+          ],
+          accounts: [],
+          categories: [],
+          fxRates: { NPR: 1, USD: 135 },
+        })
+      )
+    );
+
+    const cards = Array.from(document.querySelectorAll('[data-testid^="person-card-"]')).map((el) =>
+      el.getAttribute("data-testid")
+    );
+    expect(cards).toEqual(["person-card-alice", "person-card-bob"]);
   });
 });

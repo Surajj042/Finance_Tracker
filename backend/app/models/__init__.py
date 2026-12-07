@@ -20,7 +20,7 @@ from app.models.investments import (
     WatchlistItem,
 )
 from app.models.ious import Iou, IouPayment, Person
-from app.models.ledger import Account, Category, Preset, Transaction
+from app.models.ledger import Account, Category, FxRate, Preset, Transaction
 from app.models.planning import (
     Budget,
     DashboardLayout,
@@ -43,6 +43,7 @@ __all__ = [
     "Budget",
     "Category",
     "DashboardLayout",
+    "FxRate",
     "Iou",
     "IouPayment",
     "Person",

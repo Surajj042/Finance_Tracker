@@ -24,7 +24,7 @@ from app.models import (
     SavingsGoal,
     Transaction,
 )
-from app.services import account_service, category_service, preset_service
+from app.services import account_service, category_service, fx_service, preset_service
 from app.utils.dates import resolve_timezone, user_today
 from app.utils.naive import utcnow
 
@@ -239,12 +239,142 @@ def _compose_aggregates(
     }
 
 
+async def _finalize_aggregates_with_fx(
+    user_id: UUID,
+    accounts: list,
+    profile: Profile | None,
+    aggs: dict,
+    fx_rows: list,
+) -> dict:
+    base_cur = (getattr(profile, "currency", None) or "NPR").strip().upper()
+    tz_name, _ = resolve_timezone(getattr(profile, "timezone", None))
+    fx_table = fx_service.FxTable(fx_rows)
+    aggs["fxRates"] = fx_table.spot_rates_to_base(base_cur)
+
+    acc_cur = {
+        str(a.id): (getattr(a, "currency", None) or base_cur).strip().upper()
+        for a in (accounts or [])
+    }
+    if not any(c != base_cur for c in acc_cur.values()):
+        return aggs
+
+    acc_type = {str(a.id): (getattr(a, "type", "") or "").lower() for a in (accounts or [])}
+
+    def mc_rows_task():
+        async def run(session: AsyncSession):
+            return (
+                await session.execute(
+                    text(
+                        "SELECT to_char((date AT TIME ZONE 'UTC') AT TIME ZONE :tz, 'YYYY-MM-DD') AS day, "
+                        "account_id::text AS account_id, "
+                        "category_id::text AS category_id, "
+                        "COALESCE(SUM(CASE WHEN type = 'income' THEN ABS(amount) ELSE 0 END), 0)::bigint AS income, "
+                        "COALESCE(SUM(CASE WHEN type = 'expense' THEN ABS(amount) ELSE 0 END), 0)::bigint AS expense "
+                        "FROM transactions "
+                        "WHERE user_id = :uid AND type IN ('income', 'expense') AND transfer_group_id IS NULL "
+                        "GROUP BY 1, 2, 3 ORDER BY 1"
+                    ),
+                    {"uid": str(user_id), "tz": tz_name},
+                )
+            ).all()
+
+        return run
+
+    [rows] = await read_parallel([mc_rows_task()])
+
+    daily_window_start = aggs.get("dailyWindowStart") or "1900-01-01"
+    monthly_totals: dict[tuple[int, int], list[int]] = {}
+    invest_totals: dict[tuple[int, int], list[int]] = {}
+    daily_totals: dict[str, list[int]] = {}
+    monthly_bds: dict[tuple[int, int, str | None, str | None], list[int]] = {}
+    daily_bds = []
+
+    for r in rows:
+        day = r.day
+        y, m = int(day[:4]), int(day[5:7]) - 1
+        src_cur = acc_cur.get(r.account_id, base_cur)
+        inc = fx_table.convert_minor(int(r.income), src_cur, base_cur, on_date=day)
+        exp = fx_table.convert_minor(int(r.expense), src_cur, base_cur, on_date=day)
+        inc_val = inc if inc is not None else 0
+        exp_val = exp if exp is not None else 0
+        if inc_val == 0 and exp_val == 0:
+            continue
+
+        mt = monthly_totals.setdefault((y, m), [0, 0])
+        mt[0] += inc_val
+        mt[1] += exp_val
+        mb = monthly_bds.setdefault((y, m, r.account_id, r.category_id), [0, 0])
+        mb[0] += inc_val
+        mb[1] += exp_val
+
+        if acc_type.get(r.account_id) in ("investment", "savings"):
+            it = invest_totals.setdefault((y, m), [0, 0])
+            it[0] += inc_val
+            it[1] += exp_val
+
+        if day >= daily_window_start:
+            dt = daily_totals.setdefault(day, [0, 0])
+            dt[0] += inc_val
+            dt[1] += exp_val
+            daily_bds.append(
+                {
+                    "date": day,
+                    "accountId": r.account_id,
+                    "categoryId": r.category_id,
+                    "incomeCents": inc_val,
+                    "expenseCents": exp_val,
+                }
+            )
+
+    aggs["monthlyFlows"] = [
+        {"year": y, "month": m, "incomeCents": v[0], "expenseCents": v[1]}
+        for (y, m), v in sorted(monthly_totals.items())
+    ]
+    aggs["investmentFlows"] = [
+        {"year": y, "month": m, "incomeCents": v[0], "expenseCents": v[1]}
+        for (y, m), v in sorted(invest_totals.items())
+    ]
+    aggs["dailyFlows"] = [
+        {"date": d, "incomeCents": v[0], "expenseCents": v[1]}
+        for d, v in sorted(daily_totals.items())
+    ]
+    aggs["monthlyBreakdowns"] = [
+        {
+            "year": y,
+            "month": m,
+            "accountId": aid,
+            "categoryId": cid,
+            "incomeCents": v[0],
+            "expenseCents": v[1],
+        }
+        for (y, m, aid, cid), v in sorted(monthly_bds.items())
+    ]
+    aggs["dailyBreakdowns"] = daily_bds
+    return aggs
+
+
 async def get_dashboard_aggregates(user_id: UUID) -> dict:
     """Parity port of getDashboardAggregates — aggregate queries fanned out concurrently."""
-    rows = await read_parallel([*_aggregate_tasks(user_id), _profile_tz_task(user_id)])
+    rows = await read_parallel(
+        [
+            *_aggregate_tasks(user_id),
+            lambda session: account_service.list_accounts(session, user_id),
+            lambda session: _get_profile(session, user_id),
+            fx_service.fx_rates_task(),
+        ]
+    )
     monthly_rows, investment_rows, daily_rows, earliest = rows[:4]
-    tz = rows[4] if len(rows) > 4 else None
-    return _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest, timezone=tz)
+    accounts = rows[4] if len(rows) > 4 else []
+    profile = rows[5] if len(rows) > 5 else None
+    fx_rows = rows[6] if len(rows) > 6 else []
+    aggs = _compose_aggregates(
+        monthly_rows,
+        investment_rows,
+        daily_rows,
+        earliest,
+        timezone=getattr(profile, "timezone", None),
+    )
+    return await _finalize_aggregates_with_fx(user_id, accounts, profile, aggs, fx_rows)
 
 
 # ---------- Combined dashboard payload (one round trip for the RSC page) ----------
@@ -280,12 +410,17 @@ async def get_dashboard_data(
             lambda session: _list_holdings(session, user_id),
             lambda session: preset_service.list_presets(session, user_id),
             *_aggregate_tasks(user_id),
+            fx_service.fx_rates_task(),
         ]
     )
     accounts, categories, transactions, goals, profile, layouts, holdings, presets = results[:8]
     layout, layout_tablet, layout_mobile = layouts
     aggregates = _compose_aggregates(
-        *results[8:], timezone=getattr(profile, "timezone", None)
+        *results[8:12], timezone=getattr(profile, "timezone", None)
+    )
+    fx_rows = results[12] if len(results) > 12 else []
+    aggregates = await _finalize_aggregates_with_fx(
+        user_id, accounts, profile, aggregates, fx_rows
     )
 
     if not category_service.has_all_required_types(categories):

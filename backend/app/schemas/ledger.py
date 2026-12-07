@@ -46,6 +46,7 @@ class AccountOut(ApiModel):
     name: str
     type: str
     balance: int  # minor units
+    currency: str = "NPR"
     institution: str | None = None
     credit_limit: int | None = None
     is_archived: bool
@@ -62,8 +63,19 @@ class AccountSave(ApiModel):
     name: str = Field(min_length=1, max_length=100)
     type: str = Field(min_length=1)
     balance: int = Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT)  # minor units
+    currency: str | None = Field(default=None, min_length=3, max_length=6)
     institution: str | None = Field(default=None, max_length=100)
     credit_limit: int | None = Field(default=None, gt=0, le=MAX_AMOUNT)
+
+    @field_validator("currency")
+    @classmethod
+    def _norm_currency(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        if not cleaned.isalpha():
+            raise ValueError("Currency code must contain letters only")
+        return cleaned
 
 
 # ---------- Transactions ----------
@@ -80,6 +92,7 @@ class AccountRef(ApiModel):
     id: UUID
     name: str
     type: str
+    currency: str = "NPR"
 
 
 class TransactionOut(ApiModel):

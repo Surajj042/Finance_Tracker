@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { formatCompactAxisTick, formatMoney, getCurrencySymbol } from "../currency";
+import { convertMinorUsingBaseRates, formatCompactAxisTick, formatMoney, getCurrencySymbol } from "../currency";
 import { toMinorUnits } from "../financial";
 import { PreferencesProvider, usePreferences } from "../../components/providers/preferences-provider";
 
@@ -40,5 +40,13 @@ describe("AUD Currency Formatting & Decimal Precision", () => {
     expect(toMinorUnits(1.234, "BHD")).toBe(1234);
     expect(getCurrencySymbol("BHD")).toBe("BD");
     expect(formatMoney(1234, { currency: "BHD" })).toBe("BD 1.234");
+  });
+
+  it("5.B: convertMinorUsingBaseRates scales 2/3-decimal currencies and guards missing rates", () => {
+    const rates = { NPR: 1, USD: 135, BHD: 135 / 0.376 };
+    expect(convertMinorUsingBaseRates(10000, "USD", "NPR", rates)).toBe(1350000);
+    // 1.000 BHD (1000 minor) -> 1 / 0.376 = 2.65957... USD -> 266 cents
+    expect(convertMinorUsingBaseRates(1000, "BHD", "USD", rates)).toBe(266);
+    expect(convertMinorUsingBaseRates(1000, "XYZ", "NPR", rates)).toBeNull();
   });
 });

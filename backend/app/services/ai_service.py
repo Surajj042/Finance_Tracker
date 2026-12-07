@@ -14,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ValidationError
-from app.models import Account, Category, Transaction
+from app.models import Account, Category, Profile, Transaction
+from app.services.fx_service import load_fx_table
 from app.utils.money import signed_account_balance
 
 _RULES: list[tuple[list[str], str]] = [
@@ -233,9 +234,31 @@ async def run_copilot_action(
         accounts = list(
             (await session.execute(select(Account).where(Account.user_id == user_id))).scalars()
         )
-        total_balance = sum(
-            signed_account_balance(a.type, a.balance) for a in accounts if not a.is_archived
-        )
+        base_cur = (
+            (
+                await session.execute(select(Profile.currency).where(Profile.id == user_id))
+            ).scalar_one_or_none()
+            or "NPR"
+        ).strip().upper()
+        acc_cur = {
+            a.id: (getattr(a, "currency", None) or base_cur).strip().upper()
+            for a in accounts
+        }
+        has_foreign = any(c != base_cur for c in acc_cur.values())
+        fx_table = await load_fx_table(session) if has_foreign else None
+
+        total_balance = 0
+        for a in accounts:
+            if a.is_archived:
+                continue
+            bal = signed_account_balance(a.type, a.balance)
+            src_cur = acc_cur.get(a.id, base_cur)
+            if fx_table is not None and src_cur != base_cur:
+                conv = fx_table.convert_minor(bal, src_cur, base_cur, on_date=None)
+                if conv is None:
+                    continue
+                bal = conv
+            total_balance += bal
         transactions = list(
             (
                 await session.execute(
@@ -246,7 +269,18 @@ async def run_copilot_action(
                 )
             ).scalars()
         )
-        tx_dicts = [{"amount": t.amount, "date": t.date, "type": t.type} for t in transactions]
+        tx_dicts = []
+        for t in transactions:
+            amt = t.amount
+            src_cur = acc_cur.get(t.account_id, base_cur)
+            if fx_table is not None and src_cur != base_cur:
+                conv = fx_table.convert_minor(
+                    amt, src_cur, base_cur, on_date=t.date.date() if t.date else None
+                )
+                if conv is None:
+                    continue
+                amt = conv
+            tx_dicts.append({"amount": amt, "date": t.date, "type": t.type})
         return {"success": True, "forecast": forecast_cash_flow(tx_dicts, total_balance)}
 
     if action == "anomalies":

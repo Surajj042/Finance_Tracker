@@ -26,6 +26,7 @@ export interface Account {
   name: string
   type: string
   balance: number
+  currency?: string
   institution?: string | null
   creditLimit?: number | null
   isArchived: boolean
@@ -224,6 +225,7 @@ export interface DashboardAggregates {
   dailyBreakdowns?: DailyBreakdownFlow[]
   accountEarliestDates?: Record<string, string>
   dailyWindowStart?: string | null
+  fxRates?: Record<string, number>
   earliestTransactionDate: string | null
 }
 

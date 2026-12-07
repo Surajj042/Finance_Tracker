@@ -34,6 +34,7 @@ from app.schemas.ious import (
 )
 from app.utils.dates import parse_date_input, to_local_date
 from app.utils.naive import to_naive_utc, utcnow
+from app.services.fx_service import load_fx_table
 
 _AVATAR_PALETTE = (
     "#5B8CFF",
@@ -299,13 +300,24 @@ async def create_iou(
         linked_txn_id: UUID | None = None
         if data.linked_account_id and data.record_cash_movement:
             account = await _get_owned_account(session, user_id, data.linked_account_id)
+            acc_cur = (getattr(account, "currency", None) or "NPR").strip().upper()
+            iou_cur = (data.currency or "NPR").strip().upper()
+            cash_minor = data.principal_minor
+            if iou_cur != acc_cur:
+                fx_table = await load_fx_table(session)
+                converted = fx_table.convert_minor(
+                    data.principal_minor, iou_cur, acc_cur, on_date=iou_date.date()
+                )
+                if converted is None:
+                    raise ValidationError(f"Missing FX rate for {iou_cur} -> {acc_cur}")
+                cash_minor = converted
             if data.direction == "lent":
                 tx_type = "iou_lend"
-                signed = -data.principal_minor
+                signed = -cash_minor
                 merchant = f"Lent to {person.name}"
             else:
                 tx_type = "iou_borrow"
-                signed = data.principal_minor
+                signed = cash_minor
                 merchant = f"Borrowed from {person.name}"
 
             txn = Transaction(
@@ -400,13 +412,24 @@ async def record_payment(
         txn_id: UUID | None = None
         if data.account_id:
             account = await _get_owned_account(session, user_id, data.account_id)
+            acc_cur = (getattr(account, "currency", None) or "NPR").strip().upper()
+            iou_cur = (getattr(iou, "currency", None) or "NPR").strip().upper()
+            cash_minor = data.amount_minor
+            if iou_cur != acc_cur:
+                fx_table = await load_fx_table(session)
+                converted = fx_table.convert_minor(
+                    data.amount_minor, iou_cur, acc_cur, on_date=pay_date.date()
+                )
+                if converted is None:
+                    raise ValidationError(f"Missing FX rate for {iou_cur} -> {acc_cur}")
+                cash_minor = converted
             if iou.direction == "lent":
                 # Receiving loan repayment: cash flows into account
-                signed = data.amount_minor
+                signed = cash_minor
                 merchant = f"Repayment from {iou.person.name}"
             else:
                 # Repaying borrowed debt: cash flows out of account
-                signed = -data.amount_minor
+                signed = -cash_minor
                 merchant = f"Repaid {iou.person.name}"
 
             txn = Transaction(
@@ -504,13 +527,24 @@ async def forgive_iou(
                 if data.note and data.note.strip()
                 else f"Forgiven loan balance ({iou.note})" if iou.note else "Forgiven loan converted to expense"
             )
+            acc_cur = (getattr(account, "currency", None) or "NPR").strip().upper()
+            iou_cur = (getattr(iou, "currency", None) or "NPR").strip().upper()
+            exp_minor = outstanding
+            if iou_cur != acc_cur:
+                fx_table = await load_fx_table(session)
+                conv = fx_table.convert_minor(
+                    outstanding, iou_cur, acc_cur, on_date=tx_date.date()
+                )
+                if conv is None:
+                    raise ValidationError(f"Missing FX rate for {iou_cur} -> {acc_cur}")
+                exp_minor = conv
             # Reclassifies the remaining unrecovered lent amount into expense analytics;
             # never deducts account.balance a second time if cash movement already occurred.
             exp_txn = Transaction(
                 user_id=user_id,
                 account_id=account.id,
                 category_id=cat_id,
-                amount=-outstanding,
+                amount=-exp_minor,
                 type="expense",
                 merchant=f"Forgiven loan: {iou.person.name}",
                 date=tx_date,

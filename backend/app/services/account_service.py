@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import app_cache
 from app.core.errors import NotFoundError
-from app.models import Account
+from app.models import Account, Profile
 from app.schemas.ledger import AccountSave
 from app.utils.naive import utcnow
 
@@ -42,6 +42,8 @@ async def save_account(session: AsyncSession, user_id: UUID, data: AccountSave) 
                 "balance": data.balance,
                 "updated_at": utcnow(),
             }
+            if data.currency is not None:
+                values["currency"] = data.currency
             if "credit_limit" in data.model_fields_set:
                 values["credit_limit"] = data.credit_limit
             result = await session.execute(
@@ -55,11 +57,18 @@ async def save_account(session: AsyncSession, user_id: UUID, data: AccountSave) 
                 await session.execute(select(Account).where(Account.id == data.id))
             ).scalar_one()
         else:
+            currency = data.currency
+            if not currency:
+                prof_cur = (
+                    await session.execute(select(Profile.currency).where(Profile.id == user_id))
+                ).scalar_one_or_none()
+                currency = (prof_cur or "NPR").strip().upper()
             account = Account(
                 user_id=user_id,
                 name=data.name,
                 type=data.type,
                 balance=data.balance,
+                currency=currency,
                 institution=data.institution,
                 credit_limit=data.credit_limit,
             )

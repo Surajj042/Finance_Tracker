@@ -1,9 +1,10 @@
 """SQLAlchemy models: accounts, categories, transactions (the core ledger)."""
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -23,6 +24,7 @@ class Account(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     type: Mapped[str] = mapped_column(Text, nullable=False)  # checking|savings|credit|cash|investment
     balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # minor units
+    currency: Mapped[str] = mapped_column(Text, nullable=False, default="NPR")
     institution: Mapped[str | None] = mapped_column(Text)
     credit_limit: Mapped[int | None] = mapped_column(BigInteger)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -36,6 +38,25 @@ class Account(Base):
     __table_args__ = (
         Index("accounts_user_id_idx", "user_id"),
         UniqueConstraint("user_id", "plaid_account_id", name="accounts_user_plaid_account_key"),
+    )
+
+
+class FxRate(Base):
+    __tablename__ = "fx_rates"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
+    )
+    base_currency: Mapped[str] = mapped_column(Text, nullable=False)
+    quote_currency: Mapped[str] = mapped_column(Text, nullable=False)
+    rate: Mapped[Decimal] = mapped_column(Numeric(18, 8), nullable=False)
+    as_of_date: Mapped[date] = mapped_column(Date, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="seed")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default="now()")
+
+    __table_args__ = (
+        UniqueConstraint("base_currency", "quote_currency", "as_of_date", name="fx_rates_pair_date_uidx"),
+        Index("fx_rates_lookup_idx", "base_currency", "quote_currency", "as_of_date"),
     )
 
 

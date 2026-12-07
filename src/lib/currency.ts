@@ -203,15 +203,39 @@ export function redactMonetaryText(text: string): string {
     )
     // ISO currency code paired with a number (e.g. USD 1,234.56 or 1,234.56 NPR)
     .replace(
-      /\b(?:USD|EUR|GBP|JPY|NPR|INR|CAD|AUD)\s+\d[\d,]*(?:\.\d+)?\b/gi,
+      /\b(?:USD|EUR|GBP|JPY|NPR|INR|CAD|AUD|BHD|KWD)\s+\d[\d,]*(?:\.\d+)?\b/gi,
       MASKED_MONEY_INLINE
     )
     .replace(
-      /\b\d[\d,]*(?:\.\d+)?\s+(?:USD|EUR|GBP|JPY|NPR|INR|CAD|AUD)\b/gi,
+      /\b\d[\d,]*(?:\.\d+)?\s+(?:USD|EUR|GBP|JPY|NPR|INR|CAD|AUD|BHD|KWD)\b/gi,
       MASKED_MONEY_INLINE
     )
     // Comma-grouped monetary totals without currency prefix (e.g. 5,200 or 12,34,567.89)
     .replace(/(?<![\w.-])[+-]?\d{1,3}(?:,\d{2,3})+(?:\.\d+)?(?![%\wx])/g, MASKED_MONEY_INLINE)
     // Bare 2-decimal monetary figures (e.g. 450.00 in anomaly explanations), excluding % or x ratios
     .replace(/(?<![\w.-])[+-]?\d+\.\d{2}(?![%\dx])/g, MASKED_MONEY_INLINE);
+}
+
+/**
+ * Convert integer minor units between currencies using spot `ratesToBase`
+ * (`currency -> rate(1 unit of currency in baseCurrency)`). Uses symmetric
+ * half-away-from-zero rounding to target minor scale; returns null if rate unknown.
+ */
+export function convertMinorUsingBaseRates(
+  amountMinor: number,
+  fromCurrency?: string | null,
+  toCurrency?: string | null,
+  ratesToBase?: Record<string, number> | null
+): number | null {
+  const src = (fromCurrency || DEFAULT_CURRENCY).trim().toUpperCase();
+  const dst = (toCurrency || DEFAULT_CURRENCY).trim().toUpperCase();
+  if (src === dst) return Math.round(amountMinor);
+  if (!ratesToBase) return null;
+  const srcRate = ratesToBase[src];
+  const dstRate = ratesToBase[dst];
+  if (!srcRate || !dstRate || srcRate <= 0 || dstRate <= 0) return null;
+  const srcScale = getCurrencyMinorScale(src);
+  const dstScale = getCurrencyMinorScale(dst);
+  const raw = (amountMinor / srcScale) * (srcRate / dstRate) * dstScale;
+  return raw >= 0 ? Math.floor(raw + 0.5) : -Math.floor(-raw + 0.5);
 }

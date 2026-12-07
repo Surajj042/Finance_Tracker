@@ -11,7 +11,8 @@ import asyncio
 import json
 import os
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date as date_cls, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
@@ -31,7 +32,7 @@ from app.core import database as core_db
 from app.core.cache import app_cache, market_cache
 from app.models.investments import Portfolio, PortfolioHolding
 from app.models.ious import Iou
-from app.models.ledger import Account, Category, Transaction
+from app.models.ledger import Account, Category, FxRate, Transaction
 from app.models.planning import Budget, RecurringTransaction
 from app.models.profile import Profile
 from app.schemas.ious import IouCreate, IouPaymentCreate
@@ -524,7 +525,6 @@ async def test_ai_tools_category_share_pct_uses_total_expense_denominator(pg_aud
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-013: get_ious_summary sums multi-currency IOUs raw")
 async def test_ai_tools_ious_summary_does_not_sum_mixed_currencies(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -548,7 +548,134 @@ async def test_ai_tools_ious_summary_does_not_sum_mixed_currencies(pg_audit):
             budget_cycle=None,
             privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
         )
-        assert res["totalOwedToYou"] != "NPR 200.00"
+        assert res["totalOwedToYou"] == "NPR 13,600.00"
+        assert len(res["byCurrency"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_multicurrency_fx_historical_flows_vs_spot_net_worth(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    created_fx_ids: list[UUID] = []
+    try:
+        async with SessionLocal() as session:
+            async with session.begin():
+                prof = (await session.execute(select(Profile).where(Profile.id == uid))).scalar_one()
+                prof.currency = "NPR"
+                prof.timezone = "UTC"
+                prof.preferences = {"budgetCycle": {"cycleStartDay": 1, "shiftWeekendToFriday": False}}
+
+                fx_oct = FxRate(
+                    base_currency="USD",
+                    quote_currency="NPR",
+                    rate=Decimal("130.00000000"),
+                    as_of_date=date_cls(2026, 10, 1),
+                    source="test",
+                )
+                fx_nov = FxRate(
+                    base_currency="USD",
+                    quote_currency="NPR",
+                    rate=Decimal("140.00000000"),
+                    as_of_date=date_cls(2026, 11, 15),
+                    source="test",
+                )
+                session.add_all([fx_oct, fx_nov])
+                await session.flush()
+                created_fx_ids.extend([fx_oct.id, fx_nov.id])
+
+                a_npr = Account(user_id=uid, name="Bank NPR", type="checking", currency="NPR", balance=100000)
+                a_usd = Account(user_id=uid, name="USD Wallet", type="checking", currency="USD", balance=10000)
+                cat = Category(user_id=uid, name="Software", type="expense")
+                session.add_all([a_npr, a_usd, cat])
+                await session.flush()
+
+                session.add(Budget(user_id=uid, category_id=cat.id, amount=500000, period="monthly"))
+                session.add_all([
+                    Transaction(
+                        user_id=uid,
+                        account_id=a_usd.id,
+                        category_id=cat.id,
+                        type="expense",
+                        amount=-1000,  # $10.00 @ 130.0 = NPR 1,300.00 (130000 minor)
+                        date=datetime(2026, 10, 20, 12, 0),
+                        merchant="Cloud Oct",
+                    ),
+                    Transaction(
+                        user_id=uid,
+                        account_id=a_usd.id,
+                        category_id=cat.id,
+                        type="expense",
+                        amount=-1000,  # $10.00 @ 140.0 = NPR 1,400.00 (140000 minor)
+                        date=datetime(2026, 11, 20, 12, 0),
+                        merchant="Cloud Nov",
+                    ),
+                ])
+                npr_id, usd_id = a_npr.id, a_usd.id
+
+        app_cache.invalidate_prefix("")
+        monkeypatch.setattr(report_service, "utcnow", lambda: datetime(2026, 11, 25, 12, 0, 0))
+        rep = await report_service.get_report(uid)
+        # Spot Net Worth: 1000.00 NPR + 100.00 USD * 140.0 = 15,000.00 NPR
+        assert rep["yearlyData"][-1]["netWorth"] == 15000.0
+        # Historical rates preserved: Oct=1300.0, Nov=1400.0
+        assert rep["yearlyData"][-2]["expense"] == 1300.0
+        assert rep["yearlyData"][-1]["expense"] == 1400.0
+
+        budgets = await budget_service.list_budgets_with_spent(
+            uid, start_date="2026-11-01", end_date="2026-11-30"
+        )
+        assert budgets[0].spent == 140000
+
+        aggs = await dashboard_service.get_dashboard_aggregates(uid)
+        by_ym = {(m["year"], m["month"]): m for m in aggs["monthlyFlows"]}
+        assert by_ym[(2026, 9)]["expenseCents"] == 130000
+        assert by_ym[(2026, 10)]["expenseCents"] == 140000
+        assert aggs["fxRates"]["USD"] == 140.0
+
+        # Cross-currency transfer $10.00 USD -> Bank NPR at 140.0 (+140000 NPR) preserves Net Worth
+        async with SessionLocal() as session:
+            await ledger_service.create_transfer(
+                session,
+                uid,
+                TransferSave(
+                    source_account_id=usd_id,
+                    destination_account_id=npr_id,
+                    amount=1000,
+                    date="2026-11-20",
+                ),
+            )
+        async with SessionLocal() as session:
+            usd_after = (await session.execute(select(Account).where(Account.id == usd_id))).scalar_one()
+            npr_after = (await session.execute(select(Account).where(Account.id == npr_id))).scalar_one()
+            assert usd_after.balance == 9000
+            assert npr_after.balance == 240000
+
+        # Cross-currency IOU: Lend $10.00 (1000 USD minor) from NPR account on 2026-11-20 (-140000 NPR minor)
+        async with SessionLocal() as session:
+            await iou_service.create_iou(
+                session,
+                uid,
+                IouCreate(
+                    person_name="Ramesh",
+                    direction="lent",
+                    principal_minor=1000,
+                    currency="USD",
+                    date="2026-11-20",
+                    linked_account_id=npr_id,
+                    record_cash_movement=True,
+                ),
+            )
+        async with SessionLocal() as session:
+            npr_after_iou = (await session.execute(select(Account).where(Account.id == npr_id))).scalar_one()
+            assert npr_after_iou.balance == 100000
+    finally:
+        if created_fx_ids:
+            async with SessionLocal() as session:
+                async with session.begin():
+                    await session.execute(
+                        text("DELETE FROM fx_rates WHERE id = ANY(:ids)"),
+                        {"ids": created_fx_ids},
+                    )
 
 
 @pytest.mark.asyncio

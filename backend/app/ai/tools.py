@@ -32,6 +32,7 @@ from app.models import (
 from app.utils.dates import BudgetCycleConfig, get_current_cycle, shift_cycle
 from app.utils.money import calculate_savings_rate, signed_account_balance
 from app.utils.naive import utcnow
+from app.services.fx_service import load_fx_table
 
 CHAT_TOOLS_SPEC: list[dict[str, Any]] = [
     {
@@ -341,18 +342,37 @@ async def execute_chat_tool(
 
         rows = (
             await session.execute(
-                select(Transaction.type, func.count(), func.sum(Transaction.amount))
+                select(
+                    Transaction.type,
+                    Transaction.amount,
+                    Transaction.date,
+                    Account.currency,
+                )
+                .join(Account, Account.id == Transaction.account_id)
                 .where(*conds)
-                .group_by(Transaction.type)
             )
         ).all()
+        base_c = currency.strip().upper()
+        needs_fx = any((r[3] or base_c).strip().upper() != base_c for r in rows)
+        fx_table = await load_fx_table(session) if needs_fx else None
         inc = exp = count = 0
-        for t_type, cnt, tot in rows:
-            count += int(cnt or 0)
+        for t_type, amt_val, tx_dt, acc_cur in rows:
+            count += 1
+            raw_amt = int(amt_val or 0)
+            src_cur = (acc_cur or base_c).strip().upper()
+            if fx_table is not None and src_cur != base_c:
+                conv = fx_table.convert_minor(
+                    abs(raw_amt), src_cur, base_c, on_date=tx_dt.date() if tx_dt else None
+                )
+                if conv is None:
+                    continue
+                abs_amt = conv
+            else:
+                abs_amt = abs(raw_amt)
             if t_type == "income":
-                inc += int(tot or 0)
+                inc += abs_amt
             elif t_type == "expense":
-                exp += int(-(tot or 0))
+                exp += abs_amt
         net = inc - exp
         return {
             "periodStart": start.isoformat() if start else "all_time",
@@ -386,19 +406,47 @@ async def execute_chat_tool(
             if tx_type == "income"
             else func.sum(Transaction.amount).asc()
         )
-        all_rows = (
+        raw_rows = (
             await session.execute(
-                select(Category.name, func.sum(Transaction.amount), func.count())
+                select(
+                    Category.name,
+                    Transaction.amount,
+                    Transaction.date,
+                    Account.currency,
+                )
+                .join(Account, Account.id == Transaction.account_id)
                 .join(Category, Category.id == Transaction.category_id, isouter=True)
                 .where(*conds)
-                .group_by(Category.name)
-                .order_by(order_expr)
             )
         ).all()
+        base_c = currency.strip().upper()
+        needs_fx = any((r[3] or base_c).strip().upper() != base_c for r in raw_rows)
+        fx_table = await load_fx_table(session) if needs_fx else None
+        cat_agg: dict[str, list[int]] = {}
+        for cname, amt_val, tx_dt, acc_cur in raw_rows:
+            key = cname or "Uncategorized"
+            raw_amt = abs(int(amt_val or 0))
+            src_cur = (acc_cur or base_c).strip().upper()
+            if fx_table is not None and src_cur != base_c:
+                conv = fx_table.convert_minor(
+                    raw_amt, src_cur, base_c, on_date=tx_dt.date() if tx_dt else None
+                )
+                if conv is None:
+                    continue
+                conv_amt = conv
+            else:
+                conv_amt = raw_amt
+            bucket = cat_agg.setdefault(key, [0, 0])
+            bucket[0] += conv_amt
+            bucket[1] += 1
+        all_rows = sorted(
+            ((cname, vals[0], vals[1]) for cname, vals in cat_agg.items()),
+            key=lambda x: x[1],
+            reverse=(tx_type == "expense" or True),
+        )
         items = []
-        grand = sum(abs(int(r[1] or 0)) for r in all_rows) or 1
-        for cname, total, cnt in all_rows[:limit]:
-            amt = abs(int(total or 0))
+        grand = sum(r[1] for r in all_rows) or 1
+        for cname, amt, cnt in all_rows[:limit]:
             items.append(
                 {
                     "category": wrap_untrusted(
@@ -547,22 +595,39 @@ async def execute_chat_tool(
     if name == "get_account_balances":
         rows = (
             await session.execute(
-                select(Account.name, Account.type, Account.balance).where(
+                select(Account.name, Account.type, Account.balance, Account.currency).where(
                     Account.user_id == user_id, Account.is_archived.is_(False)
                 )
             )
         ).all()
-        total = sum(signed_account_balance(r[1], int(r[2] or 0)) for r in rows)
+        base_c = currency.strip().upper()
+        needs_fx = any((r[3] or base_c).strip().upper() != base_c for r in rows)
+        fx_table = await load_fx_table(session) if needs_fx else None
+        total = 0
+        accounts_out = []
+        for acc_name, acc_type, raw_bal, acc_cur in rows:
+            signed_bal = signed_account_balance(acc_type, int(raw_bal or 0))
+            eff_cur = (acc_cur or base_c).strip().upper()
+            converted_bal = signed_bal
+            if fx_table is not None and eff_cur != base_c:
+                conv = fx_table.convert_minor(signed_bal, eff_cur, base_c, on_date=None)
+                if conv is not None:
+                    converted_bal = conv
+                    total += conv
+            else:
+                total += signed_bal
+            entry = {
+                "account": wrap_untrusted("account", acc_name, redact=redact, max_len=100),
+                "type": acc_type,
+                "currency": eff_cur,
+                "balance": _money(signed_bal, eff_cur),
+            }
+            if eff_cur != base_c:
+                entry["convertedBalance"] = _money(converted_bal, base_c)
+            accounts_out.append(entry)
         return {
-            "totalNetBalance": _money(total, currency),
-            "accounts": [
-                {
-                    "account": wrap_untrusted("account", r[0], redact=redact, max_len=100),
-                    "type": r[1],
-                    "balance": _money(signed_account_balance(r[1], int(r[2] or 0)), currency),
-                }
-                for r in rows
-            ],
+            "totalNetBalance": _money(total, base_c),
+            "accounts": accounts_out,
         }
 
     if name == "search_transactions":
@@ -749,21 +814,39 @@ async def execute_chat_tool(
         ).all()
         paid_map = {r[0]: int(r[1] or 0) for r in paid_rows}
 
+        base_c = currency.strip().upper()
+        needs_fx = any((r[4] or base_c).strip().upper() != base_c for r in rows)
+        fx_table = await load_fx_table(session) if needs_fx else None
+
         owed_to_you = 0
         you_owe = 0
+        by_cur_raw: dict[str, dict[str, int]] = {}
+        unconverted: set[str] = set()
         items_out = []
         for iou_id, p_name, direction, principal, iou_cur, due_dt, status in rows:
             rem = max(0, int(principal or 0) - paid_map.get(iou_id, 0))
-            eff_cur = (iou_cur or currency).strip().upper()
+            eff_cur = (iou_cur or base_c).strip().upper()
             if status in ("open", "partial"):
+                bucket = by_cur_raw.setdefault(eff_cur, {"lent": 0, "borrowed": 0})
                 if direction == "lent":
-                    owed_to_you += rem
+                    bucket["lent"] += rem
                 else:
-                    you_owe += rem
+                    bucket["borrowed"] += rem
+
+                conv_rem: int | None = rem
+                if fx_table is not None and eff_cur != base_c:
+                    conv_rem = fx_table.convert_minor(rem, eff_cur, base_c, on_date=None)
+                if conv_rem is None:
+                    unconverted.add(eff_cur)
+                elif direction == "lent":
+                    owed_to_you += conv_rem
+                else:
+                    you_owe += conv_rem
             items_out.append(
                 {
                     "person": wrap_untrusted("person", p_name, redact=redact, max_len=80),
                     "direction": direction,
+                    "currency": eff_cur,
                     "remaining": _money(rem, eff_cur),
                     "principal": _money(int(principal or 0), eff_cur),
                     "status": status,
@@ -772,8 +855,17 @@ async def execute_chat_tool(
             )
         return {
             "count": len(items_out),
-            "totalOwedToYou": _money(owed_to_you, currency),
-            "totalYouOwe": _money(you_owe, currency),
+            "totalOwedToYou": _money(owed_to_you, base_c),
+            "totalYouOwe": _money(you_owe, base_c),
+            "byCurrency": [
+                {
+                    "currency": cur,
+                    "owedToYou": _money(vals["lent"], cur),
+                    "youOwe": _money(vals["borrowed"], cur),
+                }
+                for cur, vals in sorted(by_cur_raw.items())
+            ],
+            "unconvertedCurrencies": sorted(unconverted),
             "ious": items_out,
         }
 

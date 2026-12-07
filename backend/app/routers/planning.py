@@ -19,6 +19,7 @@ from app.schemas.profile import ProfileOut, ProfilePatchIn, ProfilePreferencesPa
 from app.services import (
     budget_service,
     dashboard_service,
+    fx_service,
     goal_service,
     profile_service,
     report_service,
@@ -197,6 +198,21 @@ async def get_report(
 
 
 # ---------- Profile ----------
+
+@router.get("/fx/rates")
+async def get_fx_rates(
+    base: str | None = None,
+    session: AsyncSession = Depends(get_read_db),
+    user: AuthUser = Depends(get_current_user),
+):
+    if base:
+        base_cur = base.strip().upper()
+    else:
+        prof = await profile_service.get_profile(session, user.id)
+        base_cur = (getattr(prof, "currency", None) or "NPR").strip().upper()
+    fx_table = await fx_service.load_fx_table(session)
+    return {"base": base_cur, "rates": fx_table.spot_rates_to_base(base_cur)}
+
 
 @router.get("/profile", response_model=ProfileOut | None)
 async def get_profile(

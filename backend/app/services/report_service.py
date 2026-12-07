@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import read_parallel
 from app.models import Account, Category, Profile, Transaction
+from app.services.fx_service import FxTable, fx_rates_task
 from app.utils.dates import (
     get_previous_cycles,
     parse_budget_cycle_config,
@@ -19,7 +20,7 @@ from app.utils.dates import (
     utc_to_local_date,
 )
 from app.utils.jscompat import js_round
-from app.utils.money import signed_account_balance
+from app.utils.money import get_currency_minor_scale, signed_account_balance
 from app.utils.naive import utcnow
 
 
@@ -45,6 +46,7 @@ async def get_report(user_id: UUID) -> dict:
                 await session.execute(
                     select(
                         Transaction.id,
+                        Transaction.account_id,
                         Transaction.amount,
                         Transaction.type,
                         Transaction.date,
@@ -72,7 +74,9 @@ async def get_report(user_id: UUID) -> dict:
         async def run(session: AsyncSession):
             return (
                 await session.execute(
-                    select(Profile.preferences, Profile.timezone).where(Profile.id == user_id)
+                    select(Profile.preferences, Profile.timezone, Profile.currency).where(
+                        Profile.id == user_id
+                    )
                 )
             ).first()
 
@@ -84,15 +88,41 @@ async def get_report(user_id: UUID) -> dict:
     accounts, transactions, category_rows = results[0], results[1], results[2]
     profile_row = results[3] if len(results) > 3 else None
     profile_prefs, raw_tz = unpack_profile_row(profile_row)
+    base_cur = (
+        profile_row[2]
+        if (profile_row is not None and not isinstance(profile_row, dict) and len(profile_row) > 2)
+        else None
+    )
+    base_cur = (base_cur or "NPR").strip().upper()
     tz_name, _ = resolve_timezone(raw_tz)
     cycle_cfg = parse_budget_cycle_config(profile_prefs)
 
     categories: dict[UUID, str] = dict(category_rows)
+    acc_currency = {
+        a.id: (getattr(a, "currency", None) or base_cur).strip().upper()
+        for a in accounts
+    }
+    has_foreign_currency = any(c != base_cur for c in acc_currency.values())
+    if has_foreign_currency:
+        [fx_rows] = await read_parallel([fx_rates_task()])
+        fx_table = FxTable(fx_rows)
+    else:
+        fx_table = FxTable()
+    scale = get_currency_minor_scale(base_cur)
 
-    # Current net worth in minor units (exclude archived accounts, subtract liabilities)
-    current_net_worth_minor = sum(
-        signed_account_balance(a.type, a.balance) for a in accounts if not a.is_archived
-    )
+    # Current net worth in base minor units (spot FX rate for multi-currency accounts)
+    current_net_worth_minor = 0
+    for a in accounts:
+        if a.is_archived:
+            continue
+        bal = signed_account_balance(a.type, a.balance)
+        src_cur = acc_currency.get(a.id, base_cur)
+        if src_cur != base_cur:
+            conv = fx_table.convert_minor(bal, src_cur, base_cur, on_date=None)
+            if conv is None:
+                continue
+            bal = conv
+        current_net_worth_minor += bal
 
     today_d = user_today(tz_name, now)
     # Build 12 chronological cycle buckets ending at current cycle
@@ -130,17 +160,26 @@ async def get_report(user_id: UUID) -> dict:
                 break
         if not bucket:
             continue
+        src_cur = acc_currency.get(getattr(row, "account_id", None), base_cur)
+        raw_amt = row.amount if row.type == "income" else abs(row.amount)
+        if src_cur != base_cur:
+            conv = fx_table.convert_minor(raw_amt, src_cur, base_cur, on_date=tx_d)
+            if conv is None:
+                continue
+            amt = conv
+        else:
+            amt = raw_amt
         if row.type == "income":
-            bucket["incomeMinor"] += row.amount
+            bucket["incomeMinor"] += amt
         elif row.type == "expense":
-            bucket["expenseMinor"] += abs(row.amount)
+            bucket["expenseMinor"] += abs(amt)
 
     # Backward net-worth reconstruction (integer minor units throughout)
     running_minor = current_net_worth_minor
     for bucket in reversed(cycles):
-        bucket["income"] = bucket["incomeMinor"] / 100
-        bucket["expense"] = bucket["expenseMinor"] / 100
-        bucket["netWorth"] = running_minor / 100
+        bucket["income"] = bucket["incomeMinor"] / scale
+        bucket["expense"] = bucket["expenseMinor"] / scale
+        bucket["netWorth"] = running_minor / scale
         cash_flow = bucket["incomeMinor"] - bucket["expenseMinor"]
         running_minor -= cash_flow
         bucket["savingsRate"] = (
@@ -170,7 +209,15 @@ async def get_report(user_id: UUID) -> dict:
         cat_name = categories.get(row.category_id)
         if not cat_name:
             continue
-        amount = abs(row.amount)
+        src_cur = acc_currency.get(getattr(row, "account_id", None), base_cur)
+        raw_amt = abs(row.amount)
+        if src_cur != base_cur:
+            conv = fx_table.convert_minor(raw_amt, src_cur, base_cur, on_date=tx_d)
+            if conv is None:
+                continue
+            amount = abs(conv)
+        else:
+            amount = raw_amt
         category_totals[cat_name] = category_totals.get(cat_name, 0) + amount
         total_expense_minor += amount
 
@@ -178,7 +225,7 @@ async def get_report(user_id: UUID) -> dict:
         (
             {
                 "category": name,
-                "amount": amount / 100,
+                "amount": amount / scale,
                 "percentage": (amount / total_expense_minor) * 100
                 if total_expense_minor > 0
                 else 0,
@@ -197,7 +244,7 @@ async def get_report(user_id: UUID) -> dict:
 
     net_income_minor = current["incomeMinor"] - current["expenseMinor"]
     last_net_minor = last["incomeMinor"] - last["expenseMinor"]
-    net_income = net_income_minor / 100
+    net_income = net_income_minor / scale
     net_income_trend = (
         ((net_income_minor - last_net_minor) / abs(last_net_minor)) * 100
         if last_net_minor != 0
@@ -211,7 +258,7 @@ async def get_report(user_id: UUID) -> dict:
     savings_rate_trend = current["savingsRate"] - last["savingsRate"]
 
     avg_minor = js_round(sum(m["expenseMinor"] for m in cycles) / 12)
-    avg_spending = avg_minor / 100
+    avg_spending = avg_minor / scale
     avg_spending_trend = (
         ((current["expenseMinor"] - avg_minor) / avg_minor) * 100 if avg_minor > 0 else 0
     )

@@ -20,6 +20,7 @@ export async function saveAccount(formData: FormData) {
   const id = formData.get('id') as string | null
   const name = (formData.get('name') as string)?.trim()
   const type = formData.get('type') as string
+  const currency = (formData.get('currency') as string | null)?.trim().toUpperCase() || undefined
   const balanceStr = formData.get('balance') as string
   const institution = (formData.get('institution') as string | null)?.trim()
 
@@ -43,7 +44,8 @@ export async function saveAccount(formData: FormData) {
     id: id || undefined,
     name,
     type,
-    balance: toMinorUnits(parsedBalance),
+    currency,
+    balance: toMinorUnits(parsedBalance, currency),
     institution: institution || undefined,
   })
 

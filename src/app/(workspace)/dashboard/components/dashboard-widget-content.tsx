@@ -171,6 +171,7 @@ export function DashboardWidgetContent({
       return (
         <AccountsOverviewWidget
           accounts={data.accounts}
+          aggregates={data.scopedAggregates}
           selectedAccountId={data.selectedAccountId}
           onSelectAccount={data.onSelectAccount}
         />

@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Money } from "@/components/ui/money";
 import { PartialLoadBanner } from "@/components/ui/partial-load-banner";
+import { convertMinorUsingBaseRates } from "@/lib/currency";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import {
   Sheet,
@@ -59,6 +60,7 @@ interface IousClientProps {
   initialIous: IouRecord[];
   accounts: Array<{ id: string; name: string; type?: string; isArchived?: boolean }>;
   categories: Array<{ id: string; name: string; type: string }>;
+  fxRates?: Record<string, number> | null;
   partialLoadErrors?: string[];
 }
 
@@ -67,6 +69,7 @@ export function IousClient({
   initialIous,
   accounts,
   categories,
+  fxRates = null,
   partialLoadErrors = [],
 }: IousClientProps) {
   const { navPlacement } = useNavPlacement();
@@ -148,12 +151,24 @@ export function IousClient({
         Boolean(item)
       )
       .sort((a, b) => {
-        const aOpen = a.filteredIous.reduce((s, i) => s + i.outstandingMinor, 0);
-        const bOpen = b.filteredIous.reduce((s, i) => s + i.outstandingMinor, 0);
+        const sumConverted = (items: IouRecord[]) =>
+          items.reduce(
+            (s, i) =>
+              s +
+              (convertMinorUsingBaseRates(
+                i.outstandingMinor,
+                i.currency,
+                defaultCurrency,
+                fxRates
+              ) ?? i.outstandingMinor),
+            0
+          );
+        const aOpen = sumConverted(a.filteredIous);
+        const bOpen = sumConverted(b.filteredIous);
         if (aOpen !== bOpen) return bOpen - aOpen;
         return a.person.name.localeCompare(b.person.name);
       });
-  }, [allPersonSummaries, activeTab, showSettled, searchQuery]);
+  }, [allPersonSummaries, activeTab, showSettled, searchQuery, defaultCurrency, fxRates]);
 
   const activeDetail = useMemo(() => {
     if (filteredSummaries.length === 0) return null;

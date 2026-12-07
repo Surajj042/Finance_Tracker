@@ -16,6 +16,7 @@ from app.models import Account, Category, RecurringTransaction, Transaction
 from app.schemas.ledger import ImportRequest, RecurringSave, TransactionSave, TransferSave
 from app.utils.dates import parse_date_input
 from app.utils.naive import to_naive_utc, utcnow
+from app.services.fx_service import load_fx_table
 
 
 async def _get_owned_account(session: AsyncSession, user_id: UUID, account_id: UUID) -> Account:
@@ -286,11 +287,24 @@ async def create_transfer(
             .values(balance=Account.balance - data.amount, updated_at=utcnow())
         )
 
+        src_cur = (getattr(fresh_source, "currency", None) or "NPR").strip().upper()
+        dst_cur = (getattr(fresh_destination, "currency", None) or "NPR").strip().upper()
+        if src_cur != dst_cur:
+            fx_table = await load_fx_table(session)
+            converted = fx_table.convert_minor(
+                data.amount, src_cur, dst_cur, on_date=txn_date.date()
+            )
+            if converted is None:
+                raise ValidationError(f"Missing FX rate for {src_cur} -> {dst_cur}")
+            dest_amount = converted
+        else:
+            dest_amount = data.amount
+
         dest_txn = Transaction(
             user_id=user_id,
             account_id=fresh_destination.id,
             category_id=data.category_id,
-            amount=data.amount,
+            amount=dest_amount,
             type="transfer",
             merchant=f"Transfer from {source.name}",
             date=txn_date,
@@ -303,7 +317,7 @@ async def create_transfer(
         await session.execute(
             update(Account)
             .where(Account.id == fresh_destination.id)
-            .values(balance=Account.balance + data.amount, updated_at=utcnow())
+            .values(balance=Account.balance + dest_amount, updated_at=utcnow())
         )
 
     app_cache.invalidate(f"accounts:{user_id}")

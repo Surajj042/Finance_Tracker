@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import ReadonlySessionLocal, read_parallel
 from app.core.errors import NotFoundError, ValidationError
-from app.models import Budget, Profile, Transaction
+from app.models import Account, Budget, Profile, Transaction
 from app.schemas.base import ApiModel
+from app.services.fx_service import load_fx_table
 from app.utils.dates import (
     cycle_naive_utc_bounds,
     get_current_cycle,
@@ -63,7 +64,9 @@ async def list_budgets_with_spent(
         async def run(session: AsyncSession):
             return (
                 await session.execute(
-                    select(Profile.preferences, Profile.timezone).where(Profile.id == user_id)
+                    select(Profile.preferences, Profile.timezone, Profile.currency).where(
+                        Profile.id == user_id
+                    )
                 )
             ).first()
 
@@ -79,6 +82,12 @@ async def list_budgets_with_spent(
             raise ValidationError("start_date must not be after end_date")
         prefetched_budgets, profile_row = await read_parallel([budgets_task(), profile_prefs_task()])
         _, raw_tz = unpack_profile_row(profile_row)
+        base_cur = (
+            profile_row[2]
+            if (profile_row is not None and not isinstance(profile_row, dict) and len(profile_row) > 2)
+            else None
+        )
+        base_cur = (base_cur or "NPR").strip().upper()
         tz_name, _ = resolve_timezone(raw_tz)
         cycle_start_d, cycle_end_d = s_day, e_day
         start, end = cycle_naive_utc_bounds({"start": s_day, "end": e_day}, timezone=tz_name)
@@ -86,6 +95,12 @@ async def list_budgets_with_spent(
         budgets, profile_row = await read_parallel([budgets_task(), profile_prefs_task()])
         prefetched_budgets = budgets
         prefs, raw_tz = unpack_profile_row(profile_row)
+        base_cur = (
+            profile_row[2]
+            if (profile_row is not None and not isinstance(profile_row, dict) and len(profile_row) > 2)
+            else None
+        )
+        base_cur = (base_cur or "NPR").strip().upper()
         tz_name, _ = resolve_timezone(raw_tz)
         cycle_cfg = parse_budget_cycle_config(prefs)
         current = get_current_cycle(cycle_cfg, user_today(tz_name, utcnow()), timezone=tz_name)
@@ -99,12 +114,16 @@ async def list_budgets_with_spent(
 
     def spent_task(s_dt: datetime, e_dt: datetime):
         async def run(session: AsyncSession):
+            tx_day_expr = func.date(func.timezone(tz_name, func.timezone("UTC", Transaction.date)))
             return (
                 await session.execute(
                     select(
                         Transaction.category_id,
+                        Account.currency.label("currency"),
+                        tx_day_expr.label("tx_day"),
                         func.sum(func.abs(Transaction.amount)).label("spent"),
                     )
+                    .join(Account, Account.id == Transaction.account_id)
                     .where(
                         Transaction.user_id == user_id,
                         Transaction.type == "expense",
@@ -112,7 +131,7 @@ async def list_budgets_with_spent(
                         Transaction.date <= e_dt,
                         Transaction.category_id.isnot(None),
                     )
-                    .group_by(Transaction.category_id)
+                    .group_by(Transaction.category_id, Account.currency, tx_day_expr)
                 )
             ).all()
 
@@ -135,8 +154,33 @@ async def list_budgets_with_spent(
             spent_rows = await spent_task(start, end)(session)
         weekly_spent_rows = []
 
-    spent_by_category = {row.category_id: int(row.spent) for row in spent_rows}
-    weekly_spent_by_category = {row.category_id: int(row.spent) for row in weekly_spent_rows}
+    needs_fx = any(
+        getattr(r, "currency", None) and str(r.currency).strip().upper() != base_cur
+        for r in (*spent_rows, *weekly_spent_rows)
+    )
+    if needs_fx:
+        async with ReadonlySessionLocal() as session:
+            fx_table = await load_fx_table(session)
+    else:
+        fx_table = None
+
+    def fold_spent(rows) -> dict[UUID, int]:
+        out: dict[UUID, int] = {}
+        for row in rows:
+            raw_cur = getattr(row, "currency", None)
+            amt = int(row.spent)
+            if fx_table is not None and raw_cur and str(raw_cur).strip().upper() != base_cur:
+                conv = fx_table.convert_minor(
+                    amt, str(raw_cur), base_cur, on_date=getattr(row, "tx_day", None)
+                )
+                if conv is None:
+                    continue
+                amt = conv
+            out[row.category_id] = out.get(row.category_id, 0) + amt
+        return out
+
+    spent_by_category = fold_spent(spent_rows)
+    weekly_spent_by_category = fold_spent(weekly_spent_rows)
 
     return [
         BudgetOut(

@@ -20,6 +20,8 @@ import { NotificationDropdown } from "@/components/notifications/NotificationDro
 import { GlobalSearch } from "@/components/layout/global-search";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
 import { Money } from "@/components/ui/money";
+import { PartialLoadBanner } from "@/components/ui/partial-load-banner";
+import { getCurrencyMinorScale, SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -33,13 +35,18 @@ export default function AccountsClient({
   initialAccounts,
   totalAssets,
   totalLiabilities,
+  baseCurrency = "NPR",
+  partialLoadErrors = [],
   user
 }: { 
   initialAccounts: Record<string, any>[],
   totalAssets: number,
   totalLiabilities: number,
+  baseCurrency?: string,
+  partialLoadErrors?: string[],
   user?: any
 }) {
+  const baseScale = getCurrencyMinorScale(baseCurrency);
   const { navPlacement } = useNavPlacement();
   const [selectedAccount, setSelectedAccount] = useState<Record<string, any> | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -83,6 +90,7 @@ export default function AccountsClient({
 
       <main className="flex-1 overflow-y-auto w-full">
         <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-12 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+          <PartialLoadBanner errors={partialLoadErrors} />
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-10 shrink-0 border-b border-border pb-8">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-1">Accounts</h1>
@@ -123,7 +131,7 @@ export default function AccountsClient({
                 <span className="text-xs uppercase tracking-widest font-medium">Total Assets</span>
               </div>
               <p className="text-xl sm:text-2xl xl:text-3xl 2xl:text-4xl font-medium font-numbers truncate">
-                <Money cents={Math.round(totalAssets * 100)} variant="display" />
+                <Money cents={Math.round(totalAssets * baseScale)} currency={baseCurrency} variant="display" />
               </p>
             </div>
 
@@ -133,7 +141,7 @@ export default function AccountsClient({
                 <span className="text-xs uppercase tracking-widest font-medium">Total Liabilities</span>
               </div>
               <p className="text-xl sm:text-2xl xl:text-3xl 2xl:text-4xl font-medium font-numbers truncate">
-                <Money cents={Math.round(Math.abs(totalLiabilities) * 100)} sign="-" variant="display" />
+                <Money cents={Math.round(Math.abs(totalLiabilities) * baseScale)} currency={baseCurrency} sign="-" variant="display" />
               </p>
             </div>
 
@@ -144,7 +152,7 @@ export default function AccountsClient({
                 <span className="text-xs uppercase tracking-widest font-medium">Net Worth</span>
               </div>
               <p className="text-xl sm:text-2xl xl:text-3xl 2xl:text-4xl font-medium font-numbers relative z-10 text-primary truncate">
-                <Money cents={Math.round((totalAssets - Math.abs(totalLiabilities)) * 100)} variant="display" />
+                <Money cents={Math.round((totalAssets - Math.abs(totalLiabilities)) * baseScale)} currency={baseCurrency} variant="display" />
               </p>
             </div>
           </motion.div>
@@ -157,7 +165,7 @@ export default function AccountsClient({
           >
             <section>
               <h3 className="text-lg font-medium border-b border-border pb-4 mb-4 flex justify-between items-center">
-                Assets <span className="text-muted-foreground font-numbers text-sm"><Money cents={Math.round(totalAssets * 100)} /></span>
+                Assets <span className="text-muted-foreground font-numbers text-sm"><Money cents={Math.round(totalAssets * baseScale)} currency={baseCurrency} /></span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {activeAssets.map((account) => (
@@ -169,7 +177,7 @@ export default function AccountsClient({
 
             <section>
               <h3 className="text-lg font-medium border-b border-border pb-4 mb-4 flex justify-between items-center">
-                Liabilities <span className="text-muted-foreground font-numbers text-sm"><Money cents={Math.round(Math.abs(totalLiabilities) * 100)} sign="-" /></span>
+                Liabilities <span className="text-muted-foreground font-numbers text-sm"><Money cents={Math.round(Math.abs(totalLiabilities) * baseScale)} currency={baseCurrency} sign="-" /></span>
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {activeLiabilities.map((account) => (
@@ -243,6 +251,22 @@ export default function AccountsClient({
                       <SelectItem value="Credit Card">Credit Card</SelectItem>
                       <SelectItem value="Investment">Investment</SelectItem>
                       <SelectItem value="Cash">Cash</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Currency</label>
+                  <Select name="currency" defaultValue={(selectedAccount?.currency as string) || baseCurrency}>
+                    <SelectTrigger className="w-full" aria-label="Account Currency">
+                      <SelectValue placeholder="Select currency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(SUPPORTED_CURRENCIES).map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.code} ({c.symbol})
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -347,7 +371,9 @@ export default function AccountsClient({
 
 function AccountCard({ account, onClick }: { account: Record<string, any>, onClick: () => void }) {
   const IconComponent = iconMap[account.iconName] || Wallet;
-  const balanceCents = Math.round((account.balance || 0) * 100);
+  const currency = account.currency || "NPR";
+  const scale = getCurrencyMinorScale(currency);
+  const balanceCents = account.balanceMinor ?? Math.round((account.balance || 0) * scale);
 
   return (
     <div 
@@ -362,13 +388,13 @@ function AccountCard({ account, onClick }: { account: Record<string, any>, onCli
         </div>
         <div className="min-w-0">
           <h4 className="font-medium truncate max-w-[200px] sm:max-w-[280px]" title={account.name}>{account.name}</h4>
-          <p className="text-xs text-muted-foreground mt-0.5">{account.type} • {account.number}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{account.type} • {currency} • {account.number}</p>
         </div>
       </div>
       <div className="text-right flex items-center gap-4">
         <div>
           <p className={`font-medium font-numbers ${account.isAsset ? 'text-foreground' : 'text-foreground'}`}>
-            <Money cents={balanceCents} />
+            <Money cents={balanceCents} currency={currency} />
           </p>
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">
             Updated {account.lastUpdated}

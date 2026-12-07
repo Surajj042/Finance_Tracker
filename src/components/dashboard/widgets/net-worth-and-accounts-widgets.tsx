@@ -23,7 +23,7 @@ import {
 import { Money } from "@/components/ui/money";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
-import { formatCompactAxisTick } from "@/lib/currency";
+import { convertMinorUsingBaseRates, formatCompactAxisTick } from "@/lib/currency";
 import type { DashboardAggregates } from "@/types/finance";
 import {
   HeroMoney,
@@ -74,7 +74,7 @@ export function NetWorthWidget({
   onSelectAccount?: (accountId: string) => void;
 }) {
   const { tier, width } = useWidgetSize();
-  const { formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
+  const { currency, formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
   const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -88,17 +88,20 @@ export function NetWorthWidget({
   const { assetsCents, liabilitiesCents, netWorthCents } = useMemo(() => {
     let assets = 0;
     let liab = 0;
+    const fxRates = aggregates?.fxRates ?? null;
     for (const a of activeAccounts) {
       const bal = Number(a.balance || 0);
-      if (isLiabilityAccount(a.type)) liab += Math.abs(bal);
-      else assets += bal;
+      const conv = convertMinorUsingBaseRates(bal, a.currency || currency, currency, fxRates);
+      const val = conv ?? bal;
+      if (isLiabilityAccount(a.type)) liab += Math.abs(val);
+      else assets += val;
     }
     return {
       assetsCents: assets,
       liabilitiesCents: liab,
       netWorthCents: assets - liab,
     };
-  }, [activeAccounts]);
+  }, [activeAccounts, aggregates?.fxRates, currency]);
 
   const txSource = allTransactions && allTransactions.length > 0 ? allTransactions : transactions;
   const { balanceTrend, isBalanceUp, hasPriorBalanceData, isCustomCycle } = useKpiCalculations(
@@ -455,22 +458,30 @@ export function NetWorthWidget({
 
 export function AccountsOverviewWidget({
   accounts = [],
+  aggregates = null,
   selectedAccountId = null,
   onSelectAccount,
 }: {
   widget?: unknown;
   accounts: any[];
+  aggregates?: DashboardAggregates | null;
   selectedAccountId?: string | null;
   onSelectAccount?: (accountId: string) => void;
 }) {
   const { tier } = useWidgetSize();
+  const { currency: baseCurrency } = usePreferences();
+  const fxRates = aggregates?.fxRates ?? null;
 
   const active = useMemo(
     () =>
       (accounts || [])
         .filter((a) => !a.isArchived)
-        .sort((a, b) => Math.abs(b.balance || 0) - Math.abs(a.balance || 0)),
-    [accounts]
+        .sort((a, b) => {
+          const av = convertMinorUsingBaseRates(Math.abs(a.balance || 0), a.currency || baseCurrency, baseCurrency, fxRates) ?? Math.abs(a.balance || 0);
+          const bv = convertMinorUsingBaseRates(Math.abs(b.balance || 0), b.currency || baseCurrency, baseCurrency, fxRates) ?? Math.abs(b.balance || 0);
+          return bv - av;
+        }),
+    [accounts, baseCurrency, fxRates]
   );
 
   const summary = useMemo(() => {
@@ -483,15 +494,17 @@ export function AccountsOverviewWidget({
     for (const a of active) {
       const bal = Number(a.balance || 0);
       const cur = typeof a.currency === "string" && a.currency ? a.currency.toUpperCase() : null;
+      const baseBal = convertMinorUsingBaseRates(bal, cur || baseCurrency, baseCurrency, fxRates) ?? bal;
       if (isLiabilityAccount(a.type)) {
-        debtCents += Math.abs(bal);
+        debtCents += Math.abs(baseBal);
         if (a.creditLimit && a.creditLimit > 0) {
-          creditUsed += Math.abs(bal);
-          creditLimit += Number(a.creditLimit);
+          const baseLim = convertMinorUsingBaseRates(Number(a.creditLimit), cur || baseCurrency, baseCurrency, fxRates) ?? Number(a.creditLimit);
+          creditUsed += Math.abs(baseBal);
+          creditLimit += baseLim;
         }
         if (cur) byCurrency.set(cur, (byCurrency.get(cur) || 0) - Math.abs(bal));
       } else {
-        liquidCents += bal;
+        liquidCents += baseBal;
         if (cur) byCurrency.set(cur, (byCurrency.get(cur) || 0) + bal);
       }
     }
@@ -503,7 +516,7 @@ export function AccountsOverviewWidget({
       creditUtilizationPct: creditLimit > 0 ? Math.round((creditUsed / creditLimit) * 100) : null,
       currencies: Array.from(byCurrency.entries()),
     };
-  }, [active]);
+  }, [active, baseCurrency, fxRates]);
 
   const reservedPx = tier === "L" || tier === "XL" ? 112 : 68;
   const maxVisible = useFittingRowCount({
