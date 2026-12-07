@@ -1,0 +1,313 @@
+{
+  "tasks": [
+    {
+      "id": "categorization",
+      "label": "Transaction Categorization",
+      "description": "Fast structured merchant classification when rules and fuzzy matching miss.",
+      "requiredCapabilities": ["structured"]
+    },
+    {
+      "id": "quick_parse",
+      "label": "Natural-Language Quick-Add",
+      "description": "Disambiguates free-form transaction notes after deterministic date/amount parsing.",
+      "requiredCapabilities": ["structured"]
+    },
+    {
+      "id": "ocr",
+      "label": "Receipt & Bill Extraction",
+      "description": "Vision OCR and structured line-item extraction from uploaded receipts and invoices.",
+      "requiredCapabilities": ["vision", "structured"]
+    },
+    {
+      "id": "insights",
+      "label": "Insights, Forecasts & Reports",
+      "description": "Executive narratives over SQL-computed metrics, forecasts, and anomaly explanations.",
+      "requiredCapabilities": ["structured"]
+    },
+    {
+      "id": "chat",
+      "label": "Finance Assistant Chat (Q&A)",
+      "description": "Multi-turn assistant calling read-only SQL and hybrid search tools.",
+      "requiredCapabilities": ["tools", "streaming"]
+    },
+    {
+      "id": "embeddings",
+      "label": "Semantic Embeddings (Optional)",
+      "description": "1536-dim vectors for hybrid transaction search (falls back to SQL full-text search).",
+      "requiredCapabilities": ["embeddings"]
+    }
+  ],
+  "defaultFallbackOrder": ["gemini", "openai", "anthropic", "openai_compat", "ollama"],
+  "providers": {
+    "openai": {
+      "displayName": "OpenAI",
+      "description": "Hosted GPT-4.1 & GPT-4o models with strict JSON schemas, vision, tools, and embeddings.",
+      "requiresKey": true,
+      "supportsCustomBaseUrl": false,
+      "defaultBaseUrl": "https://api.openai.com/v1",
+      "isLocal": false,
+      "taskDefaults": {
+        "categorization": "gpt-4o-mini",
+        "quick_parse": "gpt-4o-mini",
+        "ocr": "gpt-4o-mini",
+        "insights": "gpt-4o-mini",
+        "chat": "gpt-4o-mini",
+        "embeddings": "text-embedding-3-small"
+      },
+      "models": [
+        {
+          "id": "gpt-4o-mini",
+          "name": "GPT-4o mini",
+          "maxContext": 128000,
+          "inputCostPer1M": 0.15,
+          "outputCostPer1M": 0.60,
+          "cachedInputCostPer1M": 0.075,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gpt-4.1-mini",
+          "name": "GPT-4.1 mini",
+          "maxContext": 1000000,
+          "inputCostPer1M": 0.40,
+          "outputCostPer1M": 1.60,
+          "cachedInputCostPer1M": 0.10,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gpt-4.1-nano",
+          "name": "GPT-4.1 nano",
+          "maxContext": 1000000,
+          "inputCostPer1M": 0.10,
+          "outputCostPer1M": 0.40,
+          "cachedInputCostPer1M": 0.025,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gpt-4o",
+          "name": "GPT-4o",
+          "maxContext": 128000,
+          "inputCostPer1M": 2.50,
+          "outputCostPer1M": 10.00,
+          "cachedInputCostPer1M": 1.25,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "text-embedding-3-small",
+          "name": "Text Embedding 3 Small (1536d)",
+          "maxContext": 8191,
+          "inputCostPer1M": 0.02,
+          "outputCostPer1M": 0.0,
+          "cachedInputCostPer1M": 0.02,
+          "embeddingDimensions": 1536,
+          "capabilities": { "structured": false, "tools": false, "vision": false, "embeddings": true, "streaming": false }
+        }
+      ]
+    },
+    "anthropic": {
+      "displayName": "Anthropic (Claude)",
+      "description": "Claude Haiku & Sonnet models with ephemeral prompt caching, vision, and tool use.",
+      "requiresKey": true,
+      "supportsCustomBaseUrl": false,
+      "defaultBaseUrl": "https://api.anthropic.com/v1",
+      "isLocal": false,
+      "taskDefaults": {
+        "categorization": "claude-haiku-4-5",
+        "quick_parse": "claude-haiku-4-5",
+        "ocr": "claude-sonnet-4-5",
+        "insights": "claude-sonnet-4-5",
+        "chat": "claude-sonnet-4-5"
+      },
+      "models": [
+        {
+          "id": "claude-haiku-4-5",
+          "name": "Claude Haiku 4.5",
+          "maxContext": 200000,
+          "inputCostPer1M": 1.00,
+          "outputCostPer1M": 5.00,
+          "cachedInputCostPer1M": 0.10,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "claude-sonnet-4-5",
+          "name": "Claude Sonnet 4.5",
+          "maxContext": 200000,
+          "inputCostPer1M": 3.00,
+          "outputCostPer1M": 15.00,
+          "cachedInputCostPer1M": 0.30,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "claude-3-5-haiku-latest",
+          "name": "Claude 3.5 Haiku",
+          "maxContext": 200000,
+          "inputCostPer1M": 0.80,
+          "outputCostPer1M": 4.00,
+          "cachedInputCostPer1M": 0.08,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        }
+      ]
+    },
+    "gemini": {
+      "displayName": "Google (Gemini)",
+      "description": "Gemini Flash & Pro multimodal models plus 1536-dim Matryoshka embeddings.",
+      "requiresKey": true,
+      "supportsCustomBaseUrl": false,
+      "defaultBaseUrl": "https://generativelanguage.googleapis.com/v1beta",
+      "isLocal": false,
+      "taskDefaults": {
+        "categorization": "gemini-flash-lite-latest",
+        "quick_parse": "gemini-flash-lite-latest",
+        "ocr": "gemini-flash-lite-latest",
+        "insights": "gemini-flash-lite-latest",
+        "chat": "gemini-3-flash-preview",
+        "embeddings": "gemini-embedding-001"
+      },
+      "models": [
+        {
+          "id": "gemini-flash-lite-latest",
+          "name": "Gemini Flash-Lite (Latest)",
+          "maxContext": 1048576,
+          "inputCostPer1M": 0.10,
+          "outputCostPer1M": 0.40,
+          "cachedInputCostPer1M": 0.025,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gemini-flash-latest",
+          "name": "Gemini Flash (Latest)",
+          "maxContext": 1048576,
+          "inputCostPer1M": 0.30,
+          "outputCostPer1M": 2.50,
+          "cachedInputCostPer1M": 0.075,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gemini-3-flash-preview",
+          "name": "Gemini 3 Flash Preview",
+          "maxContext": 1048576,
+          "inputCostPer1M": 0.30,
+          "outputCostPer1M": 2.50,
+          "cachedInputCostPer1M": 0.075,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gemini-3.1-pro-preview",
+          "name": "Gemini 3.1 Pro Preview",
+          "maxContext": 1048576,
+          "inputCostPer1M": 1.25,
+          "outputCostPer1M": 10.00,
+          "cachedInputCostPer1M": 0.31,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "gemini-embedding-001",
+          "name": "Gemini Embedding 001 (1536d)",
+          "maxContext": 8192,
+          "inputCostPer1M": 0.015,
+          "outputCostPer1M": 0.0,
+          "cachedInputCostPer1M": 0.015,
+          "embeddingDimensions": 1536,
+          "capabilities": { "structured": false, "tools": false, "vision": false, "embeddings": true, "streaming": false }
+        }
+      ]
+    },
+    "openai_compat": {
+      "displayName": "OpenAI-Compatible Gateway",
+      "description": "Connect Groq, OpenRouter, Together, DeepSeek, or any custom /v1 gateway via Base URL + Key.",
+      "requiresKey": true,
+      "supportsCustomBaseUrl": true,
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "isLocal": false,
+      "presets": [
+        { "id": "openrouter", "label": "OpenRouter", "baseUrl": "https://openrouter.ai/api/v1" },
+        { "id": "groq", "label": "Groq", "baseUrl": "https://api.groq.com/openai/v1" },
+        { "id": "together", "label": "Together AI", "baseUrl": "https://api.together.xyz/v1" },
+        { "id": "deepseek", "label": "DeepSeek", "baseUrl": "https://api.deepseek.com/v1" }
+      ],
+      "taskDefaults": {
+        "categorization": "llama-3.3-70b-versatile",
+        "quick_parse": "llama-3.3-70b-versatile",
+        "ocr": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "insights": "deepseek-chat",
+        "chat": "llama-3.3-70b-versatile"
+      },
+      "models": [
+        {
+          "id": "llama-3.3-70b-versatile",
+          "name": "Llama 3.3 70B Versatile (Groq / Compat)",
+          "maxContext": 128000,
+          "inputCostPer1M": 0.59,
+          "outputCostPer1M": 0.79,
+          "cachedInputCostPer1M": 0.59,
+          "capabilities": { "structured": true, "tools": true, "vision": false, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "meta-llama/llama-4-scout-17b-16e-instruct",
+          "name": "Llama 4 Scout 17B Vision",
+          "maxContext": 131072,
+          "inputCostPer1M": 0.11,
+          "outputCostPer1M": 0.34,
+          "cachedInputCostPer1M": 0.11,
+          "capabilities": { "structured": true, "tools": true, "vision": true, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "deepseek-chat",
+          "name": "DeepSeek V3 Chat",
+          "maxContext": 64000,
+          "inputCostPer1M": 0.27,
+          "outputCostPer1M": 1.10,
+          "cachedInputCostPer1M": 0.07,
+          "capabilities": { "structured": true, "tools": true, "vision": false, "embeddings": false, "streaming": true }
+        }
+      ]
+    },
+    "ollama": {
+      "displayName": "Ollama / LM Studio (Local)",
+      "description": "Run models locally on your own hardware — zero financial data ever leaves your machine.",
+      "requiresKey": false,
+      "supportsCustomBaseUrl": true,
+      "defaultBaseUrl": "http://localhost:11434",
+      "isLocal": true,
+      "presets": [
+        { "id": "ollama", "label": "Ollama (11434)", "baseUrl": "http://localhost:11434" },
+        { "id": "lmstudio", "label": "LM Studio (1234)", "baseUrl": "http://localhost:1234/v1" }
+      ],
+      "taskDefaults": {
+        "categorization": "qwen2.5:7b",
+        "quick_parse": "qwen2.5:7b",
+        "ocr": "llama3.2-vision:11b",
+        "insights": "qwen2.5:7b",
+        "chat": "qwen2.5:7b"
+      },
+      "models": [
+        {
+          "id": "qwen2.5:7b",
+          "name": "Qwen 2.5 7B (Local)",
+          "maxContext": 32768,
+          "inputCostPer1M": 0.0,
+          "outputCostPer1M": 0.0,
+          "cachedInputCostPer1M": 0.0,
+          "capabilities": { "structured": true, "tools": true, "vision": false, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "llama3.2:3b",
+          "name": "Llama 3.2 3B (Local)",
+          "maxContext": 128000,
+          "inputCostPer1M": 0.0,
+          "outputCostPer1M": 0.0,
+          "cachedInputCostPer1M": 0.0,
+          "capabilities": { "structured": true, "tools": true, "vision": false, "embeddings": false, "streaming": true }
+        },
+        {
+          "id": "llama3.2-vision:11b",
+          "name": "Llama 3.2 Vision 11B (Local)",
+          "maxContext": 128000,
+          "inputCostPer1M": 0.0,
+          "outputCostPer1M": 0.0,
+          "cachedInputCostPer1M": 0.0,
+          "capabilities": { "structured": true, "tools": false, "vision": true, "embeddings": false, "streaming": true }
+        }
+      ]
+    }
+  }
+}

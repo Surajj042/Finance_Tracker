@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import reports
+from app.ai.rate_limit import enforce_ai_rate_limit
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_db, get_read_db
 from app.schemas.ai import ReportGenerateRequest
@@ -13,7 +14,7 @@ from app.schemas.ai import ReportGenerateRequest
 router = APIRouter(prefix="/ai", dependencies=[Depends(get_current_user)])
 
 
-@router.post("/reports/generate")
+@router.post("/reports/generate", dependencies=[Depends(enforce_ai_rate_limit)])
 async def generate(
     data: ReportGenerateRequest,
     session: AsyncSession = Depends(get_db),

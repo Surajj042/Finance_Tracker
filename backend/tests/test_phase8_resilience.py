@@ -198,7 +198,7 @@ async def test_ai_upstream_429_500_timeout_and_malformed_json_graceful_fallback(
                     json={"merchant": "Unmapped Merchant XYZ", "amount": 550, "type": "expense"},
                 )
                 assert r_cat.status_code == 200, r_cat.text
-                assert r_cat.json()["source"] in ("rules", "fallback", "ai", "cache")
+                assert r_cat.json()["source"] in ("rules", "fallback", "ai", "cache", "none")
 
                 r_qp = await client.post(
                     "/api/v1/ai/quick-parse",

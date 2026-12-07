@@ -20,6 +20,7 @@ import {
   Link as LinkIcon,
   Download,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 
 export interface SettingsTabItem {
@@ -72,6 +73,13 @@ export const settingsTabs: SettingsTabItem[] = [
     shortLabel: "Bank Sync",
     description: "Manage sign-in providers, Plaid bank synchronization, and linked financial accounts.",
     icon: LinkIcon,
+  },
+  {
+    href: "/settings/ai",
+    label: "AI & Models",
+    shortLabel: "AI & Models",
+    description: "Configure AI providers, encrypted API keys, per-task model routing, local models, and usage limits.",
+    icon: Sparkles,
   },
   {
     href: "/settings/notifications",

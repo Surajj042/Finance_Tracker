@@ -25,6 +25,7 @@ import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";
 import { redactMonetaryText } from "@/lib/currency";
 import { AssistantLogo } from "@/components/ai/assistant-logo";
+import { ChatMarkdown } from "@/components/ai/chat-markdown";
 import {
   getChatMessages,
   getChatSessions,
@@ -71,6 +72,7 @@ export function FloatingAiAssistant() {
   const [input, setInput] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(true);
   const [sending, startSend] = useTransition();
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -178,7 +180,8 @@ export function FloatingAiAssistant() {
 
     startSend(async () => {
       try {
-        const turn: ChatTurn = await sendChatMessage(sessionId, question);
+        const turn: ChatTurn = await sendChatMessage(sessionId, question, pathname);
+        setAiAvailable(Boolean(turn.aiAvailable));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {
           const exists = prev.some((s) => s.id === turn.sessionId);
@@ -196,7 +199,7 @@ export function FloatingAiAssistant() {
         toast.error(err instanceof Error ? err.message : "The assistant could not answer");
       }
     });
-  }, [sending, sessionId]);
+  }, [sending, sessionId, pathname]);
 
   const fmtMinor = (minor: number | null) => {
     if (minor == null) return "";
@@ -221,7 +224,7 @@ export function FloatingAiAssistant() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 10 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="hidden"
+            className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 z-40"
           >
             <button
               type="button"
@@ -457,7 +460,12 @@ export function FloatingAiAssistant() {
                             </div>
                           ) : (
                             <>
-                              <p className="whitespace-pre-wrap leading-relaxed">{isPrivacyMode ? redactMonetaryText(m.content) : m.content}</p>
+                              <ChatMarkdown
+                                content={
+                                  isPrivacyMode ? redactMonetaryText(m.content) : m.content
+                                }
+                                onNavigate={() => setIsOpen(false)}
+                              />
                               {m.sources && m.sources.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-border/40 dark:border-white/[0.06]">
                                   {m.sources.map((s, si) => (
@@ -492,7 +500,21 @@ export function FloatingAiAssistant() {
 
             {/* Unified Command-Bar Composer */}
             {!showHistory && (
-              <div className="p-3 border-t border-border/60 dark:border-white/[0.07] bg-card/30 dark:bg-white/[0.02] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="p-3 border-t border-border/60 dark:border-white/[0.07] bg-card/30 dark:bg-white/[0.02] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
+                {!aiAvailable && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-primary/25 bg-primary/5 text-[11px]">
+                    <span className="text-muted-foreground">
+                      AI provider not active — using SQL fallback.
+                    </span>
+                    <Link
+                      href="/settings/ai"
+                      onClick={() => setIsOpen(false)}
+                      className="text-primary hover:underline font-medium shrink-0"
+                    >
+                      Enable or add key →
+                    </Link>
+                  </div>
+                )}
                 <div className="flex items-center gap-2 rounded-2xl bg-background/80 dark:bg-white/[0.04] border border-border/80 dark:border-white/[0.08] focus-within:border-blue-500/50 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all px-3 py-1.5 shadow-xs">
                   <textarea
                     ref={textareaRef}

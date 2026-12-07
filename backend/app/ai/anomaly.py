@@ -1,11 +1,16 @@
 """Feature 3: unusual spending / anomaly detection.
 
-Deterministic statistics first, computed in Python on integer minor units,
-strictly per user: per-category mean/std/IQR over the last 90 days
-(z-score > 2.5 or amount above the Q3 + 3·IQR fence), category frequency
-spikes, and duplicate charges (same merchant + amount within 24h). The LLM
-only rewrites the grounded alert copy — every number it receives comes from
-these calculations, and a deterministic explanation is always the fallback.
+Phase 2 upgrades:
+- `check_single_transaction` uses `_effective_stdev` (15% floor), matching
+  `detect_amount_outliers` so stable recurring categories (rent) don't trigger
+  false-positive z-score spikes (audit F-12).
+- `scan_user_anomalies` filters out `(transaction_id, anomaly_type)` pairs that
+  already exist in `ai_anomalies` BEFORE calling `_ai_rewrite`, saving 100% of
+  wasted LLM tokens on repeat scans (audit F-10).
+- `bootstrap_if_empty` runs a fast deterministic-only 90-day scan on first read
+  when a user has historical transactions and 0 anomaly rows.
+- System-role prompt separation, `<untrusted_data>` delimiters, PII redaction,
+  and server-side Privacy Mode enforcement (`privacy.py`).
 """
 
 import statistics
@@ -18,8 +23,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import client
 from app.ai.client import AIResponseError, AIUnavailableError
+from app.ai.privacy import (
+    SYSTEM_INJECTION_GUARD,
+    UserAiPrivacyContext,
+    get_user_ai_context,
+    wrap_untrusted,
+)
+from app.ai.router import ai_execution_scope
 from app.core.database import SessionLocal
-from app.models import AiAnomaly, Category, Profile, Transaction
+from app.models import AiAnomaly, Category, Transaction
 from app.schemas.ai import AnomalyExplanations
 from app.utils.naive import utcnow
 
@@ -27,11 +39,10 @@ WINDOW_DAYS = 90
 Z_THRESHOLD = 2.5
 IQR_FENCE_K = 3.0
 MIN_SAMPLES = 5
-SPIKE_MULTIPLIER = 2.0  # this week's count vs usual weekly count
+SPIKE_MULTIPLIER = 2.0
 SPIKE_MIN_COUNT = 4
 DUPLICATE_WINDOW_HOURS = 24
 
-# Normalized-merchant SQL expression shared by duplicate detection.
 _NORM_MERCHANT = func.lower(func.trim(func.coalesce(Transaction.merchant, "")))
 
 
@@ -90,9 +101,7 @@ def _effective_stdev(stdev: float, mean: float) -> float:
 
 
 def detect_amount_outliers(txns: list[dict]) -> list[dict]:
-    """Per-category leave-one-out z-score + IQR-fence flags over the 90-day
-    window. Leave-one-out stops the flagged transaction from dampening the
-    statistics it is judged against."""
+    """Per-category leave-one-out z-score + IQR-fence flags over the 90-day window."""
     by_category: dict[tuple[UUID | None, str], list[dict]] = {}
     for t in txns:
         by_category.setdefault((t["category_id"], t.get("type", "expense")), []).append(t)
@@ -108,8 +117,6 @@ def detect_amount_outliers(txns: list[dict]) -> list[dict]:
                 statistics.stdev(others) if len(others) > 1 else 0.0, mean
             )
             z = (t["amount"] - mean) / stdev
-            # IQR fence (leave-one-out) — catches skewed distributions the
-            # mean/std model under-flags.
             q1, q3 = statistics.quantiles(others, n=4)[0], statistics.quantiles(others, n=4)[2]
             iqr_outlier = q3 > q1 and t["amount"] > q3 + IQR_FENCE_K * (q3 - q1)
             if z <= Z_THRESHOLD and not iqr_outlier:
@@ -124,12 +131,12 @@ def detect_amount_outliers(txns: list[dict]) -> list[dict]:
                     "baseline_amount": round(mean),
                     "z_score": round(z, 2),
                     "explanation": (
-                            f"{_fmt(t['amount'])} is {t['amount'] / mean:.1f}x the "
-                            f"category average of {_fmt(round(mean))} across the last "
-                            f"{WINDOW_DAYS} days (z-score {z:.1f})."
-                        ),
-                    }
-                )
+                        f"{_fmt(t['amount'])} is {t['amount'] / mean:.1f}x the "
+                        f"category average of {_fmt(round(mean))} across the last "
+                        f"{WINDOW_DAYS} days (z-score {z:.1f})."
+                    ),
+                }
+            )
     return flags
 
 
@@ -160,7 +167,7 @@ def detect_frequency_spikes(txns: list[dict]) -> list[dict]:
                     "anomaly_type": "category_spike",
                     "severity": "medium",
                     "amount": latest["amount"],
-                    "baseline_amount": round(usual_weekly * 100),  # weekly count proxy
+                    "baseline_amount": round(usual_weekly * 100),
                     "z_score": None,
                     "explanation": (
                         f"Frequency spike: {len(recent)} transactions in this "
@@ -173,7 +180,7 @@ def detect_frequency_spikes(txns: list[dict]) -> list[dict]:
 
 
 def detect_duplicate_charges(txns: list[dict], window_hours: int = DUPLICATE_WINDOW_HOURS) -> list[dict]:
-    """Same merchant + same amount within the window → flag the later charge or deposit."""
+    """Same merchant + same amount within the window -> flag the later charge or deposit."""
     flags: list[dict] = []
     window = timedelta(hours=window_hours)
     ordered = sorted(txns, key=lambda t: t["date"])
@@ -210,38 +217,51 @@ def detect_duplicate_charges(txns: list[dict], window_hours: int = DUPLICATE_WIN
 
 # ---------- Persistence + AI explanation layer ----------
 
-async def _currency(session: AsyncSession, user_id: UUID) -> str:
-    row = (
-        await session.execute(select(Profile.currency, Profile.preferences).where(Profile.id == user_id))
-    ).first()
-    if not row:
-        return "NPR"
-    prof_currency, prefs = row
-    return prof_currency or ((prefs or {}).get("currency") if isinstance(prefs, dict) else None) or "NPR"
+async def _existing_flag_keys(session: AsyncSession, user_id: UUID) -> set[tuple[UUID, str]]:
+    rows = (
+        await session.execute(
+            select(AiAnomaly.transaction_id, AiAnomaly.anomaly_type).where(
+                AiAnomaly.user_id == user_id
+            )
+        )
+    ).all()
+    return {(r[0], r[1]) for r in rows}
 
 
 async def _ai_rewrite(
-    flags: list[dict], currency: str, category_names: dict[UUID | None, str]
+    flags: list[dict],
+    currency: str,
+    category_names: dict[UUID | None, str],
+    privacy_ctx: UserAiPrivacyContext,
 ) -> dict[int, str]:
-    """One batched LLM call rewriting the grounded alert copy. Returns
-    {index: explanation}; falls back to empty on any failure."""
-    if not client.ai_enabled() or not flags:
+    """One batched LLM call rewriting ONLY newly discovered flags."""
+    if not flags or not client.is_ai_allowed(privacy_ctx):
         return {}
-    lines = "\n".join(
-        f"{i}. [{f['anomaly_type']}] {currency} {_fmt(f['amount'])} at "
-        f"{category_names.get(f['category_id']) or 'Uncategorized'} — computed fact: {f['explanation']}"
-        for i, f in enumerate(flags)
-    )
-    prompt = (
-        "Rewrite each computed spending anomaly below as ONE concise, human-readable "
-        "alert (max 2 sentences). Use the exact numbers given — do NOT compute or "
-        "change any figure. Keep a neutral, helpful tone.\n\n"
-        f"{lines}\n\n"
-        'Respond with JSON: {"items": [{"index": <same index>, "explanation": "<text>"}]}'
+    redact = privacy_ctx.redact_pii
+    def _flag_line(i: int, f: dict) -> str:
+        cname = category_names.get(f["category_id"]) or "Uncategorized"
+        cat_tag = wrap_untrusted("category", cname, redact=redact, max_len=80)
+        fact_tag = wrap_untrusted("fact", f["explanation"], redact=redact, max_len=300)
+        return (
+            f"{i}. [{f['anomaly_type']}] {currency} {_fmt(f['amount'])} "
+            f"in {cat_tag} — computed fact: {fact_tag}"
+        )
+
+    lines = "\n".join(_flag_line(i, f) for i, f in enumerate(flags))
+    system_prompt = (
+        "Rewrite each computed spending anomaly into ONE concise, neutral alert "
+        f"(max 2 sentences). {SYSTEM_INJECTION_GUARD}\n"
+        "Use the exact numbers given — do NOT compute, convert, or alter any figure."
     )
     try:
         result = await client.chat_structured(
-            [{"role": "user", "content": prompt}], AnomalyExplanations, max_tokens=800
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": lines},
+            ],
+            AnomalyExplanations,
+            max_tokens=800,
+            timeout=20.0,
         )
     except (AIUnavailableError, AIResponseError):
         return {}
@@ -249,8 +269,8 @@ async def _ai_rewrite(
 
 
 async def _persist_flags(session: AsyncSession, user_id: UUID, flags: list[dict]) -> int:
-    """Insert flags; existing (user, txn, type) rows are left untouched so
-    dismissed anomalies are never resurrected. Returns newly inserted count."""
+    """Insert flags; existing (user, txn, type) rows stay untouched so dismissed
+    anomalies are never resurrected."""
     inserted = 0
     for flag in flags:
         stmt = pg_insert(AiAnomaly).values(
@@ -273,8 +293,10 @@ async def _persist_flags(session: AsyncSession, user_id: UUID, flags: list[dict]
     return inserted
 
 
-async def scan_user_anomalies(session: AsyncSession, user_id: UUID) -> dict:
-    """Full 90-day scan: detect → persist → AI-rewrite new explanations."""
+async def scan_user_anomalies(
+    session: AsyncSession, user_id: UUID, *, use_ai_rewrite: bool = True
+) -> dict:
+    """Full 90-day scan: detect -> filter already-saved -> AI-rewrite ONLY new flags -> persist."""
     txns = await load_expense_rows(session, user_id)
     if not txns:
         return {"detected": 0, "inserted": 0}
@@ -287,31 +309,53 @@ async def scan_user_anomalies(session: AsyncSession, user_id: UUID) -> dict:
     if not flags:
         return {"detected": 0, "inserted": 0}
 
-    currency = await _currency(session, user_id)
-    category_names = {
-        r[0]: r[1]
-        for r in (
-            await session.execute(select(Category.id, Category.name).where(Category.user_id == user_id))
-        ).all()
-    }
-    rewrites = await _ai_rewrite(flags, currency, category_names)
-    if rewrites:
-        for i, text in rewrites.items():
-            flags[i]["explanation"] = text
+    existing_keys = await _existing_flag_keys(session, user_id)
+    new_flags = [
+        f for f in flags if (f["transaction_id"], f["anomaly_type"]) not in existing_keys
+    ]
+    if not new_flags:
+        return {"detected": len(flags), "inserted": 0}
 
-    inserted = await _persist_flags(session, user_id, flags)
+    if use_ai_rewrite:
+        privacy_ctx = await get_user_ai_context(session, user_id)
+        category_names = {
+            r[0]: r[1]
+            for r in (
+                await session.execute(
+                    select(Category.id, Category.name).where(Category.user_id == user_id)
+                )
+            ).all()
+        }
+        with ai_execution_scope(user_id, "insights"):
+            rewrites = await _ai_rewrite(
+                new_flags, privacy_ctx.currency, category_names, privacy_ctx
+            )
+        for i, text in rewrites.items():
+            new_flags[i]["explanation"] = text
+
+    inserted = await _persist_flags(session, user_id, new_flags)
     return {"detected": len(flags), "inserted": inserted}
 
 
+async def bootstrap_anomalies_if_empty(session: AsyncSession, user_id: UUID) -> None:
+    """Fast deterministic-only bootstrap scan when the user has 0 persisted anomaly rows."""
+    has_any = (
+        await session.execute(
+            select(AiAnomaly.id).where(AiAnomaly.user_id == user_id).limit(1)
+        )
+    ).scalar_one_or_none()
+    if has_any is not None:
+        return
+    await scan_user_anomalies(session, user_id, use_ai_rewrite=False)
+
+
 async def check_single_transaction(session: AsyncSession, transaction: Transaction) -> None:
-    """Background hook for a newly saved transaction: cheap deterministic
-    checks only (no LLM on the create path)."""
+    """Background hook for a newly saved transaction: cheap deterministic checks only."""
     if transaction.type not in ("expense", "income"):
         return
     user_id = transaction.user_id
     flags: list[dict] = []
 
-    # Amount outlier vs this category's recent history.
     if transaction.category_id is not None:
         amounts = [
             abs(r[0])
@@ -330,8 +374,9 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
         ]
         if len(amounts) >= MIN_SAMPLES:
             mean = statistics.fmean(amounts)
-            stdev = statistics.stdev(amounts)
-            z = (abs(transaction.amount) - mean) / stdev if stdev > 0 else 0
+            raw_stdev = statistics.stdev(amounts) if len(amounts) > 1 else 0.0
+            stdev = _effective_stdev(raw_stdev, mean)
+            z = (abs(transaction.amount) - mean) / stdev
             if z > Z_THRESHOLD:
                 flags.append(
                     {
@@ -350,7 +395,6 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
                     }
                 )
 
-    # Duplicate charge within 24h.
     window_start = transaction.date - timedelta(hours=DUPLICATE_WINDOW_HOURS)
     duplicate = (
         await session.execute(
@@ -506,6 +550,7 @@ async def delete_all_anomaly_transactions(session: AsyncSession, user_id: UUID) 
     await session.commit()
     app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
     return len(txns)
 
 

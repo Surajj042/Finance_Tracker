@@ -10,6 +10,7 @@ import { CompactHeader } from "@/components/layout/compact-header";
  */
 
 import React, { useEffect, useRef, useState, useTransition, useCallback } from "react";
+import Link from "next/link";
 import {
   History,
   Loader2,
@@ -34,6 +35,7 @@ import { useNavPlacement } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { AssistantLogo } from "@/components/ai/assistant-logo";
+import { ChatMarkdown } from "@/components/ai/chat-markdown";
 import {
   getChatMessages,
   getChatSessions,
@@ -83,6 +85,7 @@ export default function AssistantClient({ user }: { user?: any }) {
   const [input, setInput] = useState("");
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [sending, startSend] = useTransition();
+  const [aiAvailable, setAiAvailable] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -138,7 +141,48 @@ export default function AssistantClient({ user }: { user?: any }) {
 
     startSend(async () => {
       try {
-        const turn: ChatTurn = await sendChatMessage(sessionId, question);
+        let finalTurn: ChatTurn | null = null;
+        if (typeof window !== "undefined" && typeof window.fetch === "function") {
+          try {
+            const res = await fetch("/api/ai/chat/stream", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ sessionId, content: question, currentPath: "/dashboard/assistant" }),
+            });
+            if (res.ok && res.body) {
+              const reader = res.body.getReader();
+              const decoder = new TextDecoder();
+              let buffer = "";
+              let streamed = "";
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n\n");
+                buffer = lines.pop() ?? "";
+                for (const block of lines) {
+                  if (!block.startsWith("data: ")) continue;
+                  const payload = JSON.parse(block.slice(6));
+                  if (payload.type === "delta" && typeof payload.delta === "string") {
+                    streamed += payload.delta;
+                    setMessages((prev) => [
+                      ...prev.slice(0, -1),
+                      { role: "assistant", content: streamed, pending: false },
+                    ]);
+                  } else if (payload.type === "done") {
+                    finalTurn = payload as ChatTurn;
+                  }
+                }
+              }
+            }
+          } catch {
+            // Fall back to Server Action JSON path if SSE route isn't active
+          }
+        }
+
+        const turn: ChatTurn =
+          finalTurn ?? (await sendChatMessage(sessionId, question, "/dashboard/assistant"));
+        setAiAvailable(Boolean(turn.aiAvailable));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {
           const exists = prev.some((s) => s.id === turn.sessionId);
@@ -148,7 +192,7 @@ export default function AssistantClient({ user }: { user?: any }) {
             : [{ id: turn.sessionId, title, updatedAt: new Date().toISOString() }, ...prev];
         });
         setMessages((prev) => [
-          ...prev.filter((m) => !m.pending),
+          ...prev.slice(0, -1),
           { role: "assistant", content: turn.answer, sources: turn.sources },
         ]);
       } catch (err: unknown) {
@@ -228,9 +272,9 @@ export default function AssistantClient({ user }: { user?: any }) {
           </div>
       </CompactHeader>
 
-      <main className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6">
+      <main className="flex-1 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden w-full">
+        <div className="flex-1 flex flex-col min-h-0 px-4 sm:px-6 lg:px-8 pt-5 md:pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-4 md:mb-5 shrink-0">
             <div>
               <div className="flex items-center gap-2.5 mb-1.5">
                 <div className="size-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 sm:hidden">
@@ -263,9 +307,9 @@ export default function AssistantClient({ user }: { user?: any }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
             {/* Sessions — desktop sidebar; on mobile the History sheet covers it */}
-            <aside className="hidden lg:flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl p-3 h-[620px] overflow-y-auto shadow-xs">
+            <aside className="hidden lg:flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl p-3 lg:h-full lg:min-h-0 overflow-y-auto shadow-xs">
               <div className="flex items-center justify-between px-2 mb-2">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   Conversations
@@ -296,12 +340,7 @@ export default function AssistantClient({ user }: { user?: any }) {
             </Sheet>
 
             {/* Chat panel */}
-            <div className={cn(
-              "flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl overflow-hidden shadow-xs",
-              messages.length === 0
-                ? "lg:h-[620px]"
-                : "h-[calc(100dvh-16rem)] min-h-[260px] max-h-[680px] sm:h-[calc(100dvh-19rem)] lg:h-[620px]"
-            )}>
+            <div className="flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl overflow-hidden shadow-xs h-[calc(100dvh-15rem)] min-h-[340px] lg:h-full lg:min-h-0">
               <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 md:p-6 space-y-4">
                 {messages.length === 0 && (
                   <div className="min-h-full flex flex-col items-center px-2 sm:px-4 py-4 sm:py-8 max-w-xl mx-auto">
@@ -379,7 +418,12 @@ export default function AssistantClient({ user }: { user?: any }) {
                           </div>
                         ) : (
                           <>
-                            <p className="text-sm whitespace-pre-wrap leading-relaxed">{isPrivacyMode ? redactMonetaryText(m.content) : m.content}</p>
+                            <ChatMarkdown
+                              content={
+                                isPrivacyMode ? redactMonetaryText(m.content) : m.content
+                              }
+                              className="text-sm"
+                            />
                             {m.sources && m.sources.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-border/40 dark:border-white/[0.06]">
                                 {m.sources.map((s, si) => (
@@ -413,7 +457,22 @@ export default function AssistantClient({ user }: { user?: any }) {
               </div>
 
               {/* Composer */}
-              <div className="p-3 md:p-4 border-t border-border/60 dark:border-white/[0.07] bg-card/20 dark:bg-white/[0.01] shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-4">
+              <div className="p-3 md:p-4 border-t border-border/60 dark:border-white/[0.07] bg-card/20 dark:bg-white/[0.01] shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-4 space-y-2">
+                {!aiAvailable && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-primary/25 bg-primary/5 text-xs">
+                    <span className="text-muted-foreground">
+                      Running in deterministic SQL fallback. Add your own API key for conversational answers.
+                    </span>
+                    <div className="flex items-center gap-3 shrink-0 font-medium">
+                      <Link href="/settings/ai" className="text-primary hover:underline">
+                        Add API key →
+                      </Link>
+                      <Link href="/dashboard/help" className="text-muted-foreground hover:text-foreground">
+                        How to get a key
+                      </Link>
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center gap-2.5 rounded-2xl bg-background/80 dark:bg-white/[0.04] border border-border/80 dark:border-white/[0.08] focus-within:border-blue-500/50 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all px-3.5 py-2 shadow-xs">
                   <textarea
                     ref={textareaRef}

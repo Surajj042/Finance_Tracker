@@ -168,6 +168,64 @@ export const QUICK_GUIDES: QuickGuide[] = [
       },
     ],
   },
+  {
+    id: "guide-ai-api-keys",
+    title: "How to Add Your Own AI API Key (BYOK)",
+    summary: "Connect your own Gemini, OpenAI, Anthropic, OpenRouter/Groq key — or run free local models via Ollama — in under 3 minutes.",
+    readTime: "3 min read",
+    iconName: "Sparkles",
+    steps: [
+      {
+        title: "Choose a provider and create an API key",
+        detail: "Sign in to your preferred provider's console to generate an API key: Google AI Studio (Gemini), OpenAI Platform, Anthropic Console, or OpenRouter / Groq. Want 100% free on-device AI with zero external calls? Install Ollama or LM Studio on your computer instead.",
+        tip: "Google AI Studio offers a generous free tier on Gemini Flash-Lite models, and Ollama runs completely offline with $0 API cost.",
+      },
+      {
+        title: "Open Settings → AI & Models",
+        detail: "In FinSpace, open Settings and select the 'AI & Models' tab (/settings/ai). Toggle on the provider card you want to activate.",
+      },
+      {
+        title: "Paste your key, test connection, and save",
+        detail: "Paste your key into the password-masked API Key input, click 'Test Connection' to verify reachability and load the live model list, then click 'Save Provider'. Your key is encrypted at rest using AES-256-GCM on the server and never returned to the browser.",
+        tip: "After saving, FinSpace only shows the last 4 characters (e.g., ••••4321). You can replace or delete your key anytime.",
+      },
+      {
+        title: "Route models per task & set a monthly budget cap",
+        detail: "Use 'Apply to All Tasks' for one-click setup, or assign fast low-cost models to Transaction Categorization & Quick-Add and multimodal models to Receipt Scanning. You can also drag fallback priority and set an optional monthly USD spending limit.",
+      },
+      {
+        title: "Review privacy & local-only safeguards",
+        detail: "Keep 'Redact Sensitive Fields Before Sending' enabled so card numbers, emails, phone numbers, and account IDs are stripped before prompts leave the server — or switch on 'Local Models Only' to block all cloud AI requests.",
+      },
+    ],
+  },
+  {
+    id: "guide-ollama-local",
+    title: "Setting Up Local AI with Ollama or LM Studio",
+    summary: "Install Ollama on macOS, Windows, or Linux to run AI features completely offline at $0.00 cost.",
+    readTime: "4 min read",
+    iconName: "Sparkles",
+    steps: [
+      {
+        title: "Install Ollama on your machine",
+        detail: "Download the installer from ollama.com/download on macOS or Windows, or run `curl -fsSL https://ollama.com/install.sh | sh` on Linux.",
+      },
+      {
+        title: "Pull FinSpace-compatible models",
+        detail: "Run `ollama pull qwen2.5:3b-instruct` for fast chat, categorization, and quick-add parsing. Optionally run `ollama pull llama3.2-vision` for receipt scanning and `ollama pull nomic-embed-text` for semantic search.",
+        tip: "Ollama runs cleanly on Apple Silicon or 8 GB+ RAM laptops with `qwen2.5:3b-instruct`.",
+      },
+      {
+        title: "Start and verify the local server",
+        detail: "Verify Ollama is running (`ollama list` or `ollama serve`) on `http://localhost:11434`. If using LM Studio instead, load a model and click Developer → Start Server on `http://localhost:1234/v1`.",
+      },
+      {
+        title: "Connect in Settings → AI & Models",
+        detail: "Open `/settings/ai`, select the matching Ollama or LM Studio chip on the Local card, click 'Test Connection' to load installed models, click 'Save Provider', and route tasks to your pulled model.",
+        tip: "If FinSpace's backend runs in Docker, set Base URL to `http://host.docker.internal:11434`.",
+      },
+    ],
+  },
 ];
 
 export const FAQS: FaqItem[] = [
@@ -205,6 +263,13 @@ export const FAQS: FaqItem[] = [
     question: "What can the FinSpace AI Assistant do, and is my data used to train public models?",
     answer: "The AI Assistant (reachable at Dashboard > Assistant) provides conversational intelligence over your personal ledger. You can ask queries like 'How much did I spend on dining this month vs last month?' or 'Analyze my cash flow for upcoming bills'. Your financial transactions are queried ephemerally in-session and are never used to train foundational or public AI models.",
     tags: ["ai", "assistant", "privacy", "queries", "chat", "insights"],
+  },
+  {
+    id: "faq-ai-byok-keys",
+    categoryId: "smart-ai",
+    question: "Why do I need my own AI API key, and how do I add it?",
+    answer: "FinSpace uses a Bring-Your-Own-Key (BYOK) model so no single host key is shared or billed across accounts, giving you direct control over cost, provider choice, and data privacy. Core ledger tracking, budgets, rules categorization, and cash flow math work 100% without AI. To enable AI features, create a key from Gemini, OpenAI, Anthropic, or OpenRouter (or run Ollama locally), open Settings > AI & Models, paste your key, click 'Test Connection', and save. Follow the 'How to Add Your Own AI API Key (BYOK)' Quick Guide on this page for full step-by-step instructions.",
+    tags: ["api key", "byok", "ai", "openai", "gemini", "anthropic", "ollama", "settings"],
   },
   {
     id: "faq-ai-anomalies",

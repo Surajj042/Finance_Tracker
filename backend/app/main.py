@@ -30,6 +30,7 @@ from app.routers.ai_chat import router as ai_chat_router
 from app.routers.ai_forecast import router as ai_forecast_router
 from app.routers.ai_ocr import router as ai_ocr_router
 from app.routers.ai_reports import router as ai_reports_router
+from app.routers.ai_settings import router as ai_settings_router
 from app.routers.integrations import cron_router
 from app.routers.integrations import router as integrations_router
 from app.routers.investments import router as investments_router
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_forecast_router, prefix="/api/v1", tags=["ai"])
     app.include_router(ai_reports_router, prefix="/api/v1", tags=["ai"])
     app.include_router(ai_chat_router, prefix="/api/v1", tags=["ai"])
+    app.include_router(ai_settings_router, prefix="/api/v1", tags=["ai"])
 
     @app.exception_handler(AppError)
     async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:

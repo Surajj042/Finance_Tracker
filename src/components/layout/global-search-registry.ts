@@ -376,6 +376,15 @@ export function buildSearchItems({
       keywords: ["bank sync", "plaid", "open banking", "accounts"],
     },
     {
+      id: "set-ai-models",
+      title: "AI & Models Settings",
+      description: "Configure OpenAI, Claude, Gemini, Ollama local models, task routing, and AI budget caps",
+      category: "Settings",
+      icon: Sparkles,
+      href: "/settings/ai",
+      keywords: ["ai", "models", "openai", "claude", "anthropic", "gemini", "ollama", "api key", "routing"],
+    },
+    {
       id: "set-export",
       title: "Data & Export",
       description: "Export financial records and manage backup options",

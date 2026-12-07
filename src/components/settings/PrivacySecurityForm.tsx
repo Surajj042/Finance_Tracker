@@ -364,13 +364,22 @@ export function PrivacySecurityForm({
           </div>
         </CardContent>
         <CardFooter className="border-t border-border/60 pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <Link
-            href="/privacy"
-            className="text-xs text-primary hover:underline inline-flex items-center gap-1 font-medium"
-          >
-            <Shield size={13} />
-            <span>Read Institutional Privacy Charter</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <Link
+              href="/privacy"
+              className="text-primary hover:underline inline-flex items-center gap-1 font-medium"
+            >
+              <Shield size={13} />
+              <span>Read Institutional Privacy Charter</span>
+            </Link>
+            <span className="text-muted-foreground/50 hidden sm:inline">•</span>
+            <Link
+              href="/settings/ai"
+              className="text-muted-foreground hover:text-primary transition-colors font-medium"
+            >
+              Configure AI Privacy &amp; Local Models →
+            </Link>
+          </div>
           <Button 
             size="sm" 
             onClick={handleSavePrivacy} 

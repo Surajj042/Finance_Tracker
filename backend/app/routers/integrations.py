@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -88,10 +88,16 @@ async def plaid_exchange_token(
 
 @router.post("/plaid/sync")
 async def plaid_sync(
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    return await plaid_service.sync_user_transactions(session, user.id)
+    res = await plaid_service.sync_user_transactions(session, user.id)
+    if res.get("imported", 0) or res.get("updated", 0):
+        from app.ai import rag
+
+        background_tasks.add_task(rag.background_refresh_user_embeddings, user.id, 300)
+    return res
 
 
 # ---------- AI copilot ----------
@@ -102,79 +108,13 @@ async def ai_copilot(
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    from sqlalchemy import select
-
-    from app.models import Account, Category, Transaction
-
-    action = data.action
-    merchant = data.merchant
-    query = data.query
-
-    if action == "categorize":
-        if not merchant:
-            from app.core.errors import ValidationError
-
-            raise ValidationError("Missing merchant parameter")
-        categories = list(
-            (
-                await session.execute(
-                    select(Category.id, Category.name, Category.type).where(
-                        Category.user_id == user.id
-                    )
-                )
-            ).all()
-        )
-        as_dicts = [{"id": str(c.id), "name": c.name, "type": c.type} for c in categories]
-        return {"success": True, "result": await ai_service.categorize_merchant(merchant, as_dicts)}
-
-    if action == "forecast":
-        accounts = list(
-            (
-                await session.execute(select(Account).where(Account.user_id == user.id))
-            ).scalars()
-        )
-        total_balance = sum(a.balance for a in accounts if not a.is_archived)
-        transactions = list(
-            (
-                await session.execute(
-                    select(Transaction)
-                    .where(Transaction.user_id == user.id)
-                    .order_by(Transaction.date.desc())
-                    .limit(200)
-                )
-            ).scalars()
-        )
-        tx_dicts = [{"amount": t.amount, "date": t.date, "type": t.type} for t in transactions]
-        return {"success": True, "forecast": ai_service.forecast_cash_flow(tx_dicts, total_balance)}
-
-    if action == "anomalies":
-        transactions = list(
-            (
-                await session.execute(
-                    select(Transaction)
-                    .where(Transaction.user_id == user.id)
-                    .order_by(Transaction.date.desc())
-                    .limit(150)
-                )
-            ).scalars()
-        )
-        tx_dicts = [
-            {"id": str(t.id), "merchant": t.merchant, "amount": t.amount,
-             "date": t.date, "categoryId": t.category_id, "type": t.type}
-            for t in transactions
-        ]
-        return {"success": True, "anomalies": ai_service.detect_spending_anomalies(tx_dicts)}
-
-    if action == "query":
-        if not query:
-            from app.core.errors import ValidationError
-
-            raise ValidationError("Missing query parameter")
-        return {"success": True, "queryResult": ai_service.parse_natural_language_query(query)}
-
-    from app.core.errors import ValidationError
-
-    raise ValidationError("Invalid action")
+    return await ai_service.run_copilot_action(
+        session,
+        user.id,
+        action=data.action,
+        merchant=data.merchant,
+        query=data.query,
+    )
 
 
 # ---------- Cron ----------

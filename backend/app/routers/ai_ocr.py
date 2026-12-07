@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import ocr
+from app.ai.rate_limit import enforce_ai_rate_limit
 from app.core.errors import ValidationError
 from app.core.security import AuthUser
 from app.deps import get_current_user, get_read_db
@@ -12,7 +13,11 @@ from app.schemas.ai import ScanReceiptResponse
 router = APIRouter(prefix="/ai", dependencies=[Depends(get_current_user)])
 
 
-@router.post("/scan-receipt", response_model=ScanReceiptResponse)
+@router.post(
+    "/scan-receipt",
+    response_model=ScanReceiptResponse,
+    dependencies=[Depends(enforce_ai_rate_limit)],
+)
 async def scan_receipt(
     file: UploadFile = File(...),
     session: AsyncSession = Depends(get_read_db),

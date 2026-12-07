@@ -5,7 +5,10 @@ from app.models.ai import (
     AiCategoryCorrection,
     AiChatMessage,
     AiChatSession,
+    AiProviderConfig,
     AiReport,
+    AiUsageLog,
+    AiUserSettings,
     TransactionEmbedding,
 )
 from app.models.investments import (
@@ -33,7 +36,10 @@ __all__ = [
     "AiCategoryCorrection",
     "AiChatMessage",
     "AiChatSession",
+    "AiProviderConfig",
     "AiReport",
+    "AiUsageLog",
+    "AiUserSettings",
     "Budget",
     "Category",
     "DashboardLayout",

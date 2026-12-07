@@ -43,10 +43,14 @@ async def get_categories(
 @router.post("/categories", response_model=CategoryOut)
 async def post_category(
     data: CategorySave,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    return await category_service.save_category(session, user.id, data)
+    saved = await category_service.save_category(session, user.id, data)
+    if data.id:
+        background_tasks.add_task(rag.background_refresh_user_embeddings, user.id, 200)
+    return saved
 
 
 @router.delete("/categories/{category_id}")
@@ -176,10 +180,14 @@ async def post_transfer(
 @router.post("/transactions/import", response_model=dict)
 async def import_transactions(
     data: ImportRequest,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    return await ledger_service.import_transactions(session, user.id, data)
+    res = await ledger_service.import_transactions(session, user.id, data)
+    if res.get("success") and res.get("count", 0) > 0:
+        background_tasks.add_task(rag.background_refresh_user_embeddings, user.id, 300)
+    return res
 
 
 # ---------- Recurring ----------

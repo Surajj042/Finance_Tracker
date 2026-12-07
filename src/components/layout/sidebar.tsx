@@ -8,7 +8,7 @@ import { signout } from "@/app/auth/actions";
 import { 
   Wallet, LayoutDashboard, ArrowRightLeft, Target, 
   PieChart, FileText, LogOut, Plus, PanelLeftClose, PanelLeftOpen,
-  TrendingUp, Settings, HelpCircle, Users, Sparkles
+  TrendingUp, Settings, HelpCircle, Users
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -141,30 +141,8 @@ export function Sidebar({ user }: { user?: { user_metadata?: { full_name?: strin
         <NavButton href="/help" icon={<HelpCircle size={18} />} label="Help & Support" isActive={isItemActive("/help")} isCollapsed={isCollapsed} />
       </div>
 
-      {/* Quick Actions: AI Assistant & Add Transaction (always pinned above profile footer) */}
+      {/* Quick Action: Add Transaction (always pinned above profile footer) */}
       <div className={cn("shrink-0 pt-2.5 pb-2 border-t border-border/50 space-y-2", isCollapsed ? "px-2 flex flex-col items-center" : "px-3")}>
-        {pathname !== "/dashboard/assistant" && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => window.dispatchEvent(new CustomEvent("finspace:open-ai-assistant"))}
-            title="Ask FinSpace AI (⌘J)"
-            aria-label={isCollapsed ? "Ask AI Assistant" : undefined}
-            size={isCollapsed ? "icon-lg" : "default"}
-            className={cn(
-              "cursor-pointer border-border/80 hover:bg-accent/60",
-              isCollapsed ? "mx-auto" : "w-full justify-between"
-            )}
-          >
-            <span className="flex items-center">
-              <Sparkles size={15} className={cn("shrink-0 text-primary", !isCollapsed && "mr-2")} />
-              {!isCollapsed && <span>Ask AI</span>}
-            </span>
-            {!isCollapsed && (
-              <kbd className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">⌘J</kbd>
-            )}
-          </Button>
-        )}
         <Button
           type="button"
           onClick={openAddTransaction}

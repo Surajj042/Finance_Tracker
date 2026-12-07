@@ -61,4 +61,25 @@ describe("Help & Support Content Verification", () => {
     );
     expect(rlsMatches.length).toBeGreaterThanOrEqual(1);
   });
+
+  it("includes the step-by-step BYOK AI API key setup guide and FAQ", () => {
+    const byokGuide = QUICK_GUIDES.find((g) => g.id === "guide-ai-api-keys");
+    expect(byokGuide).toBeDefined();
+    expect(byokGuide!.steps.length).toBeGreaterThanOrEqual(4);
+    expect(byokGuide!.steps.some((s) => s.detail.includes("/settings/ai"))).toBe(true);
+
+    const apiKeyFaqs = FAQS.filter(
+      (f) =>
+        f.question.toLowerCase().includes("api key") ||
+        f.tags.includes("api key") ||
+        f.tags.includes("byok")
+    );
+    expect(apiKeyFaqs.length).toBeGreaterThanOrEqual(1);
+    expect(apiKeyFaqs[0].id).toBe("faq-ai-byok-keys");
+
+    const ollamaGuide = QUICK_GUIDES.find((g) => g.id === "guide-ollama-local");
+    expect(ollamaGuide).toBeDefined();
+    expect(ollamaGuide!.steps.length).toBeGreaterThanOrEqual(4);
+    expect(ollamaGuide!.steps.some((s) => s.detail.includes("ollama pull"))).toBe(true);
+  });
 });

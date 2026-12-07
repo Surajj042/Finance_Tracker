@@ -1,17 +1,20 @@
-"""AI copilot service — parity port of gemini-service.ts: Gemini categorization
-with keyword-heuristic fallback, cash-flow forecasting, anomaly detection, and
-natural-language query parsing. Future AI features extend app/services/ai/."""
+"""AI copilot compatibility service.
+
+Retires the legacy direct `gemini-1.5-flash?key=...` HTTP call (audit F-08) and
+delegates categorization to the unified `app.ai.categorizer` pipeline while
+keeping pure cash-flow, surge/duplicate, and navigation helpers intact for any
+callers of `/api/v1/ai/copilot` and parity tests.
+"""
 
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
+from uuid import UUID
 
-import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
-
-settings = get_settings()
-
-GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+from app.core.errors import ValidationError
+from app.models import Account, Category, Transaction
 
 _RULES: list[tuple[list[str], str]] = [
     (["grocery", "supermarket", "mart", "bhatbhateni", "walmart", "trader joe", "costco", "whole foods", "vegetable", "meat", "milk"], "Groceries & Food"),
@@ -29,92 +32,36 @@ _RULES: list[tuple[list[str], str]] = [
 
 
 async def categorize_merchant(
-    merchant: str, available_categories: list[dict]
+    merchant: str,
+    available_categories: list[dict],
+    *,
+    session: AsyncSession | None = None,
+    user_id: UUID | None = None,
 ) -> dict:
-    """Gemini categorization with the high-precision heuristic fallback."""
+    """Unified categorization delegating to `app.ai.categorizer` when DB context exists,
+    or deterministic rules when invoked as a pure helper in unit tests."""
     clean = merchant.strip()
     if not clean or not available_categories:
-        first = available_categories[0] if available_categories else {}
         return {
-            "categoryId": first.get("id", ""),
-            "categoryName": first.get("name", "Uncategorized"),
-            "confidence": 0,
+            "categoryId": None,
+            "categoryName": None,
+            "confidence": 0.0,
             "reasoning": "Insufficient input or no categories available",
         }
 
-    if settings.gemini_api_key:
-        try:
-            names = ", ".join(
-                f'"{c["name"]}" (id: {c["id"]}, type: {c["type"]})'
-                for c in available_categories
-            )
-            prompt = (
-                f'You are a financial accounting intelligence agent. Given the merchant or '
-                f'description: "{clean}", classify it into exactly one of these user categories: '
-                f"[{names}]. Reply ONLY with valid JSON format: "
-                f'{{"categoryId": "<uuid>", "categoryName": "<name>", "confidence": <float 0-1>, '
-                f'"reasoning": "<short sentence>"}}'
-            )
-            async with httpx.AsyncClient(timeout=15) as client:
-                res = await client.post(
-                    f"{GEMINI_API_URL}?key={settings.gemini_api_key}",
-                    json={
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {
-                            "responseMimeType": "application/json",
-                            "temperature": 0.1,
-                        },
-                    },
-                )
-            if res.status_code == 200:
-                candidate = (
-                    res.json().get("candidates", [{}])[0]
-                    .get("content", {}).get("parts", [{}])[0].get("text")
-                )
-                if candidate:
-                    import json
+    if session is not None and user_id is not None:
+        from app.ai import categorizer
 
-                    parsed = json.loads(candidate)
-                    matched = next(
-                        (c for c in available_categories
-                         if c["id"] == parsed.get("categoryId")
-                         or c["name"].lower() == (parsed.get("categoryName") or "").lower()),
-                        None,
-                    )
-                    if matched:
-                        return {
-                            "categoryId": matched["id"],
-                            "categoryName": matched["name"],
-                            "confidence": parsed.get("confidence") or 0.9,
-                            "reasoning": parsed.get("reasoning") or "Classified via Gemini Copilot",
-                        }
-        except (httpx.HTTPError, ValueError, KeyError):
-            pass  # fall through to heuristics
+        return await categorizer.categorize_transaction(
+            session,
+            user_id,
+            merchant=clean,
+            categories=available_categories,
+        )
 
-    lower = clean.lower()
-    for keywords, category_match in _RULES:
-        if any(kw in lower for kw in keywords):
-            match = next(
-                (c for c in available_categories
-                 if c["name"].lower() == category_match.lower()),
-                None,
-            )
-            if match:
-                return {
-                    "categoryId": match["id"],
-                    "categoryName": match["name"],
-                    "confidence": 0.85,
-                    "reasoning": f'Matched via merchant keywords "{clean}"',
-                }
+    from app.ai.categorizer import _rules_fallback
 
-    default = next((c for c in available_categories if c["type"] == "expense"), None) \
-        or (available_categories[0] if available_categories else None)
-    return {
-        "categoryId": default["id"] if default else "",
-        "categoryName": default["name"] if default else "Uncategorized",
-        "confidence": 0.5,
-        "reasoning": "Default fallback category",
-    }
+    return _rules_fallback(clean, None, available_categories, "expense")
 
 
 def _as_utc(value) -> datetime:
@@ -127,7 +74,7 @@ def _as_utc(value) -> datetime:
 def forecast_cash_flow(
     transactions: list[dict], current_total_balance_minor: int
 ) -> dict:
-    """Parity port of forecastCashFlow (all amounts in minor units)."""
+    """Deterministic cash-flow & runway calculator (all amounts in minor units)."""
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=30)
 
@@ -167,7 +114,7 @@ def forecast_cash_flow(
 
 
 def detect_spending_anomalies(transactions: list[dict]) -> list[dict]:
-    """Parity port of detectSpendingAnomalies (surge + duplicate-charge detection)."""
+    """Deterministic surge + duplicate-charge detector."""
     anomalies: list[dict] = []
     expenses = [
         t for t in transactions
@@ -226,7 +173,7 @@ def detect_spending_anomalies(transactions: list[dict]) -> list[dict]:
 
 
 def parse_natural_language_query(query: str) -> dict:
-    """Parity port of parseNaturalLanguageQuery (command-palette router)."""
+    """Command-palette deterministic router."""
     q = query.lower().strip()
 
     def nav(target: str, title: str, summary: str) -> dict:
@@ -258,3 +205,74 @@ def parse_natural_language_query(query: str) -> dict:
         "title": f'Search Transactions: "{query}"',
         "summary": f'Filter ledger history for transactions matching "{query}".',
     }
+
+
+async def run_copilot_action(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    action: str,
+    merchant: str | None = None,
+    query: str | None = None,
+) -> dict:
+    """Service-layer handler for `/api/v1/ai/copilot` (keeps SQL out of routers)."""
+    if action == "categorize":
+        if not merchant:
+            raise ValidationError("Missing merchant parameter")
+        categories = (
+            await session.execute(
+                select(Category.id, Category.name, Category.type).where(Category.user_id == user_id)
+            )
+        ).all()
+        as_dicts = [{"id": str(c.id), "name": c.name, "type": c.type} for c in categories]
+        res = await categorize_merchant(merchant, as_dicts, session=session, user_id=user_id)
+        return {"success": True, "result": res}
+
+    if action == "forecast":
+        accounts = list(
+            (await session.execute(select(Account).where(Account.user_id == user_id))).scalars()
+        )
+        total_balance = sum(a.balance for a in accounts if not a.is_archived)
+        transactions = list(
+            (
+                await session.execute(
+                    select(Transaction)
+                    .where(Transaction.user_id == user_id)
+                    .order_by(Transaction.date.desc())
+                    .limit(200)
+                )
+            ).scalars()
+        )
+        tx_dicts = [{"amount": t.amount, "date": t.date, "type": t.type} for t in transactions]
+        return {"success": True, "forecast": forecast_cash_flow(tx_dicts, total_balance)}
+
+    if action == "anomalies":
+        transactions = list(
+            (
+                await session.execute(
+                    select(Transaction)
+                    .where(Transaction.user_id == user_id)
+                    .order_by(Transaction.date.desc())
+                    .limit(150)
+                )
+            ).scalars()
+        )
+        tx_dicts = [
+            {
+                "id": str(t.id),
+                "merchant": t.merchant,
+                "amount": t.amount,
+                "date": t.date,
+                "categoryId": t.category_id,
+                "type": t.type,
+            }
+            for t in transactions
+        ]
+        return {"success": True, "anomalies": detect_spending_anomalies(tx_dicts)}
+
+    if action == "query":
+        if not query:
+            raise ValidationError("Missing query parameter")
+        return {"success": True, "queryResult": parse_natural_language_query(query)}
+
+    raise ValidationError("Invalid action")

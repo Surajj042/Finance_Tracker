@@ -1,186 +1,298 @@
-"""Provider-agnostic AI client (OpenAI-compatible SDK pattern).
+"""Provider-agnostic AI client facade.
 
-One lazily-created AsyncOpenAI client configured from env — points at OpenAI,
-Gemini's OpenAI-compatible endpoint, OpenRouter, or any local gateway by
-changing AI_BASE_URL / AI_API_KEY / AI_MODEL in backend/.env. Nothing else in
-the AI layer touches provider APIs directly.
-
-Guarantees (documents/rules.md + the AI upgrade spec):
-- Structured outputs always end as validated Pydantic v2 models — malformed
-  JSON from the LLM can never leak into the app (strict json_schema is
-  attempted first, json_object is the portable fallback, and one repair round
-  re-feeds Pydantic validation errors to the model).
-- Non-blocking: everything is async over the SDK's httpx client.
+Feature modules (`categorizer`, `ocr`, `quick_parse`, `anomaly`, `forecasting`,
+`reports`, `rag`, `chat`) call ONLY this facade and `router.ai_execution_scope`.
+No feature module imports a vendor SDK (`openai`, `anthropic`, etc.) directly.
 """
 
-import asyncio
-import base64
-from typing import Any
-from weakref import WeakKeyDictionary
+import hashlib
+import json
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any, Never
 
-from openai import APIError, APIStatusError, AsyncOpenAI
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
+from app.ai.privacy import UserAiPrivacyContext, allows_ai_execution, is_local_base_url
+from app.ai.providers.base import (
+    NormalizedAIError,
+    TextRequest,
+    VisionRequest,
+)
+from app.ai.providers.openai_provider import OpenAIProvider, strict_json_schema
+from app.ai.router import (
+    any_env_provider_configured,
+    execute_routed,
+    get_active_scope,
+    log_ai_usage,
+    stream_routed,
+)
+from app.core.cache import app_cache
 from app.core.config import get_settings
 
 
 class AIUnavailableError(RuntimeError):
-    """AI_API_KEY not configured (features degrade instead of failing)."""
+    """AI not configured or blocked by privacy/budget policy (features degrade cleanly)."""
 
 
 class AIResponseError(RuntimeError):
-    """Provider failed or returned JSON that does not satisfy the schema."""
+    """Provider failed or returned output that does not satisfy the schema."""
 
 
-_CLIENT: AsyncOpenAI | None = None
-_CLIENTS: WeakKeyDictionary[asyncio.AbstractEventLoop, AsyncOpenAI] = WeakKeyDictionary()
+# Test-only override hook preserved for mock suites (`test_ai_pipeline_mock.py`, `test_phase8_resilience.py`)
+_CLIENT: Any = None
+_strict_schema = strict_json_schema
 
 
-def ai_enabled() -> bool:
-    return bool(get_settings().ai_api_key)
+def __getattr__(name: str) -> Any:
+    if name == "AsyncOpenAI":
+        from app.ai.providers.openai_provider import AsyncOpenAI
+
+        return AsyncOpenAI
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def _client() -> AsyncOpenAI:
-    if _CLIENT is not None:
-        return _CLIENT
-    settings = get_settings()
-    if not settings.ai_api_key:
-        raise AIUnavailableError("AI_API_KEY is not configured")
-    loop = asyncio.get_running_loop()
-    client = _CLIENTS.get(loop)
-    if client is None:
-        # One httpx pool per running event loop so loop teardown never stales another loop.
-        client = AsyncOpenAI(
-            base_url=settings.ai_base_url,
-            api_key=settings.ai_api_key,
-            timeout=60,
-            max_retries=1,
-        )
-        _CLIENTS[loop] = client
-    return client
+def _default_ai_enabled() -> bool:
+    return (_CLIENT is not None) or any_env_provider_configured()
 
 
-def _strict_schema(schema: type[BaseModel]) -> dict:
-    """Pydantic JSON schema → strict-mode object schema (all fields required,
-    no defaults, no additional properties — recursively for nested models)."""
-
-    def normalize(node: dict) -> dict:
-        if not isinstance(node, dict):
-            return node
-        for value in node.values():
-            normalize(value)
-        if node.get("type") == "object" or "properties" in node:
-            for prop in node.get("properties", {}).values():
-                prop.pop("default", None)
-                prop.pop("title", None)
-            node["required"] = list(node.get("properties", {}))
-            node["additionalProperties"] = False
-        node.pop("title", None)
-        return node
-
-    return normalize(schema.model_json_schema())
+ai_enabled = _default_ai_enabled
 
 
-def _schema_response_format(schema: type[BaseModel]) -> dict:
-    return {
-        "type": "json_schema",
-        "json_schema": {
-            "name": schema.__name__,
-            "schema": _strict_schema(schema),
-            "strict": True,
-        },
-    }
+def is_ai_allowed(privacy_ctx: UserAiPrivacyContext | None = None) -> bool:
+    monkeypatched = ai_enabled is not _default_ai_enabled
+    configured = ai_enabled() if monkeypatched else (
+        ai_enabled() or bool(privacy_ctx and privacy_ctx.has_user_provider)
+    )
+    if not configured:
+        return False
+    if privacy_ctx is not None:
+        has_local = is_local_base_url(get_settings().ai_base_url) or privacy_ctx.has_local_provider
+        return allows_ai_execution(privacy_ctx, is_local_provider=has_local)
+    return True
+
+
+def content_cache_key(prefix: str, payload: Any) -> str:
+    serialized = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()[:32]
+    return f"ai:{prefix}:{digest}"
+
+
+def _client() -> Any:
+    return _CLIENT
+
+
+def _override_provider() -> OpenAIProvider | None:
+    sdk = _client()
+    if sdk is not None:
+        return OpenAIProvider(api_key="test-override", sdk_client=sdk)
+    return None
+
+
+def _raise_client_error(exc: NormalizedAIError) -> Never:  # type: ignore[valid-type]
+    if exc.kind == "unavailable" and "No eligible AI provider" in str(exc):
+        raise AIUnavailableError(str(exc)) from exc
+    raise AIResponseError(str(exc)) from exc
 
 
 async def chat_text(
-    messages: list[dict],
+    messages: list[dict[str, Any]],
     *,
     model: str | None = None,
     temperature: float = 0.4,
     max_tokens: int = 700,
+    timeout: float = 25.0,
+    cache_key: str | None = None,
+    cache_ttl: float = 300.0,
 ) -> str:
     """Plain completion — narratives, explanations, grounded chat answers."""
+    uid, task = get_active_scope()
+    if cache_key:
+        hit = app_cache.get(cache_key)
+        if isinstance(hit, str):
+            await log_ai_usage(
+                user_id=uid, task=task, provider_id="cache", model=model or "cached", cache_hit=True
+            )
+            return hit
+
+    override = _override_provider()
     try:
-        response = await _client().chat.completions.create(
-            model=model or get_settings().ai_model,
-            messages=messages,  # type: ignore[arg-type]
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
-    except APIError as exc:
-        # Provider outages/limits surface as APIError — normalize so every
-        # caller's `except (AIUnavailableError, AIResponseError)` degrades
-        # gracefully instead of leaking a 500.
-        raise AIResponseError(f"Provider error: {exc}") from exc
-    content = response.choices[0].message.content
-    if not content:
-        raise AIResponseError("Empty completion")
+        if override is not None:
+            res = await override.generate_text(
+                TextRequest(
+                    messages=messages,
+                    model=model or get_settings().ai_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                )
+            )
+            content = res.text
+        else:
+            async def _run(prov, routed_model: str):
+                r = await prov.generate_text(
+                    TextRequest(
+                        messages=messages,
+                        model=routed_model,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        timeout=timeout,
+                    )
+                )
+                return r.text, r.usage
+
+            content = await execute_routed(task, _run, user_id=uid, explicit_model=model)
+    except NormalizedAIError as exc:
+        _raise_client_error(exc)
+
+    if cache_key:
+        app_cache.set(cache_key, content, ttl_seconds=cache_ttl)
     return content
 
 
+async def chat_stream(
+    messages: list[dict[str, Any]],
+    *,
+    model: str | None = None,
+    temperature: float = 0.3,
+    max_tokens: int = 500,
+    timeout: float = 30.0,
+) -> AsyncIterator[str]:
+    """Stream text deltas from the routed model across the fallback chain."""
+    uid, task = get_active_scope()
+    override = _override_provider()
+    try:
+        if override is not None:
+            async for chunk in override.stream(
+                TextRequest(
+                    messages=messages,
+                    model=model or get_settings().ai_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                )
+            ):
+                if chunk.delta:
+                    yield chunk.delta
+            return
+
+        async for delta in stream_routed(
+            task,
+            messages,
+            user_id=uid,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            timeout=timeout,
+        ):
+            yield delta
+    except NormalizedAIError as exc:
+        _raise_client_error(exc)
+
+
 async def chat_structured[ModelT: BaseModel](
-    messages: list[dict],
+    messages: list[dict[str, Any]],
     schema: type[ModelT],
     *,
     model: str | None = None,
     temperature: float = 0.1,
     max_tokens: int = 1500,
+    timeout: float = 25.0,
+    cache_key: str | None = None,
+    cache_ttl: float = 600.0,
 ) -> ModelT:
-    """Completion forced into a Pydantic v2 schema. Tries strict json_schema,
-    falls back to json_object on providers that reject it, and runs one repair
-    round (with the validation error fed back) if the payload still fails."""
-
-    async def complete(extra_messages: list[dict], response_format: dict) -> str:
-        req_messages: Any = [*messages, *extra_messages]
-        req_format: Any = response_format
-        response = await _client().chat.completions.create(
-            model=model or get_settings().ai_model,
-            messages=req_messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            response_format=req_format,
-        )
-        content = response.choices[0].message.content
-        if not content:
-            raise AIResponseError("Empty completion")
-        return content
-
-    try:
-        try:
-            raw = await complete([], _schema_response_format(schema))
-        except APIStatusError as exc:
-            if exc.status_code not in (400, 422):
-                raise
-            # Gateway without json_schema support — portable json_object fallback.
-            raw = await complete([], {"type": "json_object"})
-
-        try:
-            return schema.model_validate_json(raw)
-        except ValidationError as exc:
-            # One repair round: show the model its output + the validation errors.
-            raw2 = await complete(
-                [
-                    {"role": "assistant", "content": raw},
-                    {
-                        "role": "user",
-                        "content": (
-                            "Your JSON failed schema validation: "
-                            f"{exc.errors()[:4]}. Return corrected JSON only, no prose."
-                        ),
-                    },
-                ],
-                {"type": "json_object"},
+    """Completion forced into a Pydantic v2 schema with 1 automatic repair round."""
+    uid, task = get_active_scope()
+    if cache_key:
+        cached = app_cache.get(cache_key)
+        if isinstance(cached, schema):
+            await log_ai_usage(
+                user_id=uid, task=task, provider_id="cache", model=model or "cached", cache_hit=True
             )
-            try:
-                return schema.model_validate_json(raw2)
-            except ValidationError as exc2:
-                raise AIResponseError(
-                    f"{schema.__name__} failed validation after repair: {exc2.errors()[:2]}"
-                ) from exc2
-    except APIError as exc:
-        # Provider outages/limits surface as APIError — normalize so every caller's
-        # `except (AIUnavailableError, AIResponseError)` degrades gracefully.
-        raise AIResponseError(f"Provider error: {exc}") from exc
+            return cached
+
+    override = _override_provider()
+    try:
+        if override is not None:
+            res = await override.generate_structured(
+                TextRequest(
+                    messages=messages,
+                    model=model or get_settings().ai_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                ),
+                schema,
+            )
+            validated = res.data
+        else:
+            async def _run(prov, routed_model: str):
+                r = await prov.generate_structured(
+                    TextRequest(
+                        messages=messages,
+                        model=routed_model,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        timeout=timeout,
+                    ),
+                    schema,
+                )
+                return r.data, r.usage
+
+            validated = await execute_routed(task, _run, user_id=uid, explicit_model=model)
+    except NormalizedAIError as exc:
+        _raise_client_error(exc)
+
+    if cache_key:
+        app_cache.set(cache_key, validated, ttl_seconds=cache_ttl)
+    return validated
+
+
+async def chat_with_tools(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    tool_executor: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
+    *,
+    model: str | None = None,
+    temperature: float = 0.2,
+    max_tokens: int = 500,
+    max_rounds: int = 3,
+    timeout: float = 25.0,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Bounded function-calling loop across any tool-capable provider."""
+    _ = max_rounds
+    uid, task = get_active_scope()
+    override = _override_provider()
+    try:
+        if override is not None:
+            res = await override.call_with_tools(
+                TextRequest(
+                    messages=messages,
+                    model=model or get_settings().ai_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                ),
+                tools,
+                tool_executor,
+            )
+            return res.text, res.tool_records
+
+        async def _run(prov, routed_model: str):
+            r = await prov.call_with_tools(
+                TextRequest(
+                    messages=messages,
+                    model=routed_model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                ),
+                tools,
+                tool_executor,
+            )
+            return (r.text, r.tool_records), r.usage
+
+        return await execute_routed(task, _run, user_id=uid, explicit_model=model)
+    except NormalizedAIError as exc:
+        _raise_client_error(exc)
 
 
 async def vision_structured[ModelT: BaseModel](
@@ -189,53 +301,95 @@ async def vision_structured[ModelT: BaseModel](
     mime_type: str,
     schema: type[ModelT],
     *,
+    system_prompt: str | None = None,
     model: str | None = None,
     temperature: float = 0.1,
     max_tokens: int = 2000,
+    timeout: float = 35.0,
+    cache_key: str | None = None,
+    cache_ttl: float = 900.0,
 ) -> ModelT:
     """Vision completion (receipt/bill OCR) forced into a Pydantic schema."""
-    data_url = f"data:{mime_type};base64," + base64.b64encode(image_bytes).decode("ascii")
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "text", "text": prompt},
-                {"type": "image_url", "image_url": {"url": data_url}},
-            ],
-        }
-    ]
-    return await chat_structured(
-        messages,
-        schema,
-        model=model or get_settings().ai_vision_model,
-        temperature=temperature,
-        max_tokens=max_tokens,
-    )
+    uid, _ = get_active_scope()
+    if cache_key:
+        cached = app_cache.get(cache_key)
+        if isinstance(cached, schema):
+            await log_ai_usage(
+                user_id=uid, task="ocr", provider_id="cache", model=model or "cached", cache_hit=True
+            )
+            return cached
+
+    override = _override_provider()
+    try:
+        if override is not None:
+            res = await override.vision_structured(
+                VisionRequest(
+                    prompt=prompt,
+                    image_bytes=image_bytes,
+                    mime_type=mime_type,
+                    model=model or get_settings().ai_vision_model,
+                    system_prompt=system_prompt,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    timeout=timeout,
+                ),
+                schema,
+            )
+            validated = res.data
+        else:
+            async def _run(prov, routed_model: str):
+                r = await prov.vision_structured(
+                    VisionRequest(
+                        prompt=prompt,
+                        image_bytes=image_bytes,
+                        mime_type=mime_type,
+                        model=routed_model,
+                        system_prompt=system_prompt,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        timeout=timeout,
+                    ),
+                    schema,
+                )
+                return r.data, r.usage
+
+            validated = await execute_routed("ocr", _run, user_id=uid, explicit_model=model)
+    except NormalizedAIError as exc:
+        _raise_client_error(exc)
+
+    if cache_key:
+        app_cache.set(cache_key, validated, ttl_seconds=cache_ttl)
+    return validated
 
 
-async def embed_texts(texts: list[str]) -> list[list[float]]:
-    """Batch embeddings for the pgvector semantic path (Feature 6).
-
-    Validates the returned vector length against AI_EMBEDDING_DIMENSIONS so a
-    misconfigured model surfaces as a clean AIResponseError (degrading
-    callers) instead of an obscure asyncpg dimension-mismatch error at
-    upsert time."""
+async def embed_texts(
+    texts: list[str], *, timeout: float = 15.0
+) -> list[list[float]]:
+    """Batch embeddings for the pgvector semantic path (Feature 6)."""
     if not texts:
         return []
-    settings = get_settings()
+    uid, _ = get_active_scope()
+    dims = get_settings().ai_embedding_dimensions
+    override = _override_provider()
     try:
-        response = await _client().embeddings.create(
-            model=settings.ai_embedding_model,
-            input=texts,
-            dimensions=settings.ai_embedding_dimensions,
-        )
-    except APIError as exc:
-        raise AIResponseError(f"Provider error: {exc}") from exc
-    vectors = [item.embedding for item in response.data]
-    for vector in vectors:
-        if len(vector) != settings.ai_embedding_dimensions:
-            raise AIResponseError(
-                f"{settings.ai_embedding_model} returned {len(vector)} dims; "
-                f"expected {settings.ai_embedding_dimensions} (pgvector column)"
+        if override is not None:
+            res = await override.embed(
+                texts,
+                model=get_settings().ai_embedding_model,
+                dimensions=dims,
+                timeout=timeout,
             )
-    return vectors
+            return res.vectors
+
+        async def _run(prov, routed_model: str):
+            r = await prov.embed(
+                texts,
+                model=routed_model,
+                dimensions=dims,
+                timeout=timeout,
+            )
+            return r.vectors, r.usage
+
+        return await execute_routed("embeddings", _run, user_id=uid)
+    except NormalizedAIError as exc:
+        _raise_client_error(exc)

@@ -186,9 +186,10 @@ def test_extract_intent_uses_structured_output(provider):
 def test_synthesis_passes_grounded_facts(provider):
     answer = asyncio.run(
         chat._synthesis("total spent?", chat.ChatIntent(query_type="aggregate"),
-                        {"aggregate": {"total": 705000, "count": 5}}, [])
+                        {"aggregate": {"total": 705000, "count": 5}}, [], currency="NPR")
     )
     assert answer == "Computed answer from the model."
     sent = json.dumps(provider.chat_calls[-1])
-    assert "705000" in sent  # exact computed facts handed to the model
+    assert "NPR 7,050.00" in sent  # pre-formatted major units handed to the model (no LLM math!)
+    assert "705000" not in sent
     assert "COMPUTED FACTS" in sent

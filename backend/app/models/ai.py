@@ -15,6 +15,7 @@ from sqlalchemy import (
     Double,
     ForeignKey,
     Index,
+    Integer,
     Text,
     UniqueConstraint,
 )
@@ -189,3 +190,86 @@ class AiChatMessage(Base):
     )
 
     __table_args__ = (Index("ai_chat_messages_session_id_idx", "session_id"),)
+
+
+class AiUserSettings(Base):
+    """Phase 3: per-user AI master switch, privacy policy, budget cap, and task routing."""
+
+    __tablename__ = "ai_user_settings"
+
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True
+    )
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    default_provider: Mapped[str | None] = mapped_column(Text)
+    redact_pii: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    local_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    allow_redacted_in_privacy_mode: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    debug_redacted_logs: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    monthly_budget_usd: Mapped[float | None] = mapped_column(Double)
+    task_routes: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    fallback_order: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default="now()"
+    )
+
+
+class AiProviderConfig(Base):
+    """Phase 3: per-user BYOK provider configuration (encrypted at rest)."""
+
+    __tablename__ = "ai_provider_configs"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    provider_id: Mapped[str] = mapped_column(Text, nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    key_last4: Mapped[str | None] = mapped_column(Text)
+    base_url: Mapped[str | None] = mapped_column(Text)
+    preset: Mapped[str | None] = mapped_column(Text)
+    last_health_status: Mapped[str | None] = mapped_column(Text)
+    last_health_message: Mapped[str | None] = mapped_column(Text)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default="now()"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider_id", name="ai_provider_configs_user_provider_key"),
+        Index("ai_provider_configs_user_id_idx", "user_id"),
+    )
+
+
+class AiUsageLog(Base):
+    """Phase 3.7: per-call token/cost/latency/error telemetry (zero prompt content stored)."""
+
+    __tablename__ = "ai_usage_logs"
+
+    id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    task: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_id: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cached_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    estimated_cost_usd: Mapped[float] = mapped_column(Double, nullable=False, default=0.0)
+    latency_ms: Mapped[float] = mapped_column(Double, nullable=False, default=0.0)
+    cache_hit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error_type: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default="now()"
+    )
+
+    __table_args__ = (Index("ai_usage_logs_user_created_idx", "user_id", "created_at"),)
