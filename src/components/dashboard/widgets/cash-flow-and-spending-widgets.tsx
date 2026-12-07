@@ -356,6 +356,9 @@ const FALLBACK_COLORS = [
 export function CategorySpendingWidget({
   transactions = [],
   categories = [],
+  aggregates = null,
+  selectedPeriod,
+  budgetCycle: propBudgetCycle,
   settings,
   selectedCategoryId = null,
   onSelectCategory,
@@ -363,35 +366,101 @@ export function CategorySpendingWidget({
   widget?: unknown;
   transactions: any[];
   categories: any[];
+  aggregates?: DashboardAggregates | null;
+  selectedPeriod?: PeriodFilter;
+  budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
   settings?: Record<string, unknown>;
   selectedCategoryId?: string | null;
   onSelectCategory?: (categoryId: string) => void;
 }) {
   const { tier, width } = useWidgetSize();
-  const { formatCurrency } = usePreferences();
+  const prefs = usePreferences();
+  const { formatCurrency } = prefs;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const chartType = settings?.chartType === "bar" ? "bar" : "donut";
+  const resolvedBudgetCycle = useMemo(
+    () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
+    [propBudgetCycle, prefs?.budgetCycle]
+  );
 
   const data = useMemo(() => {
     const map = new Map<string, { id: string; name: string; color: string; valueCents: number }>();
     let totalCents = 0;
 
-    for (const t of transactions || []) {
-      const transferGroupId = t.transferGroupId || t.transfer_group_id;
-      if (t.type !== "expense" || Boolean(transferGroupId) || isIouTransactionType(t.type)) continue;
-      const catId = t.categoryId || t.category_id || t.category?.id;
-      const catObj = t.category || (catId ? categories.find((c) => c.id === catId) : null);
-      if (!catObj && !catId) continue;
-
-      const key = String(catObj?.id || catId);
+    const addCat = (catIdRaw: string | null | undefined, amtCents: number, txCatObj?: any) => {
+      if (!amtCents) return;
+      const catObj = txCatObj || (catIdRaw ? categories.find((c) => c.id === catIdRaw) : null);
+      if (!catObj && !catIdRaw) return;
+      const key = String(catObj?.id || catIdRaw);
       const name = catObj?.name || "Uncategorized";
       const color = catObj?.color || FALLBACK_COLORS[map.size % FALLBACK_COLORS.length];
-      const amtCents = Math.abs(t.amount || 0);
-
       const cur = map.get(key) ?? { id: key, name, color, valueCents: 0 };
       cur.valueCents += amtCents;
       map.set(key, cur);
       totalCents += amtCents;
+    };
+
+    let usedAgg = false;
+    if (aggregates && selectedPeriod && (aggregates.dailyBreakdowns || aggregates.monthlyBreakdowns)) {
+      const canDaily = (startDate: string) =>
+        Boolean(aggregates.dailyBreakdowns && (!aggregates.dailyWindowStart || startDate >= aggregates.dailyWindowStart));
+
+      if (selectedPeriod.type === "all" && aggregates.monthlyBreakdowns) {
+        usedAgg = true;
+        for (const b of aggregates.monthlyBreakdowns) {
+          addCat(b.categoryId, b.expenseCents);
+        }
+      } else if (selectedPeriod.type === "last30days") {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const cutoff = toLocalDateString(thirtyDaysAgo);
+        if (canDaily(cutoff)) {
+          usedAgg = true;
+          for (const b of aggregates.dailyBreakdowns!) {
+            if (b.date >= cutoff) addCat(b.categoryId, b.expenseCents);
+          }
+        }
+      } else if (selectedPeriod.type === "ytd") {
+        const ytdPrefix = `${selectedPeriod.year}-`;
+        if (canDaily(`${ytdPrefix}01-01`)) {
+          usedAgg = true;
+          for (const b of aggregates.dailyBreakdowns!) {
+            if (b.date.startsWith(ytdPrefix)) addCat(b.categoryId, b.expenseCents);
+          }
+        } else if (aggregates.monthlyBreakdowns) {
+          usedAgg = true;
+          for (const b of aggregates.monthlyBreakdowns) {
+            if (b.year === selectedPeriod.year) addCat(b.categoryId, b.expenseCents);
+          }
+        }
+      } else if (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") {
+        const range =
+          selectedPeriod.start && selectedPeriod.end
+            ? { start: selectedPeriod.start, end: selectedPeriod.end }
+            : resolveCycleFromPeriod(selectedPeriod, resolvedBudgetCycle);
+        if (canDaily(range.start)) {
+          usedAgg = true;
+          for (const b of aggregates.dailyBreakdowns!) {
+            if (b.date >= range.start && b.date <= range.end) addCat(b.categoryId, b.expenseCents);
+          }
+        } else if (selectedPeriod.type === "month" && aggregates.monthlyBreakdowns) {
+          usedAgg = true;
+          for (const b of aggregates.monthlyBreakdowns) {
+            if (b.year === selectedPeriod.year && b.month === selectedPeriod.month) {
+              addCat(b.categoryId, b.expenseCents);
+            }
+          }
+        }
+      }
+    }
+
+    if (!usedAgg) {
+      for (const t of transactions || []) {
+        const transferGroupId = t.transferGroupId || t.transfer_group_id;
+        if (t.type !== "expense" || Boolean(transferGroupId) || isIouTransactionType(t.type)) continue;
+        const catId = t.categoryId || t.category_id || t.category?.id;
+        addCat(catId, Math.abs(t.amount || 0), t.category);
+      }
     }
 
     const items = Array.from(map.values())
@@ -404,7 +473,7 @@ export function CategorySpendingWidget({
       }));
 
     return { items, totalCents };
-  }, [transactions, categories]);
+  }, [transactions, categories, aggregates, selectedPeriod, resolvedBudgetCycle]);
 
   const sideBySide = chartType === "donut" && (tier === "L" || tier === "XL") && width >= 460;
   const fittingRows = useFittingRowCount({

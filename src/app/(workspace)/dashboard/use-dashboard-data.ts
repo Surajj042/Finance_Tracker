@@ -18,6 +18,87 @@ interface DashboardDataArgs {
   aggregates?: DashboardAggregates | null;
 }
 
+function buildScopedAggregates(
+  aggregates: DashboardAggregates | null | undefined,
+  filteredAccountIds: Set<string>,
+  allAccountsSelected: boolean,
+  categoryId: string | null,
+  accounts: any[]
+): DashboardAggregates | null {
+  if (!aggregates) return null;
+  if (allAccountsSelected && !categoryId) return aggregates;
+  if (!aggregates.dailyBreakdowns || !aggregates.monthlyBreakdowns) return null;
+
+  const matches = (b: { accountId: string | null; categoryId: string | null }) =>
+    (allAccountsSelected || (b.accountId !== null && filteredAccountIds.has(b.accountId))) &&
+    (!categoryId || b.categoryId === categoryId);
+
+  const investAccountIds = new Set(
+    (accounts || [])
+      .filter((a: any) => ["investment", "savings"].includes(String(a.type || "").toLowerCase()))
+      .map((a: any) => String(a.id))
+  );
+
+  const monthlyMap = new Map<string, { year: number; month: number; incomeCents: number; expenseCents: number }>();
+  const investMap = new Map<string, { year: number; month: number; incomeCents: number; expenseCents: number }>();
+  const monthlyBreakdowns = [];
+  for (const b of aggregates.monthlyBreakdowns) {
+    if (!matches(b)) continue;
+    monthlyBreakdowns.push(b);
+    const key = `${b.year}:${b.month}`;
+    const cur = monthlyMap.get(key) ?? { year: b.year, month: b.month, incomeCents: 0, expenseCents: 0 };
+    cur.incomeCents += b.incomeCents;
+    cur.expenseCents += b.expenseCents;
+    monthlyMap.set(key, cur);
+    if (b.accountId && investAccountIds.has(b.accountId)) {
+      const ic = investMap.get(key) ?? { year: b.year, month: b.month, incomeCents: 0, expenseCents: 0 };
+      ic.incomeCents += b.incomeCents;
+      ic.expenseCents += b.expenseCents;
+      investMap.set(key, ic);
+    }
+  }
+
+  const dailyMap = new Map<string, { date: string; incomeCents: number; expenseCents: number }>();
+  const dailyBreakdowns = [];
+  for (const b of aggregates.dailyBreakdowns) {
+    if (!matches(b)) continue;
+    dailyBreakdowns.push(b);
+    const cur = dailyMap.get(b.date) ?? { date: b.date, incomeCents: 0, expenseCents: 0 };
+    cur.incomeCents += b.incomeCents;
+    cur.expenseCents += b.expenseCents;
+    dailyMap.set(b.date, cur);
+  }
+
+  let earliestTransactionDate: string | null = aggregates.earliestTransactionDate ?? null;
+  if (!allAccountsSelected) {
+    const candidates = Array.from(filteredAccountIds)
+      .map((id) => aggregates.accountEarliestDates?.[id])
+      .filter((d): d is string => Boolean(d))
+      .sort();
+    if (candidates.length > 0) {
+      earliestTransactionDate = candidates[0];
+    } else if (aggregates.accountEarliestDates) {
+      earliestTransactionDate = null;
+    } else if (monthlyMap.size > 0) {
+      const sorted = Array.from(monthlyMap.values()).sort((a, b) => a.year - b.year || a.month - b.month);
+      earliestTransactionDate = new Date(Date.UTC(sorted[0].year, sorted[0].month, 1)).toISOString();
+    } else {
+      earliestTransactionDate = null;
+    }
+  }
+
+  return {
+    monthlyFlows: Array.from(monthlyMap.values()).sort((a, b) => a.year - b.year || a.month - b.month),
+    investmentFlows: Array.from(investMap.values()).sort((a, b) => a.year - b.year || a.month - b.month),
+    dailyFlows: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    monthlyBreakdowns,
+    dailyBreakdowns,
+    accountEarliestDates: aggregates.accountEarliestDates,
+    dailyWindowStart: aggregates.dailyWindowStart,
+    earliestTransactionDate,
+  };
+}
+
 export function useDashboardData({ accounts, transactions, profile, aggregates }: DashboardDataArgs) {
   const prefs = usePreferences();
   const effectiveBudgetCycle = useMemo(
@@ -83,7 +164,17 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     return transactions.filter((t: any) => filteredAccountIds.has(t.accountId));
   }, [transactions, selectedAccountFilter, filteredAccountIds]);
 
-  const scopedAggregates = selectedAccountFilter === 'all' ? aggregates : null;
+  const scopedAggregates = useMemo(
+    () =>
+      buildScopedAggregates(
+        aggregates,
+        filteredAccountIds,
+        selectedAccountFilter === "all",
+        null,
+        accounts
+      ),
+    [aggregates, filteredAccountIds, selectedAccountFilter, accounts]
+  );
 
   const cycleSignature = `${effectiveBudgetCycle.cycleStartDay}:${effectiveBudgetCycle.shiftWeekendToFriday}`;
   const defaultPeriod = useMemo<PeriodFilter>(() => {
@@ -180,7 +271,17 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     );
   }, [filteredTransactions, selectedCategoryId]);
 
-  const categoryScopedAggregates = selectedCategoryId ? null : scopedAggregates;
+  const categoryScopedAggregates = useMemo(
+    () =>
+      buildScopedAggregates(
+        aggregates,
+        filteredAccountIds,
+        selectedAccountFilter === "all",
+        selectedCategoryId,
+        accounts
+      ),
+    [aggregates, filteredAccountIds, selectedAccountFilter, selectedCategoryId, accounts]
+  );
 
   return {
     effectiveBudgetCycle,

@@ -436,6 +436,8 @@ export function BudgetProgressWidget({
   budgets = [],
   categories = [],
   transactions = [],
+  aggregates = null,
+  isAccountFiltered = false,
   selectedPeriod,
   budgetCycle: propBudgetCycle,
   selectedCategoryId = null,
@@ -445,6 +447,8 @@ export function BudgetProgressWidget({
   budgets: Budget[];
   categories: any[];
   transactions: any[];
+  aggregates?: DashboardAggregates | null;
+  isAccountFiltered?: boolean;
   selectedPeriod?: PeriodFilter;
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
   selectedCategoryId?: string | null;
@@ -468,12 +472,27 @@ export function BudgetProgressWidget({
   );
 
   const rows = useMemo(() => {
+    const canUseAgg = Boolean(
+      aggregates?.dailyBreakdowns &&
+        (!aggregates.dailyWindowStart || activeCycle.start >= aggregates.dailyWindowStart)
+    );
+    const aggSpentByCat = new Map<string, number>();
+    if (canUseAgg) {
+      for (const f of aggregates!.dailyBreakdowns!) {
+        if (!f.categoryId || f.expenseCents <= 0) continue;
+        if (f.date < activeCycle.start || f.date > activeCycle.end) continue;
+        aggSpentByCat.set(f.categoryId, (aggSpentByCat.get(f.categoryId) || 0) + f.expenseCents);
+      }
+    }
+
     const spentByCat = new Map<string, number>();
-    for (const t of transactions || []) {
-      const catId = t.categoryId || t.category_id || t.category?.id;
-      if (!catId || t.type !== "expense" || t.transferGroupId || isIouTransactionType(t.type)) continue;
-      if (t.date && !isDateInCycle(t.date, activeCycle)) continue;
-      spentByCat.set(catId, (spentByCat.get(catId) || 0) + Math.abs(t.amount || 0));
+    if (!canUseAgg) {
+      for (const t of transactions || []) {
+        const catId = t.categoryId || t.category_id || t.category?.id;
+        if (!catId || t.type !== "expense" || t.transferGroupId || isIouTransactionType(t.type)) continue;
+        if (t.date && !isDateInCycle(t.date, activeCycle)) continue;
+        spentByCat.set(catId, (spentByCat.get(catId) || 0) + Math.abs(t.amount || 0));
+      }
     }
 
     return (budgets || [])
@@ -482,8 +501,16 @@ export function BudgetProgressWidget({
         const cat = (categories || []).find((c) => c.id === catId);
         const name = b.categoryName || cat?.name || "Category";
         const limitCents = Number(b.amount || 0);
+        const aggSpent = canUseAgg ? (aggSpentByCat.get(catId) ?? 0) : undefined;
         const txSpent = spentByCat.get(catId);
-        const spentCents = txSpent !== undefined && txSpent > 0 ? txSpent : Number(b.spent ?? txSpent ?? 0);
+        const spentCents =
+          aggSpent !== undefined
+            ? aggSpent
+            : progress.isCurrentCycle && !isAccountFiltered
+              ? txSpent !== undefined && txSpent > 0
+                ? Math.max(txSpent, Number(b.spent ?? 0))
+                : Number(b.spent ?? 0)
+              : (txSpent ?? 0);
         const pct = limitCents > 0 ? Math.round((spentCents / limitCents) * 100) : 0;
         const overBudget = limitCents > 0 && spentCents > limitCents;
         const overPace =
@@ -505,7 +532,7 @@ export function BudgetProgressWidget({
         };
       })
       .sort((a, b) => b.pct - a.pct);
-  }, [budgets, categories, transactions, activeCycle, progress]);
+  }, [budgets, categories, transactions, aggregates, isAccountFiltered, activeCycle, progress]);
 
   const totalLimitCents = rows.reduce((s, r) => s + r.limitCents, 0);
   const totalSpentCents = rows.reduce((s, r) => s + r.spentCents, 0);

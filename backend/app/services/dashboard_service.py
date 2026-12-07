@@ -9,7 +9,7 @@ change it.
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -39,8 +39,6 @@ def _aggregate_tasks(user_id: UUID) -> list:
     Exposed separately so get_dashboard_data can run them in the SAME fan-out
     as the entity reads (nested fan-outs would double the simultaneous
     connection count against the pooler's client cap)."""
-    from datetime import timedelta
-
     now = utcnow()
     # Columns are timestamp-without-tz — bind naive UTC values only.
     # Cover ~13 months of daily totals so client widgets can re-bucket across arbitrary custom budget cycles.
@@ -58,9 +56,12 @@ def _aggregate_tasks(user_id: UUID) -> list:
                 await session.execute(
                     text(
                         f"SELECT EXTRACT(YEAR FROM date)::int AS year, "
-                        f"EXTRACT(MONTH FROM date)::int - 1 AS month, {flow_select} "
+                        f"EXTRACT(MONTH FROM date)::int - 1 AS month, "
+                        f"account_id::text AS account_id, "
+                        f"category_id::text AS category_id, "
+                        f"{flow_select} "
                         f"FROM transactions WHERE user_id = :uid AND {exclude} "
-                        f"GROUP BY 1, 2 ORDER BY 1, 2"
+                        f"GROUP BY 1, 2, 3, 4 ORDER BY 1, 2"
                     ),
                     {"uid": str(user_id)},
                 )
@@ -95,9 +96,12 @@ def _aggregate_tasks(user_id: UUID) -> list:
             return (
                 await session.execute(
                     text(
-                        f"SELECT to_char(date, 'YYYY-MM-DD') AS day, {flow_select} "
+                        f"SELECT to_char(date, 'YYYY-MM-DD') AS day, "
+                        f"account_id::text AS account_id, "
+                        f"category_id::text AS category_id, "
+                        f"{flow_select} "
                         f"FROM transactions WHERE user_id = :uid AND date >= :start AND {exclude} "
-                        f"GROUP BY 1 ORDER BY 1"
+                        f"GROUP BY 1, 2, 3 ORDER BY 1"
                     ),
                     {"uid": str(user_id), "start": daily_start},
                 )
@@ -109,10 +113,13 @@ def _aggregate_tasks(user_id: UUID) -> list:
         async def run(session: AsyncSession):
             return (
                 await session.execute(
-                    text("SELECT MIN(date) AS earliest FROM transactions WHERE user_id = :uid"),
+                    text(
+                        "SELECT account_id::text AS account_id, MIN(date) AS earliest "
+                        "FROM transactions WHERE user_id = :uid GROUP BY account_id"
+                    ),
                     {"uid": str(user_id)},
                 )
-            ).scalar_one_or_none()
+            ).all()
 
         return run
 
@@ -131,15 +138,74 @@ def _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest) -> 
             for r in rows
         ]
 
+    monthly_totals: dict[tuple[int, int], tuple[int, int]] = {}
+    monthly_breakdowns = []
+    for r in monthly_rows:
+        y, m = int(r.year), int(r.month)
+        inc, exp = int(r.income), int(r.expense)
+        cur_i, cur_e = monthly_totals.get((y, m), (0, 0))
+        monthly_totals[(y, m)] = (cur_i + inc, cur_e + exp)
+        monthly_breakdowns.append(
+            {
+                "year": y,
+                "month": m,
+                "accountId": r.account_id,
+                "categoryId": r.category_id,
+                "incomeCents": inc,
+                "expenseCents": exp,
+            }
+        )
+
+    daily_totals: dict[str, tuple[int, int]] = {}
+    daily_breakdowns = []
+    for r in daily_rows:
+        day = r.day
+        inc, exp = int(r.income), int(r.expense)
+        cur_i, cur_e = daily_totals.get(day, (0, 0))
+        daily_totals[day] = (cur_i + inc, cur_e + exp)
+        daily_breakdowns.append(
+            {
+                "date": day,
+                "accountId": r.account_id,
+                "categoryId": r.category_id,
+                "incomeCents": inc,
+                "expenseCents": exp,
+            }
+        )
+
+    if isinstance(earliest, list | tuple):
+        dts = [r.earliest for r in earliest if getattr(r, "earliest", None) is not None]
+        overall_earliest = min(dts) if dts else None
+        account_earliest = {
+            str(r.account_id): r.earliest.replace(tzinfo=UTC).isoformat()
+            for r in earliest
+            if getattr(r, "earliest", None) is not None and getattr(r, "account_id", None)
+        }
+    else:
+        overall_earliest = earliest
+        account_earliest = {}
+
+    now = utcnow()
+    daily_window_start = (datetime(now.year, now.month, now.day) - timedelta(days=400)).strftime(
+        "%Y-%m-%d"
+    )
+
     return {
-        "monthlyFlows": to_monthly(monthly_rows),
+        "monthlyFlows": [
+            {"year": y, "month": m, "incomeCents": inc, "expenseCents": exp}
+            for (y, m), (inc, exp) in sorted(monthly_totals.items())
+        ],
         "investmentFlows": to_monthly(investment_rows),
         "dailyFlows": [
-            {"date": r.day, "incomeCents": int(r.income), "expenseCents": int(r.expense)}
-            for r in daily_rows
+            {"date": day, "incomeCents": inc, "expenseCents": exp}
+            for day, (inc, exp) in sorted(daily_totals.items())
         ],
+        "monthlyBreakdowns": monthly_breakdowns,
+        "dailyBreakdowns": daily_breakdowns,
+        "accountEarliestDates": account_earliest,
+        "dailyWindowStart": daily_window_start,
         "earliestTransactionDate": (
-            earliest.replace(tzinfo=UTC).isoformat() if earliest else None
+            overall_earliest.replace(tzinfo=UTC).isoformat() if overall_earliest else None
         ),
     }
 

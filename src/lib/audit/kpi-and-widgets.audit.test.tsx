@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import React from "react";
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act } from "react";
 import golden from "../../../tests/golden/golden-ledger.json";
+import { useDashboardData } from "@/app/(workspace)/dashboard/use-dashboard-data";
 import { useKpiCalculations } from "@/components/dashboard/widgets/kpi-calculations";
 import { BudgetProgressWidget } from "@/components/dashboard/widgets/safe-to-spend-and-budget-widgets";
+import { CategorySpendingWidget } from "@/components/dashboard/widgets/cash-flow-and-spending-widgets";
+import { MonthlyRecapWidget } from "@/components/dashboard/widgets/goals-wealth-insights-widgets";
 import { ForecastSection } from "@/components/reports/forecast-section";
 import { GoalCardItem } from "@/components/goals/goal-card-item";
-import { WidgetSizeContext } from "@/components/dashboard/widget-primitives";
+import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 
 vi.mock("next/navigation", () => ({
@@ -193,8 +197,8 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeContext.Provider,
-          { value: { tier: "S", colSpan: 1, rowSpan: 1, isCompact: true } },
+          WidgetSizeProvider,
+          { widgetType: "budget-progress", w: 2, h: 2, breakpoint: "desktop", containerEl: null, overrideTier: "S" },
           React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
             budgets: [{ id: "b1", categoryId: "dining", amount: 20000, spent: 25000, period: "monthly" }],
             categories: [{ id: "dining", name: "Dining", type: "expense" }],
@@ -245,14 +249,14 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     expect(screen.queryByText("100%")).toBeNull();
   });
 
-  it.fails("AUD-008: BudgetProgressWidget does not mix current-cycle b.spent when viewing a prior cycle with zero transactions", () => {
+  it("AUD-008: BudgetProgressWidget does not mix current-cycle b.spent when viewing a prior cycle with zero transactions", () => {
     render(
       React.createElement(
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeContext.Provider,
-          { value: { tier: "M", colSpan: 2, rowSpan: 2, isCompact: false } },
+          WidgetSizeProvider,
+          { widgetType: "budget-progress", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
             // b.spent = 25000 is from current cycle, but selectedPeriod is a historical month with 0 txns
             budgets: [{ id: "b1", categoryId: "dining", amount: 20000, spent: 25000, period: "monthly" }],
@@ -272,5 +276,130 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
 
     // Expect Rs. 0.00 spent in Jan 2026, NOT Rs. 250.00 from b.spent!
     expect(document.body.textContent).not.toContain("Rs. 250.00");
+  });
+
+  it("AUD-008: CategorySpendingWidget uses aggregates.dailyBreakdowns when transactions slice omits older cycle rows", () => {
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(
+          WidgetSizeProvider,
+          { widgetType: "category-spending", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
+          React.createElement(CategorySpendingWidget as React.ComponentType<Record<string, unknown>>, {
+            transactions: [],
+            categories: [{ id: "groceries", name: "Groceries", type: "expense", color: "#22c55e" }],
+            selectedPeriod: {
+              type: "cycle",
+              year: 2026,
+              month: 10,
+              start: "2026-11-01",
+              end: "2026-11-30",
+              label: "Nov 2026",
+            },
+            aggregates: {
+              monthlyFlows: [{ year: 2026, month: 10, incomeCents: 0, expenseCents: 75000 }],
+              investmentFlows: [],
+              dailyFlows: [{ date: "2026-11-05", incomeCents: 0, expenseCents: 75000 }],
+              dailyBreakdowns: [
+                { date: "2026-11-05", accountId: "a1", categoryId: "groceries", incomeCents: 0, expenseCents: 75000 },
+              ],
+              monthlyBreakdowns: [
+                { year: 2026, month: 10, accountId: "a1", categoryId: "groceries", incomeCents: 0, expenseCents: 75000 },
+              ],
+              dailyWindowStart: "2025-10-01",
+              earliestTransactionDate: "2026-11-05T12:00:00Z",
+            },
+          })
+        )
+      )
+    );
+
+    expect(document.body.textContent).toContain("Groceries");
+    expect(document.body.textContent).toContain("Rs. 750.00");
+  });
+
+  it("AUD-008: MonthlyRecapWidget topCategory uses aggregates.dailyBreakdowns beyond 150-row slice", () => {
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(
+          WidgetSizeProvider,
+          { widgetType: "monthly-recap", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
+          React.createElement(MonthlyRecapWidget as React.ComponentType<Record<string, unknown>>, {
+            transactions: [],
+            categories: [{ id: "groceries", name: "Groceries", type: "expense" }],
+            selectedPeriod: {
+              type: "cycle",
+              year: 2026,
+              month: 10,
+              start: "2026-11-01",
+              end: "2026-11-30",
+              label: "Nov 2026",
+            },
+            aggregates: {
+              monthlyFlows: [{ year: 2026, month: 9, incomeCents: 100000, expenseCents: 75000 }],
+              investmentFlows: [],
+              dailyFlows: [{ date: "2026-10-12", incomeCents: 100000, expenseCents: 75000 }],
+              dailyBreakdowns: [
+                { date: "2026-10-12", accountId: "a1", categoryId: "groceries", incomeCents: 0, expenseCents: 75000 },
+              ],
+              monthlyBreakdowns: [
+                { year: 2026, month: 9, accountId: "a1", categoryId: "groceries", incomeCents: 0, expenseCents: 75000 },
+              ],
+              dailyWindowStart: "2025-10-01",
+              earliestTransactionDate: "2026-10-12T12:00:00Z",
+            },
+          })
+        )
+      )
+    );
+
+    expect(document.body.textContent).toContain("Groceries");
+  });
+
+  it("AUD-008: useDashboardData keeps scopedAggregates & categoryScopedAggregates populated via breakdowns", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(PreferencesProvider, null, children);
+
+    const { result } = renderHook(
+      () =>
+        useDashboardData({
+          accounts: [
+            { id: "a1", type: "checking" },
+            { id: "a2", type: "savings" },
+          ],
+          transactions: [],
+          profile: { preferences: { defaultAccountFilter: "account:a2" } },
+          aggregates: {
+            monthlyFlows: [{ year: 2026, month: 10, incomeCents: 100000, expenseCents: 60000 }],
+            investmentFlows: [{ year: 2026, month: 10, incomeCents: 30000, expenseCents: 10000 }],
+            dailyFlows: [{ date: "2026-11-10", incomeCents: 100000, expenseCents: 60000 }],
+            monthlyBreakdowns: [
+              { year: 2026, month: 10, accountId: "a1", categoryId: "dining", incomeCents: 70000, expenseCents: 50000 },
+              { year: 2026, month: 10, accountId: "a2", categoryId: "groceries", incomeCents: 30000, expenseCents: 10000 },
+            ],
+            dailyBreakdowns: [
+              { date: "2026-11-10", accountId: "a1", categoryId: "dining", incomeCents: 70000, expenseCents: 50000 },
+              { date: "2026-11-10", accountId: "a2", categoryId: "groceries", incomeCents: 30000, expenseCents: 10000 },
+            ],
+            accountEarliestDates: { a1: "2025-01-01T12:00:00Z", a2: "2026-11-05T12:00:00Z" },
+            dailyWindowStart: "2025-10-01",
+            earliestTransactionDate: "2025-01-01T12:00:00Z",
+          },
+        }),
+      { wrapper }
+    );
+
+    expect(result.current.scopedAggregates?.monthlyFlows).toEqual([
+      { year: 2026, month: 10, incomeCents: 30000, expenseCents: 10000 },
+    ]);
+    expect(result.current.scopedAggregates?.earliestTransactionDate).toBe("2026-11-05T12:00:00Z");
+
+    act(() => {
+      result.current.toggleCategoryFilter("dining");
+    });
+    expect(result.current.categoryScopedAggregates?.dailyFlows).toEqual([]);
   });
 });

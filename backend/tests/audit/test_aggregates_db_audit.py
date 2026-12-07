@@ -721,3 +721,70 @@ async def test_cron_posts_overdue_occurrence_before_expiring_end_date(pg_audit):
         assert res["status"] == "success"
         acc_after = (await session.execute(select(Account).where(Account.id == acc_id))).scalar_one()
         assert acc_after.balance == 90000
+
+
+@pytest.mark.asyncio
+async def test_dashboard_aggregates_cover_category_and_account_beyond_150_rows(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            a1 = Account(user_id=uid, name="Bank A", type="checking", balance=500000)
+            a2 = Account(user_id=uid, name="Bank B", type="checking", balance=500000)
+            c_food = Category(user_id=uid, name="Dining", type="expense")
+            c_groc = Category(user_id=uid, name="Groceries", type="expense")
+            session.add_all([a1, a2, c_food, c_groc])
+            await session.flush()
+
+            now = datetime.now(UTC).replace(tzinfo=None)
+            cur_day = datetime(now.year, now.month, 10, 12, 0, 0)
+            prev_month = 12 if now.month == 1 else now.month - 1
+            prev_year = now.year - 1 if now.month == 1 else now.year
+            prev_day = datetime(prev_year, prev_month, 10, 12, 0, 0)
+
+            # Older prior-cycle transaction pushed past the 150-row slice
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=a2.id,
+                    category_id=c_groc.id,
+                    type="expense",
+                    amount=-75000,
+                    date=prev_day,
+                    merchant="Bulk Mart",
+                )
+            )
+            # 155 newer Dining transactions on Bank A push Bulk Mart beyond LIMIT 150
+            for i in range(155):
+                session.add(
+                    Transaction(
+                        user_id=uid,
+                        account_id=a1.id,
+                        category_id=c_food.id,
+                        type="expense",
+                        amount=-1000,
+                        date=cur_day + timedelta(minutes=i),
+                        merchant="Cafe",
+                    )
+                )
+            a1_id, a2_id, food_id, groc_id = str(a1.id), str(a2.id), str(c_food.id), str(c_groc.id)
+
+    app_cache.invalidate_prefix("")
+    data = await dashboard_service.get_dashboard_data(uid)
+    assert len(data["transactions"]) == 150
+    aggs = data["aggregates"]
+    assert "dailyBreakdowns" in aggs
+    assert "monthlyBreakdowns" in aggs
+    prev_str = prev_day.strftime("%Y-%m-%d")
+    groc_prev = sum(
+        b["expenseCents"]
+        for b in aggs["dailyBreakdowns"]
+        if b["date"] == prev_str and b["categoryId"] == groc_id and b["accountId"] == a2_id
+    )
+    assert groc_prev == 75000
+    food_cur = sum(
+        b["expenseCents"]
+        for b in aggs["monthlyBreakdowns"]
+        if b["year"] == cur_day.year and b["month"] == cur_day.month - 1 and b["categoryId"] == food_id and b["accountId"] == a1_id
+    )
+    assert food_cur == 155000

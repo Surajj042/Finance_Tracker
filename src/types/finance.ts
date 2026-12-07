@@ -206,10 +206,24 @@ export interface DailyFlow {
   expenseCents: number
 }
 
+export interface DailyBreakdownFlow extends DailyFlow {
+  accountId: string | null
+  categoryId: string | null
+}
+
+export interface MonthlyBreakdownFlow extends MonthlyFlow {
+  accountId: string | null
+  categoryId: string | null
+}
+
 export interface DashboardAggregates {
   monthlyFlows: MonthlyFlow[]
   investmentFlows: MonthlyFlow[]
   dailyFlows: DailyFlow[]
+  monthlyBreakdowns?: MonthlyBreakdownFlow[]
+  dailyBreakdowns?: DailyBreakdownFlow[]
+  accountEarliestDates?: Record<string, string>
+  dailyWindowStart?: string | null
   earliestTransactionDate: string | null
 }
 

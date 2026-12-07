@@ -110,6 +110,8 @@ export function DashboardWidgetContent({
           budgets={data.budgets}
           categories={data.categories}
           transactions={data.accountScopedTransactions}
+          aggregates={data.scopedAggregates}
+          isAccountFiltered={data.filteredAccounts.length !== data.accounts.length}
           selectedPeriod={data.selectedPeriod}
           budgetCycle={data.effectiveBudgetCycle}
           selectedCategoryId={data.selectedCategoryId}
@@ -121,6 +123,9 @@ export function DashboardWidgetContent({
         <CategorySpendingWidget
           transactions={data.filteredTransactions}
           categories={data.categories}
+          aggregates={data.scopedAggregates}
+          selectedPeriod={data.selectedPeriod}
+          budgetCycle={data.effectiveBudgetCycle}
           settings={settings}
           selectedCategoryId={data.selectedCategoryId}
           onSelectCategory={data.onSelectCategory}

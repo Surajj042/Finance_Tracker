@@ -988,37 +988,63 @@ export function MonthlyRecapWidget({
     let twoBackExpCents = 0;
     const catMap = new Map<string, { id: string; name: string; cents: number }>();
 
+    const hasAggPrevFlows = Boolean(
+      (aggregates?.dailyFlows?.length || aggregates?.dailyWindowStart) &&
+        (!aggregates?.dailyWindowStart || prev.start >= aggregates.dailyWindowStart)
+    );
+    const hasAggTwoBackFlows = Boolean(
+      (aggregates?.dailyFlows?.length || aggregates?.dailyWindowStart) &&
+        (!aggregates?.dailyWindowStart || twoBack.start >= aggregates.dailyWindowStart)
+    );
+    const hasAggCatBreakdowns = Boolean(
+      aggregates?.dailyBreakdowns &&
+        (!aggregates.dailyWindowStart || prev.start >= aggregates.dailyWindowStart)
+    );
+
     if (aggregates?.dailyFlows?.length) {
       for (const f of aggregates.dailyFlows) {
-        if (f.date >= prev.start && f.date <= prev.end) {
+        if (hasAggPrevFlows && f.date >= prev.start && f.date <= prev.end) {
           incCents += f.incomeCents;
           expCents += f.expenseCents;
-        } else if (f.date >= twoBack.start && f.date <= twoBack.end) {
+        } else if (hasAggTwoBackFlows && f.date >= twoBack.start && f.date <= twoBack.end) {
           twoBackExpCents += f.expenseCents;
         }
       }
     }
 
-    for (const t of transactions || []) {
-      if (!t.date || t.type === "transfer" || t.transferGroupId || isIouTransactionType(t.type)) continue;
-      const amt = Math.abs(t.amount || 0);
-      if (isDateInCycle(t.date, prev)) {
-        if (!aggregates?.dailyFlows?.length) {
-          if (t.type === "income") incCents += amt;
-          else if (t.type === "expense") expCents += amt;
+    if (hasAggCatBreakdowns) {
+      for (const f of aggregates!.dailyBreakdowns!) {
+        if (f.expenseCents <= 0 || f.date < prev.start || f.date > prev.end) continue;
+        const cid = String(f.categoryId || "general");
+        const cname = (categories || []).find((c) => c.id === cid)?.name || "General";
+        const cur = catMap.get(cid) ?? { id: cid, name: cname, cents: 0 };
+        cur.cents += f.expenseCents;
+        catMap.set(cid, cur);
+      }
+    }
+
+    if (!hasAggPrevFlows || !hasAggTwoBackFlows || !hasAggCatBreakdowns) {
+      for (const t of transactions || []) {
+        if (!t.date || t.type === "transfer" || t.transferGroupId || isIouTransactionType(t.type)) continue;
+        const amt = Math.abs(t.amount || 0);
+        if (isDateInCycle(t.date, prev)) {
+          if (!hasAggPrevFlows) {
+            if (t.type === "income") incCents += amt;
+            else if (t.type === "expense") expCents += amt;
+          }
+          if (!hasAggCatBreakdowns && t.type === "expense") {
+            const cid = String(t.categoryId || t.category_id || t.category?.id || "general");
+            const cname =
+              t.category?.name ||
+              (categories || []).find((c) => c.id === cid)?.name ||
+              "General";
+            const cur = catMap.get(cid) ?? { id: cid, name: cname, cents: 0 };
+            cur.cents += amt;
+            catMap.set(cid, cur);
+          }
+        } else if (!hasAggTwoBackFlows && isDateInCycle(t.date, twoBack) && t.type === "expense") {
+          twoBackExpCents += amt;
         }
-        if (t.type === "expense") {
-          const cid = String(t.categoryId || t.category_id || t.category?.id || "general");
-          const cname =
-            t.category?.name ||
-            (categories || []).find((c) => c.id === cid)?.name ||
-            "General";
-          const cur = catMap.get(cid) ?? { id: cid, name: cname, cents: 0 };
-          cur.cents += amt;
-          catMap.set(cid, cur);
-        }
-      } else if (!aggregates?.dailyFlows?.length && isDateInCycle(t.date, twoBack) && t.type === "expense") {
-        twoBackExpCents += amt;
       }
     }
 
