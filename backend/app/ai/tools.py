@@ -30,7 +30,7 @@ from app.models import (
     Transaction,
 )
 from app.utils.dates import BudgetCycleConfig, get_current_cycle, shift_cycle
-from app.utils.money import calculate_savings_rate
+from app.utils.money import calculate_savings_rate, signed_account_balance
 from app.utils.naive import utcnow
 
 CHAT_TOOLS_SPEC: list[dict[str, Any]] = [
@@ -553,14 +553,14 @@ async def execute_chat_tool(
                 )
             )
         ).all()
-        total = sum(int(r[2] or 0) for r in rows)
+        total = sum(signed_account_balance(r[1], int(r[2] or 0)) for r in rows)
         return {
             "totalNetBalance": _money(total, currency),
             "accounts": [
                 {
                     "account": wrap_untrusted("account", r[0], redact=redact, max_len=100),
                     "type": r[1],
-                    "balance": _money(int(r[2] or 0), currency),
+                    "balance": _money(signed_account_balance(r[1], int(r[2] or 0)), currency),
                 }
                 for r in rows
             ],

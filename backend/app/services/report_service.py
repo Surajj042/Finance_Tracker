@@ -15,6 +15,7 @@ from app.utils.dates import (
     parse_budget_cycle_config,
 )
 from app.utils.jscompat import js_round
+from app.utils.money import signed_account_balance
 from app.utils.naive import utcnow
 
 
@@ -82,8 +83,10 @@ async def get_report(user_id: UUID) -> dict:
 
     categories: dict[UUID, str] = dict(category_rows)
 
-    # Current net worth in minor units (exclude archived accounts)
-    current_net_worth_minor = sum(a.balance for a in accounts if not a.is_archived)
+    # Current net worth in minor units (exclude archived accounts, subtract liabilities)
+    current_net_worth_minor = sum(
+        signed_account_balance(a.type, a.balance) for a in accounts if not a.is_archived
+    )
 
     # Build 12 chronological cycle buckets ending at current cycle
     raw_cycles = get_previous_cycles(12, cycle_cfg, now.date())

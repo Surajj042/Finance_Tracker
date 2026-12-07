@@ -139,3 +139,15 @@ def calculate_goal_progress(target_minor: int, current_minor: int) -> dict[str, 
         "remainingCents": remaining,
         "isCompleted": saved >= target > 0,
     }
+
+
+def is_liability_account(acc_type: str | None) -> bool:
+    """Return True for credit, loan, or liability account types (matches TS)."""
+    t = (acc_type or "").lower()
+    return "credit" in t or "loan" in t or "liab" in t
+
+
+def signed_account_balance(acc_type: str | None, balance_minor: int) -> int:
+    """Normalize account balance sign for net worth (liabilities always negative)."""
+    bal = int(balance_minor or 0)
+    return -abs(bal) if is_liability_account(acc_type) else bal

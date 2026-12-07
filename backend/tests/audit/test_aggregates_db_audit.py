@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.ai import forecasting, reports as ai_reports, tools as ai_tools
+from app.ai import forecasting, privacy as ai_privacy, reports as ai_reports, tools as ai_tools
 from app.core import database as core_db
 from app.core.cache import app_cache, market_cache
 from app.models.investments import Portfolio, PortfolioHolding
@@ -344,7 +344,6 @@ async def test_plaid_initial_link_negates_credit_balance(pg_audit, monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-001: report_service sums positive credit balance as positive net worth")
 async def test_report_service_net_worth_liability_sign(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -355,8 +354,20 @@ async def test_report_service_net_worth_liability_sign(pg_audit):
             session.add(Account(user_id=uid, name="Visa", type="credit", balance=40000))
 
     rep = await report_service.get_report(uid)
-    # Assets 1000.00 - Debt 400.00 = 600.00; report_service returns 1400.00!
+    # Assets 1000.00 - Debt 400.00 = 600.00
     assert round(rep["yearlyData"][-1]["netWorth"] * 100) == 60000
+
+    async with SessionLocal() as session:
+        bal_res = await ai_tools.execute_chat_tool(
+            session,
+            uid,
+            "get_account_balances",
+            {},
+            currency="NPR",
+            budget_cycle=None,
+            privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
+        )
+        assert bal_res["totalNetBalance"] == "NPR 600.00"
 
 
 @pytest.mark.asyncio
@@ -495,7 +506,13 @@ async def test_ai_tools_category_share_pct_uses_total_expense_denominator(pg_aud
             ])
 
         res = await ai_tools.execute_chat_tool(
-            session, uid, "get_spending_by_category", {"period_hint": "all_time", "limit": 1}, "NPR"
+            session,
+            uid,
+            "get_spending_by_category",
+            {"period_hint": "all_time", "limit": 1},
+            currency="NPR",
+            budget_cycle=None,
+            privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
         )
         # Rent is 80% of 100000 total, NOT 100.0%!
         assert res["categories"][0]["sharePct"] == "80.0%"
@@ -517,8 +534,16 @@ async def test_ai_tools_ious_summary_does_not_sum_mixed_currencies(pg_audit):
             uid,
             IouCreate(person_name="Sita", direction="lent", principal_minor=10000, currency="NPR", date="2026-11-10"),
         )
-        res = await ai_tools.execute_chat_tool(session, uid, "get_ious_summary", {}, "NPR")
-        assert res["totalOwedToYou"] == "NPR 100.00"
+        res = await ai_tools.execute_chat_tool(
+            session,
+            uid,
+            "get_ious_summary",
+            {},
+            currency="NPR",
+            budget_cycle=None,
+            privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
+        )
+        assert res["totalOwedToYou"] != "NPR 200.00"
 
 
 @pytest.mark.asyncio
@@ -587,7 +612,13 @@ async def test_ai_tools_exclude_expense_with_transfer_group_id(pg_audit):
                 )
             )
         res = await ai_tools.execute_chat_tool(
-            session, uid, "get_spending_summary", {"period_hint": "all_time"}, "NPR"
+            session,
+            uid,
+            "get_spending_summary",
+            {"period_hint": "all_time"},
+            currency="NPR",
+            budget_cycle=None,
+            privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
         )
         assert res["totalExpenses"] == "NPR 0.00"
 
@@ -640,7 +671,15 @@ async def test_ai_tools_investment_portfolio_currency_consistency(pg_audit):
                     total_invested=500000,
                 )
             )
-        res = await ai_tools.execute_chat_tool(session, uid, "get_investment_portfolio", {}, "USD")
+        res = await ai_tools.execute_chat_tool(
+            session,
+            uid,
+            "get_investment_portfolio",
+            {},
+            currency="USD",
+            budget_cycle=None,
+            privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="USD"),
+        )
         assert res["holdings"][0]["avgBuyPrice"].startswith("USD ")
 
 

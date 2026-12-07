@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ValidationError
 from app.models import Account, Category, Transaction
+from app.utils.money import signed_account_balance
 
 _RULES: list[tuple[list[str], str]] = [
     (["grocery", "supermarket", "mart", "bhatbhateni", "walmart", "trader joe", "costco", "whole foods", "vegetable", "meat", "milk"], "Groceries & Food"),
@@ -232,7 +233,9 @@ async def run_copilot_action(
         accounts = list(
             (await session.execute(select(Account).where(Account.user_id == user_id))).scalars()
         )
-        total_balance = sum(a.balance for a in accounts if not a.is_archived)
+        total_balance = sum(
+            signed_account_balance(a.type, a.balance) for a in accounts if not a.is_archived
+        )
         transactions = list(
             (
                 await session.execute(
