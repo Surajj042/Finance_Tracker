@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { isIouTransactionType } from "@/lib/ious";
 import {
@@ -11,6 +12,7 @@ import {
   normalizeBudgetCycleConfig,
   parseUtcDate,
   shiftCycle,
+  toLocalDateString,
   type BudgetCycle,
 } from "@/lib/budget-cycle";
 import type { DashboardAggregates } from "@/types/finance";
@@ -38,16 +40,98 @@ export function useKpiCalculations(
   // Use allTransactions if provided so historical cycles are accessible
   const fullTxList = allTransactions && allTransactions.length > 0 ? allTransactions : transactions;
 
-  // Resolve target & previous cycles cleanly (supports legacy month objects & explicit cycle start/end bounds)
+  const periodType: "cycle" | "month" | "last30days" | "ytd" | "all" =
+    selectedPeriod?.type ?? "cycle";
+
+  // Resolve target & previous cycles cleanly (supports cycle/month/last30days/ytd/all bounds)
   const { currentCycle, prevCycle, currentMonth, currentYear, prevMonth, prevYear } = useMemo(() => {
+    const tz = prefs?.timezone || undefined;
     let cur: BudgetCycle;
-    if (
+    let prev: BudgetCycle;
+
+    if (periodType === "last30days") {
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now);
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const start = toLocalDateString(thirtyDaysAgo, tz);
+      const end = toLocalDateString(now, tz);
+      const totalDays = Math.max(1, differenceInCalendarDays(parseISO(end), parseISO(start)) + 1);
+      const prevEndDt = new Date(thirtyDaysAgo);
+      prevEndDt.setDate(prevEndDt.getDate() - 1);
+      const prevStartDt = new Date(prevEndDt);
+      prevStartDt.setDate(prevStartDt.getDate() - (totalDays - 1));
+      const pStart = toLocalDateString(prevStartDt, tz);
+      const pEnd = toLocalDateString(prevEndDt, tz);
+      cur = {
+        start,
+        end,
+        label: "Last 30 Days",
+        rangeLabel: `${start} - ${end}`,
+        shortLabel: "30d",
+        anchorYear: now.getFullYear(),
+        anchorMonth: now.getMonth(),
+        totalDays,
+      };
+      prev = {
+        start: pStart,
+        end: pEnd,
+        label: "Prior 30 Days",
+        rangeLabel: `${pStart} - ${pEnd}`,
+        shortLabel: "Prev 30d",
+        anchorYear: prevEndDt.getFullYear(),
+        anchorMonth: prevEndDt.getMonth(),
+        totalDays,
+      };
+    } else if (periodType === "ytd") {
+      const targetYear =
+        typeof selectedPeriod?.year === "number" ? selectedPeriod.year : new Date().getFullYear();
+      const start = `${targetYear}-01-01`;
+      const end = `${targetYear}-12-31`;
+      const pStart = `${targetYear - 1}-01-01`;
+      const pEnd = `${targetYear - 1}-12-31`;
+      cur = {
+        start,
+        end,
+        label: `YTD ${targetYear}`,
+        rangeLabel: `Jan 1 - Dec 31, ${targetYear}`,
+        shortLabel: `${targetYear}`,
+        anchorYear: targetYear,
+        anchorMonth: 0,
+        totalDays: differenceInCalendarDays(parseISO(end), parseISO(start)) + 1,
+      };
+      prev = {
+        start: pStart,
+        end: pEnd,
+        label: `YTD ${targetYear - 1}`,
+        rangeLabel: `Jan 1 - Dec 31, ${targetYear - 1}`,
+        shortLabel: `${targetYear - 1}`,
+        anchorYear: targetYear - 1,
+        anchorMonth: 0,
+        totalDays: differenceInCalendarDays(parseISO(pEnd), parseISO(pStart)) + 1,
+      };
+    } else if (periodType === "all") {
+      cur = {
+        start: "1900-01-01",
+        end: "2999-12-31",
+        label: "All Time",
+        rangeLabel: "All Time",
+        shortLabel: "All",
+        anchorYear: new Date().getFullYear(),
+        anchorMonth: 0,
+        totalDays: 365,
+      };
+      prev = { ...cur };
+    } else if (
       selectedPeriod &&
       (selectedPeriod.type === "cycle" || selectedPeriod.type === "month") &&
       typeof selectedPeriod.month === "number" &&
       typeof selectedPeriod.year === "number"
     ) {
       if (selectedPeriod.start && selectedPeriod.end) {
+        const exactDays = Math.max(
+          1,
+          differenceInCalendarDays(parseISO(selectedPeriod.end), parseISO(selectedPeriod.start)) + 1
+        );
         cur = {
           start: selectedPeriod.start,
           end: selectedPeriod.end,
@@ -56,18 +140,18 @@ export function useKpiCalculations(
           shortLabel: selectedPeriod.label || "",
           anchorYear: selectedPeriod.year,
           anchorMonth: selectedPeriod.month,
-          totalDays: 30,
+          totalDays: exactDays,
         };
       } else {
         const anchorRef = new Date(Date.UTC(selectedPeriod.year, selectedPeriod.month, 15));
         const anchorDateStr = anchorRef.toISOString().slice(0, 10);
         cur = getCycleFor(anchorDateStr, isCustomCycle ? budgetCycle : 1);
       }
+      prev = shiftCycle(cur, -1, budgetCycle);
     } else {
-      cur = getCurrentCycle(budgetCycle);
+      cur = getCurrentCycle(budgetCycle, new Date(), tz);
+      prev = shiftCycle(cur, -1, budgetCycle);
     }
-
-    const prev = shiftCycle(cur, -1, budgetCycle);
 
     return {
       currentCycle: cur,
@@ -77,7 +161,7 @@ export function useKpiCalculations(
       prevMonth: prev.anchorMonth,
       prevYear: prev.anchorYear,
     };
-  }, [selectedPeriod, budgetCycle, isCustomCycle]);
+  }, [selectedPeriod, periodType, budgetCycle, isCustomCycle, prefs?.timezone]);
 
   // 1. Total Balance Calculation
   const totalBalance = useMemo(() => {
@@ -122,8 +206,8 @@ export function useKpiCalculations(
   }, [fullTxList, startOfTargetMonth, aggregates]);
 
   // If all accounts were created this cycle and there are no prior transactions,
-  // there is no true historical baseline for "vs last month/cycle".
-  const hasPriorData = hasPriorAccount || hasPriorTx;
+  // there is no true historical baseline for "vs last month/cycle". All-time has no prior period.
+  const hasPriorData = periodType !== "all" && (hasPriorAccount || hasPriorTx);
 
   // 2. Aggregate Income & Expense for Target Cycle and Previous Cycle
   const {
@@ -137,7 +221,42 @@ export function useKpiCalculations(
     let ciCents = 0;
     let piCents = 0;
 
-    if (!isCustomCycle && aggregates?.monthlyFlows?.length) {
+    if (periodType === "all" && aggregates?.monthlyFlows?.length) {
+      for (const f of aggregates.monthlyFlows) {
+        ceCents += f.expenseCents;
+        ciCents += f.incomeCents;
+      }
+      return {
+        currExp: ceCents / 100,
+        prevExp: 0,
+        currInc: ciCents / 100,
+        prevInc: 0,
+      };
+    }
+
+    if (periodType === "ytd" && aggregates?.monthlyFlows?.length) {
+      for (const f of aggregates.monthlyFlows) {
+        if (f.year === currentYear) {
+          ceCents += f.expenseCents;
+          ciCents += f.incomeCents;
+        } else if (f.year === prevYear) {
+          peCents += f.expenseCents;
+          piCents += f.incomeCents;
+        }
+      }
+      return {
+        currExp: ceCents / 100,
+        prevExp: peCents / 100,
+        currInc: ciCents / 100,
+        prevInc: piCents / 100,
+      };
+    }
+
+    if (
+      (periodType === "cycle" || periodType === "month") &&
+      !isCustomCycle &&
+      aggregates?.monthlyFlows?.length
+    ) {
       const current = aggregates.monthlyFlows.find((f) => f.year === currentYear && f.month === currentMonth);
       const previous = aggregates.monthlyFlows.find((f) => f.year === prevYear && f.month === prevMonth);
       return {
@@ -148,7 +267,7 @@ export function useKpiCalculations(
       };
     }
 
-    if (aggregates?.dailyFlows?.length) {
+    if (aggregates?.dailyFlows?.length && periodType !== "all") {
       for (const f of aggregates.dailyFlows) {
         if (f.date >= currentCycle.start && f.date <= currentCycle.end) {
           ceCents += f.expenseCents;
@@ -171,7 +290,7 @@ export function useKpiCalculations(
         if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId) || isIouTransactionType(t.type)) continue;
         const amtCents = Math.abs(t.amount);
 
-        if (isDateInCycle(t.date, currentCycle)) {
+        if (periodType === "all" || isDateInCycle(t.date, currentCycle)) {
           if (t.type === "expense") ceCents += amtCents;
           if (t.type === "income") ciCents += amtCents;
         } else if (isDateInCycle(t.date, prevCycle)) {
@@ -187,7 +306,7 @@ export function useKpiCalculations(
       currInc: ciCents / 100, 
       prevInc: piCents / 100 
     };
-  }, [fullTxList, transactions, currentCycle, prevCycle, currentMonth, currentYear, prevMonth, prevYear, aggregates, isCustomCycle]);
+  }, [fullTxList, currentCycle, prevCycle, currentMonth, currentYear, prevMonth, prevYear, aggregates, isCustomCycle, periodType]);
 
   // 3. Balance Trend (vs start of month / end of last month)
   const { balanceTrend, isBalanceUp, hasPriorBalanceData } = useMemo(() => {
@@ -286,26 +405,32 @@ export function useKpiCalculations(
 
       let netInvChangeCents = 0;
       const investIds = new Set(investmentAccounts.map((a) => String(a.id)));
-      if (aggregates?.monthlyBreakdowns?.length && !isCustomCycle) {
+      if (aggregates?.monthlyBreakdowns?.length && periodType !== "last30days" && (!isCustomCycle || periodType === "ytd" || periodType === "all")) {
         for (const b of aggregates.monthlyBreakdowns) {
-          if (
-            b.year === currentYear &&
-            b.month === currentMonth &&
-            b.accountId &&
-            investIds.has(String(b.accountId))
-          ) {
+          const inWindow =
+            periodType === "all" ||
+            (periodType === "ytd" ? b.year === currentYear : b.year === currentYear && b.month === currentMonth);
+          if (inWindow && b.accountId && investIds.has(String(b.accountId))) {
             netInvChangeCents += (b.incomeCents || 0) - (b.expenseCents || 0);
           }
         }
-      } else if (aggregates && !isCustomCycle) {
-        const currentInv = aggregates.investmentFlows.find(
-          (f) => f.year === currentYear && f.month === currentMonth
-        );
-        netInvChangeCents = (currentInv?.incomeCents || 0) - (currentInv?.expenseCents || 0);
+      } else if (aggregates?.dailyBreakdowns?.length && periodType === "last30days") {
+        for (const b of aggregates.dailyBreakdowns) {
+          if (b.date >= currentCycle.start && b.date <= currentCycle.end && b.accountId && investIds.has(String(b.accountId))) {
+            netInvChangeCents += (b.incomeCents || 0) - (b.expenseCents || 0);
+          }
+        }
+      } else if (aggregates && !isCustomCycle && periodType !== "last30days") {
+        for (const f of aggregates.investmentFlows) {
+          const inWindow =
+            periodType === "all" ||
+            (periodType === "ytd" ? f.year === currentYear : f.year === currentYear && f.month === currentMonth);
+          if (inWindow) netInvChangeCents += (f.incomeCents || 0) - (f.expenseCents || 0);
+        }
       } else if (fullTxList) {
         for (const t of fullTxList) {
           if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId) || isIouTransactionType(t.type)) continue;
-          if (isDateInCycle(t.date, currentCycle)) {
+          if (periodType === "all" || isDateInCycle(t.date, currentCycle)) {
             const acc = accounts.find((a) => a.id === t.accountId);
             if (acc && acc.type?.toLowerCase().includes("invest")) {
               const amtCents = Math.abs(t.amount);

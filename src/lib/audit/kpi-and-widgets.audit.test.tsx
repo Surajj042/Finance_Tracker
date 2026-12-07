@@ -162,14 +162,14 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     expect(fromFallback.current.investmentTrend).toBe("+0.0%");
   });
 
-  it.fails("AUD-024: useKpiCalculations honors 'all' period instead of falling back to getCurrentCycle", () => {
+  it("AUD-024: useKpiCalculations honors 'all', 'ytd', and 'last30days' periods instead of falling back to getCurrentCycle", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
     try {
       const wrapper = ({ children }: { children: React.ReactNode }) =>
         React.createElement(PreferencesProvider, null, children);
 
-      const { result } = renderHook(
+      const { result: allRes } = renderHook(
         () =>
           useKpiCalculations(accounts, transactions, transactions, {
             type: "all",
@@ -177,7 +177,38 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
           }),
         { wrapper }
       );
-      expect(Math.round(result.current.currentIncome * 100)).toBe(
+      expect(Math.round(allRes.current.currentIncome * 100)).toBe(
+        golden.expected.allTime.income.value
+      );
+      expect(allRes.current.hasPriorData).toBe(false);
+
+      const { result: ytdRes } = renderHook(
+        () =>
+          useKpiCalculations(accounts, transactions, transactions, {
+            type: "ytd",
+            year: 2026,
+            month: 10,
+            label: "YTD 2026",
+          }),
+        { wrapper }
+      );
+      expect(Math.round(ytdRes.current.currentIncome * 100)).toBe(
+        golden.expected.allTime.income.value
+      );
+
+      const { result: last30Res } = renderHook(
+        () =>
+          useKpiCalculations(accounts, transactions, transactions, {
+            type: "last30days",
+            year: 2026,
+            month: 10,
+            label: "Last 30 Days",
+          }),
+        { wrapper }
+      );
+      // Nov 20 minus 30 days = Oct 21 .. Nov 20 (excludes Oct 1..20, includes Oct 25+ & Nov txns <= Nov 20)
+      expect(last30Res.current.currentExpense).toBeGreaterThan(0);
+      expect(Math.round(last30Res.current.currentIncome * 100)).toBeLessThanOrEqual(
         golden.expected.allTime.income.value
       );
     } finally {
