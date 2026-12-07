@@ -793,8 +793,9 @@ async def test_page_context_allowlist_and_new_domain_tools():
     prompt = chat._tool_system_prompt("NPR", ["Food"], current_path="/settings/ai")
     assert "CURRENT PAGE: AI & Models Settings (`/settings/ai`)" in prompt
     assert "/settings/data-export" in prompt
+    assert "Never mention internal Python function or tool names" in prompt
 
-    # Deterministic fallback answers "what is this page?" using page context
+    # Deterministic fallback answers page questions with ZERO internal tool names
     ans, grounding, sources, qtype = await chat._deterministic_domain_fallback(
         AsyncMock(),
         uuid4(),
@@ -803,12 +804,45 @@ async def test_page_context_allowlist_and_new_domain_tools():
         currency="NPR",
         budget_cycle=None,
         privacy_ctx=UserAiPrivacyContext(),
-        current_path="/settings/ai",
+        current_path="/dashboard/budgets",
     )
     assert qtype == "page_help"
-    assert "AI & Models Settings" in ans
+    assert "Monthly Budgets & Recurring" in ans
+    assert "get_budget_status" not in ans
     assert sources == []
-    assert grounding["pageContext"] == "/settings/ai"
+    assert grounding["pageContext"] == "/dashboard/budgets"
+
+    # Follow-up "What about now?" on a different page resolves cleanly without random search hits
+    ans_now, _, _, qtype_now = await chat._deterministic_domain_fallback(
+        AsyncMock(),
+        uuid4(),
+        "What about now?",
+        ["Food"],
+        currency="NPR",
+        budget_cycle=None,
+        privacy_ctx=UserAiPrivacyContext(),
+        current_path="/dashboard/goals",
+        ai_failed_transient=True,
+    )
+    assert qtype_now == "page_help"
+    assert "Savings Goals" in ans_now
+    assert "get_savings_goals" not in ans_now
+
+    # Transient AI failure on vague non-finance phrase returns clear rate-limit notice, not random rows
+    ans_rl, _, sources_rl, qtype_rl = await chat._deterministic_domain_fallback(
+        AsyncMock(),
+        uuid4(),
+        "okay wait",
+        ["Food"],
+        currency="NPR",
+        budget_cycle=None,
+        privacy_ctx=UserAiPrivacyContext(),
+        current_path="/dashboard",
+        ai_failed_transient=True,
+    )
+    assert qtype_rl == "unavailable"
+    assert sources_rl == []
+    assert "rate-limited" in ans_rl.lower()
 
     # Verify Goals, IOUs, and Investments tools compute totals in code cleanly
     class FakeResult:
@@ -857,3 +891,97 @@ async def test_page_context_allowlist_and_new_domain_tools():
     )
     assert inv_res["totalInvested"] == "NPR 10,000.00"
     assert inv_res["holdings"][0]["symbol"] == "NABIL"
+
+
+@pytest.mark.asyncio
+async def test_ollama_fallback_autodiscovers_installed_model_when_no_task_route(monkeypatch):
+    from app.ai.providers.base import ModelInfo, ProviderCapabilities
+
+    ai_router.reset_circuits()
+    monkeypatch.setattr(
+        ai_router,
+        "env_provider_defaults",
+        lambda: {
+            pid: ai_router.ResolvedProviderCreds(
+                provider_id=pid,
+                is_enabled=False,
+                api_key=None,
+                key_source="none",
+                key_last4=None,
+                base_url=None,
+            )
+            for pid in list_provider_ids()
+        },
+    )
+
+    class FakeScalar:
+        def __init__(self, val):
+            self._val = val
+
+        def scalar_one_or_none(self):
+            return self._val
+
+        def scalars(self):
+            return SimpleNamespace(all=lambda: self._val)
+
+    u_set = SimpleNamespace(
+        ai_enabled=True,
+        default_provider="ollama",
+        redact_pii=True,
+        local_only=False,
+        allow_redacted_in_privacy_mode=False,
+        debug_redacted_logs=False,
+        monthly_budget_usd=None,
+        task_routes={},
+        fallback_order=["ollama"],
+    )
+    p_cfgs = [
+        SimpleNamespace(
+            provider_id="ollama",
+            is_enabled=True,
+            api_key_encrypted=None,
+            key_last4=None,
+            base_url="http://localhost:11434",
+            preset="ollama",
+        )
+    ]
+
+    class FakeSession:
+        def __init__(self):
+            self.step = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def execute(self, _stmt):
+            self.step += 1
+            if self.step == 1:
+                return FakeScalar(u_set)
+            if self.step == 2:
+                return FakeScalar(p_cfgs)
+            return FakeScalar({})
+
+    monkeypatch.setattr(ai_router, "ReadonlySessionLocal", lambda: FakeSession())
+    monkeypatch.setattr(
+        OllamaProvider,
+        "list_models",
+        AsyncMock(
+            return_value=[
+                ModelInfo(
+                    id="qwen2.5:3b-instruct",
+                    name="qwen2.5:3b-instruct (Local)",
+                    provider_id="ollama",
+                    capabilities=ProviderCapabilities(
+                        structured=True, tools=True, is_local=True
+                    ),
+                )
+            ]
+        ),
+    )
+    plan = await ai_router.build_runtime_plan(uuid4(), "chat")
+    assert len(plan.candidates) == 1
+    assert plan.candidates[0][0].id == "ollama"
+    assert plan.candidates[0][1] == "qwen2.5:3b-instruct"

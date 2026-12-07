@@ -404,11 +404,33 @@ async def build_runtime_plan(
                     if _model_supports_task(pid, cand_m, task):
                         model_id = cand_m
                         break
+        if not model_id and provider.capabilities.is_local:
+            # For local servers (Ollama / LM Studio), discover an actually installed model before
+            # falling back to an unpulled catalog name.
+            try:
+                installed = await provider.list_models()
+                for m_info in installed:
+                    req_caps = next(
+                        (t.get("requiredCapabilities", []) for t in cat["tasks"] if t["id"] == task),
+                        [],
+                    )
+                    if all(bool(getattr(m_info.capabilities, cap, False)) for cap in req_caps):
+                        model_id = m_info.id
+                        break
+            except Exception:
+                model_id = None
         if not model_id:
             model_id = _default_model_for_task(pid, task)
         if not model_id or not _model_supports_task(pid, model_id, task):
             continue
         candidates.append((provider, model_id))
+
+        # If a routed preview/pro cloud model is throttled (429), try the same provider's fast
+        # lite default before failing over to local/other providers.
+        if chosen_model and not provider.capabilities.is_local:
+            lite_model = p_meta.get("taskDefaults", {}).get("categorization")
+            if lite_model and lite_model != model_id and _model_supports_task(pid, lite_model, task):
+                candidates.append((provider, lite_model))
 
     return RuntimeRoutingPlan(
         ai_enabled=True,

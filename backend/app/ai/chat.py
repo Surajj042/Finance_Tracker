@@ -549,6 +549,21 @@ _GREETINGS = frozenset({
 })
 
 
+_PAGE_HELP_TRIGGERS = (
+    "this page",
+    "this screen",
+    "what is here",
+    "what does this page",
+    "about this screen",
+    "where am i",
+    "which page",
+    "what page",
+    "current page",
+    "what about now",
+    "and now",
+)
+
+
 async def _deterministic_domain_fallback(
     session: AsyncSession,
     user_id: UUID,
@@ -559,6 +574,7 @@ async def _deterministic_domain_fallback(
     budget_cycle: BudgetCycleConfig | None,
     privacy_ctx: UserAiPrivacyContext,
     current_path: str | None = None,
+    ai_failed_transient: bool = False,
 ) -> tuple[str, dict, list[dict], str]:
     """Deterministic fallback covering greetings, budgets, upcoming bills, balances, AND SQL/FTS."""
     q = question.lower()
@@ -572,13 +588,10 @@ async def _deterministic_domain_fallback(
         return msg, {"smalltalk": True}, [], "smalltalk"
 
     page_ctx = resolve_page_context(current_path)
-    if page_ctx and any(
-        phrase in q
-        for phrase in ("this page", "what is here", "what does this page", "about this screen", "where am i")
-    ):
-        route, title, guidance = page_ctx
+    if page_ctx and any(phrase in q for phrase in _PAGE_HELP_TRIGGERS):
+        route, title, user_desc, _tool_hint = page_ctx
         return (
-            f"You are on **{title}** (`{route}`). {guidance}",
+            f"You are on **{title}** (`{route}`). {user_desc}",
             {"pageContext": route},
             [],
             "page_help",
@@ -677,6 +690,33 @@ async def _deterministic_domain_fallback(
         ]
         return "\n".join(lines), {"accounts": a_out}, [], "tool:balances"
 
+    _finance_kws = (
+        "spend",
+        "spent",
+        "expense",
+        "income",
+        "earn",
+        "category",
+        "merchant",
+        "transaction",
+        "find",
+        "search",
+        "how much",
+        "total",
+        "top",
+        "latest",
+        "recent",
+    )
+    if ai_failed_transient and len(normalized.split()) <= 5 and not any(k in q for k in _finance_kws):
+        return (
+            "Your AI provider is temporarily rate-limited or unreachable right now. "
+            "Try again in a moment, or ask a specific ledger question like "
+            "'How much did I spend on food this month?'.",
+            {"rateLimited": True},
+            [],
+            "unavailable",
+        )
+
     intent = await _extract_intent(question, category_names, privacy_ctx=privacy_ctx)
     sql_result: dict = {}
     semantic: list[dict] = []
@@ -696,119 +736,140 @@ async def _deterministic_domain_fallback(
 
 # ---------- primary tool-calling orchestration ----------
 
-PAGE_CONTEXT_MAP: dict[str, tuple[str, str]] = {
+# (page_title, clean_user_facing_description, internal_llm_tool_hint)
+PAGE_CONTEXT_MAP: dict[str, tuple[str, str, str]] = {
     "/dashboard": (
         "Overview Dashboard",
-        "Shows net worth, KPI cards, recent activity, spending pace, and customizable widgets. "
-        "Combine get_account_balances, get_spending_summary, and get_budget_status for questions about this view.",
+        "Shows your net worth, KPI cards, recent activity, spending pace, and customizable widgets.",
+        "Combine get_account_balances, get_spending_summary, and get_budget_status for questions here.",
     ),
     "/dashboard/transactions": (
         "Transactions Ledger",
-        "Lists expenses, income, transfers, quick-add parsing, receipt OCR, presets, and CSV import. "
+        "Lists expenses, income, transfers, quick-add parsing, receipt scanning, presets, and CSV import.",
         "Use search_transactions or get_spending_summary for questions about items shown here.",
     ),
     "/dashboard/budgets": (
         "Monthly Budgets & Recurring",
-        "Tracks category spending envelopes and recurring bills. "
+        "Tracks category spending envelopes, monthly limits, and scheduled recurring bills.",
         "Call get_budget_status or get_upcoming_recurring.",
     ),
     "/dashboard/goals": (
         "Savings Goals",
-        "Tracks savings targets, progress, and deadlines. Call get_savings_goals for live figures.",
+        "Tracks savings targets, saved progress, and target completion deadlines.",
+        "Call get_savings_goals for live figures.",
     ),
     "/dashboard/ious": (
         "People & IOUs",
-        "Tracks money lent to or borrowed from contacts, partial repayments, and settlements. "
+        "Tracks money lent to or borrowed from contacts, partial repayments, and settlements.",
         "Call get_ious_summary.",
     ),
     "/dashboard/investments": (
         "Investments & NEPSE Overview",
-        "Displays Nepal Stock Exchange indices, market breadth, and portfolio performance. "
+        "Displays Nepal Stock Exchange indices, market breadth, and portfolio performance.",
         "Call get_investment_portfolio.",
     ),
     "/dashboard/investments/portfolios": (
         "Stock Portfolios & Holdings",
-        "Manages equity portfolios, Weighted Average Cost (WAC), and realized/unrealized P&L. "
+        "Manages equity portfolios, Weighted Average Cost (WAC), and realized or unrealized gains.",
         "Call get_investment_portfolio.",
     ),
     "/dashboard/investments/watchlists": (
         "Stock Watchlists",
         "Monitors tracked NEPSE tickers and target price alerts.",
+        "",
     ),
     "/dashboard/investments/ipo": (
         "IPO & Offerings Tracker",
         "Shows upcoming and open IPO, FPO, and right share issues in Nepal.",
+        "",
     ),
     "/dashboard/reports": (
         "Financial Reports & Forecasting",
-        "Shows monthly/quarterly PDF & Markdown reports, anomaly detection, and cash flow forecast.",
+        "Shows monthly or quarterly PDF/Markdown reports, anomaly alerts, and spending forecasts.",
+        "Use get_spending_summary and get_spending_by_category to explain period drivers.",
     ),
     "/dashboard/accounts": (
         "Accounts & Balances",
-        "Manages bank, digital wallet, credit card, and cash accounts. Call get_account_balances.",
+        "Manages bank accounts, digital wallets, credit cards, and cash balances.",
+        "Call get_account_balances.",
     ),
     "/dashboard/presets": (
         "Transaction Presets",
-        "Manages one-tap recurring entry templates.",
+        "Manages one-tap recurring entry shortcuts.",
+        "",
     ),
     "/dashboard/assistant": (
         "AI Finance Assistant (Full Page)",
-        "Dedicated conversational workspace over the user's ledger with history and source citations.",
+        "Dedicated workspace for asking questions over your transactions, budgets, goals, IOUs, and NEPSE.",
+        "",
     ),
     "/settings": (
         "General Settings",
         "Workspace profile defaults, currency, theme, privacy controls, and backup links.",
+        "",
     ),
     "/settings/ai": (
         "AI & Models Settings",
-        "Configure BYOK credentials (OpenAI, Anthropic, Gemini, OpenRouter/Groq, Ollama), "
-        "task routing, fallback order, monthly USD budget cap, PII redaction, and Local-Only mode.",
+        "Configure Bring-Your-Own-Key credentials, per-task model routing, fallback order, "
+        "monthly USD budget caps, PII redaction, and Local-Only mode.",
+        "",
     ),
     "/settings/appearance": (
         "Appearance Settings",
         "Controls light/dark theme, accent color, layout density, and sidebar vs. top-bar placement.",
+        "",
     ),
     "/settings/dashboard-preferences": (
         "Dashboard Preferences",
-        "Configures default landing page, initial date range, account filter, and dashboard widget layout.",
+        "Configures default landing page, initial date range, account filter, and widget grid layout.",
+        "",
     ),
     "/settings/financial-preferences": (
         "Financial Preferences",
         "Sets base currency (e.g. NPR, USD), number formatting, decimal precision, "
         "custom budget cycle start day, and fiscal year.",
+        "",
     ),
     "/settings/categories": (
         "Categories Settings",
         "Create, rename, recolor, and organize expense, income, and transfer categories.",
+        "",
     ),
     "/settings/connected-accounts": (
         "Connected Accounts Settings",
         "Manages sign-in providers and Plaid bank synchronization.",
+        "",
     ),
     "/settings/notifications": (
         "Notification Settings",
         "Configures alerts for budgets, bills, large expenses, and quiet hours.",
+        "",
     ),
     "/settings/privacy-security": (
         "Privacy & Security Settings",
-        "Manages Private Mode balance masking (Shift+P), password updates, active sessions, and account deletion.",
+        "Manages Private Mode balance masking (Shift+P), password updates, sessions, and deletion.",
+        "",
     ),
     "/settings/data-export": (
         "Data & Export Settings",
         "Downloads RFC 4180 CSV statements or a complete JSON backup archive.",
+        "",
     ),
     "/help": (
         "Help & Support",
-        "Searchable knowledge base, step-by-step walkthroughs (including BYOK API key setup), "
-        "and concierge contact.",
+        "Searchable knowledge base, step-by-step walkthroughs (including BYOK & Ollama setup), "
+        "and concierge support.",
+        "",
     ),
     "/dashboard/help": (
         "Help & Support",
-        "Workspace knowledge base, BYOK API key setup guide, and concierge support form.",
+        "Workspace knowledge base, BYOK & Ollama setup guides, and concierge support form.",
+        "",
     ),
     "/profile": (
         "User Profile",
         "Manage personal details, avatar, and shortcut links to workspace settings.",
+        "",
     ),
 }
 
@@ -821,17 +882,17 @@ _PAGE_ROUTE_DIRECTORY = (
 )
 
 
-def resolve_page_context(current_path: str | None) -> tuple[str, str, str] | None:
+def resolve_page_context(current_path: str | None) -> tuple[str, str, str, str] | None:
     """Resolve an untrusted client pathname against the static server allowlist."""
     if not current_path or not isinstance(current_path, str):
         return None
     clean = current_path.split("?", 1)[0].split("#", 1)[0].strip().rstrip("/") or "/"
     if clean in PAGE_CONTEXT_MAP:
-        title, guidance = PAGE_CONTEXT_MAP[clean]
-        return clean, title, guidance
+        title, user_desc, tool_hint = PAGE_CONTEXT_MAP[clean]
+        return clean, title, user_desc, tool_hint
     if clean.startswith("/dashboard/investments/stocks/"):
-        title, guidance = PAGE_CONTEXT_MAP["/dashboard/investments"]
-        return "/dashboard/investments", title, guidance
+        title, user_desc, tool_hint = PAGE_CONTEXT_MAP["/dashboard/investments"]
+        return "/dashboard/investments", title, user_desc, tool_hint
     return None
 
 
@@ -839,13 +900,16 @@ def _tool_system_prompt(
     currency: str, category_names: list[str], current_path: str | None = None
 ) -> str:
     page_ctx = resolve_page_context(current_path)
-    page_line = (
-        f"CURRENT PAGE: {page_ctx[1]} (`{page_ctx[0]}`). {page_ctx[2]} "
-        "If the user says 'this page', 'here', or asks how this screen works, "
-        "answer in the context of this page.\n"
-        if page_ctx
-        else ""
-    )
+    if page_ctx:
+        route, title, user_desc, tool_hint = page_ctx
+        hint_part = f" {tool_hint}" if tool_hint else ""
+        page_line = (
+            f"CURRENT PAGE: {title} (`{route}`). {user_desc}{hint_part} "
+            "If the user says 'this page', 'here', or asks about the current screen, "
+            "answer clearly in plain English (never expose internal tool names).\n"
+        )
+    else:
+        page_line = ""
     return (
         "You are FinSpace's personal-finance assistant. "
         f"{SYSTEM_INJECTION_GUARD}\n"
@@ -862,7 +926,8 @@ def _tool_system_prompt(
         "3. Use conversation history to resolve follow-ups (e.g. 'and the month before?' -> "
         "call the matching tool with `two_months_ago` or shifted explicit dates).\n"
         "4. When answering how to find or configure a feature, cite the exact route path above.\n"
-        "5. Keep answers concise (under 140 words), clear, and grounded."
+        "5. Never mention internal Python function or tool names to the user; explain in natural language.\n"
+        "6. Keep answers concise (under 140 words), clear, and grounded."
     )
 
 
@@ -902,6 +967,7 @@ async def chat(
         )
 
     ai_ok = client.is_ai_allowed(privacy_ctx)
+    ai_failed_transient = False
     answer = ""
     grounding: dict[str, Any] = {}
     sources: list[dict] = []
@@ -958,6 +1024,7 @@ async def chat(
                 f"tool:{tool_records[0]['tool']}" if tool_records else "smalltalk"
             )
         except (AIUnavailableError, AIResponseError):
+            ai_failed_transient = True
             answer = ""
 
     if not answer:
@@ -970,6 +1037,7 @@ async def chat(
             budget_cycle=cycle_cfg,
             privacy_ctx=privacy_ctx,
             current_path=current_path,
+            ai_failed_transient=ai_failed_transient,
         )
         grounding = {"mode": "fallback", **fb_grounding}
 

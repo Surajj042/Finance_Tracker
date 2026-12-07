@@ -35,7 +35,7 @@ from app.core.database import SessionLocal
 from app.utils.naive import utcnow
 
 EMBED_BATCH = 64
-MIN_SIMILARITY = 0.35
+MIN_SIMILARITY = 0.52
 RRF_K = 60
 
 

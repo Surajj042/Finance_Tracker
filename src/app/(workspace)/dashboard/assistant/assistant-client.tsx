@@ -272,9 +272,9 @@ export default function AssistantClient({ user }: { user?: any }) {
           </div>
       </CompactHeader>
 
-      <main className="flex-1 overflow-y-auto w-full">
-        <div className="px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-6">
+      <main className="flex-1 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden w-full">
+        <div className="flex-1 flex flex-col min-h-0 px-4 sm:px-6 lg:px-8 pt-5 md:pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6 max-w-7xl 2xl:max-w-[1600px] mx-auto w-full">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-4 md:mb-5 shrink-0">
             <div>
               <div className="flex items-center gap-2.5 mb-1.5">
                 <div className="size-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 sm:hidden">
@@ -307,9 +307,9 @@ export default function AssistantClient({ user }: { user?: any }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
             {/* Sessions — desktop sidebar; on mobile the History sheet covers it */}
-            <aside className="hidden lg:flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl p-3 h-[620px] overflow-y-auto shadow-xs">
+            <aside className="hidden lg:flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl p-3 lg:h-full lg:min-h-0 overflow-y-auto shadow-xs">
               <div className="flex items-center justify-between px-2 mb-2">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   Conversations
@@ -340,12 +340,7 @@ export default function AssistantClient({ user }: { user?: any }) {
             </Sheet>
 
             {/* Chat panel */}
-            <div className={cn(
-              "flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl overflow-hidden shadow-xs",
-              messages.length === 0
-                ? "lg:h-[620px]"
-                : "h-[calc(100dvh-16rem)] min-h-[260px] max-h-[680px] sm:h-[calc(100dvh-19rem)] lg:h-[620px]"
-            )}>
+            <div className="flex flex-col bg-card/30 dark:bg-white/[0.02] border border-border/80 dark:border-white/[0.06] rounded-2xl overflow-hidden shadow-xs h-[calc(100dvh-15rem)] min-h-[340px] lg:h-full lg:min-h-0">
               <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 md:p-6 space-y-4">
                 {messages.length === 0 && (
                   <div className="min-h-full flex flex-col items-center px-2 sm:px-4 py-4 sm:py-8 max-w-xl mx-auto">
