@@ -25,6 +25,7 @@ import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";
 import { redactMonetaryText } from "@/lib/currency";
 import { AssistantLogo } from "@/components/ai/assistant-logo";
+import { ChatMarkdown } from "@/components/ai/chat-markdown";
 import {
   getChatMessages,
   getChatSessions,
@@ -459,7 +460,12 @@ export function FloatingAiAssistant() {
                             </div>
                           ) : (
                             <>
-                              <p className="whitespace-pre-wrap leading-relaxed">{isPrivacyMode ? redactMonetaryText(m.content) : m.content}</p>
+                              <ChatMarkdown
+                                content={
+                                  isPrivacyMode ? redactMonetaryText(m.content) : m.content
+                                }
+                                onNavigate={() => setIsOpen(false)}
+                              />
                               {m.sources && m.sources.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-border/40 dark:border-white/[0.06]">
                                   {m.sources.map((s, si) => (

@@ -143,4 +143,31 @@ describe("FloatingAiAssistant", () => {
     const link = screen.getByRole("link", { name: /enable or add key/i });
     expect(link).toHaveAttribute("href", "/settings/ai");
   });
+
+  it("renders assistant Markdown cleanly without raw ** or * stars and links FinSpace routes", async () => {
+    mockSendChatMessage.mockResolvedValueOnce({
+      sessionId: "s1",
+      answer:
+        "This is the **AI & Models Settings** page (`/settings/ai`).\n\n* **BYOK Credentials:** Add keys safely.\n* Visit `/settings/financial-preferences` for currency.",
+      sources: [],
+      queryType: "page_help",
+      aiAvailable: true,
+    });
+
+    render(<FloatingAiAssistant />);
+    fireEvent.click(screen.getByRole("button", { name: /open ai assistant/i }));
+
+    const input = await screen.findByPlaceholderText("Ask about your finances…");
+    fireEvent.change(input, { target: { value: "can you tell me about this page" } });
+    fireEvent.click(screen.getByTitle("Send"));
+
+    expect(await screen.findByText("AI & Models Settings")).toBeInTheDocument();
+    expect(screen.getByText("AI & Models Settings").tagName).toBe("STRONG");
+    expect(screen.getByText("BYOK Credentials:")).toBeInTheDocument();
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "/settings/financial-preferences" })).toHaveAttribute(
+      "href",
+      "/settings/financial-preferences"
+    );
+  });
 });

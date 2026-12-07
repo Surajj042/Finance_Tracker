@@ -35,6 +35,7 @@ import { useNavPlacement } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { AssistantLogo } from "@/components/ai/assistant-logo";
+import { ChatMarkdown } from "@/components/ai/chat-markdown";
 import {
   getChatMessages,
   getChatSessions,
@@ -422,7 +423,12 @@ export default function AssistantClient({ user }: { user?: any }) {
                           </div>
                         ) : (
                           <>
-                            <p className="text-sm whitespace-pre-wrap leading-relaxed">{isPrivacyMode ? redactMonetaryText(m.content) : m.content}</p>
+                            <ChatMarkdown
+                              content={
+                                isPrivacyMode ? redactMonetaryText(m.content) : m.content
+                              }
+                              className="text-sm"
+                            />
                             {m.sources && m.sources.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-border/40 dark:border-white/[0.06]">
                                 {m.sources.map((s, si) => (
