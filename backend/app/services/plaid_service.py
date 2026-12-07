@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.core.errors import ServiceUnavailableError, ValidationError
 from app.models import Account, PlaidItem, Transaction
 from app.utils.dates import parse_date_input
+from app.utils.money import to_minor_units
 from app.utils.naive import to_naive_utc, utcnow
 
 settings = get_settings()
@@ -116,9 +117,23 @@ def map_plaid_account_type(account_type: str, subtype: str | None) -> str:
     return "cash"
 
 
-def map_plaid_transaction_to_ledger(user_id: UUID, account_id: UUID, tx: dict) -> dict:
+def _plaid_balance_minor(acc: dict, acc_type: str, currency: str | None = None) -> int:
+    balances = acc.get("balances") or {}
+    raw_balance = balances.get("current")
+    if raw_balance is None:
+        raw_balance = balances.get("available") or 0
+    cur = currency or balances.get("iso_currency_code") or "NPR"
+    balance_minor = to_minor_units(float(raw_balance), cur) if isinstance(raw_balance, (int, float)) else 0
+    # Liability balances are stored negative across ledger accounts so link matches sync.
+    return -abs(balance_minor) if acc_type == "credit" else balance_minor
+
+
+def map_plaid_transaction_to_ledger(
+    user_id: UUID, account_id: UUID, tx: dict, currency: str | None = None
+) -> dict:
     """Plaid outflows are positive; the ledger stores expenses negative (parity)."""
-    amount = -round(tx["amount"] * 100)
+    cur = currency or tx.get("iso_currency_code") or "NPR"
+    amount = -to_minor_units(float(tx["amount"]), cur)
     return {
         "user_id": user_id,
         "account_id": account_id,
@@ -193,11 +208,9 @@ async def exchange_and_store_token(
 
         for acc in plaid_accounts:
             name = acc.get("official_name") or acc.get("name") or f"{institution_name or 'Connected'} Account"
-            raw_balance = (acc.get("balances") or {}).get("current")
-            if raw_balance is None:
-                raw_balance = (acc.get("balances") or {}).get("available") or 0
-            balance_minor = round(raw_balance * 100) if isinstance(raw_balance, (int, float)) else 0
             acc_type = map_plaid_account_type(acc.get("type", ""), acc.get("subtype"))
+            acc_currency = str((acc.get("balances") or {}).get("iso_currency_code") or "NPR").upper()
+            balance_minor = _plaid_balance_minor(acc, acc_type, acc_currency)
 
             await session.execute(
                 pg_insert(Account)
@@ -205,6 +218,7 @@ async def exchange_and_store_token(
                     user_id=user_id,
                     name=name,
                     type=acc_type,
+                    currency=acc_currency,
                     balance=balance_minor,
                     institution=institution_name or "Open Banking",
                     plaid_item_id=item,
@@ -215,6 +229,7 @@ async def exchange_and_store_token(
                     set_={
                         "name": name,
                         "type": acc_type,
+                        "currency": acc_currency,
                         "balance": balance_minor,
                         "institution": institution_name or "Open Banking",
                         "plaid_item_id": item,
@@ -286,7 +301,9 @@ async def sync_user_transactions(session: AsyncSession, user_id: UUID) -> dict:
                         continue
                     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-                    values = map_plaid_transaction_to_ledger(user_id, local.id, tx)
+                    values = map_plaid_transaction_to_ledger(
+                        user_id, local.id, tx, getattr(local, "currency", None)
+                    )
                     result = await session.execute(
                         pg_insert(Transaction)
                         .values(**values)
@@ -305,7 +322,9 @@ async def sync_user_transactions(session: AsyncSession, user_id: UUID) -> dict:
                     local = account_by_plaid_id.get(tx["account_id"])
                     if not local:
                         continue
-                    values = map_plaid_transaction_to_ledger(user_id, local.id, tx)
+                    values = map_plaid_transaction_to_ledger(
+                        user_id, local.id, tx, getattr(local, "currency", None)
+                    )
                     result = await session.execute(
                         update(Transaction)
                         .where(
@@ -344,12 +363,7 @@ async def sync_user_transactions(session: AsyncSession, user_id: UUID) -> dict:
                 local = account_by_plaid_id.get(acc["account_id"])
                 if not local:
                     continue
-                raw_balance = (acc.get("balances") or {}).get("current")
-                if raw_balance is None:
-                    raw_balance = (acc.get("balances") or {}).get("available") or 0
-                balance_minor = round(raw_balance * 100) if isinstance(raw_balance, (int, float)) else 0
-                if local.type == "credit":
-                    balance_minor = -abs(balance_minor)
+                balance_minor = _plaid_balance_minor(acc, local.type, getattr(local, "currency", None))
                 await session.execute(
                     update(Account)
                     .where(Account.id == local.id, Account.user_id == user_id)

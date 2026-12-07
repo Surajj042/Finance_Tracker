@@ -305,7 +305,6 @@ async def test_golden_balances_dashboard_reports_and_budgets(pg_audit, monkeypat
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-015: Plaid exchange_and_store_token stores credit balance positive while sync negates it")
 async def test_plaid_initial_link_negates_credit_balance(pg_audit, monkeypatch):
     import base64
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -313,7 +312,7 @@ async def test_plaid_initial_link_negates_credit_balance(pg_audit, monkeypatch):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
     key_b64 = base64.b64encode(AESGCM.generate_key(bit_length=256)).decode()
-    monkeypatch.setenv("PLAID_TOKEN_ENCRYPTION_KEY", key_b64)
+    monkeypatch.setattr(plaid_service.settings, "plaid_token_encryption_key", key_b64)
     monkeypatch.setattr(
         plaid_service,
         "exchange_public_token",
