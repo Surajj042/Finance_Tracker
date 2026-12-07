@@ -142,17 +142,18 @@ def calculate_savings_rate(income_minor: int, expense_minor: int, clamp: bool = 
 
 
 def calculate_budget_remaining(budget_minor: int, spent_minor: int) -> dict[str, int | bool]:
-    """Remaining budget + spent percentage in integer minor units.
+    """Remaining budget, overspend, and uncapped spent percentage in integer minor units.
 
-    Keys mirror the TS helper (calculateBudgetRemaining in financial.ts) so the
-    frontend types keep working unchanged after the migration.
+    Keys mirror the TS helper (calculateBudgetRemaining in financial.ts).
     """
     safe_budget = max(0, budget_minor)
     safe_spent = max(0, spent_minor)
-    remaining = max(0, safe_budget - safe_spent)
-    percent = min(100, js_round((safe_spent / safe_budget) * 100)) if safe_budget > 0 else 0
+    remaining = safe_budget - safe_spent
+    overspent = max(0, safe_spent - safe_budget)
+    percent = js_round((safe_spent / safe_budget) * 100) if safe_budget > 0 else 0
     return {
         "remainingCents": remaining,
+        "overspentCents": overspent,
         "percentSpent": percent,
         "isOverBudget": safe_spent > safe_budget,
     }

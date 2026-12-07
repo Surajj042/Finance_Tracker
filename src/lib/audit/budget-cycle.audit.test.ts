@@ -103,11 +103,12 @@ describe("AUD Budget Cycles & Timezone Boundaries (Mocked Clock)", () => {
     expect(pPast.timeProgressPct).toBe(100);
   });
 
-  it("documents DECISION-03: calculateBudgetRemaining clamps overspend remaining to 0 and percent to 100", () => {
+  it("DECISION-03 (3.A): calculateBudgetRemaining exposes unclamped remainingCents, overspentCents, and uncapped percentSpent", () => {
     const dining = calculateBudgetRemaining(20000, 25000);
     expect(dining).toEqual({
-      remainingCents: 0,
-      percentSpent: 100,
+      remainingCents: -5000,
+      overspentCents: 5000,
+      percentSpent: 125,
       isOverBudget: true,
     });
   });

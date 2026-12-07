@@ -25,6 +25,7 @@ export interface CyclePaceSummary {
   overBudget: boolean;
   overPace: boolean;
   remainingCents: number;
+  overspentCents: number;
   safePerDayCents: number | null;
   status: CyclePaceStatus;
 }
@@ -43,14 +44,15 @@ export function computeCyclePace({
   isCurrentCycle: boolean;
 }): CyclePaceSummary {
   const spendPct =
-    targetCents > 0 ? Math.min(100, Math.round((spentCents / targetCents) * 100)) : 0;
+    targetCents > 0 ? Math.round((spentCents / targetCents) * 100) : 0;
   const overBudget = targetCents > 0 && spentCents > targetCents;
   const overPace =
     targetCents > 0 && !overBudget && isCurrentCycle && spendPct > timeProgressPct + 5;
-  const remainingCents = Math.max(0, targetCents - spentCents);
+  const remainingCents = targetCents - spentCents;
+  const overspentCents = Math.max(0, spentCents - targetCents);
   const safePerDayCents =
     isCurrentCycle && targetCents > 0
-      ? Math.round(remainingCents / Math.max(1, daysLeft + 1))
+      ? Math.round(Math.max(0, remainingCents) / Math.max(1, daysLeft + 1))
       : null;
   const status: CyclePaceStatus =
     targetCents <= 0
@@ -66,6 +68,7 @@ export function computeCyclePace({
     overBudget,
     overPace,
     remainingCents,
+    overspentCents,
     safePerDayCents,
     status,
   };
@@ -158,7 +161,7 @@ export function CyclePaceBar({
                   ? "bg-amber-500"
                   : "bg-emerald-500"
             )}
-            style={{ width: `${hasTarget ? spendPct : 0}%` }}
+            style={{ width: `${hasTarget ? Math.min(100, spendPct) : 0}%` }}
           />
         </div>
         {showTodayMarker && timeProgressPct > 0 && timeProgressPct < 100 && (

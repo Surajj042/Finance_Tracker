@@ -79,8 +79,9 @@ def test_iou_repayment_never_creates_negative_outstanding(principal: int, paid: 
 @settings(max_examples=200)
 def test_budget_remaining_invariants(budget: int, spent: int):
     res = calculate_budget_remaining(budget, spent)
-    assert 0 <= res["percentSpent"] <= 100
-    assert res["remainingCents"] >= 0
+    assert res["percentSpent"] >= 0
+    assert res["remainingCents"] == budget - spent
+    assert res["overspentCents"] == max(0, spent - budget)
     assert res["isOverBudget"] is (spent > budget)
 
 

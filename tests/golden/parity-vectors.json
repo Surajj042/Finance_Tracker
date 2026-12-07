@@ -30,9 +30,9 @@
     { "income": 2000, "expense": 2021, "clamp": false, "expected": -1.0 }
   ],
   "budgetRemaining": [
-    { "budget": 50000, "spent": 45000, "expected": { "remainingCents": 5000, "percentSpent": 90, "isOverBudget": false } },
-    { "budget": 20000, "spent": 25000, "expected": { "remainingCents": 0, "percentSpent": 100, "isOverBudget": true } },
-    { "budget": 0, "spent": 5000, "expected": { "remainingCents": 0, "percentSpent": 0, "isOverBudget": true } }
+    { "budget": 50000, "spent": 45000, "expected": { "remainingCents": 5000, "overspentCents": 0, "percentSpent": 90, "isOverBudget": false } },
+    { "budget": 20000, "spent": 25000, "expected": { "remainingCents": -5000, "overspentCents": 5000, "percentSpent": 125, "isOverBudget": true } },
+    { "budget": 0, "spent": 5000, "expected": { "remainingCents": -5000, "overspentCents": 5000, "percentSpent": 0, "isOverBudget": true } }
   ],
   "goalProgress": [
     { "target": 2000000, "current": 1993000, "expected": { "percent": 100, "remainingCents": 7000, "isCompleted": false } },

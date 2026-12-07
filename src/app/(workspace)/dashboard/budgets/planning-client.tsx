@@ -122,7 +122,7 @@ export default function PlanningClient({
 
   const totalBudgetCents = activeBudgets.reduce((acc, b) => acc + (b.amount || 0), 0);
   const totalSpentCents = activeBudgets.reduce((acc, b) => acc + (b.spent || 0), 0);
-  const percentSpent = totalBudgetCents > 0 ? Math.min((totalSpentCents / totalBudgetCents) * 100, 100) : 0;
+  const percentSpent = totalBudgetCents > 0 ? Math.round((totalSpentCents / totalBudgetCents) * 100) : 0;
 
   const activeCycle = useMemo(
     () => resolveCycleFromPeriod(selectedPeriod, resolvedCycle),
@@ -237,8 +237,12 @@ export default function PlanningClient({
                  </div>
                  <div className="w-px bg-border shrink-0"></div>
                  <div className="min-w-[110px]">
-                   <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">Remaining</p>
-                   <p className="text-3xl font-medium font-numbers text-primary"><Money cents={Math.max(0, totalBudgetCents - totalSpentCents)} variant="display" /></p>
+                   <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">
+                     {totalSpentCents > totalBudgetCents ? "Over Budget" : "Remaining"}
+                   </p>
+                   <p className={`text-3xl font-medium font-numbers ${totalSpentCents > totalBudgetCents ? "text-destructive" : "text-primary"}`}>
+                     <Money cents={Math.abs(totalBudgetCents - totalSpentCents)} variant="display" />
+                   </p>
                  </div>
                  {pace.safePerDayCents !== null && (
                    <>

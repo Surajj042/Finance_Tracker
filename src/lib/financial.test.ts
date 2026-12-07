@@ -103,18 +103,21 @@ describe('Savings Rate & Budget Calculations', () => {
     // Budget $1,000, Spent $650 -> Remaining $350, 65% spent
     const b1 = calculateBudgetRemaining(100000, 65000);
     expect(b1.remainingCents).toBe(35000);
+    expect(b1.overspentCents).toBe(0);
     expect(b1.percentSpent).toBe(65);
     expect(b1.isOverBudget).toBe(false);
 
-    // Over budget: Budget $500, Spent $600 -> Remaining $0, 100% spent (clamped), isOverBudget true
+    // Over budget: Budget $500, Spent $600 -> Remaining -$100, Overspent $100, 120% spent, isOverBudget true
     const b2 = calculateBudgetRemaining(50000, 60000);
-    expect(b2.remainingCents).toBe(0);
-    expect(b2.percentSpent).toBe(100);
+    expect(b2.remainingCents).toBe(-10000);
+    expect(b2.overspentCents).toBe(10000);
+    expect(b2.percentSpent).toBe(120);
     expect(b2.isOverBudget).toBe(true);
 
     // Zero budget
     const b3 = calculateBudgetRemaining(0, 10000);
-    expect(b3.remainingCents).toBe(0);
+    expect(b3.remainingCents).toBe(-10000);
+    expect(b3.overspentCents).toBe(10000);
     expect(b3.percentSpent).toBe(0);
     expect(b3.isOverBudget).toBe(true);
   });

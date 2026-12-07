@@ -200,7 +200,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     expect(tick.textContent).toBe("Rs. 500");
   });
 
-  it.fails("AUD-023: BudgetProgressWidget Tier S does not render double-negative '-Rs. 50.00 over budget'", () => {
+  it("AUD-023: BudgetProgressWidget Tier S does not render double-negative '-Rs. 50.00 over budget' and shows uncapped 125%", () => {
     render(
       React.createElement(
         PreferencesProvider,
@@ -227,6 +227,8 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     );
 
     expect(document.body.textContent).not.toContain("-Rs. 50.00");
+    expect(document.body.textContent).toContain("Rs. 50.00");
+    expect(document.body.textContent).toContain("125% spent");
   });
 
   it.fails("AUD-025: GoalCardItem does not render uncompleted 99.65% goal as '100%'", () => {

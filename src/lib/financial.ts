@@ -150,17 +150,20 @@ export function calculateSavingsRate(incomeCents: number, expenseCents: number, 
  */
 export function calculateBudgetRemaining(budgetCents: number, spentCents: number): {
   remainingCents: number;
+  overspentCents: number;
   percentSpent: number;
   isOverBudget: boolean;
 } {
   const safeBudget = Math.max(0, budgetCents);
   const safeSpent = Math.max(0, spentCents);
-  const remainingCents = Math.max(0, safeBudget - safeSpent);
-  const percentSpent = safeBudget > 0 ? Math.min(100, Math.round((safeSpent / safeBudget) * 100)) : 0;
+  const remainingCents = safeBudget - safeSpent;
+  const overspentCents = Math.max(0, safeSpent - safeBudget);
+  const percentSpent = safeBudget > 0 ? Math.round((safeSpent / safeBudget) * 100) : 0;
   const isOverBudget = safeSpent > safeBudget;
 
   return {
     remainingCents,
+    overspentCents,
     percentSpent,
     isOverBudget
   };

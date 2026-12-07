@@ -627,7 +627,7 @@ export function BudgetProgressWidget({
       <div className="h-full flex flex-col justify-between gap-2 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <HeroMoney cents={totalLimitCents - totalSpentCents} />
+            <HeroMoney cents={Math.abs(totalLimitCents - totalSpentCents)} />
             <p className="text-widget-meta text-muted-foreground truncate">
               {totalSpentCents > totalLimitCents ? "over budget" : "left in budgets"}
             </p>

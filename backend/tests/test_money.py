@@ -101,16 +101,19 @@ class TestSavingsRateAndBudgets:
     def test_budget_remaining(self):
         b1 = calculate_budget_remaining(100000, 65000)
         assert b1["remainingCents"] == 35000
+        assert b1["overspentCents"] == 0
         assert b1["percentSpent"] == 65
         assert b1["isOverBudget"] is False
 
         b2 = calculate_budget_remaining(50000, 60000)
-        assert b2["remainingCents"] == 0
-        assert b2["percentSpent"] == 100
+        assert b2["remainingCents"] == -10000
+        assert b2["overspentCents"] == 10000
+        assert b2["percentSpent"] == 120
         assert b2["isOverBudget"] is True
 
         b3 = calculate_budget_remaining(0, 10000)
-        assert b3["remainingCents"] == 0
+        assert b3["remainingCents"] == -10000
+        assert b3["overspentCents"] == 10000
         assert b3["percentSpent"] == 0
         assert b3["isOverBudget"] is True
 
