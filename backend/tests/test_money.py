@@ -143,7 +143,7 @@ class TestJsRoundingParity:
         assert js_round(0.5) == 1        # Python round() would give 0 (banker's)
         assert js_round(1.5) == 2        # Python round() would give 2 — same, but by even rule
         assert js_round(2.5) == 3        # Python round() would give 2 — differs!
-        assert js_round(-0.5) == 0
+        assert js_round(-0.5) == -1      # 1.A symmetric half-away-from-zero
         assert js_round(-1.2) == -1
         assert js_round(53333.333) == 53333
 
@@ -151,8 +151,7 @@ class TestJsRoundingParity:
         from app.utils.jscompat import js_fixed
 
         assert js_fixed(20.0, 2) == 20.0
-        # Ground truth from Node: (-10.005).toFixed(2) === "-10.01" — the tie rule
-        # operates on the exact binary value, not the decimal string.
+        assert js_fixed(-0.125, 2) == -0.13
         assert js_fixed(-10.005, 2) == -10.01
         assert js_fixed(0.125, 2) == 0.13     # exact binary tie -> JS picks the larger
         assert js_fixed(-1.005, 2) == -1.0    # binary value is -1.004999... -> nearest wins

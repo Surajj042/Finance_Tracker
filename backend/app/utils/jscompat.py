@@ -1,28 +1,26 @@
-"""JavaScript arithmetic compatibility helpers.
+"""Symmetric half-away-from-zero numeric rounding helpers (DECISION-01 / 1.A).
 
-Python's built-in round() uses banker's rounding (ties to even). JavaScript's
-Math.round() rounds ties toward +infinity, i.e. Math.round(x) === Math.floor(x + 0.5)
-for finite x. The financial kernel is a parity port of the TypeScript code, so every
-Math.round call site uses js_round to produce identical results.
-
-Similarly, Number(x.toFixed(digits)) picks the closest decimal representation of the
-underlying binary double and resolves EXACT ties by picking the larger candidate
-(toward +infinity) — that is ROUND_HALF_UP for x >= 0 and ROUND_HALF_DOWN (toward
-zero) for x < 0 on the exact Decimal expansion of the double.
+Standardizes both integer and fixed-decimal rounding on symmetric half-away-from-zero
+(ROUND_HALF_UP on magnitude) so negative ties match positive ties identically
+across Python and TypeScript.
 """
 
 import math
-from decimal import ROUND_HALF_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 
 def js_round(x: float) -> int:
-    """Math.round(x) parity: ties round toward +infinity."""
-    return math.floor(x + 0.5)
+    """Symmetric half-away-from-zero integer rounding (DECISION-01 / 1.A)."""
+    if not math.isfinite(x) or x == 0:
+        return 0
+    return (-1 if x < 0 else 1) * math.floor(abs(x) + 0.5)
 
 
 def js_fixed(x: float, digits: int) -> float:
-    """Number(x.toFixed(digits)) parity: ties toward +infinity on the exact binary value."""
+    """Symmetric half-away-from-zero fixed-decimal rounding (DECISION-01 / 1.A)."""
+    if not math.isfinite(x):
+        return 0.0
     d = Decimal(x)  # exact binary expansion of the double
     quantum = Decimal(1).scaleb(-digits)
-    rounding = ROUND_HALF_UP if x >= 0 else ROUND_HALF_DOWN
-    return float(d.quantize(quantum, rounding=rounding))
+    val = float(d.quantize(quantum, rounding=ROUND_HALF_UP))
+    return 0.0 if val == 0 else val

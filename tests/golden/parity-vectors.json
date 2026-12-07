@@ -27,7 +27,7 @@
     { "income": 0, "expense": 5000, "clamp": true, "expected": 0 },
     { "income": 10000, "expense": 15000, "clamp": false, "expected": -50.0 },
     { "income": 10000, "expense": 15000, "clamp": true, "expected": 0 },
-    { "income": 2000, "expense": 2021, "clamp": false, "expected": -1.0 }
+    { "income": 2000, "expense": 2021, "clamp": false, "expected": -1.1 }
   ],
   "budgetRemaining": [
     { "budget": 50000, "spent": 45000, "expected": { "remainingCents": 5000, "overspentCents": 0, "percentSpent": 90, "isOverBudget": false } },

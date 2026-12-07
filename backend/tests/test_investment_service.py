@@ -319,3 +319,44 @@ async def test_record_stock_transaction_buy_rejects_negative_balance():
                 "fees": 2500,
             },
         )
+
+
+@pytest.mark.asyncio
+async def test_sync_nepse_snapshots_half_away_and_invested_consistency(monkeypatch):
+    session = _make_mock_session()
+    user_id = uuid4()
+    portfolio_id = uuid4()
+
+    fake_portfolio = Portfolio(id=portfolio_id, user_id=user_id, name="Main")
+    # Intentional stale total_invested to ensure snapshot uses quantity * avg_buy_price = 10 * 5000 = 50000
+    fake_holding = PortfolioHolding(
+        id=uuid4(),
+        portfolio_id=portfolio_id,
+        user_id=user_id,
+        symbol="NABIL",
+        company_name="Nabil Bank",
+        quantity=10,
+        avg_buy_price=5000,
+        total_invested=49000,
+    )
+
+    p_res = MagicMock()
+    p_res.scalars.return_value.all.return_value = [fake_portfolio]
+    h_res = MagicMock()
+    h_res.scalars.return_value.all.return_value = [fake_holding]
+    ex_res = MagicMock()
+    ex_res.scalar_one_or_none.return_value = None
+    session.execute.side_effect = [p_res, h_res, ex_res]
+
+    monkeypatch.setattr(
+        investment_service.sharehub_service,
+        "get_all_stock_prices",
+        AsyncMock(return_value=[{"symbol": "NABIL", "ltp": 100.005}]),  # 100.005 * 100 = 10001 (half-away)
+    )
+    out = await investment_service.sync_nepse_snapshots(session)
+
+    assert out == {"success": True, "snapshotsRecorded": 1}
+    snap = session.add.call_args_list[0].args[0]
+    assert snap.total_invested == 50000
+    assert snap.current_value == 100010
+    assert snap.unrealized_pnl == 50010

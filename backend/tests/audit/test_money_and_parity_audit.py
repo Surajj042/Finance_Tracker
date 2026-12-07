@@ -68,10 +68,11 @@ def test_calculate_transaction_amount_transfer_sign():
     assert calculate_transaction_amount(-100, "transfer") == 10000
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-028: js_fixed uses ROUND_HALF_DOWN for negative ties vs JS toFixed")
 def test_js_fixed_negative_tie_matches_js_to_fixed():
-    # In JS: Number((-0.125).toFixed(2)) === -0.13; Python js_fixed(-0.125, 2) === -0.12
+    # DECISION-01 (1.A): symmetric half-away-from-zero
     assert js_fixed(-0.125, 2) == -0.13
+    from app.utils.jscompat import js_round
+    assert js_round(-10.5) == -11
 
 
 def test_savings_rate_parity():

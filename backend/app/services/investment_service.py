@@ -20,6 +20,7 @@ from app.models import (
     WatchlistItem,
 )
 from app.services.market import sharehub_service
+from app.utils.jscompat import js_round
 from app.utils.naive import utcnow
 from app.utils.nepse_wac import (
     calculate_holding_after_sell,
@@ -490,7 +491,7 @@ async def remove_watchlist_item(session: AsyncSession, user_id: UUID, item_id: U
 
 async def sync_nepse_snapshots(session: AsyncSession) -> dict:
     stocks = await sharehub_service.get_all_stock_prices()
-    price_map = {s["symbol"].upper(): round(s["ltp"] * 100) for s in stocks}  # paisa
+    price_map = {s["symbol"].upper(): js_round(s["ltp"] * 100) for s in stocks}  # paisa
 
     now = utcnow()
     snapshot_date = datetime(now.year, now.month, now.day)  # one per portfolio per UTC day
@@ -512,7 +513,7 @@ async def sync_nepse_snapshots(session: AsyncSession) -> dict:
                 .scalars()
                 .all()
             )
-            total_invested = sum(h.total_invested for h in holdings)
+            total_invested = sum(h.quantity * h.avg_buy_price for h in holdings)
             current_value = sum(
                 h.quantity * price_map.get(h.symbol.upper(), h.avg_buy_price)
                 for h in holdings

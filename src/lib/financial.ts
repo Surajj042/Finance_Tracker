@@ -8,6 +8,11 @@ import { parseUtcDate, toLocalDateString } from './budget-cycle';
  * Prevents IEEE 754 floating-point drift (0.1 + 0.2 != 0.3) across the application.
  */
 
+export function roundHalfAway(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return 0;
+  return (value < 0 ? -1 : 1) * Math.round(Math.abs(value));
+}
+
 export function toMinorUnits(amount: number, currency?: string): number {
   if (!Number.isFinite(amount)) return 0;
   const scale = getCurrencyMinorScale(currency);
@@ -141,7 +146,7 @@ export function calculateSavingsRate(incomeCents: number, expenseCents: number, 
   if (incomeCents <= 0) return 0;
   const rawRate = ((incomeCents - expenseCents) / incomeCents) * 100;
   if (!Number.isFinite(rawRate)) return 0;
-  const rounded = Math.round(rawRate * 10) / 10;
+  const rounded = roundHalfAway(rawRate * 10) / 10;
   return clamp ? Math.max(0, Math.min(100, rounded)) : rounded;
 }
 

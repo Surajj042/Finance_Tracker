@@ -31,7 +31,7 @@ import { useQuickActions } from "@/components/layout/nav-shell";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";
-import { calculateGoalProgress } from "@/lib/financial";
+import { calculateGoalProgress, toMinorUnits } from "@/lib/financial";
 import {
   DEFAULT_BUDGET_CYCLE,
   isDateInCycle,
@@ -1338,32 +1338,34 @@ export function PortfolioHoldingsWidget({
     const rows = (holdings || [])
       .map((h) => {
         const stock = priceMap.get(String(h.symbol || "").toUpperCase());
-        const costPerShare = Number(h.avgBuyPrice || 0) / 100;
-        const ltp = stock?.ltp ?? costPerShare;
-        const val = Number(h.quantity || 0) * ltp;
-        const cost = Number(h.quantity || 0) * costPerShare;
-        const pctChange = costPerShare > 0 ? ((ltp - costPerShare) / costPerShare) * 100 : 0;
+        const qty = Number(h.quantity || 0);
+        const costPerSharePaisa = Number(h.avgBuyPrice || 0);
+        const ltpPaisa = stock?.ltp != null ? toMinorUnits(Number(stock.ltp)) : costPerSharePaisa;
+        const valPaisa = qty * ltpPaisa;
+        const costPaisa = qty * costPerSharePaisa;
+        const pctChange = costPerSharePaisa > 0 ? ((ltpPaisa - costPerSharePaisa) / costPerSharePaisa) * 100 : 0;
 
         return {
           symbol: h.symbol,
           companyName: stock?.companyName || h.companyName || h.symbol,
-          quantity: h.quantity,
-          totalValue: val,
-          totalCost: cost,
-          totalValueCents: Math.round(val * 100),
+          quantity: qty,
+          totalValue: valPaisa / 100,
+          totalCost: costPaisa / 100,
+          totalValueCents: valPaisa,
+          totalCostCents: costPaisa,
           pctChange,
         };
       })
-      .sort((a, b) => b.totalValue - a.totalValue);
+      .sort((a, b) => b.totalValueCents - a.totalValueCents);
 
-    const totalValue = rows.reduce((sum, r) => sum + r.totalValue, 0);
-    const totalCost = rows.reduce((sum, r) => sum + r.totalCost, 0);
-    const totalReturnPct = totalCost > 0 ? ((totalValue - totalCost) / totalCost) * 100 : 0;
+    const totalValueCents = rows.reduce((sum, r) => sum + r.totalValueCents, 0);
+    const totalCostCents = rows.reduce((sum, r) => sum + r.totalCostCents, 0);
+    const totalReturnPct = totalCostCents > 0 ? ((totalValueCents - totalCostCents) / totalCostCents) * 100 : 0;
 
     return {
       rows,
-      totalValueCents: Math.round(totalValue * 100),
-      pnlCents: Math.round((totalValue - totalCost) * 100),
+      totalValueCents,
+      pnlCents: totalValueCents - totalCostCents,
       totalReturnPct,
     };
   }, [holdings, marketData]);
