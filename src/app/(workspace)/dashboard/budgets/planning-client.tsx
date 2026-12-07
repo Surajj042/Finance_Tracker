@@ -274,8 +274,10 @@ export default function PlanningClient({
                   const bTotal = budget.amount / 100;
                   const bSpent = budget.spent / 100;
                   const percent = bTotal > 0 ? Math.min((bSpent / bTotal) * 100, 100) : 0;
+                  const isWeekly = budget.period === 'weekly';
                   const isNearLimit = percent >= warningThreshold;
                   const isAheadOfPace =
+                    !isWeekly &&
                     bTotal > 0 &&
                     cycleProgress.isCurrentCycle &&
                     percent > cycleProgress.timeProgressPct + 5;
@@ -296,6 +298,11 @@ export default function PlanningClient({
                             <Icon size={14} />
                           </div>
                           <span className="font-medium text-sm">{category?.name || 'Unknown'}</span>
+                          {isWeekly && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-accent text-muted-foreground">
+                              Weekly (7d)
+                            </span>
+                          )}
                         </div>
                         <div className="text-right">
                           <span className="font-medium font-numbers"><Money cents={budget.spent} /></span>

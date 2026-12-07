@@ -1,7 +1,7 @@
 """Budget service — parity port of budget-actions.ts + the progress computation
 from budgets/page.tsx (cycle-aligned spending per category)."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -80,6 +80,7 @@ async def list_budgets_with_spent(
         prefetched_budgets, profile_row = await read_parallel([budgets_task(), profile_prefs_task()])
         _, raw_tz = unpack_profile_row(profile_row)
         tz_name, _ = resolve_timezone(raw_tz)
+        cycle_start_d, cycle_end_d = s_day, e_day
         start, end = cycle_naive_utc_bounds({"start": s_day, "end": e_day}, timezone=tz_name)
     else:
         budgets, profile_row = await read_parallel([budgets_task(), profile_prefs_task()])
@@ -93,9 +94,10 @@ async def list_budgets_with_spent(
             if cycle_offset
             else current
         )
+        cycle_start_d, cycle_end_d = target_cycle["start"], target_cycle["end"]
         start, end = cycle_naive_utc_bounds(target_cycle, timezone=tz_name)
 
-    def spent_task():
+    def spent_task(s_dt: datetime, e_dt: datetime):
         async def run(session: AsyncSession):
             return (
                 await session.execute(
@@ -106,8 +108,8 @@ async def list_budgets_with_spent(
                     .where(
                         Transaction.user_id == user_id,
                         Transaction.type == "expense",
-                        Transaction.date >= start,
-                        Transaction.date <= end,
+                        Transaction.date >= s_dt,
+                        Transaction.date <= e_dt,
                         Transaction.category_id.isnot(None),
                     )
                     .group_by(Transaction.category_id)
@@ -116,14 +118,25 @@ async def list_budgets_with_spent(
 
         return run
 
-    if prefetched_budgets is None:
-        budgets, spent_rows = await read_parallel([budgets_task(), spent_task()])
+    budgets = prefetched_budgets
+    has_weekly = any(b.period == "weekly" for b in budgets)
+    if has_weekly:
+        today_d = user_today(tz_name, utcnow())
+        week_end_d = today_d if cycle_start_d <= today_d <= cycle_end_d else cycle_end_d
+        week_start_d = week_end_d - timedelta(days=6)
+        w_start, w_end = cycle_naive_utc_bounds(
+            {"start": week_start_d, "end": week_end_d}, timezone=tz_name
+        )
+        spent_rows, weekly_spent_rows = await read_parallel(
+            [spent_task(start, end), spent_task(w_start, w_end)]
+        )
     else:
-        budgets = prefetched_budgets
         async with ReadonlySessionLocal() as session:
-            spent_rows = await spent_task()(session)
+            spent_rows = await spent_task(start, end)(session)
+        weekly_spent_rows = []
 
     spent_by_category = {row.category_id: int(row.spent) for row in spent_rows}
+    weekly_spent_by_category = {row.category_id: int(row.spent) for row in weekly_spent_rows}
 
     return [
         BudgetOut(
@@ -134,7 +147,11 @@ async def list_budgets_with_spent(
             period=b.period,
             created_at=b.created_at,
             updated_at=b.updated_at,
-            spent=spent_by_category.get(b.category_id, 0),
+            spent=(
+                weekly_spent_by_category.get(b.category_id, 0)
+                if b.period == "weekly"
+                else spent_by_category.get(b.category_id, 0)
+            ),
         )
         for b in budgets
     ]

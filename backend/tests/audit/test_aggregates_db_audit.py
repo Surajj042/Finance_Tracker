@@ -449,10 +449,10 @@ async def test_ai_reports_budget_spent_beyond_top_5_categories(pg_audit):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-011: budget_service ignores Budget.period='weekly' and aggregates full month")
-async def test_weekly_budget_scoped_to_week_not_full_month(pg_audit):
+async def test_weekly_budget_scoped_to_week_not_full_month(pg_audit, monkeypatch):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
+    monkeypatch.setattr(budget_service, "utcnow", lambda: datetime(2026, 11, 20, 12, 0, 0))
     async with SessionLocal() as session:
         async with session.begin():
             acc = Account(user_id=uid, name="Bank", type="checking", balance=500000)

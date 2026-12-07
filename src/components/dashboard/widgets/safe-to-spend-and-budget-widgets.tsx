@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { differenceInCalendarDays, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, parseISO } from "date-fns";
 import { ShieldCheck, Target } from "lucide-react";
 import { Money } from "@/components/ui/money";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -472,26 +472,48 @@ export function BudgetProgressWidget({
   );
 
   const rows = useMemo(() => {
+    const hasWeekly = (budgets || []).some((b: any) => b.period === "weekly");
+    const weekEndStr = progress.isCurrentCycle ? progress.today : activeCycle.end;
+    const weekStartStr = hasWeekly
+      ? toLocalDateString(addDays(parseISO(weekEndStr), -6))
+      : activeCycle.start;
+
     const canUseAgg = Boolean(
       aggregates?.dailyBreakdowns &&
-        (!aggregates.dailyWindowStart || activeCycle.start >= aggregates.dailyWindowStart)
+        (!aggregates.dailyWindowStart ||
+          (activeCycle.start >= aggregates.dailyWindowStart &&
+            weekStartStr >= aggregates.dailyWindowStart))
     );
     const aggSpentByCat = new Map<string, number>();
+    const aggWeeklySpentByCat = new Map<string, number>();
     if (canUseAgg) {
       for (const f of aggregates!.dailyBreakdowns!) {
         if (!f.categoryId || f.expenseCents <= 0) continue;
-        if (f.date < activeCycle.start || f.date > activeCycle.end) continue;
-        aggSpentByCat.set(f.categoryId, (aggSpentByCat.get(f.categoryId) || 0) + f.expenseCents);
+        if (f.date >= activeCycle.start && f.date <= activeCycle.end) {
+          aggSpentByCat.set(f.categoryId, (aggSpentByCat.get(f.categoryId) || 0) + f.expenseCents);
+        }
+        if (hasWeekly && f.date >= weekStartStr && f.date <= weekEndStr) {
+          aggWeeklySpentByCat.set(
+            f.categoryId,
+            (aggWeeklySpentByCat.get(f.categoryId) || 0) + f.expenseCents
+          );
+        }
       }
     }
 
     const spentByCat = new Map<string, number>();
+    const weeklySpentByCat = new Map<string, number>();
     if (!canUseAgg) {
       for (const t of transactions || []) {
         const catId = t.categoryId || t.category_id || t.category?.id;
         if (!catId || t.type !== "expense" || t.transferGroupId || isIouTransactionType(t.type)) continue;
-        if (t.date && !isDateInCycle(t.date, activeCycle)) continue;
-        spentByCat.set(catId, (spentByCat.get(catId) || 0) + Math.abs(t.amount || 0));
+        const txDay = t.date ? toLocalDateString(t.date) : null;
+        if (!txDay || isDateInCycle(txDay, activeCycle)) {
+          spentByCat.set(catId, (spentByCat.get(catId) || 0) + Math.abs(t.amount || 0));
+        }
+        if (hasWeekly && txDay && txDay >= weekStartStr && txDay <= weekEndStr) {
+          weeklySpentByCat.set(catId, (weeklySpentByCat.get(catId) || 0) + Math.abs(t.amount || 0));
+        }
       }
     }
 
@@ -500,9 +522,12 @@ export function BudgetProgressWidget({
         const catId = b.categoryId || b.category_id;
         const cat = (categories || []).find((c) => c.id === catId);
         const name = b.categoryName || cat?.name || "Category";
+        const isWeekly = b.period === "weekly";
         const limitCents = Number(b.amount || 0);
-        const aggSpent = canUseAgg ? (aggSpentByCat.get(catId) ?? 0) : undefined;
-        const txSpent = spentByCat.get(catId);
+        const aggSpent = canUseAgg
+          ? ((isWeekly ? aggWeeklySpentByCat : aggSpentByCat).get(catId) ?? 0)
+          : undefined;
+        const txSpent = (isWeekly ? weeklySpentByCat : spentByCat).get(catId);
         const spentCents =
           aggSpent !== undefined
             ? aggSpent
@@ -513,16 +538,23 @@ export function BudgetProgressWidget({
               : (txSpent ?? 0);
         const pct = limitCents > 0 ? Math.round((spentCents / limitCents) * 100) : 0;
         const overBudget = limitCents > 0 && spentCents > limitCents;
+        const effectiveTimePct = isWeekly
+          ? progress.isCurrentCycle
+            ? 100
+            : 100
+          : progress.timeProgressPct;
         const overPace =
+          !isWeekly &&
           limitCents > 0 &&
           !overBudget &&
           progress.isCurrentCycle &&
-          pct > progress.timeProgressPct + 5;
+          pct > effectiveTimePct + 5;
 
         return {
           id: b.id || catId,
           categoryId: catId ? String(catId) : "",
           name,
+          isWeekly,
           color: cat?.color || "var(--primary)",
           limitCents,
           spentCents,
@@ -678,6 +710,11 @@ export function BudgetProgressWidget({
               <div className="flex items-center justify-between gap-2 text-widget-body">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <TruncatedLabel text={row.name} className="font-medium text-foreground" />
+                  {row.isWeekly && (
+                    <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-accent text-muted-foreground shrink-0">
+                      Weekly
+                    </span>
+                  )}
                   {row.overBudget && (
                     <span className="text-[10px] font-semibold text-destructive shrink-0">
                       Over

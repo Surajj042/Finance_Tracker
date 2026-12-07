@@ -402,4 +402,43 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     });
     expect(result.current.categoryScopedAggregates?.dailyFlows).toEqual([]);
   });
+
+  it("AUD-011: BudgetProgressWidget scopes weekly budgets to trailing 7-day week window", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+    try {
+      render(
+        React.createElement(
+          PreferencesProvider,
+          null,
+          React.createElement(
+            WidgetSizeProvider,
+            { widgetType: "budget-progress", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
+            React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
+              budgets: [{ id: "b-w", categoryId: "coffee", amount: 5000, period: "weekly", spent: 4000 }],
+              categories: [{ id: "coffee", name: "Coffee", type: "expense" }],
+              transactions: [
+                { id: "t-w1", categoryId: "coffee", type: "expense", amount: -4000, date: "2026-11-02T12:00:00Z" },
+                { id: "t-w3", categoryId: "coffee", type: "expense", amount: -4000, date: "2026-11-20T12:00:00Z" },
+              ],
+              selectedPeriod: {
+                type: "cycle",
+                year: 2026,
+                month: 10,
+                start: "2026-11-01",
+                end: "2026-11-30",
+              },
+            })
+          )
+        )
+      );
+
+      // Week 1 (Nov 2) + Week 3 (Nov 20) would be Rs. 80.00 under monthly scan; 7-day week ending Nov 20 is Rs. 40.00!
+      expect(document.body.textContent).toContain("Rs. 40.00");
+      expect(document.body.textContent).not.toContain("Rs. 80.00");
+      expect(document.body.textContent).toContain("Weekly");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
