@@ -167,7 +167,7 @@ def detect_frequency_spikes(txns: list[dict]) -> list[dict]:
                     "anomaly_type": "category_spike",
                     "severity": "medium",
                     "amount": latest["amount"],
-                    "baseline_amount": round(usual_weekly * 100),
+                    "baseline_amount": None,
                     "z_score": None,
                     "explanation": (
                         f"Frequency spike: {len(recent)} transactions in this "

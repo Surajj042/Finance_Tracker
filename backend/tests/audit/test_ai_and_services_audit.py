@@ -10,7 +10,6 @@ import pytest
 from app.ai import anomaly, chat, reports
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-005: detect_frequency_spikes stores count*100 in monetary baseline_amount")
 def test_anomaly_frequency_spike_baseline_amount_is_not_count_times_100():
     now = datetime.utcnow()
     cat_id = uuid4()
