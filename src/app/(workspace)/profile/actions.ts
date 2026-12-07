@@ -171,7 +171,15 @@ export async function updatePreferences(newPreferences: Record<string, any>) {
     });
   }
 
-  await apiPatch('/profile/preferences', { preferences: payload });
+  const timezone = typeof payload.timezone === 'string' ? payload.timezone : undefined;
+  delete payload.timezone;
+
+  if (timezone !== undefined) {
+    await apiPatch('/profile', { timezone });
+  }
+  if (Object.keys(payload).length > 0) {
+    await apiPatch('/profile/preferences', { preferences: payload });
+  }
 
   revalidatePath('/');
   revalidatePath('/settings');

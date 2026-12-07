@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _SLASH_DATE = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -157,12 +158,60 @@ def shift_cycle(
     return _build_cycle_from_anchor(ny, nm, config)
 
 
+def resolve_timezone(tz_name: str | None) -> tuple[str, ZoneInfo]:
+    """Return a validated IANA timezone name + ZoneInfo, defaulting to UTC."""
+    if isinstance(tz_name, str):
+        cleaned = tz_name.strip()
+        if cleaned:
+            try:
+                return cleaned, ZoneInfo(cleaned)
+            except (ZoneInfoNotFoundError, ValueError):
+                pass
+    return "UTC", ZoneInfo("UTC")
+
+
+def unpack_profile_row(row: Any) -> tuple[dict | None, str | None]:
+    """Unpack (preferences, timezone) from a SQL row, tuple, or legacy dict mock."""
+    if row is None:
+        return None, None
+    if isinstance(row, dict):
+        return row, None
+    return row[0], (row[1] if len(row) > 1 else None)
+
+
+def user_today(
+    tz_name: str | None = None,
+    now_utc: datetime | None = None,
+) -> date:
+    """Today's calendar date in the user's configured IANA timezone."""
+    _, tz = resolve_timezone(tz_name)
+    inst = now_utc or datetime.now(UTC)
+    if inst.tzinfo is None:
+        inst = inst.replace(tzinfo=UTC)
+    return inst.astimezone(tz).date()
+
+
+def utc_to_local_date(
+    value: date | datetime | str,
+    tz_name: str | None = None,
+) -> date:
+    """Convert a UTC timestamp (naive or aware) to a calendar date in tz_name."""
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    dt = parse_date_input(value) if isinstance(value, str) else value
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    _, tz = resolve_timezone(tz_name)
+    return dt.astimezone(tz).date()
+
+
 def get_current_cycle(
     config: BudgetCycleConfig | None = None,
     ref_date: date | datetime | str | None = None,
+    timezone: str | None = None,
 ) -> dict[str, Any]:
     cfg = config or BudgetCycleConfig()
-    ref = to_local_date(ref_date) if ref_date is not None else datetime.now(UTC).date()
+    ref = to_local_date(ref_date) if ref_date is not None else user_today(timezone)
     return get_cycle_for(ref, cfg)
 
 
@@ -180,13 +229,24 @@ def get_previous_cycles(
     return [shift_cycle(current, end_offset - i, cfg) for i in range(count - 1, -1, -1)]
 
 
-def cycle_naive_utc_bounds(cycle: dict[str, Any]) -> tuple[datetime, datetime]:
-    """Naive UTC datetime bounds [00:00:00 .. 23:59:59.999999] matching Transaction.date column."""
+def cycle_naive_utc_bounds(
+    cycle: dict[str, Any],
+    timezone: str | None = None,
+) -> tuple[datetime, datetime]:
+    """Naive UTC datetime bounds covering [start 00:00 .. end 23:59:59.999999] in timezone."""
     s: date = cycle["start"]
     e: date = cycle["end"]
+    tz_name, tz = resolve_timezone(timezone)
+    if tz_name == "UTC":
+        return (
+            datetime(s.year, s.month, s.day, 0, 0, 0, 0),
+            datetime(e.year, e.month, e.day, 23, 59, 59, 999999),
+        )
+    local_start = datetime(s.year, s.month, s.day, 0, 0, 0, 0, tzinfo=tz)
+    local_end = datetime(e.year, e.month, e.day, 23, 59, 59, 999999, tzinfo=tz)
     return (
-        datetime(s.year, s.month, s.day, 0, 0, 0, 0),
-        datetime(e.year, e.month, e.day, 23, 59, 59, 999999),
+        local_start.astimezone(UTC).replace(tzinfo=None),
+        local_end.astimezone(UTC).replace(tzinfo=None),
     )
 
 

@@ -176,13 +176,13 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     [aggregates, filteredAccountIds, selectedAccountFilter, accounts]
   );
 
-  const cycleSignature = `${effectiveBudgetCycle.cycleStartDay}:${effectiveBudgetCycle.shiftWeekendToFriday}`;
+  const cycleSignature = `${effectiveBudgetCycle.cycleStartDay}:${effectiveBudgetCycle.shiftWeekendToFriday}:${profile?.timezone || "UTC"}`;
   const defaultPeriod = useMemo<PeriodFilter>(() => {
     const defaultRange =
       (profile?.preferences as Record<string, any>)?.defaultDateRange ??
       prefs?.preferences?.defaultDateRange ??
       'this-month';
-    const currentCycle = getCurrentCycle(effectiveBudgetCycle);
+    const currentCycle = getCurrentCycle(effectiveBudgetCycle, new Date(), profile?.timezone || undefined);
 
     if (defaultRange === 'last-30-days') {
       return {
@@ -203,7 +203,7 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     }
 
     return createCyclePeriod(currentCycle, "cycle", effectiveBudgetCycle);
-  }, [profile?.preferences, prefs?.preferences?.defaultDateRange, effectiveBudgetCycle]);
+  }, [profile?.preferences, profile?.timezone, prefs?.preferences?.defaultDateRange, effectiveBudgetCycle]);
 
   const [manualSelection, setManualSelection] = useState<{
     signature: string;

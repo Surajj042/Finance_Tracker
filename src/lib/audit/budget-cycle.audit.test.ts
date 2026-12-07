@@ -6,6 +6,7 @@ import {
   getCycleProgress,
   getPreviousCycles,
   isDateInCycle,
+  parseUtcDate,
   shiftCycle,
   toLocalDateString,
 } from "../budget-cycle";
@@ -116,20 +117,22 @@ describe("AUD Budget Cycles & Timezone Boundaries (Mocked Clock)", () => {
     expect(toLocalDateString("2026-11-25T00:00:00Z")).toBe("2026-11-25");
   });
 
-  it.fails("AUD-010: naive UTC timestamp without Z parses identically to UTC regardless of TZ", () => {
-    // FastAPI emits naive UTC strings without Z (e.g. "2026-11-01T00:00:00").
-    // In UTC+5:45 (Asia/Kathmandu), new Date("2026-11-01T00:00:00") becomes 2026-10-31T18:15:00Z,
-    // which fails < new Date("2026-11-01T00:00:00.000Z") in kpi-calculations.ts:118!
+  it("AUD-010: naive UTC timestamp without Z parses identically to UTC regardless of TZ", () => {
     const naiveUtcFromApi = "2026-11-01T00:00:00";
     const startOfTargetMonthUtc = new Date("2026-11-01T00:00:00.000Z");
-    // Only fails when host TZ has positive UTC offset (like Asia/Kathmandu +05:45);
-    // check explicit offset difference if host is UTC+05:45, or verify Date.parse equality:
-    const parsedWithJsDate = new Date(naiveUtcFromApi);
-    if (new Date().getTimezoneOffset() === 0) {
-      // If running under UTC (e.g. TZ=UTC), force deterministic check via explicit assertion on missing Z
-      expect(naiveUtcFromApi.endsWith("Z")).toBe(true);
-    } else {
-      expect(parsedWithJsDate.getTime()).toBe(startOfTargetMonthUtc.getTime());
-    }
+    expect(parseUtcDate(naiveUtcFromApi).getTime()).toBe(startOfTargetMonthUtc.getTime());
+    expect(parseUtcDate("2026-11-01 00:00:00").getTime()).toBe(startOfTargetMonthUtc.getTime());
+  });
+
+  it("4.B: resolves cycle boundaries in Asia/Kathmandu (+05:45) and across DST transitions", () => {
+    const cfg = { cycleStartDay: 25, shiftWeekendToFriday: false };
+    // 2026-11-24T20:00:00Z == 2026-11-25 01:45 +05:45 in Kathmandu -> next cycle
+    const nptCycle = getCurrentCycle(cfg, new Date("2026-11-24T20:00:00Z"), "Asia/Kathmandu");
+    expect(nptCycle.start).toBe("2026-11-25");
+    expect(nptCycle.end).toBe("2026-12-24");
+
+    // 2026-11-01T03:30:00Z == 2026-10-31 23:30 EDT in New York -> Oct 31; 05:30Z == Nov 1 EST
+    expect(toLocalDateString("2026-11-01T03:30:00Z", "America/New_York")).toBe("2026-10-31");
+    expect(toLocalDateString("2026-11-01T05:30:00Z", "America/New_York")).toBe("2026-11-01");
   });
 });

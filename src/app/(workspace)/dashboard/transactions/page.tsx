@@ -10,6 +10,7 @@ import type {
   Transaction,
 } from '@/types/finance'
 import type { IouOverviewData } from '@/lib/ious'
+import { parseUtcDate } from '@/lib/budget-cycle'
 
 export default async function TransactionsPage() {
   const user = await getCurrentUser()
@@ -37,7 +38,7 @@ export default async function TransactionsPage() {
 
   // Map to the format expected by the client UI
   const formattedTransactions = dbTransactions.map(tx => {
-    const txDate = new Date(tx.date)
+    const txDate = parseUtcDate(tx.date)
     const isValidDate = !isNaN(txDate.getTime())
     const isIou = tx.type === 'iou_lend' || tx.type === 'iou_borrow' || tx.type === 'iou_repayment'
     const isInvestment = tx.type === 'investment_buy' || tx.type === 'investment_sell'

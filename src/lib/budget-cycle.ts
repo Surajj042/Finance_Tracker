@@ -68,28 +68,66 @@ export function normalizeBudgetCycleConfig(
   };
 }
 
+const NAIVE_ISO_DT = /^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/;
+
 /**
- * Convert a Date or date string into a timezone-safe local YYYY-MM-DD key.
- * ISO date/timestamp strings preserve their leading calendar YYYY-MM-DD rather
- * than shifting midnight UTC backward in negative-offset timezones.
+ * Parse a timestamp or date input as UTC when the string omits an explicit
+ * timezone offset (such as naive UTC ISO timestamps emitted by FastAPI).
  */
-export function toLocalDateString(value: Date | string): string {
+export function parseUtcDate(value: Date | string): Date {
+  if (value instanceof Date) return value;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T12:00:00.000Z`);
+  }
+  const naiveMatch = NAIVE_ISO_DT.exec(trimmed);
+  if (naiveMatch) {
+    return new Date(`${naiveMatch[1]}T${naiveMatch[2]}Z`);
+  }
+  return new Date(trimmed);
+}
+
+function formatInTimezone(inst: Date, timeZone?: string): string {
+  if (timeZone) {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(inst);
+    } catch {
+      // Invalid IANA timezone falls back safely to local date
+    }
+  }
+  return format(inst, "yyyy-MM-dd");
+}
+
+/**
+ * Convert a Date or date string into a timezone-safe YYYY-MM-DD key.
+ * ISO date/timestamp strings preserve their leading calendar YYYY-MM-DD unless
+ * a target `timeZone` is explicitly requested on a timestamped instant.
+ */
+export function toLocalDateString(value: Date | string, timeZone?: string): string {
   if (typeof value === "string") {
     const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed;
+    }
     const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
-    if (match) {
+    if (match && !timeZone) {
       return `${match[1]}-${match[2]}-${match[3]}`;
     }
-    const parsed = new Date(trimmed);
+    const parsed = parseUtcDate(trimmed);
     if (!Number.isNaN(parsed.getTime())) {
-      return format(parsed, "yyyy-MM-dd");
+      return formatInTimezone(parsed, timeZone);
     }
     throw new RangeError(`Invalid date input: ${value}`);
   }
   if (Number.isNaN(value.getTime())) {
     throw new RangeError("Invalid Date instance");
   }
-  return format(value, "yyyy-MM-dd");
+  return formatInTimezone(value, timeZone);
 }
 
 function parseLocalDate(dateStr: string): Date {
@@ -237,10 +275,12 @@ export function shiftCycle(
  */
 export function getCurrentCycle(
   settings?: Partial<BudgetCycleConfig> | null,
-  refDate: Date | string = new Date()
+  refDate: Date | string = new Date(),
+  timeZone?: string
 ): BudgetCycle {
   const config = normalizeBudgetCycleConfig(settings);
-  return getCycleFor(refDate, config);
+  const localRef = timeZone ? toLocalDateString(refDate, timeZone) : refDate;
+  return getCycleFor(localRef, config);
 }
 
 /**
@@ -283,11 +323,12 @@ export function daysLeftInCycle(
 export function getCycleProgress(
   settings?: Partial<BudgetCycleConfig> | null,
   refDate: Date | string = new Date(),
-  targetCycle?: BudgetCycle
+  targetCycle?: BudgetCycle,
+  timeZone?: string
 ): CycleProgress {
-  const active = getCurrentCycle(settings, refDate);
+  const active = getCurrentCycle(settings, refDate, timeZone);
   const cycle = targetCycle ?? active;
-  const todayStr = toLocalDateString(refDate);
+  const todayStr = toLocalDateString(refDate, timeZone);
   const todayDate = parseLocalDate(todayStr);
   const startDate = parseLocalDate(cycle.start);
   const endDate = parseLocalDate(cycle.end);

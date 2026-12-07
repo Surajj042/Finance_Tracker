@@ -64,6 +64,19 @@ const LANDING_PAGES = [
 
 const WARNING_THRESHOLDS = [70, 75, 80, 85, 90];
 
+const TIMEZONES = [
+  "UTC",
+  "Asia/Kathmandu",
+  "Asia/Kolkata",
+  "Asia/Tokyo",
+  "Europe/London",
+  "Europe/Berlin",
+  "America/New_York",
+  "America/Chicago",
+  "America/Los_Angeles",
+  "Australia/Sydney",
+];
+
 export interface GeneralSettingsInitialData {
   fullName: string;
   email: string;
@@ -80,6 +93,7 @@ export interface GeneralSettingsInitialData {
   fiscalYearStart: string;
   defaultReportingPeriod: string;
   budgetWarningThreshold: number;
+  timezone?: string;
   budgetCycle: {
     cycleStartDay: number;
     shiftWeekendToFriday: boolean;
@@ -146,6 +160,7 @@ export function GeneralSettingsForm({
   const [landingPage, setLandingPage] = useState(initialData.defaultLandingPage || "overview");
   const [currency, setCurrency] = useState(initialData.currency || "NPR");
   const [numberFormatting, setNumberFormatting] = useState(initialData.numberFormatting || "comma");
+  const [timezone, setTimezone] = useState(initialData.timezone || "UTC");
   const [warningThreshold, setWarningThreshold] = useState(
     initialData.budgetWarningThreshold || 80
   );
@@ -754,6 +769,45 @@ export function GeneralSettingsForm({
                 <ArrowUpRight size={13} />
               </Button>
             </Link>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border/60 lg:col-span-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-foreground">Ledger Timezone</p>
+              <p className="text-xs text-muted-foreground">
+                Determines daily boundaries and budget cycle rollover dates.
+              </p>
+            </div>
+            <div className="w-full sm:w-56 shrink-0">
+              <Select
+                value={timezone}
+                onValueChange={(val) => {
+                  if (!val || val === timezone) return;
+                  const prev = timezone;
+                  setTimezone(val);
+                  startTransition(async () => {
+                    try {
+                      await updatePreferences({ timezone: val });
+                      toast.success(`Timezone updated to ${val}`);
+                    } catch {
+                      setTimezone(prev);
+                      toast.error("Failed to update timezone");
+                    }
+                  });
+                }}
+              >
+                <SelectTrigger className="w-full h-9 text-base lg:text-xs" aria-label="Ledger Timezone">
+                  <SelectValue placeholder="Select timezone" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]).map((tz) => (
+                    <SelectItem key={tz} value={tz} label={tz} className="text-xs">
+                      {tz}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </CardContent>
       </Card>

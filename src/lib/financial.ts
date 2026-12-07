@@ -36,7 +36,12 @@ export function parseDateInput(value: string | Date): Date {
   if (slashDate) {
     return new Date(Date.UTC(Number(slashDate[3]), Number(slashDate[1]) - 1, Number(slashDate[2]), 12));
   }
-  return new Date(value);
+  const trimmed = value.trim();
+  const naiveIso = /^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/.exec(trimmed);
+  if (naiveIso) {
+    return new Date(`${naiveIso[1]}T${naiveIso[2]}Z`);
+  }
+  return new Date(trimmed);
 }
 
 /**

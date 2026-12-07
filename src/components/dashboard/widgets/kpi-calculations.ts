@@ -9,6 +9,7 @@ import {
   getCycleFor,
   isDateInCycle,
   normalizeBudgetCycleConfig,
+  parseUtcDate,
   shiftCycle,
   type BudgetCycle,
 } from "@/lib/budget-cycle";
@@ -101,7 +102,7 @@ export function useKpiCalculations(
     return (accounts || []).some((a) => {
       if (a.isArchived) return false;
       if (!a.createdAt) return false;
-      const created = new Date(a.createdAt);
+      const created = parseUtcDate(a.createdAt);
       return !isNaN(created.getTime()) && created < startOfTargetMonth;
     });
   }, [accounts, startOfTargetMonth]);
@@ -110,12 +111,12 @@ export function useKpiCalculations(
   const hasPriorTx = useMemo(() => {
     if (aggregates) {
       if (!aggregates.earliestTransactionDate) return false;
-      const d = new Date(aggregates.earliestTransactionDate);
+      const d = parseUtcDate(aggregates.earliestTransactionDate);
       return !isNaN(d.getTime()) && d < startOfTargetMonth;
     }
     return (fullTxList || []).some((t) => {
       if (!t.date) return false;
-      const d = new Date(t.date);
+      const d = parseUtcDate(t.date);
       return !isNaN(d.getTime()) && d < startOfTargetMonth;
     });
   }, [fullTxList, startOfTargetMonth, aggregates]);

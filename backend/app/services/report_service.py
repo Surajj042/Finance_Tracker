@@ -13,6 +13,10 @@ from app.models import Account, Category, Profile, Transaction
 from app.utils.dates import (
     get_previous_cycles,
     parse_budget_cycle_config,
+    resolve_timezone,
+    unpack_profile_row,
+    user_today,
+    utc_to_local_date,
 )
 from app.utils.jscompat import js_round
 from app.utils.money import signed_account_balance
@@ -68,9 +72,9 @@ async def get_report(user_id: UUID) -> dict:
         async def run(session: AsyncSession):
             return (
                 await session.execute(
-                    select(Profile.preferences).where(Profile.id == user_id)
+                    select(Profile.preferences, Profile.timezone).where(Profile.id == user_id)
                 )
-            ).scalar_one_or_none()
+            ).first()
 
         return run
 
@@ -78,7 +82,9 @@ async def get_report(user_id: UUID) -> dict:
         [accounts_task(), transactions_task(), categories_task(), profile_prefs_task()]
     )
     accounts, transactions, category_rows = results[0], results[1], results[2]
-    profile_prefs = results[3] if len(results) > 3 else None
+    profile_row = results[3] if len(results) > 3 else None
+    profile_prefs, raw_tz = unpack_profile_row(profile_row)
+    tz_name, _ = resolve_timezone(raw_tz)
     cycle_cfg = parse_budget_cycle_config(profile_prefs)
 
     categories: dict[UUID, str] = dict(category_rows)
@@ -88,8 +94,9 @@ async def get_report(user_id: UUID) -> dict:
         signed_account_balance(a.type, a.balance) for a in accounts if not a.is_archived
     )
 
+    today_d = user_today(tz_name, now)
     # Build 12 chronological cycle buckets ending at current cycle
-    raw_cycles = get_previous_cycles(12, cycle_cfg, now.date())
+    raw_cycles = get_previous_cycles(12, cycle_cfg, today_d)
     cycles: list[dict] = [
         {
             "start": c["start"],
@@ -115,7 +122,7 @@ async def get_report(user_id: UUID) -> dict:
     for row in transactions:
         if row.type not in ("income", "expense") or row.transfer_group_id:
             continue
-        tx_d = row.date.date()
+        tx_d = utc_to_local_date(row.date, tz_name)
         bucket = None
         for c in cycles:
             if c["start"] <= tx_d <= c["end"]:
@@ -154,11 +161,10 @@ async def get_report(user_id: UUID) -> dict:
     # Category rankings over the trailing 12 cycles (future-dated excluded)
     category_totals: dict[str, int] = {}
     total_expense_minor = 0
-    today_d = now.date()
     for row in transactions:
         if row.type != "expense" or not row.category_id:
             continue
-        tx_d = row.date.date()
+        tx_d = utc_to_local_date(row.date, tz_name)
         if tx_d < window_start_date or tx_d > today_d:
             continue
         cat_name = categories.get(row.category_id)

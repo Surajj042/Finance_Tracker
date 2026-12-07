@@ -30,6 +30,7 @@ export default async function PlanningPage() {
       categories={categories}
       user={user}
       budgetCycle={budgetCycle}
+      timezone={profile?.timezone ?? undefined}
       partialLoadErrors={loadErrors}
     />
   )

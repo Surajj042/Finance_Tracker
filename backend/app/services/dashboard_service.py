@@ -25,12 +25,22 @@ from app.models import (
     Transaction,
 )
 from app.services import account_service, category_service, preset_service
+from app.utils.dates import resolve_timezone, user_today
 from app.utils.naive import utcnow
 
 MonthlyFlow = dict  # {year, month (0-11), incomeCents, expenseCents}
 DailyFlow = dict  # {date: YYYY-MM-DD, incomeCents, expenseCents}
 
 DASHBOARD_TTL_SECONDS = 60
+
+
+def _profile_tz_task(user_id: UUID):
+    async def run(session: AsyncSession):
+        return (
+            await session.execute(select(Profile.timezone).where(Profile.id == user_id))
+        ).scalar_one_or_none()
+
+    return run
 
 
 def _aggregate_tasks(user_id: UUID) -> list:
@@ -41,8 +51,16 @@ def _aggregate_tasks(user_id: UUID) -> list:
     connection count against the pooler's client cap)."""
     now = utcnow()
     # Columns are timestamp-without-tz — bind naive UTC values only.
-    # Cover ~13 months of daily totals so client widgets can re-bucket across arbitrary custom budget cycles.
-    daily_start = datetime(now.year, now.month, now.day) - timedelta(days=400)
+    # Cover ~13 months (+1d margin for UTC+14h offsets) so client widgets can re-bucket across custom cycles.
+    daily_start = datetime(now.year, now.month, now.day) - timedelta(days=401)
+
+    tz_cte = (
+        "WITH tz_ctx AS ("
+        "SELECT COALESCE(NULLIF((SELECT timezone FROM profiles WHERE id = :uid), ''), 'UTC') AS tz"
+        ") "
+    )
+    local_date = "(date AT TIME ZONE 'UTC') AT TIME ZONE tz_ctx.tz"
+    local_t_date = "(t.date AT TIME ZONE 'UTC') AT TIME ZONE tz_ctx.tz"
 
     exclude = "type IN ('income', 'expense') AND transfer_group_id IS NULL"
     flow_select = (
@@ -55,12 +73,13 @@ def _aggregate_tasks(user_id: UUID) -> list:
             return (
                 await session.execute(
                     text(
-                        f"SELECT EXTRACT(YEAR FROM date)::int AS year, "
-                        f"EXTRACT(MONTH FROM date)::int - 1 AS month, "
+                        f"{tz_cte}"
+                        f"SELECT EXTRACT(YEAR FROM {local_date})::int AS year, "
+                        f"EXTRACT(MONTH FROM {local_date})::int - 1 AS month, "
                         f"account_id::text AS account_id, "
                         f"category_id::text AS category_id, "
                         f"{flow_select} "
-                        f"FROM transactions WHERE user_id = :uid AND {exclude} "
+                        f"FROM transactions, tz_ctx WHERE user_id = :uid AND {exclude} "
                         f"GROUP BY 1, 2, 3, 4 ORDER BY 1, 2"
                     ),
                     {"uid": str(user_id)},
@@ -74,13 +93,14 @@ def _aggregate_tasks(user_id: UUID) -> list:
             return (
                 await session.execute(
                     text(
-                        "SELECT EXTRACT(YEAR FROM t.date)::int AS year, "
-                        "EXTRACT(MONTH FROM t.date)::int - 1 AS month, "
+                        f"{tz_cte}"
+                        f"SELECT EXTRACT(YEAR FROM {local_t_date})::int AS year, "
+                        f"EXTRACT(MONTH FROM {local_t_date})::int - 1 AS month, "
                         "COALESCE(SUM(CASE WHEN t.type = 'income' THEN ABS(t.amount) "
                         "ELSE 0 END), 0)::bigint AS income, "
                         "COALESCE(SUM(CASE WHEN t.type = 'expense' THEN ABS(t.amount) "
                         "ELSE 0 END), 0)::bigint AS expense "
-                        "FROM transactions t JOIN accounts a ON a.id = t.account_id "
+                        "FROM transactions t JOIN accounts a ON a.id = t.account_id, tz_ctx "
                         "WHERE t.user_id = :uid AND LOWER(a.type) IN ('investment', 'savings') "
                         "AND t.type IN ('income', 'expense') AND t.transfer_group_id IS NULL "
                         "GROUP BY 1, 2 ORDER BY 1, 2"
@@ -96,11 +116,12 @@ def _aggregate_tasks(user_id: UUID) -> list:
             return (
                 await session.execute(
                     text(
-                        f"SELECT to_char(date, 'YYYY-MM-DD') AS day, "
+                        f"{tz_cte}"
+                        f"SELECT to_char({local_date}, 'YYYY-MM-DD') AS day, "
                         f"account_id::text AS account_id, "
                         f"category_id::text AS category_id, "
                         f"{flow_select} "
-                        f"FROM transactions WHERE user_id = :uid AND date >= :start AND {exclude} "
+                        f"FROM transactions, tz_ctx WHERE user_id = :uid AND date >= :start AND {exclude} "
                         f"GROUP BY 1, 2, 3 ORDER BY 1"
                     ),
                     {"uid": str(user_id), "start": daily_start},
@@ -126,7 +147,13 @@ def _aggregate_tasks(user_id: UUID) -> list:
     return [monthly_task(), investment_task(), daily_task(), earliest_task()]
 
 
-def _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest) -> dict:
+def _compose_aggregates(
+    monthly_rows,
+    investment_rows,
+    daily_rows,
+    earliest,
+    timezone: str | None = None,
+) -> dict:
     def to_monthly(rows) -> list[MonthlyFlow]:
         return [
             {
@@ -137,6 +164,11 @@ def _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest) -> 
             }
             for r in rows
         ]
+
+    tz_name, _ = resolve_timezone(timezone)
+    daily_window_start = (
+        user_today(tz_name, utcnow().replace(tzinfo=UTC)) - timedelta(days=400)
+    ).strftime("%Y-%m-%d")
 
     monthly_totals: dict[tuple[int, int], tuple[int, int]] = {}
     monthly_breakdowns = []
@@ -160,6 +192,8 @@ def _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest) -> 
     daily_breakdowns = []
     for r in daily_rows:
         day = r.day
+        if day < daily_window_start:
+            continue
         inc, exp = int(r.income), int(r.expense)
         cur_i, cur_e = daily_totals.get(day, (0, 0))
         daily_totals[day] = (cur_i + inc, cur_e + exp)
@@ -185,11 +219,6 @@ def _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest) -> 
         overall_earliest = earliest
         account_earliest = {}
 
-    now = utcnow()
-    daily_window_start = (datetime(now.year, now.month, now.day) - timedelta(days=400)).strftime(
-        "%Y-%m-%d"
-    )
-
     return {
         "monthlyFlows": [
             {"year": y, "month": m, "incomeCents": inc, "expenseCents": exp}
@@ -211,12 +240,11 @@ def _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest) -> 
 
 
 async def get_dashboard_aggregates(user_id: UUID) -> dict:
-    """Parity port of getDashboardAggregates — 4 independent aggregate queries
-    fanned out concurrently."""
-    monthly_rows, investment_rows, daily_rows, earliest = await read_parallel(
-        _aggregate_tasks(user_id)
-    )
-    return _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest)
+    """Parity port of getDashboardAggregates — aggregate queries fanned out concurrently."""
+    rows = await read_parallel([*_aggregate_tasks(user_id), _profile_tz_task(user_id)])
+    monthly_rows, investment_rows, daily_rows, earliest = rows[:4]
+    tz = rows[4] if len(rows) > 4 else None
+    return _compose_aggregates(monthly_rows, investment_rows, daily_rows, earliest, timezone=tz)
 
 
 # ---------- Combined dashboard payload (one round trip for the RSC page) ----------
@@ -256,7 +284,9 @@ async def get_dashboard_data(
     )
     accounts, categories, transactions, goals, profile, layouts, holdings, presets = results[:8]
     layout, layout_tablet, layout_mobile = layouts
-    aggregates = _compose_aggregates(*results[8:])
+    aggregates = _compose_aggregates(
+        *results[8:], timezone=getattr(profile, "timezone", None)
+    )
 
     if not category_service.has_all_required_types(categories):
         # Brand-new user or missing a required category type (e.g. transfer):

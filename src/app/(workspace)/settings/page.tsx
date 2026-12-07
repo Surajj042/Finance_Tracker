@@ -32,6 +32,7 @@ export default async function GeneralSettingsPage() {
         fiscalYearStart: String(prefs.fiscalYearStart ?? "1"),
         defaultReportingPeriod: prefs.defaultReportingPeriod || "month",
         budgetWarningThreshold: Number(prefs.budgetWarningThreshold ?? 80),
+        timezone: dbProfile?.timezone || "UTC",
         budgetCycle: cycle,
       }}
     />

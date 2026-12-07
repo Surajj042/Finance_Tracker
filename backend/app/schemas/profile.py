@@ -98,3 +98,17 @@ class ProfilePatchIn(ApiModel):
         if not _SAFE_URL_RE.match(value.strip()):
             raise ValueError("Invalid avatar URL scheme")
         return value.strip()
+
+    @field_validator("timezone")
+    @classmethod
+    def _validate_timezone(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        cleaned = value.strip()
+        try:
+            ZoneInfo(cleaned)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Invalid IANA timezone: {cleaned}") from exc
+        return cleaned

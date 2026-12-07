@@ -51,12 +51,14 @@ export default function PlanningClient({
   categories, 
   user,
   budgetCycle: propBudgetCycle,
+  timezone,
   partialLoadErrors = [],
 }: { 
   budgets: any[]; 
   categories: any[]; 
   user?: any; 
   budgetCycle?: Partial<BudgetCycleConfig> | null;
+  timezone?: string;
   partialLoadErrors?: string[];
 }) {
   const { navPlacement } = useNavPlacement();
@@ -69,7 +71,10 @@ export default function PlanningClient({
   const isCustomCycle =
     resolvedCycle.cycleStartDay !== 1 || resolvedCycle.shiftWeekendToFriday;
 
-  const initialCycle = useMemo(() => getCurrentCycle(resolvedCycle), [resolvedCycle]);
+  const initialCycle = useMemo(
+    () => getCurrentCycle(resolvedCycle, new Date(), timezone),
+    [resolvedCycle, timezone]
+  );
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>(() =>
     createCyclePeriod(initialCycle)
   );
@@ -124,8 +129,8 @@ export default function PlanningClient({
     [selectedPeriod, resolvedCycle]
   );
   const cycleProgress = useMemo(
-    () => getCycleProgress(resolvedCycle, new Date(), activeCycle),
-    [resolvedCycle, activeCycle]
+    () => getCycleProgress(resolvedCycle, new Date(), activeCycle, timezone),
+    [resolvedCycle, activeCycle, timezone]
   );
   const pace = useMemo(
     () =>

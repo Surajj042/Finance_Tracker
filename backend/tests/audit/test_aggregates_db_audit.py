@@ -788,3 +788,73 @@ async def test_dashboard_aggregates_cover_category_and_account_beyond_150_rows(p
         if b["year"] == cur_day.year and b["month"] == cur_day.month - 1 and b["categoryId"] == food_id and b["accountId"] == a1_id
     )
     assert food_cur == 155000
+
+
+@pytest.mark.asyncio
+async def test_timezone_profile_sql_and_cycle_boundaries(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            prof = (await session.execute(select(Profile).where(Profile.id == uid))).scalar_one()
+            prof.currency = "NPR"
+            prof.timezone = "Asia/Kathmandu"
+            prof.preferences = {"budgetCycle": {"cycleStartDay": 25, "shiftWeekendToFriday": False}}
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=500000)
+            cat = Category(user_id=uid, name="Dining", type="expense")
+            session.add_all([acc, cat])
+            await session.flush()
+            session.add(
+                Budget(user_id=uid, category_id=cat.id, amount=50000, period="monthly")
+            )
+            # 2026-10-31T19:00:00 UTC == 2026-11-01 00:45:00 +05:45 (Kathmandu)
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-12000,
+                    date=datetime(2026, 10, 31, 19, 0, 0),
+                    merchant="Midnight Momos",
+                )
+            )
+            # 2026-11-24T19:00:00 UTC == 2026-11-25 00:45:00 +05:45 (rolls into cycle starting Nov 25!)
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-30000,
+                    date=datetime(2026, 11, 24, 19, 0, 0),
+                    merchant="Cycle Boundary Tea",
+                )
+            )
+
+    app_cache.invalidate_prefix("")
+    aggs = await dashboard_service.get_dashboard_aggregates(uid)
+    by_day = {d["date"]: d["expenseCents"] for d in aggs["dailyFlows"]}
+    assert by_day.get("2026-11-01") == 12000
+    assert by_day.get("2026-11-25") == 30000
+
+    # At 2026-11-24T20:00:00 UTC, Kathmandu is already 2026-11-25 01:45 (+05:45) -> new cycle 2026-11-25..2026-12-24
+    monkeypatch.setattr(budget_service, "utcnow", lambda: datetime(2026, 11, 24, 20, 0, 0))
+    monkeypatch.setattr(report_service, "utcnow", lambda: datetime(2026, 11, 24, 20, 0, 0))
+    budgets = await budget_service.list_budgets_with_spent(uid)
+    assert budgets[0].spent == 30000
+
+    rep = await report_service.get_report(uid)
+    assert rep["yearlyData"][-1]["expense"] == 300.0
+
+    # DST transition check in America/New_York (fall-back Sunday 2026-11-01)
+    async with SessionLocal() as session:
+        async with session.begin():
+            prof = (await session.execute(select(Profile).where(Profile.id == uid))).scalar_one()
+            prof.timezone = "America/New_York"
+    app_cache.invalidate_prefix("")
+    aggs_ny = await dashboard_service.get_dashboard_aggregates(uid)
+    by_day_ny = {d["date"]: d["expenseCents"] for d in aggs_ny["dailyFlows"]}
+    # 2026-10-31T19:00 UTC is 2026-10-31 15:00 EDT; 2026-11-24T19:00 UTC is 2026-11-24 14:00 EST
+    assert by_day_ny.get("2026-10-31") == 12000
+    assert by_day_ny.get("2026-11-24") == 30000

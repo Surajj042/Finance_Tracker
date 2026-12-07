@@ -15,8 +15,11 @@ from app.utils.dates import (
     cycle_naive_utc_bounds,
     get_current_cycle,
     parse_budget_cycle_config,
+    resolve_timezone,
     shift_cycle,
     to_local_date,
+    unpack_profile_row,
+    user_today,
 )
 from app.utils.naive import utcnow
 
@@ -60,9 +63,9 @@ async def list_budgets_with_spent(
         async def run(session: AsyncSession):
             return (
                 await session.execute(
-                    select(Profile.preferences).where(Profile.id == user_id)
+                    select(Profile.preferences, Profile.timezone).where(Profile.id == user_id)
                 )
-            ).scalar_one_or_none()
+            ).first()
 
         return run
 
@@ -74,20 +77,23 @@ async def list_budgets_with_spent(
             raise ValidationError("Invalid cycle date bounds") from exc
         if s_day > e_day:
             raise ValidationError("start_date must not be after end_date")
-        start = datetime(s_day.year, s_day.month, s_day.day, 0, 0, 0, 0)
-        end = datetime(e_day.year, e_day.month, e_day.day, 23, 59, 59, 999999)
-        prefetched_budgets = None
+        prefetched_budgets, profile_row = await read_parallel([budgets_task(), profile_prefs_task()])
+        _, raw_tz = unpack_profile_row(profile_row)
+        tz_name, _ = resolve_timezone(raw_tz)
+        start, end = cycle_naive_utc_bounds({"start": s_day, "end": e_day}, timezone=tz_name)
     else:
-        budgets, prefs = await read_parallel([budgets_task(), profile_prefs_task()])
+        budgets, profile_row = await read_parallel([budgets_task(), profile_prefs_task()])
         prefetched_budgets = budgets
+        prefs, raw_tz = unpack_profile_row(profile_row)
+        tz_name, _ = resolve_timezone(raw_tz)
         cycle_cfg = parse_budget_cycle_config(prefs)
-        current = get_current_cycle(cycle_cfg, utcnow().date())
+        current = get_current_cycle(cycle_cfg, user_today(tz_name, utcnow()), timezone=tz_name)
         target_cycle = (
             shift_cycle(current, cycle_offset, cycle_cfg)
             if cycle_offset
             else current
         )
-        start, end = cycle_naive_utc_bounds(target_cycle)
+        start, end = cycle_naive_utc_bounds(target_cycle, timezone=tz_name)
 
     def spent_task():
         async def run(session: AsyncSession):
