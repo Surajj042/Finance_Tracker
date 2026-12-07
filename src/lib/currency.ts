@@ -9,20 +9,53 @@ export interface CurrencyConfig {
   position: 'before' | 'after';
   space: boolean;
   defaultDecimals: number;
+  /** DB minor units per major unit (100 for 0/2-dec legacy storage, 1000 for 3-dec currencies). */
+  minorScale?: number;
 }
 
 export const DEFAULT_CURRENCY = 'NPR';
 
 export const SUPPORTED_CURRENCIES: Record<string, CurrencyConfig> = {
-  USD: { code: 'USD', symbol: '$', name: 'US Dollar', position: 'before', space: false, defaultDecimals: 2 },
-  EUR: { code: 'EUR', symbol: '€', name: 'Euro', position: 'before', space: false, defaultDecimals: 2 },
-  GBP: { code: 'GBP', symbol: '£', name: 'British Pound', position: 'before', space: false, defaultDecimals: 2 },
-  JPY: { code: 'JPY', symbol: '¥', name: 'Japanese Yen', position: 'before', space: false, defaultDecimals: 0 },
-  NPR: { code: 'NPR', symbol: 'Rs.', name: 'Nepalese Rupee', position: 'before', space: true, defaultDecimals: 2 },
-  INR: { code: 'INR', symbol: '₹', name: 'Indian Rupee', position: 'before', space: false, defaultDecimals: 2 },
-  CAD: { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', position: 'before', space: false, defaultDecimals: 2 },
-  AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', position: 'before', space: false, defaultDecimals: 2 },
+  USD: { code: 'USD', symbol: '$', name: 'US Dollar', position: 'before', space: false, defaultDecimals: 2, minorScale: 100 },
+  EUR: { code: 'EUR', symbol: '€', name: 'Euro', position: 'before', space: false, defaultDecimals: 2, minorScale: 100 },
+  GBP: { code: 'GBP', symbol: '£', name: 'British Pound', position: 'before', space: false, defaultDecimals: 2, minorScale: 100 },
+  JPY: { code: 'JPY', symbol: '¥', name: 'Japanese Yen', position: 'before', space: false, defaultDecimals: 0, minorScale: 100 },
+  NPR: { code: 'NPR', symbol: 'Rs.', name: 'Nepalese Rupee', position: 'before', space: true, defaultDecimals: 2, minorScale: 100 },
+  INR: { code: 'INR', symbol: '₹', name: 'Indian Rupee', position: 'before', space: false, defaultDecimals: 2, minorScale: 100 },
+  CAD: { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', position: 'before', space: false, defaultDecimals: 2, minorScale: 100 },
+  AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', position: 'before', space: false, defaultDecimals: 2, minorScale: 100 },
+  BHD: { code: 'BHD', symbol: 'BD', name: 'Bahraini Dinar', position: 'before', space: true, defaultDecimals: 3, minorScale: 1000 },
+  KWD: { code: 'KWD', symbol: 'KD', name: 'Kuwaiti Dinar', position: 'before', space: true, defaultDecimals: 3, minorScale: 1000 },
 };
+
+/** Return minor units per major unit for the currency (1000 for 3-decimal currencies, else 100). */
+export function getCurrencyMinorScale(currencyCode: string = DEFAULT_CURRENCY): number {
+  const normalized = currencyCode?.toUpperCase() || DEFAULT_CURRENCY;
+  return SUPPORTED_CURRENCIES[normalized]?.minorScale ?? 100;
+}
+
+/** Resolve display decimal places without letting default '2' preference stomp 0/3-decimal currencies. */
+export function resolveDisplayDecimals(
+  targetCurrency: string,
+  explicitPrecision?: number | string,
+  prefsPrecision?: number | string,
+  prefsCurrency?: string
+): number {
+  if (explicitPrecision !== undefined) {
+    return Number(explicitPrecision);
+  }
+  const normTarget = targetCurrency?.toUpperCase() || DEFAULT_CURRENCY;
+  const config = SUPPORTED_CURRENCIES[normTarget] || SUPPORTED_CURRENCIES[DEFAULT_CURRENCY];
+  if (prefsPrecision !== undefined) {
+    const normPrefs = prefsCurrency?.toUpperCase() || DEFAULT_CURRENCY;
+    const isSameCurrency = normTarget === normPrefs;
+    const isUnmodifiedDefaultTwo = String(prefsPrecision) === '2' && config.defaultDecimals !== 2;
+    if (isSameCurrency && !isUnmodifiedDefaultTwo) {
+      return Number(prefsPrecision);
+    }
+  }
+  return config.defaultDecimals;
+}
 
 export const MASKED_MONEY_INLINE = '••••';
 export const MASKED_MONEY_DISPLAY = '••••••';
@@ -132,8 +165,9 @@ export function formatMoney(
   const decimals = decimalPrecision !== undefined 
     ? Number(decimalPrecision) 
     : config.defaultDecimals;
+  const minorScale = config.minorScale ?? 100;
 
-  const majorUnits = safeCents / 100;
+  const majorUnits = safeCents / minorScale;
   const absValue = Math.abs(majorUnits);
   const numPart = formatNumberPart(absValue, numberFormatting, decimals);
 

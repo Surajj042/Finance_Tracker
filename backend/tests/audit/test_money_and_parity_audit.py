@@ -15,6 +15,8 @@ from app.utils.money import (
     calculate_savings_rate,
     calculate_transaction_amount,
     calculate_transfer_amount,
+    from_minor_units,
+    get_currency_minor_scale,
     parse_user_amount,
     to_minor_units,
 )
@@ -38,6 +40,9 @@ def test_to_minor_units_parity():
         assert to_minor_units(vec["input"]) == vec["expected"]
     assert to_minor_units(float("nan")) == 0
     assert to_minor_units(float("inf")) == 0
+    assert get_currency_minor_scale("BHD") == 1000
+    assert to_minor_units(1.234, "BHD") == 1234
+    assert from_minor_units(1234, "BHD") == 1.234
 
 
 def test_parse_user_amount_parity():

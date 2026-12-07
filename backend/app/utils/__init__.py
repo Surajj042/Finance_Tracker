@@ -20,6 +20,7 @@ from app.utils.money import (
     calculate_transaction_amount,
     calculate_transfer_amount,
     from_minor_units,
+    get_currency_minor_scale,
     is_liability_account,
     parse_user_amount,
     signed_account_balance,

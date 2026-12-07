@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { cn } from "cn";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
-import { formatMoney, MASKED_MONEY_DISPLAY, MASKED_MONEY_INLINE } from "@/lib/currency";
+import { formatMoney, MASKED_MONEY_DISPLAY, MASKED_MONEY_INLINE, resolveDisplayDecimals } from "@/lib/currency";
 import { toMinorUnits } from "@/lib/financial";
 
 const HOVER_INTENT_MS = 200;
@@ -176,7 +176,8 @@ export function Money({
     );
   }
 
-  const resolvedCents = cents !== undefined ? Math.round(cents) : toMinorUnits(major ?? 0);
+  const effectiveCurrency = currency ?? prefsCtx?.preferences?.currency ?? "USD";
+  const resolvedCents = cents !== undefined ? Math.round(cents) : toMinorUnits(major ?? 0, effectiveCurrency);
   const hasExplicitOverrides =
     currency !== undefined || numberFormatting !== undefined || decimalPrecision !== undefined;
 
@@ -188,9 +189,14 @@ export function Money({
           bypassPrivacy: true,
         })
       : formatMoney(resolvedCents, {
-          currency: currency ?? prefsCtx?.preferences?.currency ?? "USD",
+          currency: effectiveCurrency,
           numberFormatting: numberFormatting ?? prefsCtx?.preferences?.numberFormatting ?? "comma",
-          decimalPrecision: decimalPrecision ?? prefsCtx?.preferences?.decimalPrecision,
+          decimalPrecision: resolveDisplayDecimals(
+            effectiveCurrency,
+            decimalPrecision,
+            prefsCtx?.preferences?.decimalPrecision,
+            prefsCtx?.preferences?.currency
+          ),
           showSign,
           absolute,
           privacy: false,

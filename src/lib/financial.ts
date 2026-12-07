@@ -1,19 +1,23 @@
+import { getCurrencyMinorScale } from './currency';
+
 /**
  * Deterministic Financial Calculations & Minor-Unit Math Engine for FinSpace
- * All monetary amounts are computed strictly in integer minor units (cents / paisa: 1.00 = 100).
+ * All monetary amounts are computed strictly in integer minor units (default 1.00 = 100;
+ * 3-decimal currencies such as BHD/KWD use 1.000 = 1000).
  * Prevents IEEE 754 floating-point drift (0.1 + 0.2 != 0.3) across the application.
  */
 
-export function toMinorUnits(amount: number): number {
+export function toMinorUnits(amount: number, currency?: string): number {
   if (!Number.isFinite(amount)) return 0;
+  const scale = getCurrencyMinorScale(currency);
   // Use Number.EPSILON to guarantee clean floating-point rounding (e.g. 1.005 * 100)
   const sign = amount < 0 ? -1 : 1;
-  return sign * Math.round((Math.abs(amount) + Number.EPSILON) * 100);
+  return sign * Math.round((Math.abs(amount) + Number.EPSILON) * scale);
 }
 
-export function fromMinorUnits(cents: number): number {
+export function fromMinorUnits(cents: number, currency?: string): number {
   if (!Number.isFinite(cents)) return 0;
-  return cents / 100;
+  return cents / getCurrencyMinorScale(currency);
 }
 
 /**

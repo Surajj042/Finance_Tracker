@@ -25,7 +25,7 @@ describe("AUD Currency Formatting & Decimal Precision", () => {
     expect(formatMoney(100000, { currency: "JPY" })).toBe("¥1,000");
   });
 
-  it.fails("AUD-003: PreferencesProvider.formatCurrency preserves JPY 0-decimal default instead of overriding with '2'", () => {
+  it("AUD-003: PreferencesProvider.formatCurrency preserves JPY 0-decimal default instead of overriding with '2'", () => {
     render(
       React.createElement(
         PreferencesProvider,
@@ -36,9 +36,9 @@ describe("AUD Currency Formatting & Decimal Precision", () => {
     expect(screen.getByTestId("formatted").textContent).toBe("¥1,000");
   });
 
-  it.fails("AUD-003: supports 3-decimal currency BHD without truncating fils or falling back to NPR/USD", () => {
-    // 1.234 BHD = 1234 fils; currently toMinorUnits multiplies by 100 -> 123 (loses .004)
-    expect(getCurrencySymbol("BHD")).not.toBe("$");
-    expect(formatMoney(1234, { currency: "BHD" })).toContain("1.234");
+  it("AUD-003: supports 3-decimal currency BHD without truncating fils or falling back to NPR/USD", () => {
+    expect(toMinorUnits(1.234, "BHD")).toBe(1234);
+    expect(getCurrencySymbol("BHD")).toBe("BD");
+    expect(formatMoney(1234, { currency: "BHD" })).toBe("BD 1.234");
   });
 });

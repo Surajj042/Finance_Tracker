@@ -21,19 +21,33 @@ MAX_AMOUNT = 2_000_000_000
 # Number.EPSILON — identical IEEE 754 double epsilon in CPython.
 _EPSILON = 2.220446049250313e-16
 
+# Minor units per major unit (1000 for 3-decimal currencies; 100 for 0/2-decimal storage).
+CURRENCY_MINOR_SCALE: dict[str, int] = {
+    "BHD": 1000,
+    "KWD": 1000,
+}
 
-def to_minor_units(amount: float) -> int:
+
+def get_currency_minor_scale(currency: str | None = None) -> int:
+    """Return minor units per major unit for a currency code (1000 for BHD/KWD, else 100)."""
+    if not currency:
+        return 100
+    return CURRENCY_MINOR_SCALE.get(currency.strip().upper(), 100)
+
+
+def to_minor_units(amount: float, currency: str | None = None) -> int:
     """Convert a major-unit float to integer minor units (JS toMinorUnits)."""
     if not math.isfinite(amount):
         return 0
+    scale = get_currency_minor_scale(currency)
     sign = -1 if amount < 0 else 1
-    # (Math.abs(amount) + Number.EPSILON) * 100 then Math.round
-    return sign * js_round((abs(amount) + _EPSILON) * 100)
+    # (Math.abs(amount) + Number.EPSILON) * scale then round
+    return sign * js_round((abs(amount) + _EPSILON) * scale)
 
 
-def from_minor_units(minor: int) -> float:
+def from_minor_units(minor: int, currency: str | None = None) -> float:
     """Convert integer minor units back to a major-unit float (presentation only)."""
-    return minor / 100
+    return minor / get_currency_minor_scale(currency)
 
 
 def parse_user_amount(value: str | float | None) -> float:

@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { MotionConfig } from "framer-motion";
 import { toast } from "sonner";
-import { formatMoney, getCurrencySymbol, redactMonetaryText, FormatMoneyOptions, DEFAULT_CURRENCY } from "@/lib/currency";
+import { formatMoney, getCurrencySymbol, redactMonetaryText, resolveDisplayDecimals, FormatMoneyOptions, DEFAULT_CURRENCY } from "@/lib/currency";
 import { mergeClientUiPrefsCookie } from "@/lib/profile-preferences";
 import { PartialPrivacySettingsSchema } from "@/lib/schemas";
 import { persistPrivacyPreferences } from "@/app/(workspace)/profile/actions";
@@ -411,12 +411,18 @@ export function PreferencesProvider({
   const formatCurrency = useMemo(() => {
     return (cents: number, options?: FormatCurrencyOptions) => {
       const { bypassPrivacy, ...rest } = options || {};
+      const targetCurrency = rest.currency ?? preferences.currency;
       return formatMoney(cents, {
-        currency: preferences.currency,
+        currency: targetCurrency,
         numberFormatting: preferences.numberFormatting,
-        decimalPrecision: preferences.decimalPrecision,
         privacy: isPrivacyMode && !bypassPrivacy,
         ...rest,
+        decimalPrecision: resolveDisplayDecimals(
+          targetCurrency,
+          rest.decimalPrecision,
+          preferences.decimalPrecision,
+          preferences.currency
+        ),
       });
     };
   }, [preferences.currency, preferences.numberFormatting, preferences.decimalPrecision, isPrivacyMode]);
