@@ -50,7 +50,12 @@ async def process_recurring(session: AsyncSession) -> dict:
     return {"success": True, "processed": len(results), "results": results}
 
 
+MAX_CATCHUP_PER_RUN = 12
+
+
 async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> dict:
+    now_naive = to_naive_utc(now)
+    logged_dates: list[datetime] = []
 
     async with session.begin():
         # Lock and re-check: another worker may have claimed this row already.
@@ -60,7 +65,7 @@ async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> di
                 .where(
                     RecurringTransaction.id == recurring_id,
                     RecurringTransaction.status == "active",
-                    RecurringTransaction.next_date <= now,
+                    RecurringTransaction.next_date <= now_naive,
                 )
                 .with_for_update(skip_locked=True)
             )
@@ -69,7 +74,9 @@ async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> di
         if not locked:
             return {"id": str(recurring_id), "status": "skipped"}
 
-        if locked.end_date and locked.end_date < now:
+        end_naive = to_naive_utc(locked.end_date) if locked.end_date else None
+        cur_next = to_naive_utc(locked.next_date)
+        if end_naive and cur_next > end_naive:
             await session.execute(
                 update(RecurringTransaction)
                 .where(RecurringTransaction.id == locked.id)
@@ -77,46 +84,62 @@ async def _process_one(session: AsyncSession, recurring_id, now: datetime) -> di
             )
             return {"id": str(locked.id), "status": "expired"}
 
-        session.add(
-            Transaction(
-                user_id=locked.user_id,
-                account_id=locked.account_id,
-                category_id=locked.category_id,
-                amount=locked.amount,
-                type=locked.type,
-                date=locked.next_date,
-                merchant=locked.merchant or "Recurring Transaction",
-                notes=locked.notes,
-                recurring_id=locked.id,
-                status="completed",
+        anchor_dt = locked.start_date.replace(tzinfo=UTC) if locked.start_date else None
+        total_delta = 0
+        for _ in range(MAX_CATCHUP_PER_RUN):
+            if cur_next > now_naive or (end_naive and cur_next > end_naive):
+                break
+            session.add(
+                Transaction(
+                    user_id=locked.user_id,
+                    account_id=locked.account_id,
+                    category_id=locked.category_id,
+                    amount=locked.amount,
+                    type=locked.type,
+                    date=cur_next,
+                    merchant=locked.merchant or "Recurring Transaction",
+                    notes=locked.notes,
+                    recurring_id=locked.id,
+                    status="completed",
+                )
             )
-        )
+            total_delta += locked.amount
+            logged_dates.append(cur_next)
 
-        await session.execute(
-            update(Account)
-            .where(Account.id == locked.account_id, Account.user_id == locked.user_id)
-            .values(balance=Account.balance + locked.amount, updated_at=utcnow())
-        )
+            advanced = calculate_next_recurring_date(
+                cur_next.replace(tzinfo=UTC),
+                locked.frequency,
+                anchor_dt,
+            )
+            next_naive = to_naive_utc(advanced)
+            if next_naive <= cur_next:
+                cur_next = next_naive
+                break
+            cur_next = next_naive
 
-        scheduled_for = locked.next_date
-        next_date = calculate_next_recurring_date(
-            scheduled_for.replace(tzinfo=UTC),
-            locked.frequency,
-            locked.start_date.replace(tzinfo=UTC) if locked.start_date else None,
-        )
+        if total_delta != 0:
+            await session.execute(
+                update(Account)
+                .where(Account.id == locked.account_id, Account.user_id == locked.user_id)
+                .values(balance=Account.balance + total_delta, updated_at=utcnow())
+            )
+
+        new_status = "paused" if (end_naive and cur_next > end_naive) else "active"
         await session.execute(
             update(RecurringTransaction)
             .where(RecurringTransaction.id == locked.id)
-            .values(next_date=to_naive_utc(next_date), updated_at=utcnow())
+            .values(next_date=cur_next, status=new_status, updated_at=utcnow())
         )
 
         # The execution log opens its own transaction — it must run AFTER this
         # begin block closes (nested Session.begin() raises).
-        result = {"id": str(locked.id), "status": "success"}
+        result = {"id": str(locked.id), "status": "success", "occurrences": len(logged_dates)}
 
-    await _log_execution(session, locked.id, "success", None, scheduled_for)
+    for scheduled_for in logged_dates:
+        await _log_execution(session, locked.id, "success", None, scheduled_for)
     app_cache.invalidate(f"accounts:{locked.user_id}")
     app_cache.invalidate(f"dashboard:{locked.user_id}")
+    app_cache.invalidate_prefix(f"forecast:{locked.user_id}")
     return result
 
 

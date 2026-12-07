@@ -929,7 +929,6 @@ async def test_ai_tools_investment_portfolio_currency_consistency(pg_audit):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-026: cron expires rule on end_date < now without posting overdue occurrence")
 async def test_cron_posts_overdue_occurrence_before_expiring_end_date(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -959,7 +958,9 @@ async def test_cron_posts_overdue_occurrence_before_expiring_end_date(pg_audit):
         res = await cron_service._process_one(session, rec_id, now)
         assert res["status"] == "success"
         acc_after = (await session.execute(select(Account).where(Account.id == acc_id))).scalar_one()
+        rec_after = (await session.execute(select(RecurringTransaction).where(RecurringTransaction.id == rec_id))).scalar_one()
         assert acc_after.balance == 90000
+        assert rec_after.status == "paused"
 
 
 @pytest.mark.asyncio
