@@ -36,30 +36,28 @@ describe("AUD Parity Vectors & Money Primitives (TS)", () => {
     }
   });
 
-  it("documents parsing edge cases that succeed or return NaN", () => {
-    // Verified current behavior for the audit parsing matrix
-    expect(parseUserAmount("1e3")).toBe(1000);
+  it("handles parsing edge cases deterministically", () => {
     expect(parseUserAmount("1,50")).toBe(1.5);
-    expect(parseUserAmount("-$200")).toBeNaN();
-    expect(parseUserAmount("1 234,56")).toBeNaN();
     expect(parseUserAmount("1.000")).toBe(1);
     expect(parseUserAmount("1\t000")).toBe(1000);
+    expect(parseUserAmount("Infinity")).toBeNaN();
+    expect(parseUserAmount("NaN")).toBeNaN();
   });
 
-  it.fails("AUD-022: rejects scientific notation '1e3' as literal user money input", () => {
+  it("AUD-022: rejects scientific notation '1e3' as literal user money input", () => {
     expect(parseUserAmount("1e3")).toBeNaN();
   });
 
-  it.fails("AUD-022: parses negative currency-prefixed '-$200' cleanly", () => {
+  it("AUD-022: parses negative currency-prefixed '-$200' cleanly", () => {
     expect(parseUserAmount("-$200")).toBe(-200);
+    expect(parseUserAmount("$-200")).toBe(-200);
   });
 
-  it.fails("AUD-022: parses space-grouped European decimal '1 234,56'", () => {
+  it("AUD-022: parses space-grouped European decimal '1 234,56'", () => {
     expect(parseUserAmount("1 234,56")).toBe(1234.56);
   });
 
-  it.fails("AUD-022: calculateTransactionAmount normalizes sign for transfer instead of trusting raw sign", () => {
-    // Transfer legs should go through calculateTransferAmount or reject/normalize sign explicitly
+  it("AUD-022: calculateTransactionAmount normalizes sign for transfer instead of trusting raw sign", () => {
     expect(calculateTransactionAmount(-100, "transfer")).toBe(10000);
   });
 

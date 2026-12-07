@@ -50,21 +50,20 @@ def test_parse_user_amount_parity():
         assert parse_user_amount(vec["input"]) == vec["expected"]
 
 
-def test_parse_user_amount_matrix_current_behavior():
-    assert parse_user_amount("1e3") == 1000.0
+def test_parse_user_amount_matrix_edge_cases():
+    assert math.isnan(parse_user_amount("1e3"))
     assert parse_user_amount("1,50") == 1.5
-    assert math.isnan(parse_user_amount("-$200"))
-    assert math.isnan(parse_user_amount("1 234,56"))
+    assert parse_user_amount("-$200") == -200.0
+    assert parse_user_amount("$-200") == -200.0
+    assert parse_user_amount("1 234,56") == 1234.56
     assert parse_user_amount("1.000") == 1.0
+    assert math.isnan(parse_user_amount("Infinity"))
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-022: TS replace(/\\s/g) handles tabs while Python replace(' ', '') fails")
 def test_parse_user_amount_tab_separator_parity():
-    # TS parseUserAmount("1\t000") == 1000; Python returns NaN
     assert parse_user_amount("1\t000") == 1000.0
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-022: calculate_transaction_amount preserves raw sign for transfer")
 def test_calculate_transaction_amount_transfer_sign():
     assert calculate_transaction_amount(-100, "transfer") == 10000
 

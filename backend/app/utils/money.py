@@ -54,9 +54,9 @@ def parse_user_amount(value: str | float | None) -> float:
     """Robustly parse user-entered monetary strings into a finite float.
 
     Handles thousands separators ("1,234.56"), Indian/Nepali lakh-crore grouping
-    ("12,34,567.89"), European decimals ("1.234,56"), currency prefixes
-    ("Rs. 25,000", "$1,500"), spaces, and empty input -> 0.
-    Returns float('nan') for unparsable input (mirrors the TS NaN contract).
+    ("12,34,567.89"), European decimals ("1.234,56", "1 234,56"), currency prefixes
+    ("Rs. 25,000", "-$200"), spaces/tabs, and empty input -> 0.
+    Rejects scientific notation ("1e3") and returns float('nan') for unparsable input.
     """
     if value is None:
         return 0
@@ -67,42 +67,59 @@ def parse_user_amount(value: str | float | None) -> float:
     if not clean:
         return 0
 
-    # Strip leading currency symbols ($, Rs., Rs, €, £, ¥, ₹, CA$, A$)
-    clean = re.sub(r"^(Rs\.?|CA\$|A\$|[$€£¥₹])\s*", "", clean, flags=re.IGNORECASE).strip()
+    sign = 1
+    if clean[0] in ("-", "+"):
+        if clean[0] == "-":
+            sign = -1
+        clean = clean[1:].strip()
+
+    # Strip leading currency symbols or 3-letter codes ($, Rs., CA$, A$, NPR, USD, etc.)
+    clean = re.sub(
+        r"^(?:Rs\.?|CA\$|A\$|[$€£¥₹]|(?:NPR|USD|EUR|GBP|INR|CAD|AUD|JPY|BHD|KWD)\b)\s*",
+        "",
+        clean,
+        flags=re.IGNORECASE,
+    ).strip()
+
+    if clean and clean[0] in ("-", "+"):
+        if clean[0] == "-":
+            sign *= -1
+        clean = clean[1:].strip()
+    if not clean:
+        return float("nan")
+
+    clean = re.sub(r"\s+", "", clean)
 
     if "," in clean and "." in clean:
         if clean.rfind(",") > clean.rfind("."):
-            # European: dots are thousands, comma is decimal: "1.234,56" -> "1234.56"
             clean = clean.replace(".", "").replace(",", ".", 1)
         else:
-            # Standard: commas are thousands: "1,234.56" -> "1234.56"
             clean = clean.replace(",", "")
     elif "," in clean and "." not in clean:
         parts = clean.split(",")
         if len(parts) == 2 and len(parts[1]) <= 2:
-            # Decimal comma: "123,45" -> "123.45"
             clean = parts[0] + "." + parts[1]
         else:
-            # Thousand separators: "1,234" or "12,34,567"
             clean = clean.replace(",", "")
-    else:
-        clean = clean.replace(" ", "")
+
+    if not re.fullmatch(r"(?:\d+(?:\.\d+)?|\.\d+)", clean):
+        return float("nan")
 
     try:
         parsed = float(clean)
     except ValueError:
         return float("nan")
-    return parsed if math.isfinite(parsed) else float("nan")
+    if not math.isfinite(parsed):
+        return float("nan")
+    return 0.0 if parsed == 0 else sign * parsed
 
 
 def calculate_transaction_amount(amount: float, txn_type: str) -> int:
-    """Sign a transaction's minor units by type: expense negative, income positive."""
+    """Sign a transaction's minor units by type: expense negative, income/transfer positive."""
     minor = to_minor_units(amount)
     if txn_type == "expense":
         return -abs(minor)
-    if txn_type == "income":
-        return abs(minor)
-    return minor
+    return abs(minor)
 
 
 def calculate_transfer_amount(amount: float, leg: str) -> int:

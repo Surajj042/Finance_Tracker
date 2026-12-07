@@ -74,45 +74,58 @@ export function parseUserAmount(input: string | number | null | undefined): numb
   let clean = String(input).trim();
   if (!clean) return 0;
 
-  // Strip leading currency symbols ($ , Rs. , Rs , €, £, ¥, ₹, CA$, A$)
-  clean = clean.replace(/^(Rs\.?|CA\$|A\$|[$€£¥₹])\s*/i, '').trim();
+  let sign = 1;
+  if (clean.startsWith('-') || clean.startsWith('+')) {
+    if (clean.startsWith('-')) sign = -1;
+    clean = clean.slice(1).trim();
+  }
+
+  // Strip leading currency symbols or 3-letter currency codes ($, Rs., CA$, A$, NPR, USD, etc.)
+  clean = clean
+    .replace(/^(?:Rs\.?|CA\$|A\$|[$€£¥₹]|(?:NPR|USD|EUR|GBP|INR|CAD|AUD|JPY|BHD|KWD)\b)\s*/i, '')
+    .trim();
+
+  if (clean.startsWith('-') || clean.startsWith('+')) {
+    if (clean.startsWith('-')) sign *= -1;
+    clean = clean.slice(1).trim();
+  }
+  if (!clean) return Number.NaN;
+
+  // Strip all whitespace (tabs, spaces, NBSP) so "1 234,56" and "1\t000" normalize before separator detection
+  clean = clean.replace(/\s+/g, '');
 
   // Handle European format where '.' is thousands and ',' is decimal (e.g. "1.234,56")
   if (clean.includes(',') && clean.includes('.')) {
     if (clean.lastIndexOf(',') > clean.lastIndexOf('.')) {
-      // European: dots are thousands, comma is decimal: "1.234,56" -> "1234.56"
       clean = clean.replace(/\./g, '').replace(',', '.');
     } else {
-      // Standard: commas are thousands: "1,234.56" -> "1234.56"
       clean = clean.replace(/,/g, '');
     }
   } else if (clean.includes(',') && !clean.includes('.')) {
-    // Only commas present. Check if it's a decimal comma (e.g., "12,5" or "1234,56") or thousand separators ("1,234,567")
     const parts = clean.split(',');
     if (parts.length === 2 && parts[1].length <= 2) {
-      // Decimal comma: "123,45" -> "123.45"
       clean = parts[0] + '.' + parts[1];
     } else {
-      // Thousand separators: "1,234" or "12,34,567"
       clean = clean.replace(/,/g, '');
     }
-  } else {
-    // Standard format, strip spaces
-    clean = clean.replace(/\s/g, '');
+  }
+
+  // Reject scientific notation ("1e3"), hex, Infinity, NaN literals, and malformed separators
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(clean)) {
+    return Number.NaN;
   }
 
   const parsed = Number(clean);
-  return Number.isFinite(parsed) ? parsed : NaN;
+  if (!Number.isFinite(parsed)) return Number.NaN;
+  return parsed === 0 ? 0 : sign * parsed;
 }
 
 export function calculateTransactionAmount(amount: number, type: 'income' | 'expense' | 'transfer'): number {
   const minorUnits = toMinorUnits(amount);
   if (type === 'expense') {
     return -Math.abs(minorUnits);
-  } else if (type === 'income') {
-    return Math.abs(minorUnits);
   }
-  return minorUnits;
+  return Math.abs(minorUnits);
 }
 
 export function calculateTransferAmount(amount: number, leg: 'source' | 'destination'): number {
