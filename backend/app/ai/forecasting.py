@@ -129,6 +129,7 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
         .where(
             Transaction.user_id == user_id,
             Transaction.type.in_(["income", "expense"]),
+            Transaction.transfer_group_id.is_(None),
             Transaction.date >= window_start,
         )
         .group_by(_MONTH_SQL, Transaction.type)
@@ -140,6 +141,7 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
+            Transaction.transfer_group_id.is_(None),
             Transaction.date >= window_start,
         )
         .group_by(_MONTH_SQL, Transaction.category_id, Category.name)
@@ -150,6 +152,7 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
+            Transaction.transfer_group_id.is_(None),
             Transaction.date >= month_start,
         )
         .group_by(Transaction.category_id)

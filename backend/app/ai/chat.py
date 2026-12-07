@@ -315,7 +315,7 @@ async def run_sql_path(
     ).scalar_one_or_none()
     cycle_cfg = parse_budget_cycle_config(profile_prefs)
     start, end = resolve_date_range(intent, budget_cycle=cycle_cfg)
-    conditions = [Transaction.user_id == user_id]
+    conditions = [Transaction.user_id == user_id, Transaction.transfer_group_id.is_(None)]
     if intent.target == "any":
         conditions.append(Transaction.type.in_(["income", "expense"]))
     else:

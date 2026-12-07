@@ -813,19 +813,21 @@ async def test_split_to_iou_net_spend_model_and_forgive_without_double_count(pg_
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-017: AI tools & report categoryRankings omit transfer_group_id IS NULL")
 async def test_ai_tools_exclude_expense_with_transfer_group_id(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
     async with SessionLocal() as session:
         async with session.begin():
             acc = Account(user_id=uid, name="Bank", type="checking", balance=100000)
-            session.add(acc)
+            cat = Category(user_id=uid, name="Transfers", type="expense")
+            session.add_all([acc, cat])
             await session.flush()
+            session.add(Budget(user_id=uid, category_id=cat.id, amount=50000, period="monthly"))
             session.add(
                 Transaction(
                     user_id=uid,
                     account_id=acc.id,
+                    category_id=cat.id,
                     type="expense",
                     amount=-50000,
                     date=datetime(2026, 11, 10, 12),
@@ -844,6 +846,13 @@ async def test_ai_tools_exclude_expense_with_transfer_group_id(pg_audit):
             privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
         )
         assert res["totalExpenses"] == "NPR 0.00"
+    app_cache.invalidate_prefix("")
+    rep = await report_service.get_report(uid)
+    assert rep["categoryRankings"] == []
+    budgets = await budget_service.list_budgets_with_spent(
+        uid, start_date="2026-11-01", end_date="2026-11-30"
+    )
+    assert budgets[0].spent == 0
 
 
 @pytest.mark.asyncio

@@ -181,21 +181,6 @@ export function useKpiCalculations(
       }
     }
 
-    // Ensure current cycle values capture filtered transactions if passed
-    if (ceCents === 0 && transactions && transactions.length > 0) {
-      const expInFilteredCents = transactions
-        .filter((t: any) => t.type === "expense" && !t.transferGroupId)
-        .reduce((sum: number, t: any) => sum + Math.abs(t.amount), 0);
-      if (expInFilteredCents > 0) ceCents = expInFilteredCents;
-    }
-
-    if (ciCents === 0 && transactions && transactions.length > 0) {
-      const incInFilteredCents = transactions
-        .filter((t: any) => t.type === "income" && !t.transferGroupId)
-        .reduce((sum: number, t: any) => sum + Math.abs(t.amount), 0);
-      if (incInFilteredCents > 0) ciCents = incInFilteredCents;
-    }
-
     return { 
       currExp: ceCents / 100, 
       prevExp: peCents / 100, 

@@ -441,4 +441,20 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
       vi.useRealTimers();
     }
   });
+
+  it("AUD-017: useKpiCalculations returns 0 on an empty cycle instead of leaking prior transactions", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(PreferencesProvider, null, children);
+    const oldTx = [
+      { id: "old-1", type: "income", amount: 500_000, date: "2026-01-05T12:00:00Z" },
+      { id: "old-2", type: "expense", amount: -100_000, date: "2026-01-06T12:00:00Z" },
+    ];
+    const { result } = renderHook(
+      () =>
+        useKpiCalculations(accounts, oldTx, oldTx, { type: "month", year: 2026, month: 6 }),
+      { wrapper }
+    );
+    expect(result.current.currentIncome).toBe(0);
+    expect(result.current.currentExpense).toBe(0);
+  });
 });

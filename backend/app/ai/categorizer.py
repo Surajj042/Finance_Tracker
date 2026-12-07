@@ -205,6 +205,7 @@ async def get_history_map(
         Transaction.user_id == user_id,
         Transaction.category_id.isnot(None),
         Transaction.type.in_(["income", "expense"]),
+        Transaction.transfer_group_id.is_(None),
         Transaction.merchant.isnot(None),
     ]
     if merchants is not None:
@@ -242,6 +243,7 @@ async def get_merchant_history(
                 Transaction.user_id == user_id,
                 Transaction.category_id.isnot(None),
                 Transaction.type.in_(["income", "expense"]),
+                Transaction.transfer_group_id.is_(None),
                 _NORM_MERCHANT == norm,
             )
             .group_by(Transaction.category_id)
@@ -646,6 +648,7 @@ async def bulk_categorize_uncategorized(
                     Transaction.user_id == user_id,
                     Transaction.category_id.is_(None),
                     Transaction.type.in_(["income", "expense"]),
+                    Transaction.transfer_group_id.is_(None),
                 )
                 .order_by(Transaction.date.desc())
                 .limit(limit)
@@ -664,6 +667,7 @@ async def bulk_categorize_uncategorized(
                     Transaction.user_id == user_id,
                     Transaction.category_id.is_(None),
                     Transaction.type.in_(["income", "expense"]),
+                    Transaction.transfer_group_id.is_(None),
                 )
             )
         ).scalar_one()

@@ -133,6 +133,7 @@ async def list_budgets_with_spent(
                     .where(
                         Transaction.user_id == user_id,
                         Transaction.type == "expense",
+                        Transaction.transfer_group_id.is_(None),
                         Transaction.date >= s_dt,
                         Transaction.date <= e_dt,
                         Transaction.category_id.isnot(None),

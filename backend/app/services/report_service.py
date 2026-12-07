@@ -208,7 +208,7 @@ async def get_report(user_id: UUID) -> dict:
     category_totals: dict[str, int] = {}
     total_expense_minor = 0
     for row in transactions:
-        if row.type != "expense" or not row.category_id:
+        if row.type != "expense" or row.transfer_group_id or not row.category_id:
             continue
         tx_d = utc_to_local_date(row.date, tz_name)
         if tx_d < window_start_date or tx_d > today_d:

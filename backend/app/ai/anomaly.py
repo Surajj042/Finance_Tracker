@@ -84,6 +84,7 @@ async def load_expense_rows(session: AsyncSession, user_id: UUID) -> list[dict]:
             .where(
                 Transaction.user_id == user_id,
                 Transaction.type.in_(["expense", "income"]),
+                Transaction.transfer_group_id.is_(None),
                 Transaction.date >= since,
             )
             .order_by(Transaction.date.asc())
@@ -366,6 +367,7 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
                         Transaction.user_id == user_id,
                         Transaction.category_id == transaction.category_id,
                         Transaction.type == transaction.type,
+                        Transaction.transfer_group_id.is_(None),
                         Transaction.id != transaction.id,
                         Transaction.date >= utcnow() - timedelta(days=WINDOW_DAYS),
                     )
@@ -402,6 +404,7 @@ async def check_single_transaction(session: AsyncSession, transaction: Transacti
             .where(
                 Transaction.user_id == user_id,
                 Transaction.type == transaction.type,
+                Transaction.transfer_group_id.is_(None),
                 Transaction.amount == transaction.amount,
                 _NORM_MERCHANT == _norm(transaction.merchant),
                 Transaction.id != transaction.id,

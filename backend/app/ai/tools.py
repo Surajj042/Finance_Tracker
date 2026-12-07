@@ -313,7 +313,7 @@ async def execute_chat_tool(
             budget_cycle=budget_cycle,
         )
         target = args.get("target") or "any"
-        conds = [Transaction.user_id == user_id]
+        conds = [Transaction.user_id == user_id, Transaction.transfer_group_id.is_(None)]
         if target in ("income", "expense"):
             conds.append(Transaction.type == target)
         else:
@@ -406,7 +406,11 @@ async def execute_chat_tool(
         )
         tx_type = args.get("tx_type") if args.get("tx_type") in ("income", "expense") else "expense"
         limit = max(1, min(int(args.get("limit") or 8), 20))
-        conds = [Transaction.user_id == user_id, Transaction.type == tx_type]
+        conds = [
+            Transaction.user_id == user_id,
+            Transaction.type == tx_type,
+            Transaction.transfer_group_id.is_(None),
+        ]
         if start:
             conds.append(Transaction.date >= datetime(start.year, start.month, start.day))
         if end:
@@ -492,7 +496,11 @@ async def execute_chat_tool(
             budget_cycle=budget_cycle,
         )
         limit = max(1, min(int(args.get("limit") or 5), 15))
-        conds = [Transaction.user_id == user_id, Transaction.type == "expense"]
+        conds = [
+            Transaction.user_id == user_id,
+            Transaction.type == "expense",
+            Transaction.transfer_group_id.is_(None),
+        ]
         if start:
             conds.append(Transaction.date >= datetime(start.year, start.month, start.day))
         if end:
@@ -556,6 +564,7 @@ async def execute_chat_tool(
                 .where(
                     Transaction.user_id == user_id,
                     Transaction.type == "expense",
+                    Transaction.transfer_group_id.is_(None),
                     Transaction.date >= s_dt,
                     Transaction.date < e_excl,
                 )
@@ -701,7 +710,7 @@ async def execute_chat_tool(
             }
 
         # Top-N by amount or recent list
-        conds = [Transaction.user_id == user_id]
+        conds = [Transaction.user_id == user_id, Transaction.transfer_group_id.is_(None)]
         if tx_type:
             conds.append(Transaction.type == tx_type)
         else:

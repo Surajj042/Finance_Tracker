@@ -110,6 +110,7 @@ async def _period_metrics(
             .where(
                 Transaction.user_id == user_id,
                 Transaction.type.in_(["income", "expense"]),
+                Transaction.transfer_group_id.is_(None),
                 Transaction.date >= s,
                 Transaction.date < e_excl,
             )
@@ -125,6 +126,7 @@ async def _period_metrics(
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
+            Transaction.transfer_group_id.is_(None),
             Transaction.date >= start_dt,
             Transaction.date < end_exclusive,
         )
@@ -137,6 +139,7 @@ async def _period_metrics(
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
+            Transaction.transfer_group_id.is_(None),
             Transaction.date >= start_dt,
             Transaction.date < end_exclusive,
         )
