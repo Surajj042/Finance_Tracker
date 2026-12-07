@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import React from "react";
-import { render, renderHook, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import golden from "../../../tests/golden/golden-ledger.json";
 import { useKpiCalculations } from "@/components/dashboard/widgets/kpi-calculations";
 import { BudgetProgressWidget } from "@/components/dashboard/widgets/safe-to-spend-and-budget-widgets";
@@ -11,6 +11,30 @@ import { PreferencesProvider } from "@/components/providers/preferences-provider
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
+const mockForecastPayload = {
+  history: [{ month: "2026-10", income: 0, expense: 50000 }], // Rs. 500.00
+  forecast: {
+    month: "2026-11",
+    amount: 50000,
+    method: "wma",
+    confidence: "medium",
+    perCategory: [],
+  },
+  pace: {
+    daysElapsed: 10,
+    daysInMonth: 30,
+    spentSoFar: 20000,
+    projectedTotal: 60000,
+    budgetAlerts: [],
+  },
+  narrative: "Steady.",
+  aiAvailable: false,
+};
+
+vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
+  getForecast: vi.fn(async () => mockForecastPayload),
 }));
 
 // Render Recharts YAxis tickFormatter directly in JSDOM so tick formatting is verified deterministically
@@ -148,40 +172,19 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     }
   });
 
-  it.fails("AUD-002: ForecastSection YAxis formats minor units as Rs. 0.5k (not Rs. 50k) for 50000 minor units", () => {
-    const forecast = {
-      history: [{ month: "2026-10", expense: 50000 }], // Rs. 500.00
-      forecast: {
-        month: "2026-11",
-        amount: 50000,
-        method: "wma",
-        confidence: "medium",
-        perCategory: [],
-      },
-      pace: {
-        daysElapsed: 10,
-        daysInMonth: 30,
-        spentSoFar: 20000,
-        projectedTotal: 60000,
-        budgetAlerts: [],
-      },
-      narrative: "Steady.",
-      aiUsed: false,
-      currency: "NPR",
-    };
-
+  it("AUD-002: ForecastSection YAxis formats minor units as Rs. 500 (not रू50k) for 50000 minor units", async () => {
     render(
       React.createElement(
         PreferencesProvider,
         null,
-        React.createElement(ForecastSection as React.ComponentType<Record<string, unknown>>, {
-          initialForecast: forecast,
-        })
+        React.createElement(ForecastSection)
       )
     );
 
-    // 50000 minor units = Rs. 500 = रू0.5k; buggy formatter produces "रू50k"
-    expect(screen.getByTestId("yaxis-tick").textContent).toBe("रू0.5k");
+    fireEvent.click(screen.getByRole("button", { name: /compute forecast/i }));
+    const tick = await screen.findByTestId("yaxis-tick");
+    // 50000 minor units = Rs. 500; buggy formatter produces "रू50k"
+    expect(tick.textContent).toBe("Rs. 500");
   });
 
   it.fails("AUD-023: BudgetProgressWidget Tier S does not render double-negative '-Rs. 50.00 over budget'", () => {

@@ -17,7 +17,7 @@ import { getForecast, type AiForecast } from "@/app/(workspace)/dashboard/action
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
 import { Money } from "@/components/ui/money";
-import { redactMonetaryText } from "@/lib/currency";
+import { redactMonetaryText, formatCompactAxisTick } from "@/lib/currency";
 import { cn } from "cn";
 
 const TREND_ICON: Record<string, React.ElementType> = {
@@ -35,7 +35,7 @@ const TREND_COLOR: Record<string, string> = {
 export function ForecastSection() {
   const [forecast, setForecast] = useState<AiForecast | null>(null);
   const [loading, setLoading] = useState(false);
-  const { preferences } = usePreferences();
+  const { preferences, currencySymbol } = usePreferences();
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
 
   const fetchForecast = async () => {
@@ -156,7 +156,7 @@ export function ForecastSection() {
                   tickLine={false}
                   width={isPrivacyMode ? 8 : undefined}
                   tick={isPrivacyMode ? false : { fill: "var(--muted-foreground)", fontSize: 11 }}
-                  tickFormatter={val => isPrivacyMode ? "" : `${preferences.currency === "NPR" ? "रू" : preferences.currency}${Number(val) / 1000}k`}
+                  tickFormatter={val => isPrivacyMode ? "" : formatCompactAxisTick(Number(val) / 100, currencySymbol)}
                 />
                 {!isPrivacyMode && (
                   <RechartsTooltip
