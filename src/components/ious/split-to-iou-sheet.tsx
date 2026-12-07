@@ -135,10 +135,19 @@ export function SplitToIouSheet({
   if (!transaction) return null;
 
   const pctTotal =
-    myPct + participants.reduce((sum, p) => sum + (Number(p.percentage) || 0), 0);
+    (Number(myPct) || 0) + participants.reduce((sum, p) => sum + (Number(p.percentage) || 0), 0);
+  const hasInvalidPctEntry =
+    myPct < 0 ||
+    myPct > 100 ||
+    participants.some((p) => (Number(p.percentage) || 0) < 0 || (Number(p.percentage) || 0) > 100);
+  const isPctInvalid =
+    splitMode === "percentage" &&
+    (hasInvalidPctEntry || !Number.isFinite(pctTotal) || Math.round(pctTotal * 100) !== 10000);
   const validShares = computedShares.filter(
     (s) => s.name.length > 0 && s.amountMinor > 0
   );
+  const validTotalMinor = validShares.reduce((sum, s) => sum + s.amountMinor, 0);
+  const exceedsParentTotal = validTotalMinor > totalMinor;
 
   const addParticipant = () => {
     setParticipants((prev) => [
@@ -163,8 +172,12 @@ export function SplitToIouSheet({
       toast.error("Enter at least one friend's name with a positive share");
       return;
     }
-    if (splitMode === "percentage" && Math.round(pctTotal) !== 100) {
-      toast.error("Percentages across everyone must total 100%");
+    if (isPctInvalid || exceedsParentTotal) {
+      toast.error(
+        exceedsParentTotal
+          ? "Split shares cannot exceed the parent transaction amount"
+          : "Percentages across everyone must total exactly 100%"
+      );
       return;
     }
 
@@ -362,9 +375,9 @@ export function SplitToIouSheet({
               </datalist>
             </div>
 
-            {splitMode === "percentage" && Math.round(pctTotal) !== 100 && (
+            {isPctInvalid && (
               <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                Total allocated is {Math.round(pctTotal)}%. Adjust percentages to reach 100%.
+                Total allocated is {Number(pctTotal.toFixed(2))}%. Adjust percentages to reach 100%.
               </p>
             )}
 
@@ -404,7 +417,8 @@ export function SplitToIouSheet({
               disabled={
                 isSaving ||
                 validShares.length === 0 ||
-                (splitMode === "percentage" && Math.round(pctTotal) !== 100)
+                isPctInvalid ||
+                exceedsParentTotal
               }
               className="min-h-[44px] px-5 rounded-xl bg-primary text-primary-foreground gap-1.5 cursor-pointer"
             >

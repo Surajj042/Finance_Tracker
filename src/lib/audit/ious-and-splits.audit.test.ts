@@ -136,7 +136,7 @@ describe("AUD IOUs & Splits", () => {
     expect(pctSplit.reduce((s, x) => s + x.owedAmountMinorUnits, 0)).toBe(10000);
   });
 
-  it.fails("AUD-019: SplitToIouSheet rejects percentage totals of 99.99% and 100.01% instead of passing via Math.round", () => {
+  it("AUD-019: SplitToIouSheet rejects percentage totals of 99.99% and 100.01% instead of passing via Math.round", () => {
     render(
       React.createElement(
         PreferencesProvider,
@@ -153,12 +153,26 @@ describe("AUD IOUs & Splits", () => {
     // Switch to Percentage mode
     fireEvent.click(screen.getByRole("button", { name: /percentage/i }));
     const inputs = screen.getAllByRole("spinbutton");
-    // Adjust percentage inputs to sum to 100.4% (Math.round(100.4) === 100!)
+    const submitBtn = screen.getByRole("button", { name: /create 1 iou/i }) as HTMLButtonElement;
+
+    // 100.4% (formerly passed via Math.round(100.4) === 100)
     fireEvent.change(inputs[0], { target: { value: "50.4" } });
     fireEvent.change(inputs[1], { target: { value: "50" } });
+    expect(submitBtn.disabled).toBe(true);
 
-    const submitBtn = screen.getByRole("button", { name: /create iou/i });
-    expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+    // 99.99% and 100.01% must also be rejected
+    fireEvent.change(inputs[0], { target: { value: "49.99" } });
+    fireEvent.change(inputs[1], { target: { value: "50" } });
+    expect(submitBtn.disabled).toBe(true);
+
+    fireEvent.change(inputs[0], { target: { value: "50.01" } });
+    fireEvent.change(inputs[1], { target: { value: "50" } });
+    expect(submitBtn.disabled).toBe(true);
+
+    // Exact 100% passes
+    fireEvent.change(inputs[0], { target: { value: "50" } });
+    fireEvent.change(inputs[1], { target: { value: "50" } });
+    expect(submitBtn.disabled).toBe(false);
   });
 
   it("AUD-013: IousClient ranks multi-currency persons by converted base value rather than raw minor units", () => {
