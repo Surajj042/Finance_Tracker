@@ -394,21 +394,21 @@ async def search_lexical(
         "to_tsvector('simple', coalesce(t.merchant, '') || ' ' "
         "|| coalesce(t.notes, '') || ' ' || coalesce(c.name, ''))"
     )
-    where_clauses = [
-        "t.user_id = CAST(:user_id AS uuid)",
-        f"""(
-            {tsv_expr} @@ plainto_tsquery('simple', :q)
-            OR t.merchant ILIKE :like_q
-            OR t.notes ILIKE :like_q
-            OR c.name ILIKE :like_q
-        )""",
-    ]
+    match_parts = [f"{tsv_expr} @@ plainto_tsquery('simple', :q)"]
     params: dict = {
         "user_id": str(user_id),
         "q": clean_q,
-        "like_q": f"%{clean_q}%",
         "limit": max(1, min(limit, 25)),
     }
+    if len(clean_q) >= 3:
+        match_parts.extend(
+            ["t.merchant ILIKE :like_q", "t.notes ILIKE :like_q", "c.name ILIKE :like_q"]
+        )
+        params["like_q"] = f"%{clean_q}%"
+    where_clauses = [
+        "t.user_id = CAST(:user_id AS uuid)",
+        f"({' OR '.join(match_parts)})",
+    ]
     if start_date:
         where_clauses.append("t.date >= :start_dt")
         params["start_dt"] = datetime(start_date.year, start_date.month, start_date.day)

@@ -15,6 +15,7 @@ Phase 2 upgrades:
 """
 
 import json
+import re
 from collections.abc import AsyncIterator
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -533,6 +534,21 @@ async def _synthesis(
     return _deterministic_answer(intent, sql, semantic, currency=currency)
 
 
+_GREETINGS = frozenset({
+    "hi",
+    "hello",
+    "hey",
+    "yo",
+    "sup",
+    "good morning",
+    "good afternoon",
+    "good evening",
+    "thanks",
+    "thank you",
+    "help",
+})
+
+
 async def _deterministic_domain_fallback(
     session: AsyncSession,
     user_id: UUID,
@@ -543,8 +559,17 @@ async def _deterministic_domain_fallback(
     budget_cycle: BudgetCycleConfig | None,
     privacy_ctx: UserAiPrivacyContext,
 ) -> tuple[str, dict, list[dict], str]:
-    """Deterministic fallback covering budgets, upcoming bills, balances, AND SQL/FTS."""
+    """Deterministic fallback covering greetings, budgets, upcoming bills, balances, AND SQL/FTS."""
     q = question.lower()
+    normalized = re.sub(r"[^\w\s]", "", q).strip()
+    if normalized in _GREETINGS:
+        msg = (
+            "Hello! I can answer questions about your spending by category, top merchants, "
+            "monthly budgets, upcoming recurring bills, account balances, or transaction searches "
+            "(for example: \"How much did I spend on food this month?\")."
+        )
+        return msg, {"smalltalk": True}, [], "smalltalk"
+
     if any(kw in q for kw in ("budget", "over budget", "envelope", "limit")):
         b_out = await execute_chat_tool(
             session, user_id, "get_budget_status", {},

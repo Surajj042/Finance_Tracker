@@ -394,7 +394,18 @@ async def build_runtime_plan(
         if budget_exhausted and not provider.capabilities.is_local:
             continue
 
-        model_id = chosen_model or _default_model_for_task(pid, task)
+        model_id = chosen_model
+        if not model_id:
+            # Prefer a compatible model the user already selected for this provider on another route
+            # (e.g. local Ollama `qwen2.5:3b-instruct` instead of an unpulled catalog default).
+            for r_val in task_routes.values():
+                if isinstance(r_val, dict) and r_val.get("providerId") == pid and r_val.get("model"):
+                    cand_m = str(r_val["model"])
+                    if _model_supports_task(pid, cand_m, task):
+                        model_id = cand_m
+                        break
+        if not model_id:
+            model_id = _default_model_for_task(pid, task)
         if not model_id or not _model_supports_task(pid, model_id, task):
             continue
         candidates.append((provider, model_id))

@@ -71,6 +71,7 @@ export function FloatingAiAssistant() {
   const [input, setInput] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(true);
   const [sending, startSend] = useTransition();
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -179,6 +180,7 @@ export function FloatingAiAssistant() {
     startSend(async () => {
       try {
         const turn: ChatTurn = await sendChatMessage(sessionId, question);
+        setAiAvailable(Boolean(turn.aiAvailable));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {
           const exists = prev.some((s) => s.id === turn.sessionId);
@@ -492,7 +494,21 @@ export function FloatingAiAssistant() {
 
             {/* Unified Command-Bar Composer */}
             {!showHistory && (
-              <div className="p-3 border-t border-border/60 dark:border-white/[0.07] bg-card/30 dark:bg-white/[0.02] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="p-3 border-t border-border/60 dark:border-white/[0.07] bg-card/30 dark:bg-white/[0.02] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
+                {!aiAvailable && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-primary/25 bg-primary/5 text-[11px]">
+                    <span className="text-muted-foreground">
+                      AI provider not active — using SQL fallback.
+                    </span>
+                    <Link
+                      href="/settings/ai"
+                      onClick={() => setIsOpen(false)}
+                      className="text-primary hover:underline font-medium shrink-0"
+                    >
+                      Enable or add key →
+                    </Link>
+                  </div>
+                )}
                 <div className="flex items-center gap-2 rounded-2xl bg-background/80 dark:bg-white/[0.04] border border-border/80 dark:border-white/[0.08] focus-within:border-blue-500/50 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all px-3 py-1.5 shadow-xs">
                   <textarea
                     ref={textareaRef}

@@ -378,4 +378,46 @@ describe("AiSettingsForm Component", () => {
     render(<AiSettingsForm initialData={buildMockOverview()} />);
     expect(screen.queryByTestId("byok-setup-callout")).not.toBeInTheDocument();
   });
+
+  it("persists provider toggle immediately when provider has a saved key and auto-enables on new key save", async () => {
+    const overview = buildMockOverview();
+    overview.providers[1] = {
+      ...overview.providers[1],
+      isEnabled: false, // Gemini has a key in DB, but toggle is off
+      hasKey: true,
+    };
+
+    render(<AiSettingsForm initialData={overview} />);
+
+    // Toggling Gemini switch persists immediately via saveAiProviderConfig
+    const geminiSwitch = screen.getByRole("switch", { name: "Enable Google (Gemini)" });
+    fireEvent.click(geminiSwitch);
+
+    await waitFor(() => {
+      expect(aiActions.saveAiProviderConfig).toHaveBeenCalledWith(
+        "gemini",
+        expect.objectContaining({ isEnabled: true })
+      );
+    });
+
+    // Saving a new key for a disabled provider auto-enables it
+    vi.clearAllMocks();
+    const ollamaCard = screen.getByTestId("provider-card-ollama");
+    const ollamaKeyInput = document.getElementById("api-key-ollama") as HTMLInputElement;
+    fireEvent.change(ollamaKeyInput, { target: { value: "local-secret-1111" } });
+    const saveOllamaBtn = Array.from(ollamaCard.querySelectorAll("button")).find(
+      (b) => b.textContent?.includes("Save Provider")
+    )!;
+    fireEvent.click(saveOllamaBtn);
+
+    await waitFor(() => {
+      expect(aiActions.saveAiProviderConfig).toHaveBeenCalledWith(
+        "ollama",
+        expect.objectContaining({
+          isEnabled: true,
+          apiKey: "local-secret-1111",
+        })
+      );
+    });
+  });
 });

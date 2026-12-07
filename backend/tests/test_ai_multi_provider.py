@@ -662,3 +662,113 @@ async def test_shared_env_keys_disabled_by_default_enforces_byok(monkeypatch):
         assert all(p["keySource"] == "none" and not p["hasKey"] and not p["isEnabled"] for p in providers)
         assert "9999" not in r.text
         assert "8888" not in r.text
+
+
+@pytest.mark.asyncio
+async def test_greeting_fallback_and_short_query_search():
+    from app.ai import chat, rag
+
+    fake_session = AsyncMock()
+    ans, grounding, sources, qtype = await chat._deterministic_domain_fallback(
+        fake_session,
+        uuid4(),
+        "Hi!",
+        ["Food"],
+        currency="NPR",
+        budget_cycle=None,
+        privacy_ctx=UserAiPrivacyContext(),
+    )
+    assert qtype == "smalltalk"
+    assert sources == []
+    assert "spending by category" in ans.lower()
+    assert grounding.get("smalltalk") is True
+
+    # 2-char lexical query must NOT emit ILIKE '%Hi%' substring matching (avoids matching 'Kaushik')
+    captured_sql: list[tuple[str, dict]] = []
+
+    async def fake_execute(stmt, params=None):
+        captured_sql.append((str(stmt), dict(params or {})))
+        return MagicMock(all=lambda: [])
+
+    fake_session.execute = fake_execute
+    hits = await rag.search_lexical(fake_session, uuid4(), "Hi")
+    assert hits == []
+    assert len(captured_sql) == 1
+    assert "ILIKE" not in captured_sql[0][0]
+    assert "like_q" not in captured_sql[0][1]
+
+
+@pytest.mark.asyncio
+async def test_fallback_ollama_reuses_user_configured_model_before_catalog_default(monkeypatch):
+    ai_router.reset_circuits()
+    monkeypatch.setattr(
+        ai_router,
+        "env_provider_defaults",
+        lambda: {
+            pid: ai_router.ResolvedProviderCreds(
+                provider_id=pid,
+                is_enabled=False,
+                api_key=None,
+                key_source="none",
+                key_last4=None,
+                base_url=None,
+            )
+            for pid in list_provider_ids()
+        },
+    )
+
+    class FakeScalar:
+        def __init__(self, val):
+            self._val = val
+
+        def scalar_one_or_none(self):
+            return self._val
+
+        def scalars(self):
+            return SimpleNamespace(all=lambda: self._val)
+
+    u_set = SimpleNamespace(
+        ai_enabled=True,
+        default_provider="ollama",
+        redact_pii=True,
+        local_only=False,
+        allow_redacted_in_privacy_mode=False,
+        debug_redacted_logs=False,
+        monthly_budget_usd=None,
+        task_routes={"insights": {"providerId": "ollama", "model": "qwen2.5:3b-instruct"}},
+        fallback_order=["gemini", "ollama"],
+    )
+    p_cfgs = [
+        SimpleNamespace(
+            provider_id="ollama",
+            is_enabled=True,
+            api_key_encrypted=None,
+            key_last4=None,
+            base_url="http://localhost:11434",
+            preset="ollama",
+        )
+    ]
+
+    class FakeSession:
+        def __init__(self):
+            self.step = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def execute(self, _stmt):
+            self.step += 1
+            if self.step == 1:
+                return FakeScalar(u_set)
+            if self.step == 2:
+                return FakeScalar(p_cfgs)
+            return FakeScalar({})
+
+    monkeypatch.setattr(ai_router, "ReadonlySessionLocal", lambda: FakeSession())
+    plan = await ai_router.build_runtime_plan(uuid4(), "chat")
+    assert len(plan.candidates) == 1
+    assert plan.candidates[0][0].id == "ollama"
+    assert plan.candidates[0][1] == "qwen2.5:3b-instruct"

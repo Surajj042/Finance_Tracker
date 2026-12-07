@@ -252,20 +252,68 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
     setFallbackOrder(copy);
   }
 
+  async function handleToggleProviderEnabled(providerId: string) {
+    const prov = providersById[providerId];
+    if (!prov) return;
+    const prevEnabled = Boolean(enabledMap[providerId]);
+    const nextEnabled = !prevEnabled;
+    setEnabledMap((prev) => ({ ...prev, [providerId]: nextEnabled }));
+
+    // Persist immediately if provider already has credentials or is local so switching it on
+    // takes effect without having to re-click Save Provider.
+    if (!prov.hasKey && !prov.isLocal) {
+      return;
+    }
+    try {
+      setSavingProvider((s) => ({ ...s, [providerId]: true }));
+      const res = await saveAiProviderConfig(providerId, {
+        isEnabled: nextEnabled,
+        apiKey: null,
+        clearApiKey: false,
+        baseUrl: prov.supportsCustomBaseUrl ? baseUrls[providerId] : null,
+        preset: presets[providerId] || null,
+      });
+      setProviders((prev) =>
+        prev.map((p) =>
+          p.id === providerId
+            ? {
+                ...p,
+                isEnabled: res.isEnabled,
+                hasKey: res.hasKey,
+                keySource: res.keySource,
+                maskedKey: res.maskedKey,
+                baseUrl: res.baseUrl || p.defaultBaseUrl,
+              }
+            : p
+        )
+      );
+      toast.success(
+        `${prov.displayName} ${res.isEnabled ? "enabled" : "disabled"}`
+      );
+    } catch (err: unknown) {
+      setEnabledMap((prev) => ({ ...prev, [providerId]: prevEnabled }));
+      toast.error(err instanceof Error ? err.message : "Failed to update provider status");
+    } finally {
+      setSavingProvider((s) => ({ ...s, [providerId]: false }));
+    }
+  }
+
   async function handleSaveProvider(providerId: string, clearKey = false) {
     const prov = providersById[providerId];
     if (!prov) return;
     try {
       setSavingProvider((s) => ({ ...s, [providerId]: true }));
       const typedKey = (keyInputs[providerId] || "").trim();
+      const nextEnabled = !clearKey && typedKey.length > 0 ? true : Boolean(enabledMap[providerId]);
       const res = await saveAiProviderConfig(providerId, {
-        isEnabled: Boolean(enabledMap[providerId]),
+        isEnabled: nextEnabled,
         apiKey: clearKey ? null : typedKey || null,
         clearApiKey: clearKey,
         baseUrl: prov.supportsCustomBaseUrl ? baseUrls[providerId] : null,
         preset: presets[providerId] || null,
       });
 
+      setEnabledMap((prev) => ({ ...prev, [providerId]: res.isEnabled }));
       setKeyInputs((s) => ({ ...s, [providerId]: "" }));
       setShowKey((s) => ({ ...s, [providerId]: false }));
       setProviders((prev) =>
@@ -349,6 +397,24 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
 
     try {
       setIsSavingGlobal(true);
+      // Persist any pending provider enable switches for providers that already have credentials/local endpoints.
+      const pendingProviderSyncs = providers.filter(
+        (p) => (p.hasKey || p.isLocal) && Boolean(enabledMap[p.id]) !== p.isEnabled
+      );
+      for (const p of pendingProviderSyncs) {
+        const res = await saveAiProviderConfig(p.id, {
+          isEnabled: Boolean(enabledMap[p.id]),
+          apiKey: null,
+          clearApiKey: false,
+          baseUrl: p.supportsCustomBaseUrl ? baseUrls[p.id] : null,
+          preset: presets[p.id] || null,
+        });
+        setProviders((prev) =>
+          prev.map((item) =>
+            item.id === p.id ? { ...item, isEnabled: res.isEnabled } : item
+          )
+        );
+      }
       await saveAiSettings({
         aiEnabled,
         defaultProvider: shortcutProvider || null,
@@ -573,9 +639,7 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
                         role="switch"
                         aria-checked={isEnabled}
                         aria-label={`Enable ${prov.displayName}`}
-                        onClick={() =>
-                          setEnabledMap((prev) => ({ ...prev, [prov.id]: !isEnabled }))
-                        }
+                        onClick={() => handleToggleProviderEnabled(prov.id)}
                         className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 mt-0.5 ${
                           isEnabled ? "bg-primary" : "bg-muted border border-border"
                         }`}
