@@ -285,7 +285,19 @@ export function useKpiCalculations(
       }
 
       let netInvChangeCents = 0;
-      if (aggregates && !isCustomCycle) {
+      const investIds = new Set(investmentAccounts.map((a) => String(a.id)));
+      if (aggregates?.monthlyBreakdowns?.length && !isCustomCycle) {
+        for (const b of aggregates.monthlyBreakdowns) {
+          if (
+            b.year === currentYear &&
+            b.month === currentMonth &&
+            b.accountId &&
+            investIds.has(String(b.accountId))
+          ) {
+            netInvChangeCents += (b.incomeCents || 0) - (b.expenseCents || 0);
+          }
+        }
+      } else if (aggregates && !isCustomCycle) {
         const currentInv = aggregates.investmentFlows.find(
           (f) => f.year === currentYear && f.month === currentMonth
         );
@@ -295,7 +307,7 @@ export function useKpiCalculations(
           if (!t.date || t.type === "transfer" || Boolean(t.transferGroupId) || isIouTransactionType(t.type)) continue;
           if (isDateInCycle(t.date, currentCycle)) {
             const acc = accounts.find((a) => a.id === t.accountId);
-            if (acc && (acc.type?.toLowerCase().includes("invest") || acc.type?.toLowerCase().includes("saving"))) {
+            if (acc && acc.type?.toLowerCase().includes("invest")) {
               const amtCents = Math.abs(t.amount);
               if (t.type === "income") netInvChangeCents += amtCents;
               if (t.type === "expense") netInvChangeCents -= amtCents;

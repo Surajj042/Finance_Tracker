@@ -1127,3 +1127,40 @@ async def test_save_transaction_with_recurring_id_advances_next_date(pg_audit):
             await session.execute(select(RecurringTransaction).where(RecurringTransaction.id == rec_id))
         ).scalar_one()
         assert reloaded_rec.next_date.date().isoformat() == "2026-11-09"
+
+
+@pytest.mark.asyncio
+async def test_dashboard_investment_flows_excludes_savings_accounts(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            sav = Account(user_id=uid, name="Savings", type="savings", balance=500000)
+            inv = Account(user_id=uid, name="Broker", type="investment", balance=300000)
+            session.add_all([sav, inv])
+            await session.flush()
+            session.add_all([
+                Transaction(
+                    user_id=uid,
+                    account_id=sav.id,
+                    type="income",
+                    amount=200000,
+                    date=datetime(2026, 11, 10, 12),
+                    merchant="Salary Save",
+                    status="completed",
+                ),
+                Transaction(
+                    user_id=uid,
+                    account_id=inv.id,
+                    type="income",
+                    amount=50000,
+                    date=datetime(2026, 11, 11, 12),
+                    merchant="Dividend",
+                    status="completed",
+                ),
+            ])
+    app_cache.invalidate_prefix("")
+    aggs = await dashboard_service.get_dashboard_aggregates(uid)
+    assert aggs["investmentFlows"] == [
+        {"year": 2026, "month": 10, "incomeCents": 50000, "expenseCents": 0}
+    ]

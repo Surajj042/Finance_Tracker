@@ -129,28 +129,37 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     );
   });
 
-  it.fails("AUD-018: useKpiCalculations investmentTrend excludes savings account flows when investmentValue only counts invest accounts", () => {
+  it("AUD-018: useKpiCalculations investmentTrend excludes savings account flows when investmentValue only counts invest accounts", () => {
     const invAccounts = [
       { id: "inv-1", name: "NEPSE Broker", type: "investment", balance: 500_000, isArchived: false, createdAt: "2026-01-01T12:00:00" },
       { id: "sav-1", name: "Savings", type: "savings", balance: 500_000, isArchived: false, createdAt: "2026-01-01T12:00:00" },
     ];
-    // Backend investmentFlows includes both 'investment' and 'savings' accounts -> +2000.00 from savings
+    const savTx = [
+      { id: "tx-sav", accountId: "sav-1", type: "income", amount: 200_000, date: "2026-11-10T12:00:00Z" },
+    ];
     const aggregates = {
       monthlyFlows: [{ year: 2026, month: 10, incomeCents: 200_000, expenseCents: 0 }],
-      investmentFlows: [{ year: 2026, month: 10, incomeCents: 200_000, expenseCents: 0 }],
+      investmentFlows: [],
       dailyFlows: [],
+      monthlyBreakdowns: [{ year: 2026, month: 10, accountId: "sav-1", categoryId: null, incomeCents: 200_000, expenseCents: 0 }],
       earliestTransactionDate: "2026-01-01T12:00:00Z",
     };
     const wrapper = ({ children }: { children: React.ReactNode }) =>
       React.createElement(PreferencesProvider, null, children);
 
-    const { result } = renderHook(
+    const { result: fromAggs } = renderHook(
       () =>
-        useKpiCalculations(invAccounts, [], [], { type: "month", year: 2026, month: 10 }, aggregates),
+        useKpiCalculations(invAccounts, savTx, savTx, { type: "month", year: 2026, month: 10 }, aggregates),
       { wrapper }
     );
-    // investmentValue = 5000.00; savings net +2000.00 gives prevInv = 3000.00 -> buggy +66.7% instead of +0.0%
-    expect(result.current.investmentTrend).toBe("+0.0%");
+    expect(fromAggs.current.investmentTrend).toBe("+0.0%");
+
+    const { result: fromFallback } = renderHook(
+      () =>
+        useKpiCalculations(invAccounts, savTx, savTx, { type: "month", year: 2026, month: 10 }, null),
+      { wrapper }
+    );
+    expect(fromFallback.current.investmentTrend).toBe("+0.0%");
   });
 
   it.fails("AUD-024: useKpiCalculations honors 'all' period instead of falling back to getCurrentCycle", () => {

@@ -35,7 +35,7 @@ function buildScopedAggregates(
 
   const investAccountIds = new Set(
     (accounts || [])
-      .filter((a: any) => ["investment", "savings"].includes(String(a.type || "").toLowerCase()))
+      .filter((a: any) => String(a.type || "").toLowerCase().includes("invest"))
       .map((a: any) => String(a.id))
   );
 

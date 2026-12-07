@@ -113,7 +113,7 @@ def _aggregate_tasks(user_id: UUID) -> list:
                         "FROM ious WHERE user_id = :uid AND source_split_id IS NOT NULL "
                         "AND linked_transaction_id IS NOT NULL GROUP BY linked_transaction_id) split_off "
                         "ON split_off.linked_transaction_id = t.id, tz_ctx "
-                        "WHERE t.user_id = :uid AND LOWER(a.type) IN ('investment', 'savings') "
+                        "WHERE t.user_id = :uid AND LOWER(a.type) LIKE '%invest%' "
                         "AND t.type IN ('income', 'expense') AND t.transfer_group_id IS NULL "
                         "GROUP BY 1, 2 ORDER BY 1, 2"
                     ),
@@ -324,7 +324,7 @@ async def _finalize_aggregates_with_fx(
         mb[0] += inc_val
         mb[1] += exp_val
 
-        if acc_type.get(r.account_id) in ("investment", "savings"):
+        if "invest" in acc_type.get(r.account_id, ""):
             it = invest_totals.setdefault((y, m), [0, 0])
             it[0] += inc_val
             it[1] += exp_val
