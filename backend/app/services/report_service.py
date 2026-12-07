@@ -154,11 +154,12 @@ async def get_report(user_id: UUID) -> dict:
     # Category rankings over the trailing 12 cycles (future-dated excluded)
     category_totals: dict[str, int] = {}
     total_expense_minor = 0
+    today_d = now.date()
     for row in transactions:
         if row.type != "expense" or not row.category_id:
             continue
         tx_d = row.date.date()
-        if tx_d < window_start_date or row.date > now:
+        if tx_d < window_start_date or tx_d > today_d:
             continue
         cat_name = categories.get(row.category_id)
         if not cat_name:

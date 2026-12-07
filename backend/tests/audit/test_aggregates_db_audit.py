@@ -371,7 +371,6 @@ async def test_report_service_net_worth_liability_sign(pg_audit):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-006: report_service categoryRankings drops today's 12:00 UTC-anchored expense before 12:00 UTC")
 async def test_report_service_category_rankings_includes_today_before_noon_utc(pg_audit, monkeypatch):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
