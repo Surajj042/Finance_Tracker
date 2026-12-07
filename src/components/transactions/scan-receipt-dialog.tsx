@@ -17,6 +17,8 @@ import { ScanLine, Upload, Loader2, FileText, RotateCcw, Camera } from "lucide-r
 import { toast } from "sonner";
 import { scanReceipt, type ScanReceiptDraft } from "@/app/(workspace)/dashboard/actions/ai-actions";
 import { saveTransaction } from "@/app/(workspace)/dashboard/actions";
+import { usePrivacy } from "@/hooks/use-privacy";
+import { formatMoney as formatCurrencyMoney } from "@/lib/currency";
 
 interface ScanReceiptDialogProps {
   open: boolean;
@@ -106,6 +108,7 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { isPrivacyMode } = usePrivacy();
   const [draft, setDraft] = useState<ScanReceiptDraft | null>(null);
 
   const reset = () => {
@@ -186,7 +189,8 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
     }
   };
 
-  const formatMoney = (minor: number) => (minor / 100).toFixed(2);
+  const formatItemPrice = (minor: number, currency?: string) =>
+    formatCurrencyMoney(minor, { currency: currency || "NPR", privacy: isPrivacyMode });
 
   return (
     <Dialog open={open} onOpenChange={(val) => !val && handleClose()}>
@@ -340,7 +344,7 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
                 <label className="text-sm font-medium">Line Items (optional — saved to notes)</label>
                 <Input
                   name="notes"
-                  defaultValue={draft.lineItems.map(li => `${li.name} x${li.qty} (${formatMoney(li.price)})`).join(", ")}
+                  defaultValue={draft.lineItems.map(li => `${li.name} x${li.qty} (${formatItemPrice(li.price, draft.currency)})`).join(", ")}
                   placeholder="Line items"
                 />
               </div>

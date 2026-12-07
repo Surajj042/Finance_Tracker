@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
 import { Money } from "@/components/ui/money";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -607,7 +608,7 @@ export function QuickAddBar({
                         setActiveChip(null);
                       }}
                     >
-                      {formatMoney(centsOption, { currency: effectiveCurrency })}
+                      {formatMoney(centsOption, { currency: effectiveCurrency, privacy: isPrivacyMode })}
                     </Button>
                   ))}
                 </div>
@@ -986,7 +987,7 @@ export function QuickAddBar({
             {renderChip(
               "amount",
               effectiveAmountCents !== null && effectiveAmountCents > 0 ? (
-                <Money cents={effectiveAmountCents} currency={effectiveCurrency} disablePeek />
+                <Money cents={effectiveAmountCents} currency={effectiveCurrency} />
               ) : (
                 "Confirm amount"
               ),
@@ -1123,11 +1124,8 @@ export function QuickAddBar({
                       placeholder="Merchant"
                       className="col-span-2 sm:col-span-1 h-9 text-xs"
                     />
-                    <Input
+                    <CurrencyInput
                       aria-label="Row amount"
-                      type="number"
-                      step="0.01"
-                      min="0.01"
                       value={row.amountCents !== null ? String(fromMinorUnits(row.amountCents)) : ""}
                       onChange={(e) => {
                         const val = Number(e.target.value);

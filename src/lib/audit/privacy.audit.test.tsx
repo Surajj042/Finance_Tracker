@@ -44,7 +44,7 @@ describe("AUD Privacy Mode Masking & Leak Checks", () => {
     expect(document.body.textContent).toContain("••••");
   });
 
-  it.fails("AUD-027: QuickAddBar candidate popover does not leak unmasked amounts when privacy mode is active", () => {
+  it("AUD-027: QuickAddBar candidate popover does not leak unmasked amounts when privacy mode is active", () => {
     render(
       React.createElement(
         PreferencesProvider,
@@ -62,12 +62,11 @@ describe("AUD Privacy Mode Masking & Leak Checks", () => {
     const amountChip = screen.getByRole("button", { name: /amount/i });
     fireEvent.click(amountChip);
 
-    // Bug: quick-add-bar.tsx:610 calls formatMoney(centsOption, { currency }) without privacy: isPrivacyMode
     expect(document.body.textContent).not.toContain("Rs. 120.00");
     expect(document.body.textContent).not.toContain("Rs. 350.00");
   });
 
-  it.fails("AUD-027: QuickAddBar preview chip still lets user verify parsed amount before saving when privacy mode is active", () => {
+  it("AUD-027: QuickAddBar preview chip still lets user verify parsed amount before saving when privacy mode is active", () => {
     render(
       React.createElement(
         PreferencesProvider,
@@ -82,7 +81,13 @@ describe("AUD Privacy Mode Masking & Leak Checks", () => {
 
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "500 on 5th" } });
-    // With disablePeek in privacy mode, the parsed amount chip hides '500.00' completely before Enter save
-    expect(document.body.textContent).toContain("500.00");
+    const amountChip = screen.getByRole("button", { name: /Edit amount/i });
+    expect(amountChip.textContent).toContain("••••");
+
+    // Clicking the chip lets the user inspect and verify the parsed amount before saving
+    fireEvent.click(amountChip);
+    const amountInput = document.getElementById("qa-edit-amount") as HTMLInputElement;
+    expect(amountInput).toBeTruthy();
+    expect(amountInput.value).toBe("500");
   });
 });
