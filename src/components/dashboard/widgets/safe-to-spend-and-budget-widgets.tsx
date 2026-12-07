@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { ShieldCheck, Target } from "lucide-react";
@@ -48,6 +48,8 @@ export function SafeToSpendWidget({
 }) {
   const { tier } = useWidgetSize();
   const prefs = usePreferences();
+  const [showFormula, setShowFormula] = useState(false);
+  const [activeSegment, setActiveSegment] = useState<"spent" | "bills" | "goals" | "safe" | null>(null);
   const budgetCycle = useMemo(
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
     [propBudgetCycle, prefs?.budgetCycle]
@@ -189,6 +191,45 @@ export function SafeToSpendWidget({
   }
 
   if (tier === "S") {
+    if (showFormula) {
+      return (
+        <div className="h-full flex flex-col justify-between gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/50 text-widget-meta">
+            <span className="font-semibold text-foreground truncate">Breakdown</span>
+            <button
+              type="button"
+              data-swatch="true"
+              onClick={() => setShowFormula(false)}
+              aria-label="Back to Safe to Spend summary"
+              className="px-1.5 py-0.5 rounded-md bg-accent/60 hover:bg-accent text-[11px] font-medium text-foreground cursor-pointer shrink-0"
+            >
+              Back
+            </button>
+          </div>
+          <div className="space-y-0.5 text-[11px] font-numbers">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground font-sans truncate">{calc.baselineSource}</span>
+              <span className="font-medium text-foreground"><Money cents={calc.baselineCents} /></span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground font-sans truncate">Spent</span>
+              <span className="text-foreground">-<Money cents={calc.spentCents} /></span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground font-sans truncate">Bills due</span>
+              <span className="text-foreground">-<Money cents={calc.upcomingBillsCents} /></span>
+            </div>
+            {calc.goalPaceCents > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground font-sans truncate">Goals pace</span>
+                <span className="text-foreground">-<Money cents={calc.goalPaceCents} /></span>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
         <div>
@@ -212,16 +253,21 @@ export function SafeToSpendWidget({
           ) : (
             <span className="text-muted-foreground">{calc.baselineSource}</span>
           )}
-          <span
+          <button
+            type="button"
+            data-swatch="true"
+            aria-expanded={showFormula}
+            aria-label="Toggle Safe to Spend breakdown"
+            onClick={() => setShowFormula(true)}
             className={cn(
-              "px-1.5 py-0.5 rounded-full font-medium shrink-0",
+              "px-2 py-0.5 rounded-full font-medium shrink-0 transition-opacity hover:opacity-85 cursor-pointer ring-1 ring-inset",
               isNegative
-                ? "bg-destructive/12 text-destructive"
-                : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                ? "bg-destructive/12 text-destructive ring-destructive/25"
+                : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 ring-emerald-500/25"
             )}
           >
             {isNegative ? "Over limit" : "Available"}
-          </span>
+          </button>
         </div>
       </div>
     );
@@ -259,38 +305,76 @@ export function SafeToSpendWidget({
         )}
       </div>
 
-      {/* Allocation bar */}
-      <div className="space-y-1.5 shrink-0">
-        <div className="h-2.5 w-full rounded-full bg-accent/60 overflow-hidden flex">
-          {spentPct > 0 && (
-            <div
-              className="h-full bg-chart-1"
-              style={{ width: `${spentPct}%` }}
-              title="Spent"
-            />
-          )}
-          {billsPct > 0 && (
-            <div
-              className="h-full bg-amber-500"
-              style={{ width: `${billsPct}%` }}
-              title="Upcoming bills"
-            />
-          )}
-          {goalsPct > 0 && (
-            <div
-              className="h-full bg-chart-3"
-              style={{ width: `${goalsPct}%` }}
-              title="Goal pace"
-            />
-          )}
-          {safePct > 0 && (
-            <div
-              className="h-full bg-emerald-500"
-              style={{ width: `${safePct}%` }}
-              title="Safe to spend"
-            />
+      {/* Interactive Allocation bar */}
+      <div className="space-y-1 shrink-0">
+        <div
+          onMouseLeave={() => setActiveSegment(null)}
+          className="h-2.5 w-full rounded-full bg-accent/60 overflow-hidden flex"
+        >
+          {(
+            [
+              { id: "spent", pct: spentPct, color: "bg-chart-1", label: "Spent", cents: calc.spentCents },
+              { id: "bills", pct: billsPct, color: "bg-amber-500", label: "Upcoming bills", cents: calc.upcomingBillsCents },
+              { id: "goals", pct: goalsPct, color: "bg-chart-3", label: "Goal pace", cents: calc.goalPaceCents },
+              { id: "safe", pct: safePct, color: "bg-emerald-500", label: "Safe to spend", cents: Math.max(0, calc.safeCents) },
+            ] as const
+          ).map((seg) =>
+            seg.pct > 0 ? (
+              <button
+                key={seg.id}
+                type="button"
+                data-swatch="true"
+                onMouseEnter={() => setActiveSegment(seg.id)}
+                onClick={() => setActiveSegment((prev) => (prev === seg.id ? null : seg.id))}
+                aria-label={`${seg.label}: ${Math.round(seg.pct)}%`}
+                title={seg.label}
+                className={cn(
+                  "h-full transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-primary",
+                  seg.color,
+                  activeSegment && activeSegment !== seg.id && "opacity-40"
+                )}
+                style={{ width: `${seg.pct}%` }}
+              />
+            ) : null
           )}
         </div>
+        {activeSegment && (
+          <div className="flex items-center justify-between text-[11px] font-medium text-foreground">
+            <span>
+              {activeSegment === "spent"
+                ? "Spent so far"
+                : activeSegment === "bills"
+                  ? "Upcoming cycle bills"
+                  : activeSegment === "goals"
+                    ? "Active goal pace"
+                    : "Safe to spend"}
+            </span>
+            <span className="font-numbers">
+              <Money
+                cents={
+                  activeSegment === "spent"
+                    ? calc.spentCents
+                    : activeSegment === "bills"
+                      ? calc.upcomingBillsCents
+                      : activeSegment === "goals"
+                        ? calc.goalPaceCents
+                        : Math.max(0, calc.safeCents)
+                }
+              />{" "}
+              (
+              {Math.round(
+                activeSegment === "spent"
+                  ? spentPct
+                  : activeSegment === "bills"
+                    ? billsPct
+                    : activeSegment === "goals"
+                      ? goalsPct
+                      : safePct
+              )}
+              %)
+            </span>
+          </div>
+        )}
       </div>
 
       {tier === "M" ? (

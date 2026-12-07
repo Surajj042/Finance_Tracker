@@ -67,6 +67,7 @@ export function CashFlowWidget({
   const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const [timeframe, setTimeframe] = useState<"1M" | "6M" | "1Y">("6M");
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const series = useMemo(() => {
     const buckets =
@@ -148,22 +149,31 @@ export function CashFlowWidget({
   }
 
   if (tier === "S") {
+    const scrub = hoverIdx !== null && series[hoverIdx] ? series[hoverIdx] : null;
+    const netDisplay = scrub ? scrub.netCents : periodStats.net;
+    const inDisplay = scrub ? scrub.incomeCents : periodStats.inc;
+    const outDisplay = scrub ? scrub.expenseCents : periodStats.exp;
+
     return (
       <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
         <div>
-          <HeroMoney cents={periodStats.net} showSign />
+          <HeroMoney cents={netDisplay} showSign />
           <div className="flex items-center gap-3 mt-1 text-widget-meta font-numbers">
+            {scrub && <span className="font-sans font-medium text-primary shrink-0">{scrub.name}</span>}
             <span className="text-emerald-600 dark:text-emerald-400 truncate">
-              +<Money cents={periodStats.inc} />
+              +<Money cents={inDisplay} />
             </span>
             <span className="text-muted-foreground truncate">
-              -<Money cents={periodStats.exp} />
+              -<Money cents={outDisplay} />
             </span>
           </div>
         </div>
         <MiniSparkline
           values={series.map((s) => s.net)}
-          color={periodStats.net >= 0 ? "#10B981" : "var(--destructive)"}
+          color={netDisplay >= 0 ? "#10B981" : "var(--destructive)"}
+          activeIndex={hoverIdx}
+          onHoverIndex={setHoverIdx}
+          ariaLabel="Cash flow net trend"
         />
       </div>
     );
@@ -706,6 +716,8 @@ export function SpendingTrendWidget({
     [propBudgetCycle, ctxBudgetCycle]
   );
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<"current" | "previous">("current");
 
   const activeCycle = useMemo(
     () => resolveCycleFromPeriod(selectedPeriod, budgetCycle),
@@ -833,37 +845,78 @@ export function SpendingTrendWidget({
   }
 
   if (tier === "S") {
+    const activePoints =
+      viewMode === "previous" || sparkPoints.length < 2
+        ? trend.points.map((p) => ({ day: p.day, cents: Math.round(p.previous * 100), value: p.previous }))
+        : trend.points
+            .filter((p): p is { day: string; current: number; previous: number } => p.current !== null)
+            .map((p) => ({ day: p.day, cents: Math.round(p.current * 100), value: p.current }));
+
+    const scrub = hoverIdx !== null && activePoints[hoverIdx] ? activePoints[hoverIdx] : null;
+    const baseTotal = viewMode === "previous" ? trend.prevTotalCents : trend.currTotalCents;
+    const displayCents = scrub ? scrub.cents : baseTotal;
+    const sameDayPrev =
+      hoverIdx !== null && trend.points[hoverIdx]
+        ? Math.round(trend.points[hoverIdx].previous * 100)
+        : trend.prevAtSamePointCents;
+
     return (
       <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
         <div>
-          <HeroMoney cents={trend.currTotalCents} />
-          <div className="flex items-center gap-1.5 mt-1 text-widget-meta">
-            {trend.deltaPct !== null ? (
-              <>
-                <span
-                  className={cn(
-                    "inline-flex items-center font-semibold font-numbers",
-                    isLower
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-rose-600 dark:text-rose-400"
-                  )}
-                >
-                  {isLower ? <ArrowDownRight size={12} /> : <ArrowUpRight size={12} />}
-                  {Math.abs(trend.deltaPct).toFixed(1)}%
+          <HeroMoney cents={displayCents} />
+          <div className="flex items-center justify-between gap-1.5 mt-1 text-widget-meta">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {scrub ? (
+                <span className="text-primary font-medium truncate">
+                  {viewMode === "previous" ? "Prior" : "This"} {scrub.day} · prior <Money cents={sameDayPrev} />
                 </span>
-                <span className="text-muted-foreground truncate">vs same day last period</span>
-              </>
-            ) : (
-              <span className="text-muted-foreground truncate">
-                Avg <Money cents={trend.avgDailyCents} /> / day
-              </span>
-            )}
+              ) : viewMode === "previous" ? (
+                <span className="text-muted-foreground truncate">
+                  Prior period · same day <Money cents={trend.prevAtSamePointCents} />
+                </span>
+              ) : trend.deltaPct !== null ? (
+                <>
+                  <span
+                    className={cn(
+                      "inline-flex items-center font-semibold font-numbers shrink-0",
+                      isLower
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400"
+                    )}
+                  >
+                    {isLower ? <ArrowDownRight size={12} /> : <ArrowUpRight size={12} />}
+                    {Math.abs(trend.deltaPct).toFixed(1)}%
+                  </span>
+                  <span className="text-muted-foreground truncate">vs same day last period</span>
+                </>
+              ) : (
+                <span className="text-muted-foreground truncate">
+                  Avg <Money cents={trend.avgDailyCents} /> / day
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-swatch="true"
+              onClick={() => {
+                setHoverIdx(null);
+                setViewMode((m) => (m === "current" ? "previous" : "current"));
+              }}
+              aria-label="Switch between this period and prior period"
+              className="px-1.5 py-0.5 rounded-md bg-accent/55 hover:bg-accent text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+            >
+              {viewMode === "previous" ? "Current" : "Prior"}
+            </button>
           </div>
         </div>
 
         <MiniSparkline
-          values={sparkPoints.length >= 2 ? sparkPoints : trend.points.map((p) => p.previous)}
-          color={isLower ? "#10B981" : "var(--chart-5)"}
+          values={activePoints.map((p) => p.value)}
+          color={viewMode === "previous" ? "var(--muted-foreground)" : isLower ? "#10B981" : "var(--chart-5)"}
+          activeIndex={hoverIdx}
+          onHoverIndex={setHoverIdx}
+          ariaLabel="Cumulative spending trend"
         />
       </div>
     );

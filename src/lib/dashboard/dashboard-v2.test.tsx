@@ -14,9 +14,11 @@ import {
   createInitialEditorState,
   layoutEditorReducer,
 } from "./layout-reducer";
+import { MiniSparkline } from "@/components/dashboard/widget-primitives";
 import {
   DASHBOARD_SCHEMA_VERSION,
   getDefaultLayout,
+  getPresetLayout,
   parseAndMigrateLayout,
 } from "./layout-schema";
 import {
@@ -570,5 +572,116 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     const btn1M = Array.from(tfGroup.querySelectorAll("button")).find((b) => b.textContent === "1M");
     expect(btn1M).toBeTruthy();
     fireEvent.click(btn1M!);
+  }, 15000);
+
+  it("supports inline breakdown flips, prior toggles, cycle stepping, period jump, and sparkline scrubbing across all 4 top KPI cards", () => {
+    // 1. MiniSparkline pointer scrub & leave
+    const onHover = vi.fn();
+    render(
+      <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
+        <MiniSparkline values={[10, 20, 40, 80]} onHoverIndex={onHover} ariaLabel="Test sparkline" />
+      </PreferencesProvider>
+    );
+    const spark = screen.getByRole("img", { name: "Test sparkline" });
+    spark.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 28, right: 100, bottom: 28, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerMove(spark, { clientX: 67 });
+    expect(onHover).toHaveBeenCalledWith(2);
+    fireEvent.pointerLeave(spark);
+    expect(onHover).toHaveBeenLastCalledWith(null);
+
+    // 2. Render Analyst top row (Net Worth, Safe to Spend, Spending Trend, Cycle Recap all in S tier)
+    const analystDesktop = getPresetLayout("analyst", "desktop");
+    const { container } = render(
+      <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
+        <DashboardClient
+          user={{ id: "user-1", email: "test@example.com" }}
+          initialBreakpoint="desktop"
+          initialLayouts={{ desktop: analystDesktop }}
+          accounts={[
+            { id: "acc-1", name: "Main Checking", type: "checking", balance: 190816, isArchived: false },
+          ]}
+          categories={[
+            { id: "c1", name: "Food", type: "expense", color: "#5B8CFF" },
+          ]}
+          budgets={[
+            { id: "b1", userId: "user-1", categoryId: "c1", amount: 500000, period: "monthly", createdAt: "2026-01-01T00:00:00Z" },
+          ]}
+          transactions={[
+            {
+              id: "t-curr",
+              accountId: "acc-1",
+              categoryId: "c1",
+              amount: -120000,
+              type: "expense",
+              merchant: "Cafe",
+              date: "2026-12-03T10:00:00Z",
+            },
+            {
+              id: "t-prev-inc",
+              accountId: "acc-1",
+              amount: 15000,
+              type: "income",
+              merchant: "Refund",
+              date: "2026-11-15T10:00:00Z",
+            },
+            {
+              id: "t-prev-exp",
+              accountId: "acc-1",
+              categoryId: "c1",
+              amount: -1009345,
+              type: "expense",
+              merchant: "Electronics",
+              date: "2026-11-02T10:00:00Z",
+            },
+            {
+              id: "t-oct",
+              accountId: "acc-1",
+              categoryId: "c1",
+              amount: -200000,
+              type: "expense",
+              merchant: "Flight",
+              date: "2026-10-12T10:00:00Z",
+            },
+          ]}
+        />
+      </PreferencesProvider>
+    );
+
+    const netWorthCard = container.querySelector('[data-widget-type="net-worth"]') as HTMLElement;
+    const safeCard = container.querySelector('[data-widget-type="safe-to-spend"]') as HTMLElement;
+    const trendCard = container.querySelector('[data-widget-type="spending-trend"]') as HTMLElement;
+    const recapCard = container.querySelector('[data-widget-type="monthly-recap"]') as HTMLElement;
+
+    // Net Worth S-tier flips to breakdown and back
+    fireEvent.click(within(netWorthCard).getByRole("button", { name: /Show Net Worth breakdown/i }));
+    expect(within(netWorthCard).getByText("Assets")).toBeInTheDocument();
+    expect(within(netWorthCard).getByText("Main Checking")).toBeInTheDocument();
+    fireEvent.click(within(netWorthCard).getByRole("button", { name: /Show Net Worth trend/i }));
+    expect(within(netWorthCard).getByRole("button", { name: /Show Net Worth breakdown/i })).toBeInTheDocument();
+
+    // Safe to Spend S-tier flips to formula breakdown and back
+    fireEvent.click(within(safeCard).getByRole("button", { name: /Toggle Safe to Spend breakdown/i }));
+    expect(within(safeCard).getByText("Cycle budget")).toBeInTheDocument();
+    expect(within(safeCard).getByText("Spent")).toBeInTheDocument();
+    fireEvent.click(within(safeCard).getByRole("button", { name: /Back to Safe to Spend summary/i }));
+    expect(within(safeCard).getByRole("button", { name: /Toggle Safe to Spend breakdown/i })).toBeInTheDocument();
+
+    // Spending Trend S-tier switches to Prior period and back
+    fireEvent.click(within(trendCard).getByRole("button", { name: /Switch between this period and prior period/i }));
+    expect(within(trendCard).getByText(/Prior period/i)).toBeInTheDocument();
+    fireEvent.click(within(trendCard).getByRole("button", { name: /Switch between this period and prior period/i }));
+    expect(within(trendCard).getByText(/vs same day last period/i)).toBeInTheDocument();
+
+    // Cycle Recap S-tier avoids unreadable -6629% label, flips breakdown, steps back to October, and jumps dashboard period
+    expect(within(recapCard).getByText("Deficit cycle")).toBeInTheDocument();
+    fireEvent.click(within(recapCard).getByRole("button", { name: /Toggle Cycle Recap breakdown/i }));
+    expect(within(recapCard).getByText("Income")).toBeInTheDocument();
+    expect(within(recapCard).getByText("Spent")).toBeInTheDocument();
+    fireEvent.click(within(recapCard).getByRole("button", { name: /Back to Cycle Recap summary/i }));
+
+    fireEvent.click(within(recapCard).getByRole("button", { name: /Previous recap cycle/i }));
+    expect(within(recapCard).getByText(/October 2026/i)).toBeInTheDocument();
+    fireEvent.click(within(recapCard).getByRole("button", { name: /View October 2026 on dashboard/i }));
+    expect(screen.getByRole("button", { name: /Select budget cycle: October 2026/i })).toBeInTheDocument();
   }, 15000);
 });

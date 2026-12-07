@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Area,
@@ -77,6 +77,8 @@ export function NetWorthWidget({
   const { formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
   const budgetCycle = propBudgetCycle ?? ctxBudgetCycle;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   const activeAccounts = useMemo(
     () => (accounts || []).filter((a) => !a.isArchived),
@@ -154,38 +156,127 @@ export function NetWorthWidget({
   }
 
   if (tier === "S") {
+    if (showBreakdown) {
+      return (
+        <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/50 text-widget-meta">
+            <span className="font-medium text-foreground">
+              Assets <strong className="font-numbers text-emerald-600 dark:text-emerald-400"><Money cents={assetsCents} /></strong>
+            </span>
+            {liabilitiesCents > 0 && (
+              <span className="font-medium text-muted-foreground">
+                Debt <strong className="font-numbers text-rose-600 dark:text-rose-400"><Money cents={liabilitiesCents} /></strong>
+              </span>
+            )}
+            <button
+              type="button"
+              data-swatch="true"
+              onClick={() => setShowBreakdown(false)}
+              aria-label="Show Net Worth trend"
+              className="px-1.5 py-0.5 rounded-md bg-accent/60 hover:bg-accent text-[11px] font-medium text-foreground cursor-pointer shrink-0"
+            >
+              Trend
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col justify-center gap-1">
+            {topAccounts.slice(0, 2).map((acc) => {
+              const liab = isLiabilityAccount(acc.type);
+              const bal = liab ? -Math.abs(acc.balance || 0) : Number(acc.balance || 0);
+              const isSelected = Boolean(selectedAccountId && selectedAccountId === acc.id);
+              const inner = (
+                <>
+                  <TruncatedLabel text={acc.name} className="text-widget-meta text-muted-foreground" />
+                  <span className={cn("text-widget-meta font-numbers font-medium shrink-0", liab && "text-rose-600 dark:text-rose-400")}>
+                    <Money cents={bal} currency={acc.currency} />
+                  </span>
+                </>
+              );
+              return onSelectAccount ? (
+                <button
+                  key={acc.id}
+                  type="button"
+                  data-swatch="true"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectAccount(acc.id)}
+                  className={cn(
+                    "w-full text-left flex items-center justify-between gap-2 px-1 -mx-1 rounded transition-colors cursor-pointer",
+                    isSelected ? "bg-primary/10 ring-1 ring-primary/40" : "hover:bg-accent/45"
+                  )}
+                >
+                  {inner}
+                </button>
+              ) : (
+                <div key={acc.id} className="flex items-center justify-between gap-2">
+                  {inner}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    const scrubPoint = hoverIdx !== null && history[hoverIdx] ? history[hoverIdx] : null;
+    const displayCents = scrubPoint
+      ? Math.round((scrubPoint.netWorth ?? 0) * 100)
+      : heroTotalCents;
+
     return (
       <div className="h-full flex flex-col justify-between gap-1.5 min-w-0">
         <div className="min-w-0">
-          <HeroMoney cents={heroTotalCents} />
-          <div className="flex items-center gap-1.5 mt-1 text-widget-meta">
-            {hasPriorBalanceData ? (
-              <>
-                <span
-                  className={cn(
-                    "inline-flex items-center font-semibold font-numbers",
-                    isBalanceUp
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-rose-600 dark:text-rose-400"
-                  )}
-                >
-                  {isBalanceUp ? (
-                    <ArrowUpRight size={12} className="mr-0.5" />
-                  ) : (
-                    <ArrowDownRight size={12} className="mr-0.5" />
-                  )}
-                  {balanceTrend}
+          <HeroMoney cents={displayCents} />
+          <div className="flex items-center justify-between gap-1.5 mt-1 text-widget-meta">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {scrubPoint ? (
+                <span className="font-medium text-primary truncate">
+                  {scrubPoint.monthName} balance
                 </span>
-                <span className="text-muted-foreground truncate">{vsLabel}</span>
-              </>
-            ) : (
-              <span className="text-muted-foreground truncate">
-                {activeAccounts.length} active {activeAccounts.length === 1 ? "account" : "accounts"}
-              </span>
-            )}
+              ) : hasPriorBalanceData ? (
+                <>
+                  <span
+                    className={cn(
+                      "inline-flex items-center font-semibold font-numbers shrink-0",
+                      isBalanceUp
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400"
+                    )}
+                  >
+                    {isBalanceUp ? (
+                      <ArrowUpRight size={12} className="mr-0.5" />
+                    ) : (
+                      <ArrowDownRight size={12} className="mr-0.5" />
+                    )}
+                    {balanceTrend}
+                  </span>
+                  <span className="text-muted-foreground truncate">{vsLabel}</span>
+                </>
+              ) : (
+                <span className="text-muted-foreground truncate">
+                  {activeAccounts.length} active {activeAccounts.length === 1 ? "account" : "accounts"}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              data-swatch="true"
+              onClick={() => {
+                setHoverIdx(null);
+                setShowBreakdown(true);
+              }}
+              aria-label="Show Net Worth breakdown"
+              className="px-1.5 py-0.5 rounded-md bg-accent/55 hover:bg-accent text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+            >
+              Split
+            </button>
           </div>
         </div>
-        <MiniSparkline values={sparkValues} color="var(--chart-3)" />
+        <MiniSparkline
+          values={sparkValues}
+          color="var(--chart-3)"
+          activeIndex={hoverIdx}
+          onHoverIndex={setHoverIdx}
+          ariaLabel="12-cycle net worth trend"
+        />
       </div>
     );
   }

@@ -268,10 +268,16 @@ export function MiniSparkline({
   values,
   color = "var(--primary)",
   className,
+  activeIndex = null,
+  onHoverIndex,
+  ariaLabel,
 }: {
   values: number[];
   color?: string;
   className?: string;
+  activeIndex?: number | null;
+  onHoverIndex?: (index: number | null) => void;
+  ariaLabel?: string;
 }) {
   const { isPrivacyMode, settings } = usePrivacy();
   if (!values || values.length < 2) return null;
@@ -283,24 +289,25 @@ export function MiniSparkline({
   const h = 32;
   const pad = 3;
 
-  const pts = values.map((v, i) => {
+  const coords = values.map((v, i) => {
     const x = pad + (i / (values.length - 1)) * (w - pad * 2);
     const y = h - pad - ((v - min) / span) * (h - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+    return { x, y };
   });
 
+  const pts = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`);
   const areaPath = `M ${pad},${h - pad} L ${pts.join(" L ")} L ${w - pad},${h - pad} Z`;
   const linePath = `M ${pts.join(" L ")}`;
 
-  return (
+  const svgNode = (
     <svg
       viewBox={`0 0 ${w} ${h}`}
       preserveAspectRatio="none"
       aria-hidden="true"
       className={cn(
         "w-full h-7 overflow-visible shrink-0",
-        isPrivacyMode && settings.blurCharts && "blur-sm opacity-60",
-        className
+        !onHoverIndex && isPrivacyMode && settings.blurCharts && "blur-sm opacity-60",
+        !onHoverIndex && className
       )}
     >
       <path d={areaPath} fill={color} fillOpacity={0.12} />
@@ -313,5 +320,60 @@ export function MiniSparkline({
         strokeLinejoin="round"
       />
     </svg>
+  );
+
+  if (!onHoverIndex) return svgNode;
+
+  const clampedIdx =
+    activeIndex != null && activeIndex >= 0 && activeIndex < coords.length
+      ? activeIndex
+      : null;
+  const activeCoord = clampedIdx !== null ? coords[clampedIdx] : null;
+
+  const handlePointer = (clientX: number, target: HTMLElement) => {
+    const rect = target.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / width));
+    const idx = Math.max(0, Math.min(values.length - 1, Math.round(ratio * (values.length - 1))));
+    onHoverIndex(idx);
+  };
+
+  return (
+    <div
+      role="img"
+      aria-label={ariaLabel || "Interactive trend sparkline"}
+      onPointerMove={(e) => handlePointer(e.clientX, e.currentTarget)}
+      onPointerDown={(e) => handlePointer(e.clientX, e.currentTarget)}
+      onPointerLeave={() => onHoverIndex(null)}
+      onPointerCancel={() => onHoverIndex(null)}
+      className={cn(
+        "relative w-full h-7 touch-none cursor-crosshair shrink-0 select-none",
+        isPrivacyMode && settings.blurCharts && "blur-sm opacity-60 pointer-events-none",
+        className
+      )}
+    >
+      {svgNode}
+      {activeCoord && (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-0 w-px -translate-x-1/2 opacity-45"
+            style={{
+              left: `${(activeCoord.x / w) * 100}%`,
+              backgroundColor: color,
+            }}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background shadow-2xs"
+            style={{
+              left: `${(activeCoord.x / w) * 100}%`,
+              top: `${(activeCoord.y / h) * 100}%`,
+              backgroundColor: color,
+            }}
+          />
+        </>
+      )}
+    </div>
   );
 }

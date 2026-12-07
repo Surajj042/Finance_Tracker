@@ -40,6 +40,7 @@ export interface DashboardWidgetDataProps {
   onSelectAccount?: (accountId: string) => void;
   onSelectTransaction?: (tx: any) => void;
   onLogBill?: (bill: any) => void;
+  onSelectPeriod?: (period: any) => void;
   goals: any[];
   budgets: any[];
   recurring: any[];
@@ -200,6 +201,8 @@ export function DashboardWidgetContent({
           aggregates={data.scopedAggregates}
           selectedPeriod={data.selectedPeriod}
           budgetCycle={data.effectiveBudgetCycle}
+          onSelectPeriod={data.onSelectPeriod}
+          onSelectCategory={data.onSelectCategory}
         />
       );
     case "portfolio-holdings":

@@ -11,6 +11,8 @@ import {
   Briefcase,
   CalendarCheck2,
   Check,
+  ChevronLeft,
+  ChevronRight,
   HandCoins,
   Plus,
   Sparkles,
@@ -47,7 +49,7 @@ import {
 import type { DashboardAggregates, RecurringTransaction } from "@/types/finance";
 import type { NepseHomePageData } from "@/types/nepse";
 import { resolveCycleFromPeriod } from "../CycleProgressCard";
-import type { PeriodFilter } from "../DashboardDateFilter";
+import { createCyclePeriod, type PeriodFilter } from "../DashboardDateFilter";
 import {
   HeroMoney,
   MoreItemsFooter,
@@ -955,6 +957,8 @@ export function MonthlyRecapWidget({
   aggregates,
   selectedPeriod,
   budgetCycle: propBudgetCycle,
+  onSelectPeriod,
+  onSelectCategory,
 }: {
   widget?: unknown;
   transactions: any[];
@@ -962,6 +966,8 @@ export function MonthlyRecapWidget({
   aggregates?: DashboardAggregates | null;
   selectedPeriod?: PeriodFilter;
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
+  onSelectPeriod?: (period: PeriodFilter) => void;
+  onSelectCategory?: (categoryId: string) => void;
 }) {
   const { tier } = useWidgetSize();
   const prefs = usePreferences();
@@ -969,16 +975,18 @@ export function MonthlyRecapWidget({
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
     [propBudgetCycle, prefs?.budgetCycle]
   );
+  const [cycleOffset, setCycleOffset] = useState(-1);
+  const [showSplit, setShowSplit] = useState(false);
 
   const recap = useMemo(() => {
     const active = resolveCycleFromPeriod(selectedPeriod, budgetCycle);
-    const prev = shiftCycle(active, -1, budgetCycle);
-    const twoBack = shiftCycle(active, -2, budgetCycle);
+    const prev = shiftCycle(active, cycleOffset, budgetCycle);
+    const twoBack = shiftCycle(active, cycleOffset - 1, budgetCycle);
 
     let incCents = 0;
     let expCents = 0;
     let twoBackExpCents = 0;
-    const catMap = new Map<string, number>();
+    const catMap = new Map<string, { id: string; name: string; cents: number }>();
 
     if (aggregates?.dailyFlows?.length) {
       for (const f of aggregates.dailyFlows) {
@@ -1000,12 +1008,14 @@ export function MonthlyRecapWidget({
           else if (t.type === "expense") expCents += amt;
         }
         if (t.type === "expense") {
-          const cid = t.categoryId || t.category_id || t.category?.id;
+          const cid = String(t.categoryId || t.category_id || t.category?.id || "general");
           const cname =
             t.category?.name ||
             (categories || []).find((c) => c.id === cid)?.name ||
             "General";
-          catMap.set(cname, (catMap.get(cname) || 0) + amt);
+          const cur = catMap.get(cid) ?? { id: cid, name: cname, cents: 0 };
+          cur.cents += amt;
+          catMap.set(cid, cur);
         }
       } else if (!aggregates?.dailyFlows?.length && isDateInCycle(t.date, twoBack) && t.type === "expense") {
         twoBackExpCents += amt;
@@ -1018,7 +1028,7 @@ export function MonthlyRecapWidget({
       twoBackExpCents > 0
         ? Math.round(((expCents - twoBackExpCents) / twoBackExpCents) * 100)
         : null;
-    const topCategory = Array.from(catMap.entries()).sort((a, b) => b[1] - a[1])[0] ?? null;
+    const topEntry = Array.from(catMap.values()).sort((a, b) => b.cents - a.cents)[0] ?? null;
 
     return {
       cycle: prev,
@@ -1027,20 +1037,61 @@ export function MonthlyRecapWidget({
       netCents,
       savingsRate,
       spendDeltaPct,
-      topCategory,
+      topCategory: topEntry ? ([topEntry.name, topEntry.cents] as [string, number]) : null,
+      topCategoryId: topEntry && topEntry.id !== "general" ? topEntry.id : null,
       hasData: incCents > 0 || expCents > 0,
     };
-  }, [selectedPeriod, budgetCycle, aggregates, transactions, categories]);
+  }, [selectedPeriod, budgetCycle, aggregates, transactions, categories, cycleOffset]);
+
+  const savingsLabel =
+    recap.savingsRate < -99
+      ? "Deficit cycle"
+      : `${recap.savingsRate}% savings rate`;
+
+  const cycleStepper = (
+    <div className="inline-flex items-center gap-0.5 shrink-0">
+      <button
+        type="button"
+        data-swatch="true"
+        disabled={cycleOffset <= -12}
+        onClick={() => setCycleOffset((o) => Math.max(-12, o - 1))}
+        aria-label="Previous recap cycle"
+        className="p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground disabled:opacity-35 cursor-pointer"
+      >
+        <ChevronLeft size={13} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-swatch="true"
+        disabled={cycleOffset >= -1}
+        onClick={() => setCycleOffset((o) => Math.min(-1, o + 1))}
+        aria-label="Next recap cycle"
+        className="p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground disabled:opacity-35 cursor-pointer"
+      >
+        <ChevronRight size={13} aria-hidden="true" />
+      </button>
+    </div>
+  );
 
   if (!recap.hasData) {
     return (
-      <WidgetEmptyState
-        icon={CalendarCheck2}
-        title="No prior cycle recap yet"
-        description="Once you complete a budget cycle, your monthly scorecard appears here."
-        ctaLabel="Open Reports"
-        ctaHref="/dashboard/reports"
-      />
+      <div className="h-full flex flex-col justify-between min-w-0">
+        {cycleOffset !== -1 && (
+          <div className="flex items-center justify-between text-widget-meta text-muted-foreground shrink-0">
+            <span className="truncate">{recap.cycle.label}</span>
+            {cycleStepper}
+          </div>
+        )}
+        <div className="flex-1 min-h-0">
+          <WidgetEmptyState
+            icon={CalendarCheck2}
+            title="No prior cycle recap yet"
+            description="Once you complete a budget cycle, your monthly scorecard appears here."
+            ctaLabel="Open Reports"
+            ctaHref="/dashboard/reports"
+          />
+        </div>
+      </div>
     );
   }
 
@@ -1049,30 +1100,99 @@ export function MonthlyRecapWidget({
       <div className="h-full flex flex-col justify-center min-w-0">
         <HeroMoney cents={recap.netCents} showSign />
         <p className="text-widget-meta text-muted-foreground truncate mt-0.5">
-          {recap.cycle.shortLabel} recap · {recap.savingsRate}% saved
+          {recap.cycle.shortLabel} recap · {recap.savingsRate < -99 ? "deficit" : `${recap.savingsRate}% saved`}
         </p>
       </div>
     );
   }
 
   if (tier === "S") {
+    if (showSplit) {
+      return (
+        <div className="h-full flex flex-col justify-between gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/50 text-widget-meta">
+            <span className="font-semibold text-foreground truncate">{recap.cycle.shortLabel} split</span>
+            <div className="flex items-center gap-1 shrink-0">
+              {cycleStepper}
+              <button
+                type="button"
+                data-swatch="true"
+                onClick={() => setShowSplit(false)}
+                aria-label="Back to Cycle Recap summary"
+                className="px-1.5 py-0.5 rounded-md bg-accent/60 hover:bg-accent text-[11px] font-medium text-foreground cursor-pointer"
+              >
+                Back
+              </button>
+            </div>
+          </div>
+          <div className="space-y-0.5 text-[11px] font-numbers">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground font-sans">Income</span>
+              <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                +<Money cents={recap.incCents} />
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground font-sans">Spent</span>
+              <span className="font-medium text-foreground">
+                -<Money cents={recap.expCents} />
+              </span>
+            </div>
+            {recap.topCategory && (
+              <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-border/40 font-sans">
+                <span className="text-muted-foreground truncate">Top: {recap.topCategory[0]}</span>
+                <span className="font-numbers font-medium shrink-0">
+                  <Money cents={recap.topCategory[1]} />
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="h-full flex flex-col justify-between gap-1 min-w-0">
         <div className="min-w-0">
           <HeroMoney cents={recap.netCents} showSign />
-          <p className="text-widget-meta text-muted-foreground truncate">
-            Net saved in {recap.cycle.label}
-          </p>
+          <div className="flex items-center justify-between gap-1 mt-0.5 text-widget-meta">
+            {onSelectPeriod ? (
+              <button
+                type="button"
+                data-swatch="true"
+                onClick={() =>
+                  onSelectPeriod(createCyclePeriod(recap.cycle, "cycle", budgetCycle))
+                }
+                aria-label={`View ${recap.cycle.label} on dashboard`}
+                title={`Switch dashboard period to ${recap.cycle.label}`}
+                className="text-muted-foreground hover:text-primary hover:underline truncate cursor-pointer text-left"
+              >
+                Net saved in {recap.cycle.label}
+              </button>
+            ) : (
+              <p className="text-muted-foreground truncate">
+                Net saved in {recap.cycle.label}
+              </p>
+            )}
+            {cycleStepper}
+          </div>
         </div>
 
-        <div className="flex items-center justify-between text-widget-meta pt-1 border-t border-border/50 shrink-0">
-          <span className="font-numbers font-medium text-primary">
-            {recap.savingsRate}% savings rate
-          </span>
+        <div className="flex items-center justify-between gap-2 text-widget-meta pt-1 border-t border-border/50 shrink-0">
+          <button
+            type="button"
+            data-swatch="true"
+            aria-expanded={showSplit}
+            aria-label="Toggle Cycle Recap breakdown"
+            onClick={() => setShowSplit(true)}
+            className="font-numbers font-medium text-primary hover:underline cursor-pointer truncate text-left"
+          >
+            {savingsLabel}
+          </button>
           {recap.spendDeltaPct !== null && (
             <span
               className={cn(
-                "font-numbers font-medium",
+                "font-numbers font-medium shrink-0",
                 recap.spendDeltaPct <= 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-rose-600 dark:text-rose-400"
@@ -1092,9 +1212,26 @@ export function MonthlyRecapWidget({
       <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-border/50 shrink-0">
         <div className="min-w-0">
           <HeroMoney cents={recap.netCents} showSign />
-          <p className="text-widget-meta text-muted-foreground truncate">
-            {recap.cycle.rangeLabel} · {recap.savingsRate}% savings rate
-          </p>
+          <div className="flex items-center gap-1.5 text-widget-meta">
+            {onSelectPeriod ? (
+              <button
+                type="button"
+                data-swatch="true"
+                onClick={() =>
+                  onSelectPeriod(createCyclePeriod(recap.cycle, "cycle", budgetCycle))
+                }
+                aria-label={`View ${recap.cycle.label} on dashboard`}
+                className="text-muted-foreground hover:text-primary hover:underline truncate cursor-pointer"
+              >
+                {recap.cycle.rangeLabel} · {savingsLabel}
+              </button>
+            ) : (
+              <p className="text-muted-foreground truncate">
+                {recap.cycle.rangeLabel} · {savingsLabel}
+              </p>
+            )}
+            {cycleStepper}
+          </div>
         </div>
         {recap.spendDeltaPct !== null && (
           <span
@@ -1128,10 +1265,22 @@ export function MonthlyRecapWidget({
 
       <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/50 text-widget-meta">
         {recap.topCategory ? (
-          <span className="text-muted-foreground truncate">
-            Top spend: <strong className="text-foreground">{recap.topCategory[0]}</strong> (
-            <Money cents={recap.topCategory[1]} />)
-          </span>
+          recap.topCategoryId && onSelectCategory ? (
+            <button
+              type="button"
+              data-swatch="true"
+              onClick={() => onSelectCategory(recap.topCategoryId!)}
+              className="text-muted-foreground hover:text-primary truncate cursor-pointer text-left"
+            >
+              Top spend: <strong className="text-foreground">{recap.topCategory[0]}</strong> (
+              <Money cents={recap.topCategory[1]} />)
+            </button>
+          ) : (
+            <span className="text-muted-foreground truncate">
+              Top spend: <strong className="text-foreground">{recap.topCategory[0]}</strong> (
+              <Money cents={recap.topCategory[1]} />)
+            </span>
+          )
         ) : (
           <span className="text-muted-foreground">Full breakdown in Reports</span>
         )}

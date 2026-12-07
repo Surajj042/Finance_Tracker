@@ -586,6 +586,14 @@ export default function DashboardClient({
     [isEditing, toggleAccountFilter]
   );
 
+  const handleSelectPeriod = useCallback(
+    (period: any) => {
+      if (isEditing) return;
+      setSelectedPeriod(period);
+    },
+    [isEditing, setSelectedPeriod]
+  );
+
   const widgetData = useMemo<DashboardWidgetDataProps>(
     () => ({
       accounts,
@@ -607,6 +615,7 @@ export default function DashboardClient({
       onSelectAccount: handleToggleAccount,
       onSelectTransaction: handleSelectTransaction,
       onLogBill: handleLogBill,
+      onSelectPeriod: handleSelectPeriod,
       goals,
       budgets,
       recurring,
@@ -636,6 +645,7 @@ export default function DashboardClient({
       handleToggleAccount,
       handleSelectTransaction,
       handleLogBill,
+      handleSelectPeriod,
       goals,
       budgets,
       recurring,
