@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { Upload, AlertCircle, CheckCircle2, FileText, ChevronRight } from "lucide-react";
 import { importTransactions } from "../import-actions";
-import { dateOnlyToLocalNoonISO } from "@/lib/financial";
+import { dateOnlyToLocalNoonISO, parseUserAmount } from "@/lib/financial";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, onOpenChange: (open: boolean) => void, accounts: any[], categories?: any[] }) {
@@ -15,7 +15,7 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [isUploading, setIsUploading] = useState(false);
-  const [importResult, setImportResult] = useState<{success: boolean, count?: number, error?: string} | null>(null);
+  const [importResult, setImportResult] = useState<{success: boolean, count?: number, skipped?: number, error?: string} | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function parseCsv(text: string): string[][] {
@@ -130,9 +130,11 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
         return;
       }
 
-      const records = csvData.map(row => {
+      const parsedRows = csvData.map(row => {
         const rawDate = row[dateIdx] || "";
-        const rawAmount = row[amountIdx] ? String(row[amountIdx]).replace(/[^0-9.-]+/g, "") : "";
+        // Strip leading CSV formula-injection guard apostrophe while keeping commas/dots/currency symbols for parseUserAmount
+        const rawAmountCell = row[amountIdx] ? String(row[amountIdx]).trim().replace(/^'+/, "") : "";
+        const parsedAmount = parseUserAmount(rawAmountCell);
         const rawMerchant = merchantIdx >= 0 ? (row[merchantIdx] || "") : "";
         
         let txType = "expense";
@@ -147,18 +149,26 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
           }
         } else if (mapping["type"] === "default_expense") {
           txType = "expense";
+        } else if (Number.isFinite(parsedAmount) && parsedAmount < 0) {
+          txType = "expense";
         }
 
+        const isValidAmount = Number.isFinite(parsedAmount) && parsedAmount !== 0;
         return {
           date: dateOnlyToLocalNoonISO(rawDate),
-          amount: rawAmount,
+          amount: isValidAmount ? String(Math.abs(parsedAmount)) : "",
           merchant: rawMerchant,
           type: txType,
           accountId: targetAccountId,
           categoryId: mapping["categoryId"] || undefined,
           notes: mapping["notes"] && row[parseInt(mapping["notes"])] ? row[parseInt(mapping["notes"])] : "",
+          _valid: Boolean(rawDate.trim()) && isValidAmount,
         };
-      }).filter(r => r.date && r.amount && !isNaN(parseFloat(r.amount)) && parseFloat(r.amount) > 0);
+      });
+      const records = parsedRows
+        .filter(r => r._valid)
+        .map(({ _valid: _, ...rest }) => rest);
+      const skipped = parsedRows.length - records.length;
 
       if (records.length === 0) {
         setImportResult({ success: false, error: "No valid rows found to import. Verify your column mappings." });
@@ -167,7 +177,7 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
       }
 
       const res = await importTransactions(records);
-      setImportResult(res);
+      setImportResult({ ...res, skipped });
       setStep(3);
     } catch (err: unknown) {
       setImportResult({ success: false, error: err instanceof Error ? err.message : "Unknown error" });
@@ -297,7 +307,7 @@ export function ImportDialog({ open, onOpenChange, accounts }: { open: boolean, 
                 <div>
                   <h3 className="text-lg font-medium">Import Successful</h3>
                   <p className="text-muted-foreground text-sm mt-1">
-                    Successfully imported {importResult.count} transactions.
+                    Successfully imported {importResult.count} transactions{importResult.skipped ? ` (${importResult.skipped} skipped)` : ""}.
                   </p>
                 </div>
                 <Button onClick={() => onOpenChange(false)} className="mt-4">Done</Button>

@@ -10,9 +10,9 @@ vi.mock("@/app/(workspace)/dashboard/import-actions", () => ({
 }));
 
 describe("AUD CSV Import Behavior", () => {
-  it.fails("AUD-007: ImportDialog imports negative/sanitized expense rows ('-500.00) from exported FinSpace CSV", async () => {
+  it("AUD-007: ImportDialog imports negative/sanitized expense rows ('-500.00) from exported FinSpace CSV", async () => {
     mockImportTransactions.mockClear();
-    const { container } = render(
+    render(
       React.createElement(ImportDialog, {
         open: true,
         onOpenChange: () => {},
@@ -22,20 +22,20 @@ describe("AUD CSV Import Behavior", () => {
 
     const csv = "Date,Account,Category,Type,Amount,Status,Merchant,Notes\n2026-11-02,Checking,Groceries,expense,\"'-500.00\",completed,Market,\n";
     const file = new File([csv], "export.csv", { type: "text/csv" });
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    const importBtn = await screen.findByRole("button", { name: /import \d+ rows/i });
+    const importBtn = await screen.findByRole("button", { name: /run import/i });
     fireEvent.click(importBtn);
 
     await waitFor(() => expect(mockImportTransactions).toHaveBeenCalledTimes(1));
     expect(mockImportTransactions.mock.calls[0][0]).toHaveLength(1);
-    expect(mockImportTransactions.mock.calls[0][0][0].amount).toBe("500.00");
+    expect(mockImportTransactions.mock.calls[0][0][0].amount).toBe("500");
   });
 
-  it.fails("AUD-007: ImportDialog preserves European decimal '1.234,56' instead of corrupting to '1.23456'", async () => {
+  it("AUD-007: ImportDialog preserves European decimal '1.234,56' instead of corrupting to '1.23456'", async () => {
     mockImportTransactions.mockClear();
-    const { container } = render(
+    render(
       React.createElement(ImportDialog, {
         open: true,
         onOpenChange: () => {},
@@ -45,10 +45,10 @@ describe("AUD CSV Import Behavior", () => {
 
     const csv = "Date,Amount,Merchant,Type\n2026-11-02,\"1.234,56\",Market,expense\n";
     const file = new File([csv], "eu.csv", { type: "text/csv" });
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    const importBtn = await screen.findByRole("button", { name: /import \d+ rows/i });
+    const importBtn = await screen.findByRole("button", { name: /run import/i });
     fireEvent.click(importBtn);
 
     await waitFor(() => expect(mockImportTransactions).toHaveBeenCalledTimes(1));
