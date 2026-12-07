@@ -1,0 +1,141 @@
+{
+  "description": "Independent hand-computed golden dataset for FinSpace correctness audit (all money in integer minor units).",
+  "currency": "NPR",
+  "cycleConfig": {
+    "cycleStartDay": 25,
+    "shiftWeekendToFriday": false
+  },
+  "accounts": [
+    {
+      "id": "checking",
+      "name": "Main Checking",
+      "type": "checking",
+      "openingBalance": 500000,
+      "isArchived": false,
+      "creditLimit": null
+    },
+    {
+      "id": "savings",
+      "name": "High Yield Savings",
+      "type": "savings",
+      "openingBalance": 1000000,
+      "isArchived": false,
+      "creditLimit": null
+    },
+    {
+      "id": "credit",
+      "name": "Visa Credit",
+      "type": "credit",
+      "openingBalance": -20000,
+      "isArchived": false,
+      "creditLimit": 200000
+    },
+    {
+      "id": "cash",
+      "name": "Cash Wallet",
+      "type": "cash",
+      "openingBalance": 50000,
+      "isArchived": false,
+      "creditLimit": null
+    },
+    {
+      "id": "archived_savings",
+      "name": "Old Savings",
+      "type": "savings",
+      "openingBalance": 999900,
+      "isArchived": true,
+      "creditLimit": null
+    }
+  ],
+  "categories": [
+    { "id": "salary", "name": "Salary", "type": "income" },
+    { "id": "groceries", "name": "Groceries", "type": "expense" },
+    { "id": "dining", "name": "Dining", "type": "expense" },
+    { "id": "utilities", "name": "Utilities", "type": "expense" },
+    { "id": "rent", "name": "Rent", "type": "expense" },
+    { "id": "transport", "name": "Transport", "type": "expense" },
+    { "id": "entertainment", "name": "Entertainment", "type": "expense" }
+  ],
+  "transactions": [
+    { "id": "tx_01", "account": "checking", "category": "salary", "type": "income", "amount": 3500000, "date": "2026-10-26T12:00:00", "merchant": "Acme Payroll", "transferGroupId": null },
+    { "id": "tx_02", "account": "checking", "category": "rent", "type": "expense", "amount": -1200000, "date": "2026-10-28T12:00:00", "merchant": "Landlord", "transferGroupId": null },
+    { "id": "tx_03", "account": "checking", "category": "groceries", "type": "expense", "amount": -32550, "date": "2026-11-02T12:00:00", "merchant": "Bhatbhateni", "transferGroupId": null },
+    { "id": "tx_04", "account": "checking", "category": "salary", "type": "income", "amount": 500000, "date": "2026-11-05T12:00:00", "merchant": "Freelance Client", "transferGroupId": null },
+    { "id": "tx_05", "account": "credit", "category": "dining", "type": "expense", "amount": -15000, "date": "2026-11-08T12:00:00", "merchant": "Himalayan Java", "transferGroupId": null },
+    { "id": "tx_06", "account": "checking", "category": null, "type": "transfer", "amount": -100000, "date": "2026-11-10T12:00:00", "merchant": "Transfer to High Yield Savings", "transferGroupId": "tg_1" },
+    { "id": "tx_07", "account": "savings", "category": null, "type": "transfer", "amount": 100000, "date": "2026-11-10T12:00:00", "merchant": "Transfer from Main Checking", "transferGroupId": "tg_1" },
+    { "id": "tx_08", "account": "cash", "category": "groceries", "type": "expense", "amount": -12450, "date": "2026-11-12T12:00:00", "merchant": "Local Market", "transferGroupId": null },
+    { "id": "tx_09", "account": "credit", "category": "dining", "type": "expense", "amount": -10000, "date": "2026-11-14T12:00:00", "merchant": "Roadhouse", "transferGroupId": null },
+    { "id": "tx_10", "account": "checking", "category": "utilities", "type": "expense", "amount": -8500, "date": "2026-11-15T12:00:00", "merchant": "NEA Electricity", "transferGroupId": null },
+    { "id": "tx_11", "account": "checking", "category": null, "type": "iou_lend", "amount": -30000, "date": "2026-11-16T12:00:00", "merchant": "Lent to Sita", "transferGroupId": null },
+    { "id": "tx_12", "account": "cash", "category": null, "type": "iou_borrow", "amount": 15000, "date": "2026-11-18T12:00:00", "merchant": "Borrowed from Ram", "transferGroupId": null },
+    { "id": "tx_13", "account": "checking", "category": null, "type": "iou_repayment", "amount": 10000, "date": "2026-11-20T12:00:00", "merchant": "Repayment from Sita", "transferGroupId": null },
+    { "id": "tx_14", "account": "checking", "category": "groceries", "type": "income", "amount": 2500, "date": "2026-11-22T12:00:00", "merchant": "Store Refund", "transferGroupId": null },
+    { "id": "tx_15", "account": "credit", "category": "transport", "type": "expense", "amount": -5000, "date": "2026-11-24T12:00:00", "merchant": "Pathao", "transferGroupId": null },
+    { "id": "tx_16", "account": "checking", "category": "entertainment", "type": "expense", "amount": -7500, "date": "2026-11-25T12:00:00", "merchant": "QFX Cinema", "transferGroupId": null }
+  ],
+  "budgets": [
+    { "category": "groceries", "amount": 50000, "period": "monthly" },
+    { "category": "dining", "amount": 20000, "period": "monthly" },
+    { "category": "utilities", "amount": 10000, "period": "weekly" }
+  ],
+  "expected": {
+    "endingBalances": {
+      "checking": { "value": 3133950, "calc": "500000 + 3500000 - 1200000 - 32550 + 500000 - 100000 - 8500 - 30000 + 10000 + 2500 - 7500 = 3133950" },
+      "savings": { "value": 1100000, "calc": "1000000 + 100000 = 1100000" },
+      "credit": { "value": -50000, "calc": "-20000 - 15000 - 10000 - 5000 = -50000" },
+      "cash": { "value": 52550, "calc": "50000 - 12450 + 15000 = 52550" },
+      "archived_savings": { "value": 999900, "calc": "999900 (no transactions, excluded from net worth)" }
+    },
+    "netWorth": {
+      "assets": { "value": 4286500, "calc": "3133950 + 1100000 + 52550 = 4286500" },
+      "liabilities": { "value": 50000, "calc": "abs(-50000) = 50000" },
+      "netWorth": { "value": 4236500, "calc": "4286500 - 50000 = 4236500" },
+      "openingNetWorth": { "value": 1530000, "calc": "500000 + 1000000 + 50000 - 20000 = 1530000" },
+      "netBalanceChange": { "value": 2706500, "calc": "4236500 - 1530000 = 2706500 = (4002500 - 1291000) + (-30000 + 15000 + 10000)" }
+    },
+    "calendarMonths": {
+      "2026-10": {
+        "income": { "value": 3500000, "calc": "3500000" },
+        "expense": { "value": 1200000, "calc": "1200000" },
+        "net": { "value": 2300000, "calc": "3500000 - 1200000 = 2300000" },
+        "savingsRatePct": { "value": 65.7, "calc": "round((2300000 / 3500000) * 100, 1) = 65.7" }
+      },
+      "2026-11": {
+        "income": { "value": 502500, "calc": "500000 + 2500 = 502500 (excludes transfer +100000, iou_borrow +15000, iou_repayment +10000)" },
+        "expense": { "value": 91000, "calc": "32550 + 15000 + 12450 + 10000 + 8500 + 5000 + 7500 = 91000 (excludes transfer -100000, iou_lend -30000)" },
+        "net": { "value": 411500, "calc": "502500 - 91000 = 411500" },
+        "savingsRatePct": { "value": 81.9, "calc": "round((411500 / 502500) * 100, 1) = 81.9" }
+      }
+    },
+    "customCycle_2026_10_25_to_2026_11_24": {
+      "income": { "value": 4002500, "calc": "3500000 + 500000 + 2500 = 4002500" },
+      "expense": { "value": 1283500, "calc": "1200000 + 32550 + 15000 + 12450 + 10000 + 8500 + 5000 = 1283500" },
+      "net": { "value": 2719000, "calc": "4002500 - 1283500 = 2719000" },
+      "savingsRatePct": { "value": 67.9, "calc": "round((2719000 / 4002500) * 100, 1) = 67.9" },
+      "budgets": {
+        "groceriesSpent": { "value": 45000, "calc": "32550 + 12450 = 45000" },
+        "diningSpent": { "value": 25000, "calc": "15000 + 10000 = 25000 (overspent by 5000)" },
+        "utilitiesSpent": { "value": 8500, "calc": "8500 (monthly cycle window)" }
+      }
+    },
+    "allTime": {
+      "income": { "value": 4002500, "calc": "3500000 + 500000 + 2500 = 4002500" },
+      "expense": { "value": 1291000, "calc": "1283500 + 7500 = 1291000" },
+      "categoryTotals": {
+        "rent": { "value": 1200000, "calc": "1200000" },
+        "groceries": { "value": 45000, "calc": "32550 + 12450 = 45000" },
+        "dining": { "value": 25000, "calc": "15000 + 10000 = 25000" },
+        "utilities": { "value": 8500, "calc": "8500" },
+        "entertainment": { "value": 7500, "calc": "7500" },
+        "transport": { "value": 5000, "calc": "5000" }
+      }
+    },
+    "ious": {
+      "lentOpen": { "value": 20000, "calc": "30000 - 10000 = 20000" },
+      "borrowedOpen": { "value": 15000, "calc": "15000" },
+      "netOwedToMe": { "value": 5000, "calc": "20000 - 15000 = 5000" },
+      "splitThreeWays_10000": { "value": [3334, 3333, 3333], "calc": "floor(10000/3)=3333, rem=1 -> [3334, 3333, 3333]" }
+    }
+  }
+}

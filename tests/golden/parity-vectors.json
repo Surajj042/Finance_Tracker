@@ -1,0 +1,76 @@
+{
+  "description": "Shared cross-layer parity vectors evaluated by both TypeScript (Vitest) and Python (Pytest).",
+  "toMinorUnits": [
+    { "input": 0, "expected": 0 },
+    { "input": 19.99, "expected": 1999 },
+    { "input": -19.99, "expected": -1999 },
+    { "input": 1.005, "expected": 101 },
+    { "input": -1.005, "expected": -101 },
+    { "input": 0.30000000000000004, "expected": 30 },
+    { "input": 123456.78, "expected": 12345678 }
+  ],
+  "parseUserAmount": [
+    { "input": "1,000.50", "expected": 1000.5 },
+    { "input": "1.000,50", "expected": 1000.5 },
+    { "input": "  500 ", "expected": 500 },
+    { "input": "-200", "expected": -200 },
+    { "input": "0", "expected": 0 },
+    { "input": "", "expected": 0 },
+    { "input": "Rs. 500", "expected": 500 },
+    { "input": "$1,500", "expected": 1500 },
+    { "input": "12,34,567.89", "expected": 1234567.89 },
+    { "input": "1.23456", "expected": 1.23456 },
+    { "input": "25000000", "expected": 25000000 }
+  ],
+  "savingsRate": [
+    { "income": 4002500, "expense": 1283500, "clamp": true, "expected": 67.9 },
+    { "income": 0, "expense": 5000, "clamp": true, "expected": 0 },
+    { "income": 10000, "expense": 15000, "clamp": false, "expected": -50.0 },
+    { "income": 10000, "expense": 15000, "clamp": true, "expected": 0 },
+    { "income": 2000, "expense": 2021, "clamp": false, "expected": -1.0 }
+  ],
+  "budgetRemaining": [
+    { "budget": 50000, "spent": 45000, "expected": { "remainingCents": 5000, "percentSpent": 90, "isOverBudget": false } },
+    { "budget": 20000, "spent": 25000, "expected": { "remainingCents": 0, "percentSpent": 100, "isOverBudget": true } },
+    { "budget": 0, "spent": 5000, "expected": { "remainingCents": 0, "percentSpent": 0, "isOverBudget": true } }
+  ],
+  "goalProgress": [
+    { "target": 2000000, "current": 1993000, "expected": { "percent": 100, "remainingCents": 7000, "isCompleted": false } },
+    { "target": 500000, "current": 600000, "expected": { "percent": 100, "remainingCents": 0, "isCompleted": true } },
+    { "target": 0, "current": 100, "expected": { "percent": 0, "remainingCents": 0, "isCompleted": false } }
+  ],
+  "nextRecurringDate": [
+    { "current": "2026-01-31T12:00:00.000Z", "frequency": "monthly", "start": "2026-01-31T12:00:00.000Z", "expected": "2026-02-28T12:00:00.000Z" },
+    { "current": "2024-01-31T12:00:00.000Z", "frequency": "monthly", "start": "2024-01-31T12:00:00.000Z", "expected": "2024-02-29T12:00:00.000Z" },
+    { "current": "2024-02-29T12:00:00.000Z", "frequency": "monthly", "start": "2024-01-31T12:00:00.000Z", "expected": "2024-03-31T12:00:00.000Z" },
+    { "current": "2024-02-29T12:00:00.000Z", "frequency": "yearly", "start": "2024-02-29T12:00:00.000Z", "expected": "2025-02-28T12:00:00.000Z" },
+    { "current": "2026-02-28T12:00:00.000Z", "frequency": "weekly", "start": "2026-02-28T12:00:00.000Z", "expected": "2026-03-07T12:00:00.000Z" },
+    { "current": "2026-12-31T12:00:00.000Z", "frequency": "daily", "start": "2026-12-31T12:00:00.000Z", "expected": "2027-01-01T12:00:00.000Z" }
+  ],
+  "cycleForDate": [
+    { "date": "2026-11-24", "cycleStartDay": 25, "shiftWeekendToFriday": false, "expectedStart": "2026-10-25", "expectedEnd": "2026-11-24" },
+    { "date": "2026-11-25", "cycleStartDay": 25, "shiftWeekendToFriday": false, "expectedStart": "2026-11-25", "expectedEnd": "2026-12-24" },
+    { "date": "2024-02-29", "cycleStartDay": 31, "shiftWeekendToFriday": false, "expectedStart": "2024-02-29", "expectedEnd": "2024-03-30" },
+    { "date": "2026-02-28", "cycleStartDay": 31, "shiftWeekendToFriday": false, "expectedStart": "2026-02-28", "expectedEnd": "2026-03-30" },
+    { "date": "2026-10-30", "cycleStartDay": 1, "shiftWeekendToFriday": true, "expectedStart": "2026-10-30", "expectedEnd": "2026-11-30" }
+  ],
+  "nepseWac": {
+    "fees": [
+      { "amountPaisa": 500000, "expectedCommission": 2000, "expectedSebon": 75, "expectedTotal": 4575 },
+      { "amountPaisa": 10000000, "expectedCommission": 37000, "expectedSebon": 1500, "expectedTotal": 41000 }
+    ],
+    "newWac": [
+      { "currentQty": 100, "currentWacPaisa": 50000, "newQty": 50, "newPricePaisa": 65000, "expectedWac": 55000 },
+      { "currentQty": 10, "currentWacPaisa": 10000, "newQty": 3, "newPricePaisa": 10001, "expectedWac": 10000 }
+    ],
+    "realizedPnl": [
+      { "sellQty": 50, "sellPricePaisa": 70000, "wacPaisa": 55000, "feesPaisa": 3953, "expectedPnl": 746047 }
+    ],
+    "unrealizedPnl": [
+      { "qty": 100, "wacPaisa": 55000, "ltpPaisa": 60000, "expectedPnl": 500000, "expectedPct": 9.09 }
+    ],
+    "dayPnl": [
+      { "qty": 100, "ltpPaisa": 60000, "prevClosePaisa": 58000, "expectedPnl": 200000, "expectedPct": 3.45 }
+    ]
+  }
+}

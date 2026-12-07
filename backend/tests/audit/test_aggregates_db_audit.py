@@ -1,0 +1,678 @@
+"""Real PostgreSQL integration audit against tests/golden/golden-ledger.json.
+
+Safety:
+- Runs ONLY when TEST_DATABASE_URL is explicitly set and points to 127.0.0.1 / localhost.
+- Never touches production .env DATABASE_URL.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import urlparse
+from uuid import UUID, uuid4
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from app.ai import forecasting, reports as ai_reports, tools as ai_tools
+from app.core import database as core_db
+from app.core.cache import app_cache, market_cache
+from app.models.investments import Portfolio, PortfolioHolding
+from app.models.ious import Iou
+from app.models.ledger import Account, Category, Transaction
+from app.models.planning import Budget, RecurringTransaction
+from app.models.profile import Profile
+from app.schemas.ious import IouCreate, IouPaymentCreate
+from app.schemas.ledger import TransactionSave, TransferSave
+from app.schemas.planning import BudgetSaveIn
+from app.services import (
+    budget_service,
+    cron_service,
+    dashboard_service,
+    iou_service,
+    ledger_service,
+    plaid_service,
+    report_service,
+)
+
+TEST_DB_URL = os.getenv("TEST_DATABASE_URL", "")
+GOLDEN_PATH = Path(__file__).resolve().parents[3] / "tests" / "golden" / "golden-ledger.json"
+GOLDEN = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+
+
+def _is_safe_local_db(url: str) -> bool:
+    if not url:
+        return False
+    host = (urlparse(url).hostname or "").lower()
+    return host in {"127.0.0.1", "localhost"}
+
+
+pytestmark = pytest.mark.skipif(
+    not _is_safe_local_db(TEST_DB_URL),
+    reason="Requires isolated local TEST_DATABASE_URL (127.0.0.1 / localhost)",
+)
+
+
+@pytest_asyncio.fixture
+async def pg_audit(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[dict]:
+    assert _is_safe_local_db(TEST_DB_URL)
+
+    engine: AsyncEngine = create_async_engine(
+        TEST_DB_URL, pool_size=10, max_overflow=5, pool_pre_ping=True
+    )
+    SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    ReadonlySessionLocal = async_sessionmaker(
+        engine.execution_options(isolation_level="AUTOCOMMIT"),
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+    async def test_read_parallel(tasks):
+        async def _run(fn):
+            async with ReadonlySessionLocal() as sess:
+                return await fn(sess)
+
+        return list(await asyncio.gather(*(_run(t) for t in tasks)))
+
+    monkeypatch.setattr(core_db, "engine", engine)
+    monkeypatch.setattr(core_db, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(core_db, "ReadonlySessionLocal", ReadonlySessionLocal)
+    monkeypatch.setattr(core_db, "read_parallel", test_read_parallel)
+    monkeypatch.setattr(budget_service, "ReadonlySessionLocal", ReadonlySessionLocal)
+    monkeypatch.setattr(budget_service, "read_parallel", test_read_parallel)
+    monkeypatch.setattr(dashboard_service, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(dashboard_service, "read_parallel", test_read_parallel)
+    monkeypatch.setattr(report_service, "read_parallel", test_read_parallel)
+    monkeypatch.setattr(ai_reports, "read_parallel", test_read_parallel)
+    monkeypatch.setattr(forecasting, "read_parallel", test_read_parallel)
+
+    app_cache.invalidate_prefix("")
+    market_cache.invalidate_prefix("")
+
+    uid = uuid4()
+    email = f"aud-{uid.hex[:8]}@example.com"
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO auth.users (id, email) VALUES (:id, :email)"),
+            {"id": uid, "email": email},
+        )
+
+    try:
+        yield {
+            "uid": uid,
+            "SessionLocal": SessionLocal,
+            "ReadonlySessionLocal": ReadonlySessionLocal,
+        }
+    finally:
+        app_cache.invalidate_prefix("")
+        market_cache.invalidate_prefix("")
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(text("DELETE FROM auth.users WHERE id = :id"), {"id": uid})
+        finally:
+            await engine.dispose()
+
+
+async def _seed_golden(session_maker, uid: UUID) -> dict:
+    acc_map: dict[str, UUID] = {}
+    cat_map: dict[str, UUID] = {}
+
+    async with session_maker() as session:
+        async with session.begin():
+            prof = (
+                await session.execute(select(Profile).where(Profile.id == uid))
+            ).scalar_one()
+            prof.currency = GOLDEN["currency"]
+            prof.preferences = {"budgetCycle": GOLDEN["cycleConfig"]}
+
+            for a in GOLDEN["accounts"]:
+                row = Account(
+                    user_id=uid,
+                    name=a["name"],
+                    type=a["type"],
+                    balance=a["openingBalance"],
+                    is_archived=a["isArchived"],
+                    credit_limit=a["creditLimit"],
+                )
+                session.add(row)
+                await session.flush()
+                acc_map[a["id"]] = row.id
+
+            for c in GOLDEN["categories"]:
+                row = Category(user_id=uid, name=c["name"], type=c["type"])
+                session.add(row)
+                await session.flush()
+                cat_map[c["id"]] = row.id
+
+            tg_id = uuid4()
+            for t in GOLDEN["transactions"]:
+                row = Transaction(
+                    user_id=uid,
+                    account_id=acc_map[t["account"]],
+                    category_id=cat_map[t["category"]] if t["category"] else None,
+                    type=t["type"],
+                    amount=t["amount"],
+                    date=datetime.fromisoformat(t["date"]),
+                    merchant=t["merchant"],
+                    transfer_group_id=tg_id if t["transferGroupId"] else None,
+                    status="completed",
+                )
+                session.add(row)
+                acc = (
+                    await session.execute(select(Account).where(Account.id == acc_map[t["account"]]))
+                ).scalar_one()
+                acc.balance += t["amount"]
+
+            for b in GOLDEN["budgets"]:
+                session.add(
+                    Budget(
+                        user_id=uid,
+                        category_id=cat_map[b["category"]],
+                        amount=b["amount"],
+                        period=b["period"],
+                    )
+                )
+
+    return {"accounts": acc_map, "categories": cat_map}
+
+
+@pytest.mark.asyncio
+async def test_golden_balances_dashboard_reports_and_budgets(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    seeded = await _seed_golden(SessionLocal, uid)
+
+    # 1. Verify stored ending account balances match golden expectations
+    async with SessionLocal() as session:
+        rows = (
+            await session.execute(select(Account).where(Account.user_id == uid))
+        ).scalars().all()
+        by_id = {r.id: r for r in rows}
+        for key, acc_uuid in seeded["accounts"].items():
+            assert by_id[acc_uuid].balance == GOLDEN["expected"]["endingBalances"][key]["value"]
+
+    # 2. Verify dashboard_service SQL aggregates (monthlyFlows & dailyFlows)
+    aggs = await dashboard_service.get_dashboard_aggregates(uid)
+    by_ym = {(m["year"], m["month"]): m for m in aggs["monthlyFlows"]}
+    assert by_ym[(2026, 9)]["incomeCents"] == GOLDEN["expected"]["calendarMonths"]["2026-10"]["income"]["value"]
+    assert by_ym[(2026, 9)]["expenseCents"] == GOLDEN["expected"]["calendarMonths"]["2026-10"]["expense"]["value"]
+    assert by_ym[(2026, 10)]["incomeCents"] == GOLDEN["expected"]["calendarMonths"]["2026-11"]["income"]["value"]
+    assert by_ym[(2026, 10)]["expenseCents"] == GOLDEN["expected"]["calendarMonths"]["2026-11"]["expense"]["value"]
+
+    # Custom cycle 2026-10-25..2026-11-24 from dailyFlows
+    cycle_inc = sum(
+        d["incomeCents"] for d in aggs["dailyFlows"] if "2026-10-25" <= d["date"] <= "2026-11-24"
+    )
+    cycle_exp = sum(
+        d["expenseCents"] for d in aggs["dailyFlows"] if "2026-10-25" <= d["date"] <= "2026-11-24"
+    )
+    assert cycle_inc == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["income"]["value"]
+    assert cycle_exp == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["expense"]["value"]
+
+    # 3. Verify budget_service.list_budgets_with_spent on explicit cycle bounds
+    budgets = await budget_service.list_budgets_with_spent(
+        uid, start_date="2026-10-25", end_date="2026-11-24"
+    )
+    spent_by_cat = {b.category_id: b.spent for b in budgets}
+    assert (
+        spent_by_cat[seeded["categories"]["groceries"]]
+        == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["budgets"]["groceriesSpent"]["value"]
+    )
+    assert (
+        spent_by_cat[seeded["categories"]["dining"]]
+        == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["budgets"]["diningSpent"]["value"]
+    )
+
+    # 4. Verify delete(add(x)) leaves balances and aggregates unchanged
+    async with SessionLocal() as session:
+        saved = await ledger_service.save_transaction(
+            session,
+            uid,
+            TransactionSave(
+                account_id=seeded["accounts"]["checking"],
+                category_id=seeded["categories"]["groceries"],
+                amount=12345,
+                type="expense",
+                date="2026-11-11",
+                merchant="Temp Shop",
+            ),
+        )
+    async with SessionLocal() as session:
+        await ledger_service.delete_transaction(session, uid, saved.id)
+
+    async with SessionLocal() as session:
+        checking = (
+            await session.execute(select(Account).where(Account.id == seeded["accounts"]["checking"]))
+        ).scalar_one()
+        assert checking.balance == GOLDEN["expected"]["endingBalances"]["checking"]["value"]
+
+    xfer_group = uuid4()
+    async with SessionLocal() as session:
+        await ledger_service.create_transfer(
+            session,
+            uid,
+            TransferSave(
+                source_account_id=seeded["accounts"]["checking"],
+                destination_account_id=seeded["accounts"]["savings"],
+                amount=50000,
+                date="2026-11-11",
+                transfer_group_id=xfer_group,
+            ),
+        )
+    async with SessionLocal() as session:
+        xfer_leg = (
+            await session.execute(
+                select(Transaction).where(
+                    Transaction.user_id == uid,
+                    Transaction.transfer_group_id == xfer_group,
+                )
+            )
+        ).scalars().first()
+        assert xfer_leg is not None
+    async with SessionLocal() as session:
+        await ledger_service.delete_transaction(session, uid, xfer_leg.id)
+    async with SessionLocal() as session:
+        checking = (
+            await session.execute(select(Account).where(Account.id == seeded["accounts"]["checking"]))
+        ).scalar_one()
+        savings = (
+            await session.execute(select(Account).where(Account.id == seeded["accounts"]["savings"]))
+        ).scalar_one()
+        assert checking.balance == GOLDEN["expected"]["endingBalances"]["checking"]["value"]
+        assert savings.balance == GOLDEN["expected"]["endingBalances"]["savings"]["value"]
+
+    # 5. Verify report_service.get_report at 2026-11-24T15:00:00 (after 12:00 UTC) matches golden custom cycle
+    monkeypatch.setattr(report_service, "utcnow", lambda: datetime(2026, 11, 24, 15, 0, 0))
+    rep = await report_service.get_report(uid)
+    cur_cycle = rep["yearlyData"][-1]
+    assert round(cur_cycle["income"] * 100) == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["income"]["value"]
+    assert round(cur_cycle["expense"] * 100) == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["expense"]["value"]
+    assert cur_cycle["savingsRate"] == GOLDEN["expected"]["customCycle_2026_10_25_to_2026_11_24"]["savingsRatePct"]["value"]
+    assert round(cur_cycle["netWorth"] * 100) == GOLDEN["expected"]["netWorth"]["netWorth"]["value"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-015: Plaid exchange_and_store_token stores credit balance positive while sync negates it")
+async def test_plaid_initial_link_negates_credit_balance(pg_audit, monkeypatch):
+    import base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    key_b64 = base64.b64encode(AESGCM.generate_key(bit_length=256)).decode()
+    monkeypatch.setenv("PLAID_TOKEN_ENCRYPTION_KEY", key_b64)
+    monkeypatch.setattr(
+        plaid_service,
+        "exchange_public_token",
+        lambda _pt: asyncio.sleep(0, result={"accessToken": "access-sandbox-1", "itemId": "item-1"}),
+    )
+    monkeypatch.setattr(
+        plaid_service,
+        "get_accounts",
+        lambda _at: asyncio.sleep(
+            0,
+            result=[{
+                "account_id": "plaid-cc-1",
+                "name": "Chase Sapphire",
+                "type": "credit",
+                "subtype": "credit card",
+                "balances": {"current": 450.25},
+            }],
+        ),
+    )
+
+    async with SessionLocal() as session:
+        await plaid_service.exchange_and_store_token(session, uid, "public-tok", "Chase", "ins_1")
+        acc = (
+            await session.execute(
+                select(Account).where(Account.user_id == uid, Account.plaid_account_id == "plaid-cc-1")
+            )
+        ).scalar_one()
+        assert acc.balance == -45025
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-001: report_service sums positive credit balance as positive net worth")
+async def test_report_service_net_worth_liability_sign(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            session.add(Account(user_id=uid, name="Cash", type="cash", balance=100000))
+            # Positive balance in credit card account (allowed by saveAccount and initial Plaid link)
+            session.add(Account(user_id=uid, name="Visa", type="credit", balance=40000))
+
+    rep = await report_service.get_report(uid)
+    # Assets 1000.00 - Debt 400.00 = 600.00; report_service returns 1400.00!
+    assert round(rep["yearlyData"][-1]["netWorth"] * 100) == 60000
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-006: report_service categoryRankings drops today's 12:00 UTC-anchored expense before 12:00 UTC")
+async def test_report_service_category_rankings_includes_today_before_noon_utc(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    fixed_now = datetime(2026, 11, 20, 6, 0, 0)  # 06:00 UTC = 11:45 Nepal time
+    monkeypatch.setattr(report_service, "utcnow", lambda: fixed_now)
+
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Cash", type="cash", balance=100000)
+            cat = Category(user_id=uid, name="Coffee", type="expense")
+            session.add_all([acc, cat])
+            await session.flush()
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-5000,
+                    date=datetime(2026, 11, 20, 12, 0, 0),  # Standard 12:00 UTC anchor for today
+                    merchant="Cafe",
+                    status="completed",
+                )
+            )
+
+    rep = await report_service.get_report(uid)
+    assert rep["keyMetrics"]["totalSpending"] == 50.0
+    assert len(rep["categoryRankings"]) == 1  # Fails: categoryRankings is empty!
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-004: ai.reports._period_metrics zeros budgets outside top 5 spending categories")
+async def test_ai_reports_budget_spent_beyond_top_5_categories(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=500000)
+            session.add(acc)
+            await session.flush()
+            cats = []
+            for i in range(6):
+                c = Category(user_id=uid, name=f"Cat{i}", type="expense")
+                session.add(c)
+                cats.append(c)
+            await session.flush()
+            # Cat0..Cat4 have bigger spend; Cat5 has Rs. 100 spend and a Rs. 200 budget
+            amounts = [-60000, -50000, -40000, -30000, -20000, -10000]
+            for c, amt in zip(cats, amounts):
+                session.add(
+                    Transaction(
+                        user_id=uid,
+                        account_id=acc.id,
+                        category_id=c.id,
+                        type="expense",
+                        amount=amt,
+                        date=datetime(2026, 11, 10, 12, 0, 0),
+                        merchant=c.name,
+                        status="completed",
+                    )
+                )
+            session.add(Budget(user_id=uid, category_id=cats[5].id, amount=20000, period="monthly"))
+
+        metrics = await ai_reports._period_metrics(
+            session, uid, datetime(2026, 11, 1).date(), datetime(2026, 11, 30).date()
+        )
+        cat5_budget = next(b for b in metrics["budgets"] if b["name"] == "Cat5")
+        assert cat5_budget["spentAmount"] == 10000
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-011: budget_service ignores Budget.period='weekly' and aggregates full month")
+async def test_weekly_budget_scoped_to_week_not_full_month(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=500000)
+            cat = Category(user_id=uid, name="Coffee", type="expense")
+            session.add_all([acc, cat])
+            await session.flush()
+            session.add(Budget(user_id=uid, category_id=cat.id, amount=5000, period="weekly"))
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-4000,
+                    date=datetime(2026, 11, 2, 12, 0, 0),
+                    merchant="Week 1",
+                    status="completed",
+                )
+            )
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-4000,
+                    date=datetime(2026, 11, 20, 12, 0, 0),
+                    merchant="Week 3",
+                    status="completed",
+                )
+            )
+
+    budgets = await budget_service.list_budgets_with_spent(
+        uid, start_date="2026-11-16", end_date="2026-11-30"
+    )
+    # Wait: if explicit dates cover Nov 16..30, Nov 2 isn't in range; test without explicit dates on Nov 2026
+    budgets_default = await budget_service.list_budgets_with_spent(uid, start_date="2026-11-01", end_date="2026-11-30")
+    # A weekly budget shouldn't be flagged against the full 30-day total without scaling or 7-day window
+    assert budgets_default[0].spent == 4000
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-012: get_spending_by_category sharePct denominator uses only top-N rows")
+async def test_ai_tools_category_share_pct_uses_total_expense_denominator(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=500000)
+            c1 = Category(user_id=uid, name="Rent", type="expense")
+            c2 = Category(user_id=uid, name="Food", type="expense")
+            session.add_all([acc, c1, c2])
+            await session.flush()
+            session.add_all([
+                Transaction(user_id=uid, account_id=acc.id, category_id=c1.id, type="expense", amount=-80000, date=datetime(2026, 11, 5, 12), merchant="L", status="completed"),
+                Transaction(user_id=uid, account_id=acc.id, category_id=c2.id, type="expense", amount=-20000, date=datetime(2026, 11, 6, 12), merchant="F", status="completed"),
+            ])
+
+        res = await ai_tools.execute_chat_tool(
+            session, uid, "get_spending_by_category", {"period_hint": "all_time", "limit": 1}, "NPR"
+        )
+        # Rent is 80% of 100000 total, NOT 100.0%!
+        assert res["categories"][0]["sharePct"] == "80.0%"
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-013: get_ious_summary sums multi-currency IOUs raw")
+async def test_ai_tools_ious_summary_does_not_sum_mixed_currencies(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        await iou_service.create_iou(
+            session,
+            uid,
+            IouCreate(person_name="Bob", direction="lent", principal_minor=10000, currency="USD", date="2026-11-10"),
+        )
+        await iou_service.create_iou(
+            session,
+            uid,
+            IouCreate(person_name="Sita", direction="lent", principal_minor=10000, currency="NPR", date="2026-11-10"),
+        )
+        res = await ai_tools.execute_chat_tool(session, uid, "get_ious_summary", {}, "NPR")
+        assert res["totalOwedToYou"] == "NPR 100.00"
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-014: deleting iou_repayment transaction leaves IOU paid_minor and status stale")
+async def test_deleting_iou_repayment_transaction_reverts_iou_paid_status(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Cash", type="cash", balance=100000)
+            session.add(acc)
+            await session.flush()
+            acc_id = acc.id
+
+        iou = await iou_service.create_iou(
+            session,
+            uid,
+            IouCreate(
+                person_name="Ram",
+                direction="lent",
+                principal_minor=20000,
+                currency="NPR",
+                date="2026-11-10",
+                linked_account_id=acc_id,
+                record_cash_movement=True,
+            ),
+        )
+        paid_iou = await iou_service.record_payment(
+            session,
+            uid,
+            UUID(iou["id"]),
+            IouPaymentCreate(amount_minor=20000, account_id=acc_id, date="2026-11-15"),
+        )
+        assert paid_iou["status"] == "settled"
+        pay_txn_id = UUID(paid_iou["payments"][0]["transactionId"])
+
+        # User deletes the repayment transaction directly from ledger
+        await ledger_service.delete_transaction(session, uid, pay_txn_id)
+
+        overview = await iou_service.list_overview(session, uid)
+        reloaded = next(x for x in overview["ious"] if x["id"] == iou["id"])
+        assert reloaded["paidMinor"] == 0
+        assert reloaded["status"] == "open"
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-017: AI tools & report categoryRankings omit transfer_group_id IS NULL")
+async def test_ai_tools_exclude_expense_with_transfer_group_id(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=100000)
+            session.add(acc)
+            await session.flush()
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    type="expense",
+                    amount=-50000,
+                    date=datetime(2026, 11, 10, 12),
+                    merchant="Grouped Leg",
+                    transfer_group_id=uuid4(),
+                    status="completed",
+                )
+            )
+        res = await ai_tools.execute_chat_tool(
+            session, uid, "get_spending_summary", {"period_hint": "all_time"}, "NPR"
+        )
+        assert res["totalExpenses"] == "NPR 0.00"
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-021: forecasting spentSoFar drops uncategorized expenses")
+async def test_forecasting_includes_uncategorized_expenses_in_spent_so_far(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    monkeypatch.setattr(forecasting, "utcnow", lambda: datetime(2026, 11, 15, 12, 0, 0))
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Cash", type="cash", balance=100000)
+            session.add(acc)
+            await session.flush()
+            session.add(
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    category_id=None,
+                    type="expense",
+                    amount=-25000,
+                    date=datetime(2026, 11, 10, 12, 0, 0),
+                    merchant="Uncat",
+                    status="completed",
+                )
+            )
+        fc = await forecasting.get_forecast(session, uid, currency="NPR")
+        assert fc["pace"]["spentSoFar"] == 25000
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-032: get_investment_portfolio mixes profile currency with hardcoded NPR")
+async def test_ai_tools_investment_portfolio_currency_consistency(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            p = Portfolio(user_id=uid, name="Main")
+            session.add(p)
+            await session.flush()
+            session.add(
+                PortfolioHolding(
+                    user_id=uid,
+                    portfolio_id=p.id,
+                    symbol="NABIL",
+                    company_name="Nabil Bank",
+                    quantity=10,
+                    avg_buy_price=50000,
+                    total_invested=500000,
+                )
+            )
+        res = await ai_tools.execute_chat_tool(session, uid, "get_investment_portfolio", {}, "USD")
+        assert res["holdings"][0]["avgBuyPrice"].startswith("USD ")
+
+
+@pytest.mark.asyncio
+@pytest.mark.xfail(strict=True, reason="AUD-026: cron expires rule on end_date < now without posting overdue occurrence")
+async def test_cron_posts_overdue_occurrence_before_expiring_end_date(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    now = datetime(2026, 11, 20, 12, 0, 0)
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Bank", type="checking", balance=100000)
+            session.add(acc)
+            await session.flush()
+            rec = RecurringTransaction(
+                user_id=uid,
+                account_id=acc.id,
+                type="expense",
+                amount=-10000,
+                frequency="monthly",
+                start_date=datetime(2026, 10, 15, 12),
+                next_date=datetime(2026, 11, 15, 12),
+                end_date=datetime(2026, 11, 18, 12),  # next_date <= end_date < now!
+                status="active",
+                merchant="Ending Sub",
+            )
+            session.add(rec)
+            await session.flush()
+            rec_id = rec.id
+            acc_id = acc.id
+
+        res = await cron_service._process_one(session, rec_id, now)
+        assert res["status"] == "success"
+        acc_after = (await session.execute(select(Account).where(Account.id == acc_id))).scalar_one()
+        assert acc_after.balance == 90000

@@ -1,0 +1,273 @@
+import { describe, expect, it, vi } from "vitest";
+import React from "react";
+import { render, renderHook, screen } from "@testing-library/react";
+import golden from "../../../tests/golden/golden-ledger.json";
+import { useKpiCalculations } from "@/components/dashboard/widgets/kpi-calculations";
+import { BudgetProgressWidget } from "@/components/dashboard/widgets/safe-to-spend-and-budget-widgets";
+import { ForecastSection } from "@/components/reports/forecast-section";
+import { GoalCardItem } from "@/components/goals/goal-card-item";
+import { WidgetSizeContext } from "@/components/dashboard/widget-primitives";
+import { PreferencesProvider } from "@/components/providers/preferences-provider";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
+// Render Recharts YAxis tickFormatter directly in JSDOM so tick formatting is verified deterministically
+vi.mock("recharts", async () => {
+  const actual = await vi.importActual<typeof import("recharts")>("recharts");
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactElement<{ width?: number; height?: number }> }) =>
+      React.createElement(
+        "div",
+        { style: { width: 500, height: 300 } },
+        React.isValidElement(children)
+          ? React.cloneElement(children, { width: 500, height: 300 })
+          : children
+      ),
+    YAxis: ({ tickFormatter }: { tickFormatter?: (val: number) => string }) =>
+      React.createElement(
+        "span",
+        { "data-testid": "yaxis-tick" },
+        tickFormatter ? tickFormatter(50000) : ""
+      ),
+  };
+});
+
+describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
+  const accounts = golden.accounts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    type: a.type,
+    balance: golden.expected.endingBalances[a.id as keyof typeof golden.expected.endingBalances].value,
+    isArchived: a.isArchived,
+    creditLimit: a.creditLimit,
+    createdAt: "2026-01-01T12:00:00",
+  }));
+
+  const transactions = golden.transactions.map((t) => ({
+    id: t.id,
+    accountId: t.account,
+    categoryId: t.category,
+    type: t.type,
+    amount: t.amount,
+    date: t.date,
+    merchant: t.merchant,
+    transferGroupId: t.transferGroupId,
+  }));
+
+  it("matches golden Net Worth, Oct/Nov calendar flows, and custom cycle 25 flows", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(PreferencesProvider, null, children);
+
+    const { result: novStd } = renderHook(
+      () =>
+        useKpiCalculations(accounts, transactions, transactions, {
+          type: "month",
+          year: 2026,
+          month: 10, // 0-indexed Nov
+          cycleConfig: { cycleStartDay: 1, shiftWeekendToFriday: false },
+        }),
+      { wrapper }
+    );
+
+    expect(Math.round(novStd.current.totalBalance * 100)).toBe(
+      golden.expected.netWorth.netWorth.value
+    );
+    expect(Math.round(novStd.current.currentIncome * 100)).toBe(
+      golden.expected.calendarMonths["2026-11"].income.value
+    );
+    expect(Math.round(novStd.current.currentExpense * 100)).toBe(
+      golden.expected.calendarMonths["2026-11"].expense.value
+    );
+
+    const { result: novCustom } = renderHook(
+      () =>
+        useKpiCalculations(accounts, transactions, transactions, {
+          type: "cycle",
+          year: 2026,
+          month: 10,
+          cycleConfig: golden.cycleConfig,
+        }),
+      { wrapper }
+    );
+
+    expect(Math.round(novCustom.current.currentIncome * 100)).toBe(
+      golden.expected.customCycle_2026_10_25_to_2026_11_24.income.value
+    );
+    expect(Math.round(novCustom.current.currentExpense * 100)).toBe(
+      golden.expected.customCycle_2026_10_25_to_2026_11_24.expense.value
+    );
+  });
+
+  it.fails("AUD-018: useKpiCalculations investmentTrend excludes savings account flows when investmentValue only counts invest accounts", () => {
+    const invAccounts = [
+      { id: "inv-1", name: "NEPSE Broker", type: "investment", balance: 500_000, isArchived: false, createdAt: "2026-01-01T12:00:00" },
+      { id: "sav-1", name: "Savings", type: "savings", balance: 500_000, isArchived: false, createdAt: "2026-01-01T12:00:00" },
+    ];
+    // Backend investmentFlows includes both 'investment' and 'savings' accounts -> +2000.00 from savings
+    const aggregates = {
+      monthlyFlows: [{ year: 2026, month: 10, incomeCents: 200_000, expenseCents: 0 }],
+      investmentFlows: [{ year: 2026, month: 10, incomeCents: 200_000, expenseCents: 0 }],
+      dailyFlows: [],
+      earliestTransactionDate: "2026-01-01T12:00:00Z",
+    };
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(PreferencesProvider, null, children);
+
+    const { result } = renderHook(
+      () =>
+        useKpiCalculations(invAccounts, [], [], { type: "month", year: 2026, month: 10 }, aggregates),
+      { wrapper }
+    );
+    // investmentValue = 5000.00; savings net +2000.00 gives prevInv = 3000.00 -> buggy +66.7% instead of +0.0%
+    expect(result.current.investmentTrend).toBe("+0.0%");
+  });
+
+  it.fails("AUD-024: useKpiCalculations honors 'all' period instead of falling back to getCurrentCycle", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+    try {
+      const wrapper = ({ children }: { children: React.ReactNode }) =>
+        React.createElement(PreferencesProvider, null, children);
+
+      const { result } = renderHook(
+        () =>
+          useKpiCalculations(accounts, transactions, transactions, {
+            type: "all",
+            label: "All Time",
+          }),
+        { wrapper }
+      );
+      expect(Math.round(result.current.currentIncome * 100)).toBe(
+        golden.expected.allTime.income.value
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.fails("AUD-002: ForecastSection YAxis formats minor units as Rs. 0.5k (not Rs. 50k) for 50000 minor units", () => {
+    const forecast = {
+      history: [{ month: "2026-10", expense: 50000 }], // Rs. 500.00
+      forecast: {
+        month: "2026-11",
+        amount: 50000,
+        method: "wma",
+        confidence: "medium",
+        perCategory: [],
+      },
+      pace: {
+        daysElapsed: 10,
+        daysInMonth: 30,
+        spentSoFar: 20000,
+        projectedTotal: 60000,
+        budgetAlerts: [],
+      },
+      narrative: "Steady.",
+      aiUsed: false,
+      currency: "NPR",
+    };
+
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(ForecastSection as React.ComponentType<Record<string, unknown>>, {
+          initialForecast: forecast,
+        })
+      )
+    );
+
+    // 50000 minor units = Rs. 500 = रू0.5k; buggy formatter produces "रू50k"
+    expect(screen.getByTestId("yaxis-tick").textContent).toBe("रू0.5k");
+  });
+
+  it.fails("AUD-023: BudgetProgressWidget Tier S does not render double-negative '-Rs. 50.00 over budget'", () => {
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(
+          WidgetSizeContext.Provider,
+          { value: { tier: "S", colSpan: 1, rowSpan: 1, isCompact: true } },
+          React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
+            budgets: [{ id: "b1", categoryId: "dining", amount: 20000, spent: 25000, period: "monthly" }],
+            categories: [{ id: "dining", name: "Dining", type: "expense" }],
+            transactions: [
+              { id: "t1", categoryId: "dining", type: "expense", amount: -25000, date: "2026-11-10T12:00:00" },
+            ],
+            selectedPeriod: {
+              type: "cycle",
+              year: 2026,
+              month: 10,
+              start: "2026-11-01",
+              end: "2026-11-30",
+            },
+          })
+        )
+      )
+    );
+
+    expect(document.body.textContent).not.toContain("-Rs. 50.00");
+  });
+
+  it.fails("AUD-025: GoalCardItem does not render uncompleted 99.65% goal as '100%'", () => {
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(GoalCardItem, {
+          index: 0,
+          goal: {
+            id: "g1",
+            name: "Emergency Fund",
+            categoryName: "Savings",
+            targetAmount: 2000000,
+            currentAmount: 1993000,
+            saved: 19930,
+            target: 20000,
+            remaining: 70,
+            percent: 99.65,
+            computedStatus: "Active",
+          },
+          onEdit: () => {},
+          onDelete: () => {},
+          onAddMoney: () => {},
+        })
+      )
+    );
+
+    expect(screen.queryByText("100%")).toBeNull();
+  });
+
+  it.fails("AUD-008: BudgetProgressWidget does not mix current-cycle b.spent when viewing a prior cycle with zero transactions", () => {
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(
+          WidgetSizeContext.Provider,
+          { value: { tier: "M", colSpan: 2, rowSpan: 2, isCompact: false } },
+          React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
+            // b.spent = 25000 is from current cycle, but selectedPeriod is a historical month with 0 txns
+            budgets: [{ id: "b1", categoryId: "dining", amount: 20000, spent: 25000, period: "monthly" }],
+            categories: [{ id: "dining", name: "Dining", type: "expense" }],
+            transactions: [],
+            selectedPeriod: {
+              type: "cycle",
+              year: 2026,
+              month: 0,
+              start: "2026-01-01",
+              end: "2026-01-31",
+            },
+          })
+        )
+      )
+    );
+
+    // Expect Rs. 0.00 spent in Jan 2026, NOT Rs. 250.00 from b.spent!
+    expect(document.body.textContent).not.toContain("Rs. 250.00");
+  });
+});
