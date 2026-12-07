@@ -76,5 +76,10 @@ describe("Help & Support Content Verification", () => {
     );
     expect(apiKeyFaqs.length).toBeGreaterThanOrEqual(1);
     expect(apiKeyFaqs[0].id).toBe("faq-ai-byok-keys");
+
+    const ollamaGuide = QUICK_GUIDES.find((g) => g.id === "guide-ollama-local");
+    expect(ollamaGuide).toBeDefined();
+    expect(ollamaGuide!.steps.length).toBeGreaterThanOrEqual(4);
+    expect(ollamaGuide!.steps.some((s) => s.detail.includes("ollama pull"))).toBe(true);
   });
 });

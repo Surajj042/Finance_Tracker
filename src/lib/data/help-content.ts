@@ -199,6 +199,33 @@ export const QUICK_GUIDES: QuickGuide[] = [
       },
     ],
   },
+  {
+    id: "guide-ollama-local",
+    title: "Setting Up Local AI with Ollama or LM Studio",
+    summary: "Install Ollama on macOS, Windows, or Linux to run AI features completely offline at $0.00 cost.",
+    readTime: "4 min read",
+    iconName: "Sparkles",
+    steps: [
+      {
+        title: "Install Ollama on your machine",
+        detail: "Download the installer from ollama.com/download on macOS or Windows, or run `curl -fsSL https://ollama.com/install.sh | sh` on Linux.",
+      },
+      {
+        title: "Pull FinSpace-compatible models",
+        detail: "Run `ollama pull qwen2.5:3b-instruct` for fast chat, categorization, and quick-add parsing. Optionally run `ollama pull llama3.2-vision` for receipt scanning and `ollama pull nomic-embed-text` for semantic search.",
+        tip: "Ollama runs cleanly on Apple Silicon or 8 GB+ RAM laptops with `qwen2.5:3b-instruct`.",
+      },
+      {
+        title: "Start and verify the local server",
+        detail: "Verify Ollama is running (`ollama list` or `ollama serve`) on `http://localhost:11434`. If using LM Studio instead, load a model and click Developer → Start Server on `http://localhost:1234/v1`.",
+      },
+      {
+        title: "Connect in Settings → AI & Models",
+        detail: "Open `/settings/ai`, select the matching Ollama or LM Studio chip on the Local card, click 'Test Connection' to load installed models, click 'Save Provider', and route tasks to your pulled model.",
+        tip: "If FinSpace's backend runs in Docker, set Base URL to `http://host.docker.internal:11434`.",
+      },
+    ],
+  },
 ];
 
 export const FAQS: FaqItem[] = [

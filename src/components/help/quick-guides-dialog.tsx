@@ -82,7 +82,7 @@ export function QuickGuidesDialog({
             Verified for FinSpace v2.1
           </span>
           <div className="flex items-center gap-2">
-            {guide.id === "guide-ai-api-keys" && (
+            {(guide.id === "guide-ai-api-keys" || guide.id === "guide-ollama-local") && (
               <Link
                 href="/settings/ai"
                 onClick={() => onOpenChange(false)}

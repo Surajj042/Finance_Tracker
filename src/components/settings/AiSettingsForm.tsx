@@ -25,22 +25,36 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Check,
   CheckCircle2,
+  Copy,
   Cpu,
   DollarSign,
+  ExternalLink,
   Eye,
   EyeOff,
   HardDrive,
+  HelpCircle,
   Key,
   Layers,
+  Lightbulb,
   Loader2,
   PlugZap,
   Shield,
   Sparkles,
+  Terminal,
   Trash2,
   Wand2,
   XCircle,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AI_PROVIDER_GUIDES } from "@/lib/data/ai-provider-guides";
 import { toast } from "sonner";
 import {
   type AiModelInfo,
@@ -145,6 +159,21 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
   const [savingProvider, setSavingProvider] = useState<Record<string, boolean>>({});
   const [testingProvider, setTestingProvider] = useState<Record<string, boolean>>({});
   const [isSavingGlobal, setIsSavingGlobal] = useState(false);
+  const [helpProviderId, setHelpProviderId] = useState<string | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+
+  const activeGuide = helpProviderId ? AI_PROVIDER_GUIDES[helpProviderId] || null : null;
+
+  async function handleCopyCommand(cmd: string) {
+    try {
+      await navigator.clipboard?.writeText(cmd);
+      setCopiedCmd(cmd);
+      setTimeout(() => setCopiedCmd((prev) => (prev === cmd ? null : prev)), 1800);
+      toast.success("Copied command to clipboard");
+    } catch {
+      toast.error("Copy unavailable — please select and copy the command manually");
+    }
+  }
 
   const hasConfiguredProvider = useMemo(
     () => providers.some((p) => Boolean(enabledMap[p.id]) && (p.hasKey || p.isLocal)),
@@ -603,6 +632,15 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
                           <h3 className="text-sm font-semibold text-foreground">
                             {prov.displayName}
                           </h3>
+                          <button
+                            type="button"
+                            onClick={() => setHelpProviderId(prov.id)}
+                            aria-label={`How to set up ${prov.displayName}`}
+                            title={`Setup guide for ${prov.displayName}`}
+                            className="inline-flex items-center justify-center size-6 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer shrink-0"
+                          >
+                            <HelpCircle size={15} />
+                          </button>
                           {prov.isLocal && (
                             <Badge
                               variant="outline"
@@ -1422,6 +1460,131 @@ export function AiSettingsForm({ initialData }: { initialData: AiSettingsOvervie
           </CardFooter>
         </Card>
       </div>
+
+      {/* Per-Provider Step-by-Step Setup & System Installation Modal */}
+      <Dialog
+        open={Boolean(activeGuide)}
+        onOpenChange={(open) => {
+          if (!open) setHelpProviderId(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto p-6 sm:p-7">
+          {activeGuide && (
+            <>
+              <DialogHeader className="space-y-2 text-left border-b border-border/60 pb-4">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-primary">
+                  <HelpCircle size={14} />
+                  <span>Provider Setup Guide</span>
+                  <span className="text-muted-foreground/60">•</span>
+                  <Badge variant="outline" className="text-[10px] font-mono">
+                    {activeGuide.keyFormatHint}
+                  </Badge>
+                </div>
+                <DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">
+                  {activeGuide.title}
+                </DialogTitle>
+                <DialogDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  {activeGuide.subtitle}
+                </DialogDescription>
+
+                {activeGuide.links.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {activeGuide.links.map((lnk) => (
+                      <a
+                        key={lnk.url}
+                        href={lnk.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-primary/25 bg-primary/5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                      >
+                        <span>{lnk.label}</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </DialogHeader>
+
+              <div className="mt-4 space-y-3.5">
+                {activeGuide.steps.map((step, idx) => (
+                  <div
+                    key={step.title}
+                    className="flex gap-3.5 items-start rounded-xl p-3.5 bg-muted/30 border border-border/60"
+                  >
+                    <div className="shrink-0 size-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-mono text-xs font-semibold">
+                      {idx + 1}
+                    </div>
+                    <div className="space-y-2 flex-1 min-w-0">
+                      <h4 className="text-sm font-semibold text-foreground">{step.title}</h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {step.detail}
+                      </p>
+                      {step.commands && step.commands.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          {step.commands.map((cmd) => (
+                            <div
+                              key={cmd}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-background border border-border/80 px-3 py-2 font-mono text-xs text-foreground"
+                            >
+                              <div className="flex items-center gap-2 min-w-0 overflow-x-auto">
+                                <Terminal size={12} className="text-primary shrink-0" />
+                                <code className="whitespace-nowrap">{cmd}</code>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyCommand(cmd)}
+                                aria-label={`Copy command: ${cmd}`}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                              >
+                                {copiedCmd === cmd ? (
+                                  <>
+                                    <Check size={12} className="text-emerald-500" />
+                                    <span className="text-emerald-500">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                {activeGuide.tips.length > 0 && (
+                  <div className="rounded-xl p-3.5 bg-primary/5 border border-primary/20 space-y-1.5 text-xs">
+                    <div className="flex items-center gap-1.5 font-semibold text-primary">
+                      <Lightbulb size={14} />
+                      <span>Good to Know</span>
+                    </div>
+                    <ul className="list-disc list-inside space-y-1 text-muted-foreground leading-relaxed">
+                      {activeGuide.tips.map((tip) => (
+                        <li key={tip}>{tip}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 pt-3 border-t border-border/60 flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setHelpProviderId(null)}
+                  className="cursor-pointer"
+                >
+                  Done
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

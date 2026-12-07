@@ -420,4 +420,27 @@ describe("AiSettingsForm Component", () => {
       );
     });
   });
+
+  it("opens detailed '?' setup guides for hosted API keys and local Ollama installation", async () => {
+    render(<AiSettingsForm initialData={buildMockOverview()} />);
+
+    // Open Gemini setup modal via '?' button
+    fireEvent.click(screen.getByRole("button", { name: "How to set up Google (Gemini)" }));
+    expect(await screen.findByText("Google Gemini API Key Setup")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Google AI Studio API Keys/i })).toHaveAttribute(
+      "href",
+      "https://aistudio.google.com/apikey"
+    );
+
+    // Close modal and open Ollama local system setup modal
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "How to set up Ollama / LM Studio (Local)" })
+    );
+    expect(
+      await screen.findByText("Local AI Setup: Ollama & LM Studio (100% On-Device)")
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ollama pull qwen2.5:3b-instruct/)).toBeInTheDocument();
+    expect(screen.getByText(/curl -fsSL https:\/\/ollama\.com\/install\.sh \| sh/)).toBeInTheDocument();
+  });
 });
