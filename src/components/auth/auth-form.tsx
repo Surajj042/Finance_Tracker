@@ -1,30 +1,45 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
+import { SlowWakeNotice } from "@/components/backend-warmup"
 import { Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react"
 import Link from 'next/link'
 import { useFormStatus } from 'react-dom'
+
+function PendingButtonLabel({ loadingText }: { loadingText: string }) {
+  const [slow, setSlow] = useState(false)
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 3000)
+    return () => window.clearTimeout(id)
+  }, [])
+
+  return <span>{slow ? 'Waking up server...' : loadingText}</span>
+}
 
 function SubmitButton({ text, loadingText }: { text: string; loadingText: string }) {
   const { pending } = useFormStatus()
 
   return (
-    <Button
-      type="submit"
-      disabled={pending}
-      className="w-full h-12 rounded-xl text-sm font-medium bg-foreground text-background hover:bg-foreground/90 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
-    >
-      {pending ? (
-        <>
-          <Icons.spinner className="h-4 w-4 animate-spin" />
-          <span>{loadingText}</span>
-        </>
-      ) : (
-        <span>{text}</span>
-      )}
-    </Button>
+    <>
+      <Button
+        type="submit"
+        disabled={pending}
+        className="w-full h-12 rounded-xl text-sm font-medium bg-foreground text-background hover:bg-foreground/90 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+      >
+        {pending ? (
+          <>
+            <Icons.spinner className="h-4 w-4 animate-spin" />
+            <PendingButtonLabel loadingText={loadingText} />
+          </>
+        ) : (
+          <span>{text}</span>
+        )}
+      </Button>
+      {pending && <SlowWakeNotice compact />}
+    </>
   )
 }
 

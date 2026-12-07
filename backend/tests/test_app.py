@@ -14,10 +14,13 @@ async def test_healthz_ok():
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             response = await client.get("/api/v1/healthz")
+            head = await client.head("/api/v1/healthz")
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
     assert "version" in body
+    assert head.status_code == 200
+    assert head.content == b""
 
 
 @pytest.mark.asyncio

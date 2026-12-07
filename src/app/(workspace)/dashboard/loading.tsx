@@ -1,6 +1,10 @@
+import { SlowWakeNotice } from '@/components/backend-warmup'
+
 export default function DashboardLoading() {
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6 animate-pulse">
+    <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <SlowWakeNotice />
+      <div className="space-y-6 animate-pulse">
       {/* Header Skeleton */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border/40">
         <div className="space-y-2">
@@ -65,6 +69,7 @@ export default function DashboardLoading() {
             ))}
           </div>
         </div>
+      </div>
       </div>
     </div>
   )

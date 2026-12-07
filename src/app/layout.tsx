@@ -34,6 +34,8 @@ import { PreferencesProvider } from "@/components/providers/preferences-provider
 import { getUiPreferencesFromCookies } from "@/lib/ui-preferences";
 import { Toaster } from "@/components/ui/sonner";
 import { MobileKeyboardHelper } from "@/components/mobile-keyboard-helper";
+import { BackendWarmup } from "@/components/backend-warmup";
+import { apiUrl } from "@/lib/api/client";
 
 export default async function RootLayout({
   children,
@@ -91,6 +93,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PreferencesProvider initialPreferences={initialPreferences}>
+            <BackendWarmup apiUrl={apiUrl} />
             <MobileKeyboardHelper />
             {children}
             <Toaster position="top-right" richColors />
