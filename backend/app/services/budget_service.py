@@ -12,6 +12,7 @@ from app.core.errors import NotFoundError, ValidationError
 from app.models import Account, Budget, Profile, Transaction
 from app.schemas.base import ApiModel
 from app.services.fx_service import load_fx_table
+from app.services.iou_service import split_offsets_subquery
 from app.utils.dates import (
     cycle_naive_utc_bounds,
     get_current_cycle,
@@ -115,15 +116,20 @@ async def list_budgets_with_spent(
     def spent_task(s_dt: datetime, e_dt: datetime):
         async def run(session: AsyncSession):
             tx_day_expr = func.date(func.timezone(tz_name, func.timezone("UTC", Transaction.date)))
+            split_subq = split_offsets_subquery(user_id)
+            net_abs_expr = func.greatest(
+                0, func.abs(Transaction.amount) - func.coalesce(split_subq.c.split_minor, 0)
+            )
             return (
                 await session.execute(
                     select(
                         Transaction.category_id,
                         Account.currency.label("currency"),
                         tx_day_expr.label("tx_day"),
-                        func.sum(func.abs(Transaction.amount)).label("spent"),
+                        func.sum(net_abs_expr).label("spent"),
                     )
                     .join(Account, Account.id == Transaction.account_id)
+                    .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
                     .where(
                         Transaction.user_id == user_id,
                         Transaction.type == "expense",

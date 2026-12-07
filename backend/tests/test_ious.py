@@ -216,12 +216,14 @@ async def test_convert_split_shares_creates_ious_without_double_cash_deduction()
     session, added = _mock_session()
 
     src_res = MagicMock()
-    src_res.scalar_one_or_none.return_value = MagicMock(id=src_tx_id)
+    src_res.scalar_one_or_none.return_value = MagicMock(id=src_tx_id, amount=-250_000)
+    existing_res = MagicMock()
+    existing_res.scalar_one.return_value = 0
     no_p1 = MagicMock()
     no_p1.scalar_one_or_none.return_value = None
     no_p2 = MagicMock()
     no_p2.scalar_one_or_none.return_value = None
-    session.execute = AsyncMock(side_effect=[src_res, no_p1, no_p2])
+    session.execute = AsyncMock(side_effect=[src_res, existing_res, no_p1, no_p2])
 
     def assign_ids(*_args, **_kwargs):
         for obj in added:

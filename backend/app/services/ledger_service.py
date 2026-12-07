@@ -7,16 +7,17 @@ Every mutation: (1) validate ownership, (2) mutate inside one transaction,
 import json
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import delete as sa_delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import app_cache
 from app.core.errors import NotFoundError, ValidationError
-from app.models import Account, Category, RecurringTransaction, Transaction
+from app.models import Account, Category, Iou, IouPayment, RecurringTransaction, Transaction
 from app.schemas.ledger import ImportRequest, RecurringSave, TransactionSave, TransferSave
 from app.utils.dates import parse_date_input
 from app.utils.naive import to_naive_utc, utcnow
 from app.services.fx_service import load_fx_table
+from app.services.iou_service import derive_iou_status
 
 
 async def _get_owned_account(session: AsyncSession, user_id: UUID, account_id: UUID) -> Account:
@@ -167,8 +168,67 @@ async def save_transaction(
         return txn
 
 
+async def _sync_ious_for_deleted_txns(
+    session: AsyncSession, user_id: UUID, deleted_ids: list[UUID]
+) -> None:
+    """Keep IOU paid status and linked/forgiven pointers consistent when ledger rows are deleted."""
+    if not deleted_ids:
+        return
+    affected_iou_ids = set(
+        (
+            await session.execute(
+                select(IouPayment.iou_id).where(
+                    IouPayment.user_id == user_id,
+                    IouPayment.transaction_id.in_(deleted_ids),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if affected_iou_ids:
+        await session.execute(
+            sa_delete(IouPayment).where(
+                IouPayment.user_id == user_id,
+                IouPayment.transaction_id.in_(deleted_ids),
+            )
+        )
+        paid_rows = (
+            await session.execute(
+                select(
+                    IouPayment.iou_id,
+                    func.coalesce(func.sum(IouPayment.amount_minor), 0),
+                )
+                .where(IouPayment.iou_id.in_(affected_iou_ids))
+                .group_by(IouPayment.iou_id)
+            )
+        ).all()
+        paid_map = {r[0]: int(r[1] or 0) for r in paid_rows}
+        ious = (
+            (await session.execute(select(Iou).where(Iou.id.in_(affected_iou_ids))))
+            .scalars()
+            .all()
+        )
+        for iou in ious:
+            iou.status = derive_iou_status(
+                iou.principal_minor, paid_map.get(iou.id, 0), iou.status
+            )
+            iou.updated_at = utcnow()
+
+    await session.execute(
+        update(Iou)
+        .where(Iou.user_id == user_id, Iou.linked_transaction_id.in_(deleted_ids))
+        .values(linked_transaction_id=None, updated_at=utcnow())
+    )
+    await session.execute(
+        update(Iou)
+        .where(Iou.user_id == user_id, Iou.forgiven_transaction_id.in_(deleted_ids))
+        .values(forgiven_transaction_id=None, forgiven_as_expense=False, updated_at=utcnow())
+    )
+
+
 async def delete_transaction(session: AsyncSession, user_id: UUID, txn_id: UUID) -> None:
-    """Parity port of deleteTransaction: removes transfer pairs atomically."""
+    """Parity port of deleteTransaction: removes transfer pairs and syncs IOUs atomically."""
     async with session.begin():
         existing = (
             await session.execute(
@@ -193,10 +253,13 @@ async def delete_transaction(session: AsyncSession, user_id: UUID, txn_id: UUID)
                 .scalars()
                 .all()
             )
+            deleted_ids = [leg.id for leg in legs]
+            await _sync_ious_for_deleted_txns(session, user_id, deleted_ids)
             for leg in legs:
                 await _reverse_account_balance(session, leg.account_id, leg.amount)
                 await session.delete(leg)
         else:
+            await _sync_ious_for_deleted_txns(session, user_id, [existing.id])
             await _reverse_account_balance(session, existing.account_id, existing.amount)
             await session.delete(existing)
 

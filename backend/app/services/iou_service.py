@@ -95,6 +95,64 @@ def validate_repayment(
 def _invalidate_user_caches(user_id: UUID) -> None:
     app_cache.invalidate(f"accounts:{user_id}")
     app_cache.invalidate(f"dashboard:{user_id}")
+    app_cache.invalidate_prefix(f"forecast:{user_id}")
+
+
+def split_offsets_subquery(user_id: UUID):
+    """Aggregate friend split shares (`source_split_id IS NOT NULL`) per parent transaction."""
+    return (
+        select(
+            Iou.linked_transaction_id.label("tx_id"),
+            func.sum(Iou.principal_minor).label("split_minor"),
+        )
+        .where(
+            Iou.user_id == user_id,
+            Iou.source_split_id.isnot(None),
+            Iou.linked_transaction_id.isnot(None),
+        )
+        .group_by(Iou.linked_transaction_id)
+        .subquery()
+    )
+
+
+async def get_split_offsets_by_tx(session: AsyncSession, user_id: UUID) -> dict[UUID, int]:
+    """Return `{parent_transaction_id: friend_split_total_minor}` in the parent tx currency."""
+    rows = (
+        await session.execute(
+            select(
+                Iou.linked_transaction_id,
+                Iou.principal_minor,
+                Iou.currency,
+                Account.currency,
+                Transaction.date,
+            )
+            .join(Transaction, Transaction.id == Iou.linked_transaction_id)
+            .join(Account, Account.id == Transaction.account_id)
+            .where(
+                Iou.user_id == user_id,
+                Iou.source_split_id.isnot(None),
+                Iou.linked_transaction_id.isnot(None),
+            )
+        )
+    ).all()
+    if not rows:
+        return {}
+    needs_fx = any((r[2] or "NPR").upper() != (r[3] or "NPR").upper() for r in rows)
+    fx_table = await load_fx_table(session) if needs_fx else None
+    out: dict[UUID, int] = {}
+    for tx_id, minor, iou_cur, acc_cur, tx_dt in rows:
+        if not tx_id:
+            continue
+        val = int(minor or 0)
+        ic = (iou_cur or "NPR").strip().upper()
+        ac = (acc_cur or "NPR").strip().upper()
+        if fx_table is not None and ic != ac:
+            conv = fx_table.convert_minor(val, ic, ac, on_date=tx_dt.date() if tx_dt else None)
+            if conv is None:
+                continue
+            val = conv
+        out[tx_id] = out.get(tx_id, 0) + val
+    return out
 
 
 async def _get_owned_account(
@@ -631,6 +689,21 @@ async def convert_split_shares(
             ).scalar_one_or_none()
             if not src:
                 raise NotFoundError("Source transaction not found")
+            existing_split = int(
+                (
+                    await session.execute(
+                        select(func.coalesce(func.sum(Iou.principal_minor), 0)).where(
+                            Iou.user_id == user_id,
+                            Iou.source_split_id.isnot(None),
+                            Iou.linked_transaction_id == data.source_transaction_id,
+                        )
+                    )
+                ).scalar_one()
+                or 0
+            )
+            incoming_total = sum(int(s.amount_minor) for s in data.shares)
+            if existing_split + incoming_total > abs(int(src.amount or 0)):
+                raise ValidationError("Split shares exceed parent transaction amount")
 
         iou_date = (
             to_naive_utc(parse_date_input(data.date))

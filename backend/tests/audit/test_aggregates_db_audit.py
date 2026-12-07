@@ -35,7 +35,7 @@ from app.models.ious import Iou
 from app.models.ledger import Account, Category, FxRate, Transaction
 from app.models.planning import Budget, RecurringTransaction
 from app.models.profile import Profile
-from app.schemas.ious import IouCreate, IouPaymentCreate
+from app.schemas.ious import IouCreate, IouForgiveRequest, IouPaymentCreate, IouSplitConvertRequest, IouSplitShareItem
 from app.schemas.ledger import TransactionSave, TransferSave
 from app.schemas.planning import BudgetSaveIn
 from app.services import (
@@ -679,7 +679,6 @@ async def test_multicurrency_fx_historical_flows_vs_spot_net_worth(pg_audit, mon
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-014: deleting iou_repayment transaction leaves IOU paid_minor and status stale")
 async def test_deleting_iou_repayment_transaction_reverts_iou_paid_status(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -706,19 +705,112 @@ async def test_deleting_iou_repayment_transaction_reverts_iou_paid_status(pg_aud
         paid_iou = await iou_service.record_payment(
             session,
             uid,
-            UUID(iou["id"]),
+            iou.id,
             IouPaymentCreate(amount_minor=20000, account_id=acc_id, date="2026-11-15"),
         )
-        assert paid_iou["status"] == "settled"
-        pay_txn_id = UUID(paid_iou["payments"][0]["transactionId"])
+        assert paid_iou.status == "settled"
+        pay_txn_id = paid_iou.payments[0].transaction_id
 
         # User deletes the repayment transaction directly from ledger
         await ledger_service.delete_transaction(session, uid, pay_txn_id)
 
         overview = await iou_service.list_overview(session, uid)
-        reloaded = next(x for x in overview["ious"] if x["id"] == iou["id"])
-        assert reloaded["paidMinor"] == 0
-        assert reloaded["status"] == "open"
+        reloaded = next(x for x in overview["ious"] if x.id == iou.id)
+        assert reloaded.paid_minor == 0
+        assert reloaded.status == "open"
+
+
+@pytest.mark.asyncio
+async def test_split_to_iou_net_spend_model_and_forgive_without_double_count(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Cash", type="checking", currency="NPR", balance=100000)
+            cat = Category(user_id=uid, name="Dining", type="expense")
+            session.add_all([acc, cat])
+            await session.flush()
+            session.add(Budget(user_id=uid, category_id=cat.id, amount=50000, period="monthly"))
+            acc_id, cat_id = acc.id, cat.id
+
+        dinner = await ledger_service.save_transaction(
+            session,
+            uid,
+            TransactionSave(
+                account_id=acc_id,
+                category_id=cat_id,
+                amount=30000,
+                type="expense",
+                date="2026-11-10",
+                merchant="Group Dinner",
+            ),
+        )
+        split_ious = await iou_service.convert_split_shares(
+            session,
+            uid,
+            IouSplitConvertRequest(
+                source_transaction_id=dinner.id,
+                currency="NPR",
+                date="2026-11-10",
+                shares=[
+                    IouSplitShareItem(person_name="Alice", amount_minor=10000),
+                    IouSplitShareItem(person_name="Bob", amount_minor=10000),
+                ],
+            ),
+        )
+
+    app_cache.invalidate_prefix("")
+    monkeypatch.setattr(report_service, "utcnow", lambda: datetime(2026, 11, 20, 12, 0, 0))
+    # 6.B Net personal spend: 30000 dinner - (10000 Alice + 10000 Bob) = 10000
+    aggs = await dashboard_service.get_dashboard_aggregates(uid)
+    nov_agg = next(m for m in aggs["monthlyFlows"] if m["year"] == 2026 and m["month"] == 10)
+    assert nov_agg["expenseCents"] == 10000
+
+    budgets = await budget_service.list_budgets_with_spent(
+        uid, start_date="2026-11-01", end_date="2026-11-30"
+    )
+    assert budgets[0].spent == 10000
+
+    rep = await report_service.get_report(uid)
+    assert rep["yearlyData"][-1]["expense"] == 100.0
+    assert rep["categoryRankings"][0]["amount"] == 100.0
+
+    async with SessionLocal() as session:
+        summary = await ai_tools.execute_chat_tool(
+            session,
+            uid,
+            "get_spending_summary",
+            {"period_hint": "all_time"},
+            currency="NPR",
+            budget_cycle=None,
+            privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="NPR"),
+        )
+        assert summary["totalExpenses"] == "NPR 100.00"
+
+    async with SessionLocal() as session:
+        # Alice repays all 10000; Bob repays 3000 -> cash goes 70000 -> 83000, expense remains 10000
+        await iou_service.record_payment(
+            session, uid, split_ious[0].id, IouPaymentCreate(amount_minor=10000, account_id=acc_id, date="2026-11-12")
+        )
+        await iou_service.record_payment(
+            session, uid, split_ious[1].id, IouPaymentCreate(amount_minor=3000, account_id=acc_id, date="2026-11-14")
+        )
+        # Forgive Bob's remaining 7000 bad debt as expense -> net Dining becomes 17000 (NO double count!)
+        await iou_service.forgive_iou(
+            session,
+            uid,
+            split_ious[1].id,
+            IouForgiveRequest(convert_to_expense=True, account_id=acc_id, category_id=cat_id, date="2026-11-20"),
+        )
+
+    app_cache.invalidate_prefix("")
+    budgets_after = await budget_service.list_budgets_with_spent(
+        uid, start_date="2026-11-01", end_date="2026-11-30"
+    )
+    assert budgets_after[0].spent == 17000
+    async with SessionLocal() as session:
+        acc_after = (await session.execute(select(Account).where(Account.id == acc_id))).scalar_one()
+        assert acc_after.balance == 83000
 
 
 @pytest.mark.asyncio

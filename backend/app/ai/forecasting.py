@@ -14,7 +14,7 @@ import statistics
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import client
@@ -28,6 +28,7 @@ from app.ai.privacy import (
 from app.ai.router import ai_execution_scope
 from app.core.cache import app_cache
 from app.core.database import read_parallel
+from app.services.iou_service import split_offsets_subquery
 from app.models import Budget, Category, Transaction
 from app.utils.naive import utcnow
 
@@ -116,8 +117,15 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
     for _ in range(HISTORY_MONTHS - 1):
         window_start = (window_start - timedelta(days=1)).replace(day=1)
 
+    split_subq = split_offsets_subquery(user_id)
+    net_exp_neg = -func.greatest(
+        0, func.abs(Transaction.amount) - func.coalesce(split_subq.c.split_minor, 0)
+    )
+    net_signed = case((Transaction.type == "expense", net_exp_neg), else_=Transaction.amount)
+
     q_flows = (
-        select(_MONTH_SQL, Transaction.type, func.sum(Transaction.amount))
+        select(_MONTH_SQL, Transaction.type, func.sum(net_signed))
+        .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
         .where(
             Transaction.user_id == user_id,
             Transaction.type.in_(["income", "expense"]),
@@ -126,8 +134,9 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
         .group_by(_MONTH_SQL, Transaction.type)
     )
     q_cats = (
-        select(_MONTH_SQL, Transaction.category_id, Category.name, func.sum(Transaction.amount))
+        select(_MONTH_SQL, Transaction.category_id, Category.name, func.sum(net_exp_neg))
         .join(Category, Category.id == Transaction.category_id)
+        .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
@@ -136,7 +145,8 @@ async def get_forecast(session: AsyncSession, user_id: UUID) -> dict:
         .group_by(_MONTH_SQL, Transaction.category_id, Category.name)
     )
     q_pace = (
-        select(Transaction.category_id, func.sum(Transaction.amount))
+        select(Transaction.category_id, func.sum(net_exp_neg))
+        .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",

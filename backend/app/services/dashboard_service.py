@@ -62,10 +62,17 @@ def _aggregate_tasks(user_id: UUID) -> list:
     local_date = "(date AT TIME ZONE 'UTC') AT TIME ZONE tz_ctx.tz"
     local_t_date = "(t.date AT TIME ZONE 'UTC') AT TIME ZONE tz_ctx.tz"
 
-    exclude = "type IN ('income', 'expense') AND transfer_group_id IS NULL"
+    exclude = "transactions.type IN ('income', 'expense') AND transactions.transfer_group_id IS NULL"
+    split_join = (
+        "LEFT JOIN ("
+        "SELECT linked_transaction_id, SUM(principal_minor)::bigint AS split_minor "
+        "FROM ious WHERE user_id = :uid AND source_split_id IS NOT NULL "
+        "AND linked_transaction_id IS NOT NULL GROUP BY linked_transaction_id"
+        ") split_off ON split_off.linked_transaction_id = transactions.id "
+    )
     flow_select = (
-        "COALESCE(SUM(CASE WHEN type = 'income' THEN ABS(amount) ELSE 0 END), 0)::bigint AS income, "
-        "COALESCE(SUM(CASE WHEN type = 'expense' THEN ABS(amount) ELSE 0 END), 0)::bigint AS expense"
+        "COALESCE(SUM(CASE WHEN transactions.type = 'income' THEN ABS(transactions.amount) ELSE 0 END), 0)::bigint AS income, "
+        "COALESCE(SUM(CASE WHEN transactions.type = 'expense' THEN GREATEST(0, ABS(transactions.amount) - COALESCE(split_off.split_minor, 0)) ELSE 0 END), 0)::bigint AS expense"
     )
 
     def monthly_task():
@@ -76,10 +83,11 @@ def _aggregate_tasks(user_id: UUID) -> list:
                         f"{tz_cte}"
                         f"SELECT EXTRACT(YEAR FROM {local_date})::int AS year, "
                         f"EXTRACT(MONTH FROM {local_date})::int - 1 AS month, "
-                        f"account_id::text AS account_id, "
-                        f"category_id::text AS category_id, "
+                        f"transactions.account_id::text AS account_id, "
+                        f"transactions.category_id::text AS category_id, "
                         f"{flow_select} "
-                        f"FROM transactions, tz_ctx WHERE user_id = :uid AND {exclude} "
+                        f"FROM transactions {split_join}, tz_ctx "
+                        f"WHERE transactions.user_id = :uid AND {exclude} "
                         f"GROUP BY 1, 2, 3, 4 ORDER BY 1, 2"
                     ),
                     {"uid": str(user_id)},
@@ -98,9 +106,13 @@ def _aggregate_tasks(user_id: UUID) -> list:
                         f"EXTRACT(MONTH FROM {local_t_date})::int - 1 AS month, "
                         "COALESCE(SUM(CASE WHEN t.type = 'income' THEN ABS(t.amount) "
                         "ELSE 0 END), 0)::bigint AS income, "
-                        "COALESCE(SUM(CASE WHEN t.type = 'expense' THEN ABS(t.amount) "
+                        "COALESCE(SUM(CASE WHEN t.type = 'expense' THEN GREATEST(0, ABS(t.amount) - COALESCE(split_off.split_minor, 0)) "
                         "ELSE 0 END), 0)::bigint AS expense "
-                        "FROM transactions t JOIN accounts a ON a.id = t.account_id, tz_ctx "
+                        "FROM transactions t JOIN accounts a ON a.id = t.account_id "
+                        "LEFT JOIN (SELECT linked_transaction_id, SUM(principal_minor)::bigint AS split_minor "
+                        "FROM ious WHERE user_id = :uid AND source_split_id IS NOT NULL "
+                        "AND linked_transaction_id IS NOT NULL GROUP BY linked_transaction_id) split_off "
+                        "ON split_off.linked_transaction_id = t.id, tz_ctx "
                         "WHERE t.user_id = :uid AND LOWER(a.type) IN ('investment', 'savings') "
                         "AND t.type IN ('income', 'expense') AND t.transfer_group_id IS NULL "
                         "GROUP BY 1, 2 ORDER BY 1, 2"
@@ -118,10 +130,11 @@ def _aggregate_tasks(user_id: UUID) -> list:
                     text(
                         f"{tz_cte}"
                         f"SELECT to_char({local_date}, 'YYYY-MM-DD') AS day, "
-                        f"account_id::text AS account_id, "
-                        f"category_id::text AS category_id, "
+                        f"transactions.account_id::text AS account_id, "
+                        f"transactions.category_id::text AS category_id, "
                         f"{flow_select} "
-                        f"FROM transactions, tz_ctx WHERE user_id = :uid AND date >= :start AND {exclude} "
+                        f"FROM transactions {split_join}, tz_ctx "
+                        f"WHERE transactions.user_id = :uid AND transactions.date >= :start AND {exclude} "
                         f"GROUP BY 1, 2, 3 ORDER BY 1"
                     ),
                     {"uid": str(user_id), "start": daily_start},
@@ -265,13 +278,17 @@ async def _finalize_aggregates_with_fx(
             return (
                 await session.execute(
                     text(
-                        "SELECT to_char((date AT TIME ZONE 'UTC') AT TIME ZONE :tz, 'YYYY-MM-DD') AS day, "
-                        "account_id::text AS account_id, "
-                        "category_id::text AS category_id, "
-                        "COALESCE(SUM(CASE WHEN type = 'income' THEN ABS(amount) ELSE 0 END), 0)::bigint AS income, "
-                        "COALESCE(SUM(CASE WHEN type = 'expense' THEN ABS(amount) ELSE 0 END), 0)::bigint AS expense "
+                        "SELECT to_char((transactions.date AT TIME ZONE 'UTC') AT TIME ZONE :tz, 'YYYY-MM-DD') AS day, "
+                        "transactions.account_id::text AS account_id, "
+                        "transactions.category_id::text AS category_id, "
+                        "COALESCE(SUM(CASE WHEN transactions.type = 'income' THEN ABS(transactions.amount) ELSE 0 END), 0)::bigint AS income, "
+                        "COALESCE(SUM(CASE WHEN transactions.type = 'expense' THEN GREATEST(0, ABS(transactions.amount) - COALESCE(split_off.split_minor, 0)) ELSE 0 END), 0)::bigint AS expense "
                         "FROM transactions "
-                        "WHERE user_id = :uid AND type IN ('income', 'expense') AND transfer_group_id IS NULL "
+                        "LEFT JOIN (SELECT linked_transaction_id, SUM(principal_minor)::bigint AS split_minor "
+                        "FROM ious WHERE user_id = :uid AND source_split_id IS NOT NULL "
+                        "AND linked_transaction_id IS NOT NULL GROUP BY linked_transaction_id) split_off "
+                        "ON split_off.linked_transaction_id = transactions.id "
+                        "WHERE transactions.user_id = :uid AND transactions.type IN ('income', 'expense') AND transactions.transfer_group_id IS NULL "
                         "GROUP BY 1, 2, 3 ORDER BY 1"
                     ),
                     {"uid": str(user_id), "tz": tz_name},

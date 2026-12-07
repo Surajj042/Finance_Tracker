@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import read_parallel
 from app.models import Account, Category, Profile, Transaction
 from app.services.fx_service import FxTable, fx_rates_task
+from app.services.iou_service import get_split_offsets_by_tx
 from app.utils.dates import (
     get_previous_cycles,
     parse_budget_cycle_config,
@@ -42,7 +43,7 @@ async def get_report(user_id: UUID) -> dict:
 
     def transactions_task():
         async def run(session: AsyncSession):
-            return (
+            txs = (
                 await session.execute(
                     select(
                         Transaction.id,
@@ -57,6 +58,8 @@ async def get_report(user_id: UUID) -> dict:
                     .order_by(Transaction.date.desc())
                 )
             ).all()
+            split_offsets = await get_split_offsets_by_tx(session, user_id)
+            return (txs, split_offsets)
 
         return run
 
@@ -85,7 +88,10 @@ async def get_report(user_id: UUID) -> dict:
     results = await read_parallel(
         [accounts_task(), transactions_task(), categories_task(), profile_prefs_task()]
     )
-    accounts, transactions, category_rows = results[0], results[1], results[2]
+    accounts, tx_payload, category_rows = results[0], results[1], results[2]
+    transactions, split_offsets = (
+        tx_payload if isinstance(tx_payload, tuple) else (tx_payload, {})
+    )
     profile_row = results[3] if len(results) > 3 else None
     profile_prefs, raw_tz = unpack_profile_row(profile_row)
     base_cur = (
@@ -161,7 +167,8 @@ async def get_report(user_id: UUID) -> dict:
         if not bucket:
             continue
         src_cur = acc_currency.get(getattr(row, "account_id", None), base_cur)
-        raw_amt = row.amount if row.type == "income" else abs(row.amount)
+        offset_minor = split_offsets.get(getattr(row, "id", None), 0) if row.type == "expense" else 0
+        raw_amt = row.amount if row.type == "income" else max(0, abs(row.amount) - offset_minor)
         if src_cur != base_cur:
             conv = fx_table.convert_minor(raw_amt, src_cur, base_cur, on_date=tx_d)
             if conv is None:
@@ -210,7 +217,7 @@ async def get_report(user_id: UUID) -> dict:
         if not cat_name:
             continue
         src_cur = acc_currency.get(getattr(row, "account_id", None), base_cur)
-        raw_amt = abs(row.amount)
+        raw_amt = max(0, abs(row.amount) - split_offsets.get(getattr(row, "id", None), 0))
         if src_cur != base_cur:
             conv = fx_table.convert_minor(raw_amt, src_cur, base_cur, on_date=tx_d)
             if conv is None:

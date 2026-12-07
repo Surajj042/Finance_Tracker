@@ -33,6 +33,7 @@ from app.utils.dates import BudgetCycleConfig, get_current_cycle, shift_cycle
 from app.utils.money import calculate_savings_rate, signed_account_balance
 from app.utils.naive import utcnow
 from app.services.fx_service import load_fx_table
+from app.services.iou_service import get_split_offsets_by_tx, split_offsets_subquery
 
 CHAT_TOOLS_SPEC: list[dict[str, Any]] = [
     {
@@ -343,6 +344,7 @@ async def execute_chat_tool(
         rows = (
             await session.execute(
                 select(
+                    Transaction.id,
                     Transaction.type,
                     Transaction.amount,
                     Transaction.date,
@@ -353,22 +355,32 @@ async def execute_chat_tool(
             )
         ).all()
         base_c = currency.strip().upper()
-        needs_fx = any((r[3] or base_c).strip().upper() != base_c for r in rows)
+        needs_fx = any((r[4] or base_c).strip().upper() != base_c for r in rows)
         fx_table = await load_fx_table(session) if needs_fx else None
+        split_offsets = (
+            await get_split_offsets_by_tx(session, user_id)
+            if any(r[1] == "expense" for r in rows)
+            else {}
+        )
         inc = exp = count = 0
-        for t_type, amt_val, tx_dt, acc_cur in rows:
+        for tx_id, t_type, amt_val, tx_dt, acc_cur in rows:
             count += 1
             raw_amt = int(amt_val or 0)
+            abs_base = (
+                max(0, abs(raw_amt) - split_offsets.get(tx_id, 0))
+                if t_type == "expense"
+                else abs(raw_amt)
+            )
             src_cur = (acc_cur or base_c).strip().upper()
             if fx_table is not None and src_cur != base_c:
                 conv = fx_table.convert_minor(
-                    abs(raw_amt), src_cur, base_c, on_date=tx_dt.date() if tx_dt else None
+                    abs_base, src_cur, base_c, on_date=tx_dt.date() if tx_dt else None
                 )
                 if conv is None:
                     continue
                 abs_amt = conv
             else:
-                abs_amt = abs(raw_amt)
+                abs_amt = abs_base
             if t_type == "income":
                 inc += abs_amt
             elif t_type == "expense":
@@ -409,6 +421,7 @@ async def execute_chat_tool(
         raw_rows = (
             await session.execute(
                 select(
+                    Transaction.id,
                     Category.name,
                     Transaction.amount,
                     Transaction.date,
@@ -420,12 +433,19 @@ async def execute_chat_tool(
             )
         ).all()
         base_c = currency.strip().upper()
-        needs_fx = any((r[3] or base_c).strip().upper() != base_c for r in raw_rows)
+        needs_fx = any((r[4] or base_c).strip().upper() != base_c for r in raw_rows)
         fx_table = await load_fx_table(session) if needs_fx else None
+        split_offsets = (
+            await get_split_offsets_by_tx(session, user_id)
+            if tx_type == "expense" and raw_rows
+            else {}
+        )
         cat_agg: dict[str, list[int]] = {}
-        for cname, amt_val, tx_dt, acc_cur in raw_rows:
+        for tx_id, cname, amt_val, tx_dt, acc_cur in raw_rows:
             key = cname or "Uncategorized"
             raw_amt = abs(int(amt_val or 0))
+            if tx_type == "expense":
+                raw_amt = max(0, raw_amt - split_offsets.get(tx_id, 0))
             src_cur = (acc_cur or base_c).strip().upper()
             if fx_table is not None and src_cur != base_c:
                 conv = fx_table.convert_minor(
@@ -479,12 +499,17 @@ async def execute_chat_tool(
             conds.append(
                 Transaction.date < datetime(end.year, end.month, end.day) + timedelta(days=1)
             )
+        split_subq = split_offsets_subquery(user_id)
+        net_exp_abs = func.greatest(
+            0, func.abs(Transaction.amount) - func.coalesce(split_subq.c.split_minor, 0)
+        )
         rows = (
             await session.execute(
-                select(Transaction.merchant, func.sum(Transaction.amount), func.count())
+                select(Transaction.merchant, func.sum(net_exp_abs), func.count())
+                .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
                 .where(*conds)
                 .group_by(Transaction.merchant)
-                .order_by(func.sum(Transaction.amount).asc())
+                .order_by(func.sum(net_exp_abs).desc())
                 .limit(limit)
             )
         ).all()
@@ -520,9 +545,14 @@ async def execute_chat_tool(
         ).all()
         if not budgets:
             return {"budgets": [], "message": "No monthly category budgets configured."}
+        split_subq = split_offsets_subquery(user_id)
+        net_exp_abs = func.greatest(
+            0, func.abs(Transaction.amount) - func.coalesce(split_subq.c.split_minor, 0)
+        )
         spend_rows = (
             await session.execute(
-                select(Transaction.category_id, func.sum(Transaction.amount))
+                select(Transaction.category_id, func.sum(net_exp_abs))
+                .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
                 .where(
                     Transaction.user_id == user_id,
                     Transaction.type == "expense",

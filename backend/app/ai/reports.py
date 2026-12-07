@@ -12,7 +12,7 @@ Phase 2 upgrades:
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import client
@@ -28,6 +28,7 @@ from app.core.database import read_parallel
 from app.core.errors import NotFoundError, ValidationError
 from app.models import AiReport, Budget, Category, Profile, Transaction
 from app.schemas.ai import FinancialReport
+from app.services.iou_service import split_offsets_subquery
 from app.utils.dates import (
     BudgetCycleConfig,
     get_current_cycle,
@@ -96,9 +97,16 @@ async def _period_metrics(
     prev_start_dt = datetime(prev_start.year, prev_start.month, prev_start.day)
     prev_end_excl = datetime(prev_end.year, prev_end.month, prev_end.day) + timedelta(days=1)
 
+    split_subq = split_offsets_subquery(user_id)
+    net_exp_neg = -func.greatest(
+        0, func.abs(Transaction.amount) - func.coalesce(split_subq.c.split_minor, 0)
+    )
+    net_signed = case((Transaction.type == "expense", net_exp_neg), else_=Transaction.amount)
+
     def _sums_query(s: datetime, e_excl: datetime):
         return (
-            select(Transaction.type, func.count(), func.sum(Transaction.amount))
+            select(Transaction.type, func.count(), func.sum(net_signed))
+            .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
             .where(
                 Transaction.user_id == user_id,
                 Transaction.type.in_(["income", "expense"]),
@@ -111,8 +119,9 @@ async def _period_metrics(
     q_cur = _sums_query(start_dt, end_exclusive)
     q_prev = _sums_query(prev_start_dt, prev_end_excl)
     q_cats = (
-        select(Category.name, func.sum(Transaction.amount))
+        select(Category.name, func.sum(net_exp_neg))
         .join(Category, Category.id == Transaction.category_id)
+        .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
@@ -120,10 +129,11 @@ async def _period_metrics(
             Transaction.date < end_exclusive,
         )
         .group_by(Category.name)
-        .order_by(func.sum(Transaction.amount).asc())
+        .order_by(func.sum(net_exp_neg).asc())
     )
     q_merch = (
-        select(Transaction.merchant, func.sum(Transaction.amount), func.count())
+        select(Transaction.merchant, func.sum(net_exp_neg), func.count())
+        .outerjoin(split_subq, split_subq.c.tx_id == Transaction.id)
         .where(
             Transaction.user_id == user_id,
             Transaction.type == "expense",
@@ -131,7 +141,7 @@ async def _period_metrics(
             Transaction.date < end_exclusive,
         )
         .group_by(Transaction.merchant)
-        .order_by(func.sum(Transaction.amount).asc())
+        .order_by(func.sum(net_exp_neg).asc())
         .limit(TOP_N)
     )
     q_budgets = (
