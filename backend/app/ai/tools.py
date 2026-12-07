@@ -386,19 +386,18 @@ async def execute_chat_tool(
             if tx_type == "income"
             else func.sum(Transaction.amount).asc()
         )
-        rows = (
+        all_rows = (
             await session.execute(
                 select(Category.name, func.sum(Transaction.amount), func.count())
                 .join(Category, Category.id == Transaction.category_id, isouter=True)
                 .where(*conds)
                 .group_by(Category.name)
                 .order_by(order_expr)
-                .limit(limit)
             )
         ).all()
         items = []
-        grand = sum(abs(int(r[1] or 0)) for r in rows) or 1
-        for cname, total, cnt in rows:
+        grand = sum(abs(int(r[1] or 0)) for r in all_rows) or 1
+        for cname, total, cnt in all_rows[:limit]:
             amt = abs(int(total or 0))
             items.append(
                 {

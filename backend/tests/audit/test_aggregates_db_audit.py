@@ -495,7 +495,6 @@ async def test_weekly_budget_scoped_to_week_not_full_month(pg_audit, monkeypatch
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-012: get_spending_by_category sharePct denominator uses only top-N rows")
 async def test_ai_tools_category_share_pct_uses_total_expense_denominator(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
