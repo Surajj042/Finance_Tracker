@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     return Response.json({ detail: 'Unauthorized' }, { status: 401 })
   }
 
-  let body: { sessionId?: string | null; content?: string }
+  let body: { sessionId?: string | null; content?: string; currentPath?: string | null }
   try {
     body = await request.json()
   } catch {
@@ -29,6 +29,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({
       sessionId: body.sessionId || undefined,
       content: body.content,
+      currentPath: body.currentPath || undefined,
     }),
     cache: 'no-store',
   })

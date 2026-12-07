@@ -227,8 +227,16 @@ export interface ChatTurn {
   aiAvailable: boolean
 }
 
-export async function sendChatMessage(sessionId: string | null, content: string): Promise<ChatTurn> {
-  return apiPost<ChatTurn>('/ai/chat', { sessionId: sessionId || undefined, content })
+export async function sendChatMessage(
+  sessionId: string | null,
+  content: string,
+  currentPath?: string | null
+): Promise<ChatTurn> {
+  return apiPost<ChatTurn>('/ai/chat', {
+    sessionId: sessionId || undefined,
+    content,
+    currentPath: currentPath || undefined,
+  })
 }
 
 export interface ChatSessionSummary {

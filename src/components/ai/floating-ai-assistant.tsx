@@ -179,7 +179,7 @@ export function FloatingAiAssistant() {
 
     startSend(async () => {
       try {
-        const turn: ChatTurn = await sendChatMessage(sessionId, question);
+        const turn: ChatTurn = await sendChatMessage(sessionId, question, pathname);
         setAiAvailable(Boolean(turn.aiAvailable));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {
@@ -198,7 +198,7 @@ export function FloatingAiAssistant() {
         toast.error(err instanceof Error ? err.message : "The assistant could not answer");
       }
     });
-  }, [sending, sessionId]);
+  }, [sending, sessionId, pathname]);
 
   const fmtMinor = (minor: number | null) => {
     if (minor == null) return "";
@@ -223,7 +223,7 @@ export function FloatingAiAssistant() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 10 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="hidden"
+            className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 z-40"
           >
             <button
               type="button"

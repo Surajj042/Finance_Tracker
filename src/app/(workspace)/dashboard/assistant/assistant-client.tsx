@@ -146,7 +146,7 @@ export default function AssistantClient({ user }: { user?: any }) {
             const res = await fetch("/api/ai/chat/stream", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ sessionId, content: question }),
+              body: JSON.stringify({ sessionId, content: question, currentPath: "/dashboard/assistant" }),
             });
             if (res.ok && res.body) {
               const reader = res.body.getReader();
@@ -179,7 +179,8 @@ export default function AssistantClient({ user }: { user?: any }) {
           }
         }
 
-        const turn: ChatTurn = finalTurn ?? (await sendChatMessage(sessionId, question));
+        const turn: ChatTurn =
+          finalTurn ?? (await sendChatMessage(sessionId, question, "/dashboard/assistant"));
         setAiAvailable(Boolean(turn.aiAvailable));
         if (!sessionId) setSessionId(turn.sessionId);
         setSessions((prev) => {

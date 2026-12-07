@@ -21,7 +21,9 @@ async def post_chat(
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    return await chat.chat(session, user.id, data.content, data.session_id)
+    return await chat.chat(
+        session, user.id, data.content, data.session_id, current_path=data.current_path
+    )
 
 
 @router.post("/chat/stream", dependencies=[Depends(enforce_ai_rate_limit)])
@@ -31,7 +33,9 @@ async def post_chat_stream(
     user: AuthUser = Depends(get_current_user),
 ):
     return StreamingResponse(
-        chat.stream_chat_events(session, user.id, data.content, data.session_id),
+        chat.stream_chat_events(
+            session, user.id, data.content, data.session_id, current_path=data.current_path
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

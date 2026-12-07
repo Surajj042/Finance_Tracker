@@ -558,6 +558,7 @@ async def _deterministic_domain_fallback(
     currency: str,
     budget_cycle: BudgetCycleConfig | None,
     privacy_ctx: UserAiPrivacyContext,
+    current_path: str | None = None,
 ) -> tuple[str, dict, list[dict], str]:
     """Deterministic fallback covering greetings, budgets, upcoming bills, balances, AND SQL/FTS."""
     q = question.lower()
@@ -565,10 +566,75 @@ async def _deterministic_domain_fallback(
     if normalized in _GREETINGS:
         msg = (
             "Hello! I can answer questions about your spending by category, top merchants, "
-            "monthly budgets, upcoming recurring bills, account balances, or transaction searches "
+            "monthly budgets, savings goals, IOUs, NEPSE holdings, recurring bills, and account balances "
             "(for example: \"How much did I spend on food this month?\")."
         )
         return msg, {"smalltalk": True}, [], "smalltalk"
+
+    page_ctx = resolve_page_context(current_path)
+    if page_ctx and any(
+        phrase in q
+        for phrase in ("this page", "what is here", "what does this page", "about this screen", "where am i")
+    ):
+        route, title, guidance = page_ctx
+        return (
+            f"You are on **{title}** (`{route}`). {guidance}",
+            {"pageContext": route},
+            [],
+            "page_help",
+        )
+
+    if any(kw in q for kw in ("savings goal", "my goals", "goal progress", "target amount", "goal")):
+        g_out = await execute_chat_tool(
+            session, user_id, "get_savings_goals", {},
+            currency=currency, budget_cycle=budget_cycle, privacy_ctx=privacy_ctx,
+        )
+        goals = g_out.get("goals") or []
+        if not goals:
+            return "You don't have any savings goals configured yet.", {"goals": g_out}, [], "tool:goals"
+        lines = [
+            f"Savings goals ({g_out['count']} total · {g_out['activeTotalSaved']} / "
+            f"{g_out['activeTotalTarget']} saved):"
+        ] + [
+            f"- {g['name']}: {g['saved']} / {g['target']} ({g['progressPct']} — {g['status']})"
+            for g in goals[:8]
+        ]
+        return "\n".join(lines), {"goals": g_out}, [], "tool:goals"
+
+    if any(kw in q for kw in ("iou", "who owes", "owe me", "do i owe", "lent", "borrowed")):
+        i_out = await execute_chat_tool(
+            session, user_id, "get_ious_summary", {},
+            currency=currency, budget_cycle=budget_cycle, privacy_ctx=privacy_ctx,
+        )
+        ious = i_out.get("ious") or []
+        if not ious:
+            return "You have no open or partial IOUs.", {"ious": i_out}, [], "tool:ious"
+        lines = [
+            f"IOUs summary — owed to you: {i_out['totalOwedToYou']} · you owe: {i_out['totalYouOwe']}:"
+        ] + [
+            f"- {u['person']} ({u['direction']}): {u['remaining']} remaining ({u['status']})"
+            for u in ious[:8]
+        ]
+        return "\n".join(lines), {"ious": i_out}, [], "tool:ious"
+
+    if any(kw in q for kw in ("nepse", "portfolio", "stock", "stocks", "holding", "holdings", "share")):
+        p_out = await execute_chat_tool(
+            session, user_id, "get_investment_portfolio", {},
+            currency=currency, budget_cycle=budget_cycle, privacy_ctx=privacy_ctx,
+        )
+        holdings = p_out.get("holdings") or []
+        if not holdings:
+            return (
+                "You don't have any active NEPSE stock holdings recorded yet.",
+                {"portfolio": p_out},
+                [],
+                "tool:investments",
+            )
+        lines = [f"Active NEPSE holdings (Total invested: {p_out['totalInvested']}):"] + [
+            f"- {h['symbol']}: {h['quantity']} shares @ {h['avgBuyPrice']} (invested {h['totalInvested']})"
+            for h in holdings[:10]
+        ]
+        return "\n".join(lines), {"portfolio": p_out}, [], "tool:investments"
 
     if any(kw in q for kw in ("budget", "over budget", "envelope", "limit")):
         b_out = await execute_chat_tool(
@@ -630,25 +696,183 @@ async def _deterministic_domain_fallback(
 
 # ---------- primary tool-calling orchestration ----------
 
-def _tool_system_prompt(currency: str, category_names: list[str]) -> str:
+PAGE_CONTEXT_MAP: dict[str, tuple[str, str]] = {
+    "/dashboard": (
+        "Overview Dashboard",
+        "Shows net worth, KPI cards, recent activity, spending pace, and customizable widgets. "
+        "Combine get_account_balances, get_spending_summary, and get_budget_status for questions about this view.",
+    ),
+    "/dashboard/transactions": (
+        "Transactions Ledger",
+        "Lists expenses, income, transfers, quick-add parsing, receipt OCR, presets, and CSV import. "
+        "Use search_transactions or get_spending_summary for questions about items shown here.",
+    ),
+    "/dashboard/budgets": (
+        "Monthly Budgets & Recurring",
+        "Tracks category spending envelopes and recurring bills. "
+        "Call get_budget_status or get_upcoming_recurring.",
+    ),
+    "/dashboard/goals": (
+        "Savings Goals",
+        "Tracks savings targets, progress, and deadlines. Call get_savings_goals for live figures.",
+    ),
+    "/dashboard/ious": (
+        "People & IOUs",
+        "Tracks money lent to or borrowed from contacts, partial repayments, and settlements. "
+        "Call get_ious_summary.",
+    ),
+    "/dashboard/investments": (
+        "Investments & NEPSE Overview",
+        "Displays Nepal Stock Exchange indices, market breadth, and portfolio performance. "
+        "Call get_investment_portfolio.",
+    ),
+    "/dashboard/investments/portfolios": (
+        "Stock Portfolios & Holdings",
+        "Manages equity portfolios, Weighted Average Cost (WAC), and realized/unrealized P&L. "
+        "Call get_investment_portfolio.",
+    ),
+    "/dashboard/investments/watchlists": (
+        "Stock Watchlists",
+        "Monitors tracked NEPSE tickers and target price alerts.",
+    ),
+    "/dashboard/investments/ipo": (
+        "IPO & Offerings Tracker",
+        "Shows upcoming and open IPO, FPO, and right share issues in Nepal.",
+    ),
+    "/dashboard/reports": (
+        "Financial Reports & Forecasting",
+        "Shows monthly/quarterly PDF & Markdown reports, anomaly detection, and cash flow forecast.",
+    ),
+    "/dashboard/accounts": (
+        "Accounts & Balances",
+        "Manages bank, digital wallet, credit card, and cash accounts. Call get_account_balances.",
+    ),
+    "/dashboard/presets": (
+        "Transaction Presets",
+        "Manages one-tap recurring entry templates.",
+    ),
+    "/dashboard/assistant": (
+        "AI Finance Assistant (Full Page)",
+        "Dedicated conversational workspace over the user's ledger with history and source citations.",
+    ),
+    "/settings": (
+        "General Settings",
+        "Workspace profile defaults, currency, theme, privacy controls, and backup links.",
+    ),
+    "/settings/ai": (
+        "AI & Models Settings",
+        "Configure BYOK credentials (OpenAI, Anthropic, Gemini, OpenRouter/Groq, Ollama), "
+        "task routing, fallback order, monthly USD budget cap, PII redaction, and Local-Only mode.",
+    ),
+    "/settings/appearance": (
+        "Appearance Settings",
+        "Controls light/dark theme, accent color, layout density, and sidebar vs. top-bar placement.",
+    ),
+    "/settings/dashboard-preferences": (
+        "Dashboard Preferences",
+        "Configures default landing page, initial date range, account filter, and dashboard widget layout.",
+    ),
+    "/settings/financial-preferences": (
+        "Financial Preferences",
+        "Sets base currency (e.g. NPR, USD), number formatting, decimal precision, "
+        "custom budget cycle start day, and fiscal year.",
+    ),
+    "/settings/categories": (
+        "Categories Settings",
+        "Create, rename, recolor, and organize expense, income, and transfer categories.",
+    ),
+    "/settings/connected-accounts": (
+        "Connected Accounts Settings",
+        "Manages sign-in providers and Plaid bank synchronization.",
+    ),
+    "/settings/notifications": (
+        "Notification Settings",
+        "Configures alerts for budgets, bills, large expenses, and quiet hours.",
+    ),
+    "/settings/privacy-security": (
+        "Privacy & Security Settings",
+        "Manages Private Mode balance masking (Shift+P), password updates, active sessions, and account deletion.",
+    ),
+    "/settings/data-export": (
+        "Data & Export Settings",
+        "Downloads RFC 4180 CSV statements or a complete JSON backup archive.",
+    ),
+    "/help": (
+        "Help & Support",
+        "Searchable knowledge base, step-by-step walkthroughs (including BYOK API key setup), "
+        "and concierge contact.",
+    ),
+    "/dashboard/help": (
+        "Help & Support",
+        "Workspace knowledge base, BYOK API key setup guide, and concierge support form.",
+    ),
+    "/profile": (
+        "User Profile",
+        "Manage personal details, avatar, and shortcut links to workspace settings.",
+    ),
+}
+
+_PAGE_ROUTE_DIRECTORY = (
+    "FinSpace navigation routes: /dashboard (Overview), /dashboard/transactions, "
+    "/dashboard/budgets, /dashboard/goals, /dashboard/ious, /dashboard/investments, "
+    "/dashboard/reports, /dashboard/accounts, /settings/ai (BYOK API keys & models), "
+    "/settings/financial-preferences (currency & cycle), /settings/categories, "
+    "/settings/privacy-security (Privacy Mode), /settings/data-export (CSV/JSON), /dashboard/help."
+)
+
+
+def resolve_page_context(current_path: str | None) -> tuple[str, str, str] | None:
+    """Resolve an untrusted client pathname against the static server allowlist."""
+    if not current_path or not isinstance(current_path, str):
+        return None
+    clean = current_path.split("?", 1)[0].split("#", 1)[0].strip().rstrip("/") or "/"
+    if clean in PAGE_CONTEXT_MAP:
+        title, guidance = PAGE_CONTEXT_MAP[clean]
+        return clean, title, guidance
+    if clean.startswith("/dashboard/investments/stocks/"):
+        title, guidance = PAGE_CONTEXT_MAP["/dashboard/investments"]
+        return "/dashboard/investments", title, guidance
+    return None
+
+
+def _tool_system_prompt(
+    currency: str, category_names: list[str], current_path: str | None = None
+) -> str:
+    page_ctx = resolve_page_context(current_path)
+    page_line = (
+        f"CURRENT PAGE: {page_ctx[1]} (`{page_ctx[0]}`). {page_ctx[2]} "
+        "If the user says 'this page', 'here', or asks how this screen works, "
+        "answer in the context of this page.\n"
+        if page_ctx
+        else ""
+    )
     return (
         "You are FinSpace's personal-finance assistant. "
         f"{SYSTEM_INJECTION_GUARD}\n"
         f"Today is {date.today().isoformat()}. The user's display currency is {currency}. "
         f"Available categories: {category_names or ['(none)']}.\n"
+        f"{page_line}"
+        f"{_PAGE_ROUTE_DIRECTORY}\n"
         "RULES:\n"
         "1. Always call the provided read-only tools to answer questions about spending, "
-        "income, categories, merchants, budgets, recurring bills, account balances, or specific transactions.\n"
+        "income, categories, merchants, budgets, savings goals, IOUs, NEPSE investments, "
+        "recurring bills, account balances, or specific transactions.\n"
         "2. NEVER invent, estimate, add, subtract, or divide numbers yourself — quote the "
         "exact pre-formatted strings returned by the tools.\n"
         "3. Use conversation history to resolve follow-ups (e.g. 'and the month before?' -> "
         "call the matching tool with `two_months_ago` or shifted explicit dates).\n"
-        "4. Keep answers concise (under 140 words), clear, and grounded."
+        "4. When answering how to find or configure a feature, cite the exact route path above.\n"
+        "5. Keep answers concise (under 140 words), clear, and grounded."
     )
 
 
 async def chat(
-    session: AsyncSession, user_id: UUID, content: str, session_id: UUID | None
+    session: AsyncSession,
+    user_id: UUID,
+    content: str,
+    session_id: UUID | None,
+    *,
+    current_path: str | None = None,
 ) -> dict:
     prof_row = (
         await session.execute(
@@ -685,7 +909,10 @@ async def chat(
 
     if ai_ok:
         convo_messages: list[dict[str, Any]] = [
-            {"role": "system", "content": _tool_system_prompt(currency, category_names)},
+            {
+                "role": "system",
+                "content": _tool_system_prompt(currency, category_names, current_path),
+            },
             *prior_messages,
             {
                 "role": "user",
@@ -742,6 +969,7 @@ async def chat(
             currency=currency,
             budget_cycle=cycle_cfg,
             privacy_ctx=privacy_ctx,
+            current_path=current_path,
         )
         grounding = {"mode": "fallback", **fb_grounding}
 
@@ -780,10 +1008,15 @@ async def chat(
 
 
 async def stream_chat_events(
-    session: AsyncSession, user_id: UUID, content: str, session_id: UUID | None
+    session: AsyncSession,
+    user_id: UUID,
+    content: str,
+    session_id: UUID | None,
+    *,
+    current_path: str | None = None,
 ) -> AsyncIterator[str]:
     """Server-Sent Events (`text/event-stream`) generator for progressive chat rendering."""
-    turn = await chat(session, user_id, content, session_id)
+    turn = await chat(session, user_id, content, session_id, current_path=current_path)
     answer = turn["answer"]
     # Emit compact word-boundary chunks for smooth progressive UI rendering
     words = answer.split(" ")

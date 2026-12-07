@@ -16,7 +16,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import rag
 from app.ai.privacy import UserAiPrivacyContext, wrap_untrusted
-from app.models import Account, Budget, Category, RecurringTransaction, Transaction
+from app.models import (
+    Account,
+    Budget,
+    Category,
+    Iou,
+    IouPayment,
+    Person,
+    Portfolio,
+    PortfolioHolding,
+    RecurringTransaction,
+    SavingsGoal,
+    Transaction,
+)
 from app.utils.dates import BudgetCycleConfig, get_current_cycle, shift_cycle
 from app.utils.money import calculate_savings_rate
 from app.utils.naive import utcnow
@@ -176,6 +188,47 @@ CHAT_TOOLS_SPEC: list[dict[str, Any]] = [
                     "limit": {"type": "integer"},
                 },
             },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_savings_goals",
+            "description": (
+                "List the user's savings goals, target amounts, saved amounts, "
+                "progress percentages, and deadlines."
+            ),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_ious_summary",
+            "description": (
+                "Summarize money lent to or borrowed from people (IOUs), including total owed to "
+                "you, total you owe, and remaining open/partial balances."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": ["string", "null"],
+                        "enum": ["open", "partial", "settled", "forgiven", "all"],
+                    },
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_investment_portfolio",
+            "description": (
+                "List the user's NEPSE stock portfolios and active holdings with share quantities, "
+                "average buy prices, and total invested capital."
+            ),
+            "parameters": {"type": "object", "properties": {}},
         },
     },
 ]
@@ -614,6 +667,161 @@ async def execute_chat_tool(
                 for c in raw_citations
             ],
             "_citations": raw_citations[:5],
+        }
+
+    if name == "get_savings_goals":
+        rows = (
+            await session.execute(
+                select(
+                    SavingsGoal.name,
+                    SavingsGoal.target_amount,
+                    SavingsGoal.current_amount,
+                    SavingsGoal.deadline,
+                    SavingsGoal.status,
+                )
+                .where(SavingsGoal.user_id == user_id)
+                .order_by(SavingsGoal.created_at.desc())
+                .limit(20)
+            )
+        ).all()
+        goals_out = []
+        total_target = 0
+        total_saved = 0
+        for g_name, target_amt, curr_amt, deadline, status in rows:
+            t_val = int(target_amt or 0)
+            c_val = int(curr_amt or 0)
+            if status == "active":
+                total_target += t_val
+                total_saved += c_val
+            rem = max(0, t_val - c_val)
+            pct = round((c_val / t_val) * 100, 1) if t_val > 0 else 0.0
+            goals_out.append(
+                {
+                    "name": wrap_untrusted("goal", g_name, redact=redact, max_len=100),
+                    "target": _money(t_val, currency),
+                    "saved": _money(c_val, currency),
+                    "remaining": _money(rem, currency),
+                    "progressPct": f"{pct}%",
+                    "status": status,
+                    "deadline": deadline.date().isoformat() if deadline else None,
+                }
+            )
+        return {
+            "count": len(goals_out),
+            "activeTotalTarget": _money(total_target, currency),
+            "activeTotalSaved": _money(total_saved, currency),
+            "goals": goals_out,
+        }
+
+    if name == "get_ious_summary":
+        status_arg = args.get("status")
+        conds = [Iou.user_id == user_id]
+        if status_arg in ("open", "partial", "settled", "forgiven"):
+            conds.append(Iou.status == status_arg)
+        elif status_arg != "all":
+            conds.append(Iou.status.in_(["open", "partial"]))
+
+        rows = (
+            await session.execute(
+                select(
+                    Iou.id,
+                    Person.name,
+                    Iou.direction,
+                    Iou.principal_minor,
+                    Iou.currency,
+                    Iou.due_date,
+                    Iou.status,
+                )
+                .join(Person, Person.id == Iou.person_id)
+                .where(*conds)
+                .order_by(Iou.date.desc())
+                .limit(25)
+            )
+        ).all()
+        paid_rows = (
+            await session.execute(
+                select(
+                    IouPayment.iou_id,
+                    func.coalesce(func.sum(IouPayment.amount_minor), 0),
+                )
+                .where(IouPayment.user_id == user_id)
+                .group_by(IouPayment.iou_id)
+            )
+        ).all()
+        paid_map = {r[0]: int(r[1] or 0) for r in paid_rows}
+
+        owed_to_you = 0
+        you_owe = 0
+        items_out = []
+        for iou_id, p_name, direction, principal, iou_cur, due_dt, status in rows:
+            rem = max(0, int(principal or 0) - paid_map.get(iou_id, 0))
+            eff_cur = (iou_cur or currency).strip().upper()
+            if status in ("open", "partial"):
+                if direction == "lent":
+                    owed_to_you += rem
+                else:
+                    you_owe += rem
+            items_out.append(
+                {
+                    "person": wrap_untrusted("person", p_name, redact=redact, max_len=80),
+                    "direction": direction,
+                    "remaining": _money(rem, eff_cur),
+                    "principal": _money(int(principal or 0), eff_cur),
+                    "status": status,
+                    "dueDate": due_dt.isoformat() if due_dt else None,
+                }
+            )
+        return {
+            "count": len(items_out),
+            "totalOwedToYou": _money(owed_to_you, currency),
+            "totalYouOwe": _money(you_owe, currency),
+            "ious": items_out,
+        }
+
+    if name == "get_investment_portfolio":
+        portfolios = (
+            await session.execute(
+                select(Portfolio.id, Portfolio.name).where(Portfolio.user_id == user_id)
+            )
+        ).all()
+        holdings_rows = (
+            await session.execute(
+                select(
+                    PortfolioHolding.symbol,
+                    PortfolioHolding.company_name,
+                    PortfolioHolding.sector,
+                    PortfolioHolding.quantity,
+                    PortfolioHolding.avg_buy_price,
+                    PortfolioHolding.total_invested,
+                )
+                .where(
+                    PortfolioHolding.user_id == user_id,
+                    PortfolioHolding.quantity > 0,
+                )
+                .order_by(PortfolioHolding.total_invested.desc())
+                .limit(15)
+            )
+        ).all()
+        total_invested = sum(int(r[5] or 0) for r in holdings_rows)
+        return {
+            "portfolioCount": len(portfolios),
+            "portfolios": [
+                wrap_untrusted("portfolio", p[1], redact=redact, max_len=80) for p in portfolios
+            ],
+            "totalInvested": _money(total_invested, currency),
+            "holdings": [
+                {
+                    "symbol": r[0],
+                    "companyName": wrap_untrusted(
+                        "company", r[1], redact=redact, max_len=100
+                    ),
+                    "sector": r[2],
+                    "quantity": int(r[3] or 0),
+                    "avgBuyPrice": _money(int(r[4] or 0), "NPR"),
+                    "totalInvested": _money(int(r[5] or 0), "NPR"),
+                }
+                for r in holdings_rows
+            ],
         }
 
     return {"error": f"Unknown tool: {name}"}

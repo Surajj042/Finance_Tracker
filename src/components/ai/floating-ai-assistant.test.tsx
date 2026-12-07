@@ -25,8 +25,11 @@ const mockSendChatMessage = vi.fn();
 vi.mock("@/app/(workspace)/dashboard/actions/ai-actions", () => ({
   getChatSessions: () => mockGetChatSessions(),
   getChatMessages: (id: string) => mockGetChatMessages(id),
-  sendChatMessage: (sessionId: string | null, content: string) =>
-    mockSendChatMessage(sessionId, content),
+  sendChatMessage: (
+    sessionId: string | null,
+    content: string,
+    currentPath?: string | null
+  ) => mockSendChatMessage(sessionId, content, currentPath),
 }));
 
 describe("FloatingAiAssistant", () => {
@@ -55,9 +58,11 @@ describe("FloatingAiAssistant", () => {
     });
   });
 
-  it("renders floating button on dashboard pages", () => {
+  it("renders a visible floating button (FAB) on dashboard pages", () => {
     render(<FloatingAiAssistant />);
-    expect(screen.getByRole("button", { name: /open ai assistant/i })).toBeInTheDocument();
+    const fab = screen.getByRole("button", { name: /open ai assistant/i });
+    expect(fab).toBeInTheDocument();
+    expect(fab.parentElement).not.toHaveClass("hidden");
   });
 
   it("does not render on the dedicated /dashboard/assistant page", () => {
@@ -89,7 +94,11 @@ describe("FloatingAiAssistant", () => {
     expect(screen.getByText("How much did I spend on food last month?")).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(mockSendChatMessage).toHaveBeenCalledWith(null, "How much did I spend on food last month?");
+      expect(mockSendChatMessage).toHaveBeenCalledWith(
+        null,
+        "How much did I spend on food last month?",
+        "/dashboard"
+      );
     });
 
     expect(await screen.findByText("Your food spending was $185.00 last month.")).toBeInTheDocument();
@@ -112,5 +121,26 @@ describe("FloatingAiAssistant", () => {
       expect(mockGetChatMessages).toHaveBeenCalledWith("s1");
     });
     expect(await screen.findByText("You spent $240.")).toBeInTheDocument();
+  });
+
+  it("prompts to enable or add an API key when chat falls back with aiAvailable=false", async () => {
+    mockSendChatMessage.mockResolvedValueOnce({
+      sessionId: "s1",
+      answer: "Hello! Running deterministic fallback.",
+      sources: [],
+      queryType: "smalltalk",
+      aiAvailable: false,
+    });
+
+    render(<FloatingAiAssistant />);
+    fireEvent.click(screen.getByRole("button", { name: /open ai assistant/i }));
+
+    const input = await screen.findByPlaceholderText("Ask about your finances…");
+    fireEvent.change(input, { target: { value: "Hi" } });
+    fireEvent.click(screen.getByTitle("Send"));
+
+    expect(await screen.findByText("AI provider not active — using SQL fallback.")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /enable or add key/i });
+    expect(link).toHaveAttribute("href", "/settings/ai");
   });
 });

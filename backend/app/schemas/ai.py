@@ -108,6 +108,7 @@ class ChatIntent(BaseModel):
 class ChatMessageIn(ApiModel):
     session_id: UUID | None = None
     content: str = Field(min_length=1, max_length=2000)
+    current_path: str | None = Field(default=None, max_length=200)
 
 
 # ---------- Feature 2: categorization API ----------
