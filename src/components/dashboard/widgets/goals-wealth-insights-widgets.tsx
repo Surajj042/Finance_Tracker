@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { addMonths, format, parseISO } from "date-fns";
 import {
   AlertTriangle,
@@ -9,7 +10,9 @@ import {
   ArrowUpRight,
   Briefcase,
   CalendarCheck2,
+  Check,
   HandCoins,
+  Plus,
   Sparkles,
   Target,
   TrendingDown,
@@ -18,6 +21,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { dismissAnomaly, type AiAnomaly } from "@/app/(workspace)/dashboard/actions/ai-actions";
+import { updateGoalProgress } from "@/app/(workspace)/dashboard/actions/goal-actions";
+import { RepaymentDialog } from "@/components/ious/repayment-dialog";
 import { CompanyLogo } from "@/components/investments/company-logo";
 import { MarketStatusBadge } from "@/components/investments/market-status-badge";
 import { useQuickActions } from "@/components/layout/nav-shell";
@@ -108,9 +113,36 @@ export function SavingsGoalsWidget({
   settings?: Record<string, unknown>;
 }) {
   const { tier } = useWidgetSize();
+  const router = useRouter();
   const quickActions = useQuickActions();
   const prefs = usePreferences();
   const budgetCycle = propBudgetCycle ?? prefs?.budgetCycle;
+  const [contributingGoalId, setContributingGoalId] = useState<string | null>(null);
+  const [contribAmount, setContribAmount] = useState("");
+  const [isContributing, setIsContributing] = useState(false);
+
+  const handleContribute = async (e: React.FormEvent, goalId: string, goalName: string) => {
+    e.preventDefault();
+    if (!contribAmount.trim() || Number(contribAmount) <= 0) {
+      toast.error("Enter a positive amount");
+      return;
+    }
+    setIsContributing(true);
+    try {
+      const fd = new FormData();
+      fd.set("id", goalId);
+      fd.set("addAmount", contribAmount.trim());
+      await updateGoalProgress(fd);
+      toast.success(`Added contribution to ${goalName}`);
+      setContributingGoalId(null);
+      setContribAmount("");
+      router.refresh();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update goal");
+    } finally {
+      setIsContributing(false);
+    }
+  };
 
   // Estimate user's average monthly net savings over last 3 cycles to project goal completion dates
   const avgMonthlyNetCents = useMemo(() => {
@@ -262,44 +294,105 @@ export function SavingsGoalsWidget({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
-        {visible.map((g) => (
-          <Link
-            key={g.id}
-            href="/dashboard/goals"
-            className="flex items-center gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
-          >
-            <div className="relative flex items-center justify-center shrink-0">
-              <ProgressRing pct={g.pct} size={34} stroke={3.5} />
-              <span className="absolute text-[9px] font-numbers font-semibold">{g.pct}%</span>
-            </div>
+      <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto hide-scrollbar">
+        {visible.map((g) => {
+          const isOpen = contributingGoalId === g.id;
+          return (
+            <div key={g.id} className="shrink-0">
+              <div className="flex items-center gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group">
+                <Link href="/dashboard/goals" className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="relative flex items-center justify-center shrink-0">
+                    <ProgressRing pct={g.pct} size={34} stroke={3.5} />
+                    <span className="absolute text-[9px] font-numbers font-semibold">{g.pct}%</span>
+                  </div>
 
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <TruncatedLabel
-                  text={g.name}
-                  className="text-widget-body font-medium text-foreground group-hover:text-primary transition-colors"
-                />
-                <span className="text-widget-meta font-numbers text-muted-foreground shrink-0">
-                  <Money cents={g.cur} /> / <Money cents={g.tgt} />
-                </span>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <TruncatedLabel
+                        text={g.name}
+                        className="text-widget-body font-medium text-foreground group-hover:text-primary transition-colors"
+                      />
+                      <span className="text-widget-meta font-numbers text-muted-foreground shrink-0">
+                        <Money cents={g.cur} /> / <Money cents={g.tgt} />
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-1.5 flex-1 bg-accent/55 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-primary rounded-full"
+                          style={{ width: `${g.pct}%` }}
+                        />
+                      </div>
+                      {g.projectedLabel && (
+                        <span className="text-[10px] text-muted-foreground font-medium shrink-0">
+                          {g.projectedLabel}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+
+                <button
+                  type="button"
+                  data-swatch="true"
+                  aria-label={`Top up ${g.name}`}
+                  aria-expanded={isOpen}
+                  onClick={() => {
+                    setContributingGoalId(isOpen ? null : g.id);
+                    setContribAmount("");
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer shrink-0",
+                    isOpen
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background/80 border-border/70 text-muted-foreground hover:text-foreground hover:border-primary/50"
+                  )}
+                >
+                  <Plus size={11} aria-hidden="true" />
+                  <span>Top up</span>
+                </button>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="h-1.5 flex-1 bg-accent/55 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary rounded-full"
-                    style={{ width: `${g.pct}%` }}
+
+              {isOpen && (
+                <form
+                  onSubmit={(e) => handleContribute(e, g.id, g.name)}
+                  className="mt-1 mb-1.5 flex items-center gap-1.5 pl-10 pr-1 flex-wrap"
+                >
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.01"
+                    placeholder="Amount"
+                    aria-label={`Contribution amount for ${g.name}`}
+                    value={contribAmount}
+                    onChange={(e) => setContribAmount(e.target.value)}
+                    className="h-7 w-24 rounded-md border border-border bg-background px-2 text-xs font-numbers text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                   />
-                </div>
-                {g.projectedLabel && (
-                  <span className="text-[10px] text-muted-foreground font-medium shrink-0">
-                    {g.projectedLabel}
-                  </span>
-                )}
-              </div>
+                  {["500", "1000"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      data-swatch="true"
+                      onClick={() => setContribAmount(preset)}
+                      className="px-1.5 py-1 rounded-md bg-accent/50 hover:bg-accent text-[10px] font-numbers font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      +{preset}
+                    </button>
+                  ))}
+                  <button
+                    type="submit"
+                    data-swatch="true"
+                    disabled={isContributing}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary text-primary-foreground text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    <Check size={11} aria-hidden="true" />
+                    <span>Add</span>
+                  </button>
+                </form>
+              )}
             </div>
-          </Link>
-        ))}
+          );
+        })}
       </div>
 
       <MoreItemsFooter
@@ -316,15 +409,25 @@ export const GoalsWidget = SavingsGoalsWidget;
 
 export function IouSummaryWidget({
   ious = [],
+  accounts = [],
 }: {
   widget?: unknown;
   ious: IouRecord[];
+  accounts?: Array<{ id: string; name: string; type?: string; isArchived?: boolean }>;
 }) {
   const { tier } = useWidgetSize();
+  const router = useRouter();
   const { currency } = usePreferences();
+  const [localIous, setLocalIous] = useState<IouRecord[]>(ious);
+  const [prevPropIous, setPrevPropIous] = useState<IouRecord[]>(ious);
+  if (ious !== prevPropIous) {
+    setPrevPropIous(ious);
+    setLocalIous(ious);
+  }
+  const [repayTarget, setRepayTarget] = useState<IouRecord | null>(null);
 
   const summary = useMemo(() => {
-    const active = (ious || []).filter(
+    const active = (localIous || []).filter(
       (i) => i.status === "open" || i.status === "partial"
     );
     const byCurrency = summarizePortfolio(active);
@@ -347,7 +450,7 @@ export function IouSummaryWidget({
     const overdueCount = active.filter((i) => getDueBadge(i)?.kind === "overdue").length;
 
     return { active: sortedActive, byCurrency, primary, overdueCount };
-  }, [ious, currency]);
+  }, [localIous, currency]);
 
   const fittingRows = useFittingRowCount({
     reservedPx: tier === "L" || tier === "XL" ? 102 : 68,
@@ -460,12 +563,14 @@ export function IouSummaryWidget({
           const initial = (iou.person?.name || "?").trim().charAt(0).toUpperCase();
 
           return (
-            <Link
+            <div
               key={iou.id}
-              href="/dashboard/ious"
-              className="flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
+              className="flex items-center justify-between gap-2 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <Link
+                href="/dashboard/ious"
+                className="flex items-center gap-2.5 min-w-0 flex-1"
+              >
                 <div
                   className="size-widget-icon rounded-full flex items-center justify-center text-white text-xs font-semibold shrink-0"
                   style={{ backgroundColor: iou.person?.avatarColor || "#5B8CFF" }}
@@ -489,24 +594,37 @@ export function IouSummaryWidget({
                     {badge && badge.kind !== "overdue" ? ` • ${badge.label}` : ""}
                   </p>
                 </div>
-              </div>
+              </Link>
 
-              <span
-                className={cn(
-                  "text-widget-body font-numbers font-semibold shrink-0",
-                  isLent
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-rose-600 dark:text-rose-400"
+              <div className="flex items-center gap-2 shrink-0">
+                <span
+                  className={cn(
+                    "text-widget-body font-numbers font-semibold shrink-0",
+                    isLent
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  )}
+                >
+                  <Money
+                    cents={outstanding}
+                    currency={iou.currency}
+                    sign={isLent ? "+" : "-"}
+                    absolute
+                  />
+                </span>
+                {accounts.length > 0 && (
+                  <button
+                    type="button"
+                    data-swatch="true"
+                    onClick={() => setRepayTarget(iou)}
+                    aria-label={`Record payment for ${iou.person?.name || "contact"}`}
+                    className="px-2 py-1 rounded-md text-[11px] font-medium border border-border/70 bg-background/80 text-foreground hover:border-primary hover:text-primary transition-colors cursor-pointer shrink-0"
+                  >
+                    Pay
+                  </button>
                 )}
-              >
-                <Money
-                  cents={outstanding}
-                  currency={iou.currency}
-                  sign={isLent ? "+" : "-"}
-                  absolute
-                />
-              </span>
-            </Link>
+              </div>
+            </div>
           );
         })}
       </div>
@@ -516,6 +634,21 @@ export function IouSummaryWidget({
         href="/dashboard/ious"
         label="more IOUs"
       />
+
+      {accounts.length > 0 && (
+        <RepaymentDialog
+          iou={repayTarget}
+          open={Boolean(repayTarget)}
+          onOpenChange={(open) => {
+            if (!open) setRepayTarget(null);
+          }}
+          accounts={accounts}
+          onSuccess={(updated) => {
+            setLocalIous((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

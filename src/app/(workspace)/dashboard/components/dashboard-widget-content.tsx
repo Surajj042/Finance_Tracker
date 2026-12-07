@@ -27,10 +27,19 @@ export interface DashboardWidgetDataProps {
   filteredAccounts: any[];
   filteredTransactions: any[];
   accountScopedTransactions: any[];
+  categoryFilteredTransactions?: any[];
+  categoryScopedTransactions?: any[];
   scopedAggregates: any;
+  categoryScopedAggregates?: any;
   aggregates: any;
   selectedPeriod: any;
   effectiveBudgetCycle: any;
+  selectedCategoryId?: string | null;
+  onSelectCategory?: (categoryId: string) => void;
+  selectedAccountId?: string | null;
+  onSelectAccount?: (accountId: string) => void;
+  onSelectTransaction?: (tx: any) => void;
+  onLogBill?: (bill: any) => void;
   goals: any[];
   budgets: any[];
   recurring: any[];
@@ -50,6 +59,13 @@ export function DashboardWidgetContent({
   data: DashboardWidgetDataProps;
   settings?: Record<string, unknown>;
 }) {
+  const activeScopedTx = data.categoryScopedTransactions ?? data.accountScopedTransactions;
+  const activeFilteredTx = data.categoryFilteredTransactions ?? data.filteredTransactions;
+  const activeAggregates =
+    data.categoryScopedAggregates !== undefined
+      ? data.categoryScopedAggregates
+      : data.scopedAggregates;
+
   switch (type) {
     case "net-worth":
       return (
@@ -61,6 +77,8 @@ export function DashboardWidgetContent({
           aggregates={data.scopedAggregates}
           budgetCycle={data.effectiveBudgetCycle}
           settings={settings}
+          selectedAccountId={data.selectedAccountId}
+          onSelectAccount={data.onSelectAccount}
         />
       );
     case "safe-to-spend":
@@ -79,9 +97,9 @@ export function DashboardWidgetContent({
     case "cash-flow":
       return (
         <CashFlowWidget
-          transactions={data.accountScopedTransactions}
-          periodTransactions={data.filteredTransactions}
-          aggregates={data.scopedAggregates}
+          transactions={activeScopedTx}
+          periodTransactions={activeFilteredTx}
+          aggregates={activeAggregates}
           budgetCycle={data.effectiveBudgetCycle}
         />
       );
@@ -93,6 +111,8 @@ export function DashboardWidgetContent({
           transactions={data.accountScopedTransactions}
           selectedPeriod={data.selectedPeriod}
           budgetCycle={data.effectiveBudgetCycle}
+          selectedCategoryId={data.selectedCategoryId}
+          onSelectCategory={data.onSelectCategory}
         />
       );
     case "category-spending":
@@ -101,13 +121,15 @@ export function DashboardWidgetContent({
           transactions={data.filteredTransactions}
           categories={data.categories}
           settings={settings}
+          selectedCategoryId={data.selectedCategoryId}
+          onSelectCategory={data.onSelectCategory}
         />
       );
     case "spending-trend":
       return (
         <SpendingTrendWidget
-          transactions={data.accountScopedTransactions}
-          aggregates={data.scopedAggregates}
+          transactions={activeScopedTx}
+          aggregates={activeAggregates}
           selectedPeriod={data.selectedPeriod}
           budgetCycle={data.effectiveBudgetCycle}
         />
@@ -115,9 +137,10 @@ export function DashboardWidgetContent({
     case "recent-transactions":
       return (
         <RecentTransactionsWidget
-          transactions={data.filteredTransactions}
+          transactions={activeFilteredTx}
           categories={data.categories}
           settings={settings}
+          onSelectTransaction={data.onSelectTransaction}
         />
       );
     case "upcoming-bills":
@@ -125,6 +148,7 @@ export function DashboardWidgetContent({
         <UpcomingBillsWidget
           recurring={data.recurring}
           categories={data.categories}
+          onLogBill={data.onLogBill}
         />
       );
     case "savings-goals":
@@ -138,9 +162,15 @@ export function DashboardWidgetContent({
         />
       );
     case "accounts-overview":
-      return <AccountsOverviewWidget accounts={data.filteredAccounts} />;
+      return (
+        <AccountsOverviewWidget
+          accounts={data.accounts}
+          selectedAccountId={data.selectedAccountId}
+          onSelectAccount={data.onSelectAccount}
+        />
+      );
     case "iou-summary":
-      return <IouSummaryWidget ious={data.ious} />;
+      return <IouSummaryWidget ious={data.ious} accounts={data.accounts} />;
     case "insights":
       return (
         <InsightsWidget

@@ -59,6 +59,8 @@ export function NetWorthWidget({
   aggregates,
   budgetCycle: propBudgetCycle,
   settings,
+  selectedAccountId = null,
+  onSelectAccount,
 }: {
   widget?: unknown;
   accounts: any[];
@@ -68,6 +70,8 @@ export function NetWorthWidget({
   aggregates?: DashboardAggregates | null;
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
   settings?: Record<string, unknown>;
+  selectedAccountId?: string | null;
+  onSelectAccount?: (accountId: string) => void;
 }) {
   const { tier, width } = useWidgetSize();
   const { formatCurrency, currencySymbol, budgetCycle: ctxBudgetCycle } = usePreferences();
@@ -307,12 +311,9 @@ export function NetWorthWidget({
               {topAccounts.slice(0, fittingAccounts).map((acc) => {
                 const liab = isLiabilityAccount(acc.type);
                 const bal = liab ? -Math.abs(acc.balance || 0) : Number(acc.balance || 0);
-                return (
-                  <Link
-                    key={acc.id}
-                    href="/dashboard/accounts"
-                    className="flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-md hover:bg-accent/40 transition-colors"
-                  >
+                const isSelected = Boolean(selectedAccountId && selectedAccountId === acc.id);
+                const inner = (
+                  <>
                     <TruncatedLabel text={acc.name} className="text-widget-body font-medium" />
                     <span
                       className={cn(
@@ -322,6 +323,29 @@ export function NetWorthWidget({
                     >
                       <Money cents={bal} currency={acc.currency} />
                     </span>
+                  </>
+                );
+                return onSelectAccount ? (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    data-swatch="true"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectAccount(acc.id)}
+                    className={cn(
+                      "w-full text-left flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-md transition-colors cursor-pointer",
+                      isSelected ? "bg-primary/10 ring-1 ring-primary/40" : "hover:bg-accent/40"
+                    )}
+                  >
+                    {inner}
+                  </button>
+                ) : (
+                  <Link
+                    key={acc.id}
+                    href="/dashboard/accounts"
+                    className="flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-md hover:bg-accent/40 transition-colors"
+                  >
+                    {inner}
                   </Link>
                 );
               })}
@@ -340,9 +364,13 @@ export function NetWorthWidget({
 
 export function AccountsOverviewWidget({
   accounts = [],
+  selectedAccountId = null,
+  onSelectAccount,
 }: {
   widget?: unknown;
   accounts: any[];
+  selectedAccountId?: string | null;
+  onSelectAccount?: (accountId: string) => void;
 }) {
   const { tier } = useWidgetSize();
 
@@ -499,12 +527,10 @@ export function AccountsOverviewWidget({
           const Icon = getAccountIcon(acc.type);
           const liab = isLiabilityAccount(acc.type);
           const bal = liab ? -Math.abs(acc.balance || 0) : Number(acc.balance || 0);
-          return (
-            <Link
-              key={acc.id}
-              href="/dashboard/accounts"
-              className="flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
-            >
+          const isSelected = Boolean(selectedAccountId && selectedAccountId === acc.id);
+          const isDimmed = Boolean(selectedAccountId && !isSelected);
+          const inner = (
+            <>
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="size-widget-icon rounded-lg bg-accent/70 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 flex items-center justify-center shrink-0 transition-colors">
                   <Icon className="size-widget-glyph" aria-hidden="true" />
@@ -528,6 +554,31 @@ export function AccountsOverviewWidget({
               >
                 <Money cents={bal} currency={acc.currency} />
               </span>
+            </>
+          );
+
+          return onSelectAccount ? (
+            <button
+              key={acc.id}
+              type="button"
+              data-swatch="true"
+              aria-pressed={isSelected}
+              onClick={() => onSelectAccount(acc.id)}
+              className={cn(
+                "w-full text-left flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg transition-all group shrink-0 cursor-pointer",
+                isSelected ? "bg-primary/10 ring-1 ring-primary/40" : "hover:bg-accent/45",
+                isDimmed && "opacity-60"
+              )}
+            >
+              {inner}
+            </button>
+          ) : (
+            <Link
+              key={acc.id}
+              href="/dashboard/accounts"
+              className="flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
+            >
+              {inner}
             </Link>
           );
         })}

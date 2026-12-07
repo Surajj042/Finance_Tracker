@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import DashboardClient from "@/app/(workspace)/dashboard/dashboard-client";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import {
@@ -27,11 +27,19 @@ import {
 } from "./widget-registry";
 
 const mockSaveLayout = vi.fn().mockResolvedValue(undefined);
+const mockUpdateGoalProgress = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("@/app/(workspace)/dashboard/layout-actions", () => ({
   saveDashboardLayout: (...args: unknown[]) => mockSaveLayout(...args),
   getDashboardLayout: vi.fn(),
   resetDashboardLayoutAction: vi.fn(),
+}));
+
+vi.mock("@/app/(workspace)/dashboard/actions/goal-actions", () => ({
+  updateGoalProgress: (...args: unknown[]) => mockUpdateGoalProgress(...args),
+  saveGoal: vi.fn(),
+  deleteGoal: vi.fn(),
+  changeGoalStatus: vi.fn(),
 }));
 
 vi.mock("@/components/layout/nav-shell", () => ({
@@ -263,6 +271,7 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     localStorage.clear();
     mockSaveLayout.mockClear();
+    mockUpdateGoalProgress.mockClear();
     Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 1280 });
   });
 
@@ -467,5 +476,99 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     const cleanUnloadEvt = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(cleanUnloadEvt);
     expect(cleanUnloadEvt.defaultPrevented).toBe(false);
+  }, 15000);
+
+  it("cross-filters by category and account, opens edit sheet on transaction click, tops up goals inline, and switches M-tier cashflow timeframe", async () => {
+    const { container } = render(
+      <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
+        <DashboardClient
+          user={{ id: "user-1", email: "test@example.com" }}
+          initialBreakpoint="desktop"
+          accounts={[
+            { id: "acc-1", name: "Main Checking", type: "checking", balance: 500000, isArchived: false },
+            { id: "acc-2", name: "Savings Reserve", type: "savings", balance: 300000, isArchived: false },
+          ]}
+          categories={[
+            { id: "c1", name: "Dining", type: "expense", color: "#5B8CFF" },
+            { id: "c2", name: "Groceries", type: "expense", color: "#34D399" },
+          ]}
+          transactions={[
+            {
+              id: "t1",
+              accountId: "acc-1",
+              categoryId: "c1",
+              amount: -25000,
+              type: "expense",
+              merchant: "Cafe Himalaya",
+              date: "2026-12-02T10:00:00Z",
+            },
+            {
+              id: "t2",
+              accountId: "acc-2",
+              categoryId: "c2",
+              amount: -40000,
+              type: "expense",
+              merchant: "Fresh Market",
+              date: "2026-12-01T10:00:00Z",
+            },
+          ]}
+          goals={[
+            {
+              id: "g1",
+              name: "Emergency Fund",
+              currentAmount: 100000,
+              targetAmount: 500000,
+              status: "active",
+            },
+          ]}
+        />
+      </PreferencesProvider>
+    );
+
+    const categoryCard = container.querySelector('[data-widget-type="category-spending"]') as HTMLElement;
+    const recentTxCard = container.querySelector('[data-widget-type="recent-transactions"]') as HTMLElement;
+    const accountsCard = container.querySelector('[data-widget-type="accounts-overview"]') as HTMLElement;
+
+    // 1. Both merchants render initially
+    expect(within(recentTxCard).getByText("Cafe Himalaya")).toBeInTheDocument();
+    expect(within(recentTxCard).getByText("Fresh Market")).toBeInTheDocument();
+
+    // 2. Clicking Dining in Spending by Category filters Recent Transactions and shows active filter bar
+    fireEvent.click(within(categoryCard).getByRole("button", { name: /Dining/i }));
+    expect(screen.getByRole("region", { name: /Active dashboard filters/i })).toBeInTheDocument();
+    expect(within(recentTxCard).getByText("Cafe Himalaya")).toBeInTheDocument();
+    expect(within(recentTxCard).queryByText("Fresh Market")).not.toBeInTheDocument();
+
+    // Clear filters restores Fresh Market
+    fireEvent.click(screen.getByRole("button", { name: /Clear filters/i }));
+    expect(within(recentTxCard).getByText("Fresh Market")).toBeInTheDocument();
+
+    // 3. Clicking Main Checking in Accounts Overview scopes Net Worth to that account
+    fireEvent.click(within(accountsCard).getByRole("button", { name: /Main Checking/i }));
+    expect(screen.getByRole("region", { name: /Active dashboard filters/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Remove Main Checking account filter/i })).toBeInTheDocument();
+    expect(within(recentTxCard).queryByText("Fresh Market")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Clear filters/i }));
+
+    // 4. Clicking a transaction opens TransactionFormSheet ("Edit Transaction") inline
+    fireEvent.click(within(recentTxCard).getByRole("button", { name: /Cafe Himalaya/i }));
+    expect(screen.getByText("Edit Transaction")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
+
+    // 5. Clicking + Top up on a goal opens inline form and submits via updateGoalProgress
+    fireEvent.click(screen.getByRole("button", { name: /Top up Emergency Fund/i }));
+    const amountInput = screen.getByLabelText(/Contribution amount for Emergency Fund/i);
+    fireEvent.change(amountInput, { target: { value: "500" } });
+    await act(async () => {
+      fireEvent.submit(amountInput.closest("form")!);
+    });
+    expect(mockUpdateGoalProgress).toHaveBeenCalledTimes(1);
+
+    // 6. Cash Flow timeframe switcher (1M / 6M / 1Y) works at default M/L tier
+    const tfGroup = screen.getByRole("group", { name: /Cash flow timeframe/i });
+    const btn1M = Array.from(tfGroup.querySelectorAll("button")).find((b) => b.textContent === "1M");
+    expect(btn1M).toBeTruthy();
+    fireEvent.click(btn1M!);
   }, 15000);
 });

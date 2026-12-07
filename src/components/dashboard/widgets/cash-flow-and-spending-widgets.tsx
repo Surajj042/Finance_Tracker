@@ -208,30 +208,28 @@ export function CashFlowWidget({
           )}
         </div>
 
-        {(tier === "L" || tier === "XL") && (
-          <div
-            role="group"
-            aria-label="Cash flow timeframe"
-            className="flex items-center gap-1 bg-accent/35 p-0.5 rounded-lg border border-border/50 shrink-0"
-          >
-            {(["1M", "6M", "1Y"] as const).map((tf) => (
-              <button
-                key={tf}
-                type="button"
-                data-swatch="true"
-                onClick={() => setTimeframe(tf)}
-                className={cn(
-                  "px-2 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer",
-                  timeframe === tf
-                    ? "bg-background text-foreground shadow-2xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {tf}
-              </button>
-            ))}
-          </div>
-        )}
+        <div
+          role="group"
+          aria-label="Cash flow timeframe"
+          className="flex items-center gap-1 bg-accent/35 p-0.5 rounded-lg border border-border/50 shrink-0"
+        >
+          {(["1M", "6M", "1Y"] as const).map((tf) => (
+            <button
+              key={tf}
+              type="button"
+              data-swatch="true"
+              onClick={() => setTimeframe(tf)}
+              className={cn(
+                "px-2 py-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer",
+                timeframe === tf
+                  ? "bg-background text-foreground shadow-2xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {tf}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div
@@ -349,18 +347,23 @@ export function CategorySpendingWidget({
   transactions = [],
   categories = [],
   settings,
+  selectedCategoryId = null,
+  onSelectCategory,
 }: {
   widget?: unknown;
   transactions: any[];
   categories: any[];
   settings?: Record<string, unknown>;
+  selectedCategoryId?: string | null;
+  onSelectCategory?: (categoryId: string) => void;
 }) {
   const { tier, width } = useWidgetSize();
+  const { formatCurrency } = usePreferences();
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const chartType = settings?.chartType === "bar" ? "bar" : "donut";
 
   const data = useMemo(() => {
-    const map = new Map<string, { name: string; color: string; valueCents: number }>();
+    const map = new Map<string, { id: string; name: string; color: string; valueCents: number }>();
     let totalCents = 0;
 
     for (const t of transactions || []) {
@@ -370,12 +373,12 @@ export function CategorySpendingWidget({
       const catObj = t.category || (catId ? categories.find((c) => c.id === catId) : null);
       if (!catObj && !catId) continue;
 
-      const key = catObj?.id || catId;
+      const key = String(catObj?.id || catId);
       const name = catObj?.name || "Uncategorized";
       const color = catObj?.color || FALLBACK_COLORS[map.size % FALLBACK_COLORS.length];
       const amtCents = Math.abs(t.amount || 0);
 
-      const cur = map.get(key) ?? { name, color, valueCents: 0 };
+      const cur = map.get(key) ?? { id: key, name, color, valueCents: 0 };
       cur.valueCents += amtCents;
       map.set(key, cur);
       totalCents += amtCents;
@@ -472,35 +475,61 @@ export function CategorySpendingWidget({
         </div>
 
         <div className="flex-1 min-h-0 space-y-2 overflow-hidden">
-          {visible.map((cat) => (
-            <Link
-              key={cat.name}
-              href="/dashboard/budgets"
-              className="block py-0.5 rounded-lg hover:bg-accent/35 transition-colors group"
-            >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: cat.color }}
-                  />
-                  <TruncatedLabel
-                    text={cat.name}
-                    className="text-widget-body font-medium text-foreground group-hover:text-primary"
+          {visible.map((cat) => {
+            const isSelected = Boolean(selectedCategoryId && selectedCategoryId === cat.id);
+            const isDimmed = Boolean(selectedCategoryId && !isSelected);
+            const rowContent = (
+              <>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: cat.color }}
+                    />
+                    <TruncatedLabel
+                      text={cat.name}
+                      className="text-widget-body font-medium text-foreground group-hover:text-primary"
+                    />
+                  </div>
+                  <span className="text-widget-meta font-numbers text-foreground shrink-0">
+                    <Money cents={cat.valueCents} /> ({cat.pct}%)
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-accent/55 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-200"
+                    style={{ width: `${Math.max(4, cat.pct)}%`, backgroundColor: cat.color }}
                   />
                 </div>
-                <span className="text-widget-meta font-numbers text-foreground shrink-0">
-                  <Money cents={cat.valueCents} /> ({cat.pct}%)
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-accent/55 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-[width] duration-200"
-                  style={{ width: `${Math.max(4, cat.pct)}%`, backgroundColor: cat.color }}
-                />
-              </div>
-            </Link>
-          ))}
+              </>
+            );
+            return onSelectCategory ? (
+              <button
+                key={cat.id}
+                type="button"
+                data-swatch="true"
+                aria-pressed={isSelected}
+                onClick={() => onSelectCategory(cat.id)}
+                className={cn(
+                  "block w-full text-left py-1 px-1.5 -mx-1.5 rounded-lg transition-all group cursor-pointer",
+                  isSelected
+                    ? "bg-primary/10 ring-1 ring-primary/40"
+                    : "hover:bg-accent/35",
+                  isDimmed && "opacity-55"
+                )}
+              >
+                {rowContent}
+              </button>
+            ) : (
+              <Link
+                key={cat.id}
+                href="/dashboard/budgets"
+                className="block py-0.5 rounded-lg hover:bg-accent/35 transition-colors group"
+              >
+                {rowContent}
+              </Link>
+            );
+          })}
         </div>
 
         <MoreItemsFooter
@@ -534,6 +563,20 @@ export function CategorySpendingWidget({
         >
           <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1} initialDimension={{ width: 280, height: 140 }}>
             <PieChart>
+              {!isPrivacyMode && (
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: "var(--card)",
+                    borderColor: "var(--border)",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
+                  formatter={(value: any, _name: any, props: any) => [
+                    formatCurrency(Math.round(Number(value || 0) * 100)),
+                    props?.payload?.name || "Spent",
+                  ]}
+                />
+              )}
               <Pie
                 data={data.items.slice(0, 6)}
                 cx="50%"
@@ -544,9 +587,18 @@ export function CategorySpendingWidget({
                 dataKey="value"
                 stroke="none"
                 isAnimationActive={false}
+                onClick={(entry: any) => {
+                  const id = entry?.id ?? entry?.payload?.id;
+                  if (id && onSelectCategory) onSelectCategory(String(id));
+                }}
+                className={onSelectCategory ? "cursor-pointer" : undefined}
               >
                 {data.items.slice(0, 6).map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
+                  <Cell
+                    key={entry.id}
+                    fill={entry.color}
+                    fillOpacity={selectedCategoryId && entry.id !== selectedCategoryId ? 0.35 : 1}
+                  />
                 ))}
               </Pie>
             </PieChart>
@@ -571,32 +623,58 @@ export function CategorySpendingWidget({
           </span>
         </div>
         <div className="space-y-1 overflow-hidden flex-1 min-h-0">
-          {visible.map((cat) => (
-            <Link
-              key={cat.name}
-              href="/dashboard/budgets"
-              className="flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-lg hover:bg-accent/45 transition-colors group"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                />
-                <TruncatedLabel
-                  text={cat.name}
-                  className="text-widget-body font-medium text-foreground group-hover:text-primary transition-colors"
-                />
-              </div>
-              <div className="flex items-center gap-2 font-numbers shrink-0">
-                <span className="text-widget-body font-medium text-foreground">
-                  <Money cents={cat.valueCents} />
-                </span>
-                <span className="text-widget-meta text-muted-foreground w-8 text-right">
-                  {cat.pct}%
-                </span>
-              </div>
-            </Link>
-          ))}
+          {visible.map((cat) => {
+            const isSelected = Boolean(selectedCategoryId && selectedCategoryId === cat.id);
+            const isDimmed = Boolean(selectedCategoryId && !isSelected);
+            const rowInner = (
+              <>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: cat.color }}
+                  />
+                  <TruncatedLabel
+                    text={cat.name}
+                    className="text-widget-body font-medium text-foreground group-hover:text-primary transition-colors"
+                  />
+                </div>
+                <div className="flex items-center gap-2 font-numbers shrink-0">
+                  <span className="text-widget-body font-medium text-foreground">
+                    <Money cents={cat.valueCents} />
+                  </span>
+                  <span className="text-widget-meta text-muted-foreground w-8 text-right">
+                    {cat.pct}%
+                  </span>
+                </div>
+              </>
+            );
+            return onSelectCategory ? (
+              <button
+                key={cat.id}
+                type="button"
+                data-swatch="true"
+                aria-pressed={isSelected}
+                onClick={() => onSelectCategory(cat.id)}
+                className={cn(
+                  "flex w-full text-left items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-lg transition-all group cursor-pointer",
+                  isSelected
+                    ? "bg-primary/10 ring-1 ring-primary/40"
+                    : "hover:bg-accent/45",
+                  isDimmed && "opacity-55"
+                )}
+              >
+                {rowInner}
+              </button>
+            ) : (
+              <Link
+                key={cat.id}
+                href="/dashboard/budgets"
+                className="flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-lg hover:bg-accent/45 transition-colors group"
+              >
+                {rowInner}
+              </Link>
+            );
+          })}
         </div>
 
         <MoreItemsFooter

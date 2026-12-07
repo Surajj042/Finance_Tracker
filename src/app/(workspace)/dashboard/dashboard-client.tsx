@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   DndContext,
   type DragEndEvent,
@@ -21,6 +22,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import {
+  Filter,
   Laptop,
   LayoutGrid,
   Plus,
@@ -29,15 +31,18 @@ import {
   Smartphone,
   Tablet,
   Undo2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createCyclePeriod } from "@/components/dashboard/DashboardDateFilter";
 import { WidgetCard } from "@/components/dashboard/widget-card";
 import { useNavPlacement } from "@/components/layout/nav-shell";
 import { ConfirmDialog } from "@/components/modals/confirm-dialog";
+import { TransactionFormSheet } from "@/components/transactions/transaction-form-sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getCurrentCycle } from "@/lib/budget-cycle";
+import { isIouTransactionType } from "@/lib/ious";
 import {
   estimateContainerPixels,
   findKeyboardMoveTarget,
@@ -85,6 +90,21 @@ function clearEditQueryParam() {
   }
 }
 
+function toFormSheetTx(tx: any) {
+  const isTransfer = Boolean(tx.isTransfer ?? (tx.type === "transfer" || tx.transferGroupId));
+  const isIncome = Boolean(tx.isIncome ?? tx.type === "income");
+  const isIou = Boolean(tx.isIou ?? isIouTransactionType(tx.type));
+  return {
+    ...tx,
+    categoryId: tx.categoryId || tx.category_id || tx.category?.id,
+    dateStr: tx.dateStr || tx.date,
+    amount: Number(tx.amount || 0) / 100,
+    isTransfer,
+    isIncome,
+    isIou,
+  };
+}
+
 export default function DashboardClient({
   accounts = [],
   categories = [],
@@ -122,18 +142,27 @@ export default function DashboardClient({
   dismissedSuggestions?: string[];
   initialEditMode?: boolean;
 }) {
+  const router = useRouter();
   const { navPlacement } = useNavPlacement();
   const {
     effectiveBudgetCycle,
     isCustomCycle,
     selectedAccountFilter,
     setSelectedAccountFilter,
+    selectedAccountId,
+    toggleAccountFilter,
+    selectedCategoryId,
+    setSelectedCategoryId,
+    toggleCategoryFilter,
     filteredAccounts,
     accountScopedTransactions,
     scopedAggregates,
     selectedPeriod,
     setSelectedPeriod,
     filteredTransactions,
+    categoryScopedTransactions,
+    categoryFilteredTransactions,
+    categoryScopedAggregates,
   } = useDashboardData({ accounts, transactions, profile, aggregates });
 
   const [breakpoint, setBreakpoint] = useState<BreakpointId>(initialBreakpoint);
@@ -142,6 +171,9 @@ export default function DashboardClient({
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [editingTx, setEditingTx] = useState<any | null>(null);
+  const [isTxSheetOpen, setIsTxSheetOpen] = useState(false);
+  const [txSheetType, setTxSheetType] = useState<string>("expense");
 
   const [editorState, dispatch] = useReducer(
     layoutEditorReducer,
@@ -232,6 +264,22 @@ export default function DashboardClient({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isEditing, breakpoint]);
+
+  // Clear cross-filters with Escape when browsing outside Edit Mode
+  useEffect(() => {
+    if (isEditing || isTxSheetOpen || (!selectedCategoryId && selectedAccountFilter === "all")) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedCategoryId(null);
+        setSelectedAccountFilter("all");
+        setLiveAnnouncement("Cleared dashboard filters.");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEditing, isTxSheetOpen, selectedCategoryId, selectedAccountFilter, setSelectedCategoryId, setSelectedAccountFilter]);
 
   const activeHistory = editorState[breakpoint];
   const committedItems = activeHistory.present.items;
@@ -491,6 +539,53 @@ export default function DashboardClient({
     }
   };
 
+  const handleSelectTransaction = useCallback(
+    (tx: any) => {
+      if (isEditing || !tx) return;
+      const formatted = toFormSheetTx(tx);
+      setEditingTx(formatted);
+      setTxSheetType(
+        formatted.isTransfer ? "transfer" : formatted.isIncome ? "income" : "expense"
+      );
+      setIsTxSheetOpen(true);
+    },
+    [isEditing]
+  );
+
+  const handleLogBill = useCallback(
+    (bill: any) => {
+      if (isEditing || !bill) return;
+      setEditingTx({
+        merchant: bill.merchant || "",
+        amount: Math.abs(Number(bill.amount || 0)) / 100,
+        type: "expense",
+        categoryId: bill.categoryId,
+        accountId: bill.accountId,
+        dateStr: new Date().toISOString(),
+        notes: bill.notes || "",
+      });
+      setTxSheetType("expense");
+      setIsTxSheetOpen(true);
+    },
+    [isEditing]
+  );
+
+  const handleToggleCategory = useCallback(
+    (categoryId: string) => {
+      if (isEditing) return;
+      toggleCategoryFilter(categoryId);
+    },
+    [isEditing, toggleCategoryFilter]
+  );
+
+  const handleToggleAccount = useCallback(
+    (accountId: string) => {
+      if (isEditing) return;
+      toggleAccountFilter(accountId);
+    },
+    [isEditing, toggleAccountFilter]
+  );
+
   const widgetData = useMemo<DashboardWidgetDataProps>(
     () => ({
       accounts,
@@ -499,10 +594,19 @@ export default function DashboardClient({
       filteredAccounts,
       filteredTransactions,
       accountScopedTransactions,
+      categoryFilteredTransactions,
+      categoryScopedTransactions,
       scopedAggregates,
+      categoryScopedAggregates,
       aggregates,
       selectedPeriod,
       effectiveBudgetCycle,
+      selectedCategoryId,
+      onSelectCategory: handleToggleCategory,
+      selectedAccountId,
+      onSelectAccount: handleToggleAccount,
+      onSelectTransaction: handleSelectTransaction,
+      onLogBill: handleLogBill,
       goals,
       budgets,
       recurring,
@@ -519,10 +623,19 @@ export default function DashboardClient({
       filteredAccounts,
       filteredTransactions,
       accountScopedTransactions,
+      categoryFilteredTransactions,
+      categoryScopedTransactions,
       scopedAggregates,
+      categoryScopedAggregates,
       aggregates,
       selectedPeriod,
       effectiveBudgetCycle,
+      selectedCategoryId,
+      handleToggleCategory,
+      selectedAccountId,
+      handleToggleAccount,
+      handleSelectTransaction,
+      handleLogBill,
       goals,
       budgets,
       recurring,
@@ -533,6 +646,21 @@ export default function DashboardClient({
       dismissedSuggestions,
     ]
   );
+
+  const activeCategoryName = useMemo(() => {
+    if (!selectedCategoryId) return null;
+    return categories.find((c) => c.id === selectedCategoryId)?.name || "Category";
+  }, [categories, selectedCategoryId]);
+
+  const activeAccountLabel = useMemo(() => {
+    if (selectedAccountFilter === "all") return null;
+    if (selectedAccountFilter === "checking") return "Bank & Cash";
+    if (selectedAccountFilter === "credit") return "Credit & Loans";
+    if (selectedAccountId) {
+      return accounts.find((a) => a.id === selectedAccountId)?.name || "Account";
+    }
+    return null;
+  }, [selectedAccountFilter, selectedAccountId, accounts]);
 
   const availableGoals = useMemo(
     () =>
@@ -751,6 +879,56 @@ export default function DashboardClient({
             </div>
           )}
 
+          {!isEditing && (activeCategoryName || activeAccountLabel) && (
+            <div
+              role="region"
+              aria-label="Active dashboard filters"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/[0.04] px-3.5 py-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+                  <Filter size={12} className="text-primary" aria-hidden="true" />
+                  Filtered by:
+                </span>
+                {activeAccountLabel && (
+                  <button
+                    type="button"
+                    data-swatch="true"
+                    onClick={() => setSelectedAccountFilter("all")}
+                    aria-label={`Remove ${activeAccountLabel} account filter`}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-background border border-primary/40 text-foreground font-medium hover:border-destructive/50 transition-colors cursor-pointer"
+                  >
+                    <span>{activeAccountLabel}</span>
+                    <X size={11} aria-hidden="true" />
+                  </button>
+                )}
+                {activeCategoryName && (
+                  <button
+                    type="button"
+                    data-swatch="true"
+                    onClick={() => setSelectedCategoryId(null)}
+                    aria-label={`Remove ${activeCategoryName} category filter`}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-background border border-primary/40 text-foreground font-medium hover:border-destructive/50 transition-colors cursor-pointer"
+                  >
+                    <span>{activeCategoryName}</span>
+                    <X size={11} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                data-swatch="true"
+                onClick={() => {
+                  setSelectedCategoryId(null);
+                  setSelectedAccountFilter("all");
+                }}
+                className="text-primary hover:underline font-medium cursor-pointer"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+
           {/* Screen-reader live region for keyboard resize & drag announcements */}
           <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
             {liveAnnouncement}
@@ -903,6 +1081,22 @@ export default function DashboardClient({
           dispatch({ type: "RESET_DEFAULT", breakpoint });
           setLiveAnnouncement(`Reset ${spec.label} layout to default.`);
         }}
+      />
+
+      <TransactionFormSheet
+        open={isTxSheetOpen}
+        onClose={() => {
+          setIsTxSheetOpen(false);
+          setEditingTx(null);
+          setTxSheetType("expense");
+        }}
+        selectedTx={editingTx}
+        txType={txSheetType}
+        onTxTypeChange={setTxSheetType}
+        accounts={accounts}
+        categories={categories}
+        allTransactions={transactions}
+        onSuccess={() => router.refresh()}
       />
     </>
   );

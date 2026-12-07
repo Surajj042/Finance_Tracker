@@ -354,6 +354,8 @@ export function BudgetProgressWidget({
   transactions = [],
   selectedPeriod,
   budgetCycle: propBudgetCycle,
+  selectedCategoryId = null,
+  onSelectCategory,
 }: {
   widget?: unknown;
   budgets: Budget[];
@@ -361,6 +363,8 @@ export function BudgetProgressWidget({
   transactions: any[];
   selectedPeriod?: PeriodFilter;
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
+  selectedCategoryId?: string | null;
+  onSelectCategory?: (categoryId: string) => void;
 }) {
   const { tier } = useWidgetSize();
   const prefs = usePreferences();
@@ -406,6 +410,7 @@ export function BudgetProgressWidget({
 
         return {
           id: b.id || catId,
+          categoryId: catId ? String(catId) : "",
           name,
           color: cat?.color || "var(--primary)",
           limitCents,
@@ -554,60 +559,85 @@ export function BudgetProgressWidget({
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-        {visible.map((row) => (
-          <Link
-            key={row.id}
-            href="/dashboard/budgets"
-            className="block space-y-1 py-0.5 px-1.5 -mx-1.5 rounded-lg hover:bg-accent/40 transition-colors shrink-0"
-          >
-            <div className="flex items-center justify-between gap-2 text-widget-body">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <TruncatedLabel text={row.name} className="font-medium text-foreground" />
-                {row.overBudget && (
-                  <span className="text-[10px] font-semibold text-destructive shrink-0">
-                    Over
-                  </span>
-                )}
-                {!row.overBudget && row.overPace && (
-                  <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
-                    Fast
-                  </span>
-                )}
-              </div>
-              <span
-                className={cn(
-                  "text-widget-meta font-numbers shrink-0",
-                  row.overBudget ? "text-destructive font-semibold" : "text-muted-foreground"
-                )}
-              >
-                <Money cents={row.spentCents} /> / <Money cents={row.limitCents} />
-              </span>
-            </div>
-
-            <div className="relative h-2 w-full rounded-full bg-accent/55">
-              <div className="h-full w-full rounded-full overflow-hidden">
-                <div
-                  className={cn(
-                    "h-full rounded-full",
-                    row.overBudget
-                      ? "bg-destructive"
-                      : row.overPace
-                        ? "bg-amber-500"
-                        : "bg-primary"
+        {visible.map((row) => {
+          const isSelected = Boolean(selectedCategoryId && row.categoryId === selectedCategoryId);
+          const isDimmed = Boolean(selectedCategoryId && !isSelected);
+          const inner = (
+            <>
+              <div className="flex items-center justify-between gap-2 text-widget-body">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <TruncatedLabel text={row.name} className="font-medium text-foreground" />
+                  {row.overBudget && (
+                    <span className="text-[10px] font-semibold text-destructive shrink-0">
+                      Over
+                    </span>
                   )}
-                  style={{ width: `${Math.min(100, row.pct)}%` }}
-                />
-              </div>
-              {progress.isCurrentCycle && progress.timeProgressPct > 0 && progress.timeProgressPct < 100 && (
+                  {!row.overBudget && row.overPace && (
+                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                      Fast
+                    </span>
+                  )}
+                </div>
                 <span
-                  aria-hidden="true"
-                  className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70"
-                  style={{ left: `${progress.timeProgressPct}%` }}
-                />
+                  className={cn(
+                    "text-widget-meta font-numbers shrink-0",
+                    row.overBudget ? "text-destructive font-semibold" : "text-muted-foreground"
+                  )}
+                >
+                  <Money cents={row.spentCents} /> / <Money cents={row.limitCents} />
+                </span>
+              </div>
+
+              <div className="relative h-2 w-full rounded-full bg-accent/55">
+                <div className="h-full w-full rounded-full overflow-hidden">
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      row.overBudget
+                        ? "bg-destructive"
+                        : row.overPace
+                          ? "bg-amber-500"
+                          : "bg-primary"
+                    )}
+                    style={{ width: `${Math.min(100, row.pct)}%` }}
+                  />
+                </div>
+                {progress.isCurrentCycle && progress.timeProgressPct > 0 && progress.timeProgressPct < 100 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/70"
+                    style={{ left: `${progress.timeProgressPct}%` }}
+                  />
+                )}
+              </div>
+            </>
+          );
+
+          return onSelectCategory && row.categoryId ? (
+            <button
+              key={row.id}
+              type="button"
+              data-swatch="true"
+              aria-pressed={isSelected}
+              onClick={() => onSelectCategory(row.categoryId)}
+              className={cn(
+                "block w-full text-left space-y-1 py-1 px-1.5 -mx-1.5 rounded-lg transition-all shrink-0 cursor-pointer",
+                isSelected ? "bg-primary/10 ring-1 ring-primary/40" : "hover:bg-accent/40",
+                isDimmed && "opacity-55"
               )}
-            </div>
-          </Link>
-        ))}
+            >
+              {inner}
+            </button>
+          ) : (
+            <Link
+              key={row.id}
+              href="/dashboard/budgets"
+              className="block space-y-1 py-0.5 px-1.5 -mx-1.5 rounded-lg hover:bg-accent/40 transition-colors shrink-0"
+            >
+              {inner}
+            </Link>
+          );
+        })}
       </div>
 
       <MoreItemsFooter

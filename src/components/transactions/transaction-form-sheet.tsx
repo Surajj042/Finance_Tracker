@@ -94,22 +94,24 @@ export function TransactionFormSheet({
     }
   };
 
+  const isExistingTx = Boolean(selectedTx?.id);
+
   return (
     <>
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && handleClose()}>
       <SheetContent variant="modal" className="bg-background border-l border-border w-full sm:max-w-lg data-[side=right]:sm:max-w-lg p-0 flex flex-col h-full overflow-hidden">
         <div className="px-4 py-4 sm:p-6 border-b border-border">
           <SheetHeader className="p-0 pr-8">
-            <SheetTitle>{selectedTx ? 'Edit Transaction' : 'Add Transaction'}</SheetTitle>
+            <SheetTitle>{isExistingTx ? 'Edit Transaction' : 'Add Transaction'}</SheetTitle>
             <SheetDescription>
-              {selectedTx ? 'Update the details of this transaction.' : 'Enter the details of your new transaction.'}
+              {isExistingTx ? 'Update the details of this transaction.' : 'Enter the details of your new transaction.'}
             </SheetDescription>
           </SheetHeader>
         </div>
         
         {open && (
           <TransactionFormContent
-            key={selectedTx?.id || "new-tx"}
+            key={selectedTx?.id || (selectedTx ? `${selectedTx.merchant || "prefill"}-${selectedTx.amount ?? ""}` : "new-tx")}
             selectedTx={selectedTx}
             accounts={accounts}
             categories={categories}
@@ -317,21 +319,22 @@ function TransactionFormContent({
     );
   }
 
+  const isExistingTx = Boolean(selectedTx?.id);
   const canSplit = Boolean(
-    selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && !selectedTx.isIncome && onSplitToIou
+    isExistingTx && !selectedTx.isTransfer && !selectedTx.isIou && !selectedTx.isIncome && onSplitToIou
   );
   const canMakePreset = Boolean(
-    selectedTx && !selectedTx.isTransfer && !selectedTx.isIou && onMakePreset
+    isExistingTx && !selectedTx.isTransfer && !selectedTx.isIou && onMakePreset
   );
   const hasEditTools = canSplit || canMakePreset;
   const actionWrapClass = hasEditTools
     ? "w-full sm:w-auto sm:ml-auto sm:justify-end"
-    : selectedTx
+    : isExistingTx
       ? "ml-auto justify-end"
       : "w-full min-[360px]:w-auto min-[360px]:ml-auto min-[360px]:justify-end";
   const primaryBtnWidthClass = hasEditTools
     ? "flex-1 sm:flex-initial"
-    : selectedTx
+    : isExistingTx
       ? ""
       : "flex-1 min-[360px]:flex-initial";
 
@@ -372,7 +375,7 @@ function TransactionFormContent({
       className="flex flex-col flex-1 min-h-0"
     >
       <div className="flex-1 overflow-y-auto px-4 py-4 sm:p-6 pb-3 space-y-4 min-h-0">
-        {!selectedTx && (showQuickAdd || pinnedPresets.length > 0) && (
+        {!isExistingTx && (showQuickAdd || pinnedPresets.length > 0) && (
           <div className="max-sm:sticky max-sm:-top-4 max-sm:z-20 max-sm:bg-background max-sm:-mx-4 max-sm:px-4 max-sm:pt-2 max-sm:pb-3 max-sm:border-b max-sm:border-border/60 space-y-2.5">
             {showQuickAdd && (
               <QuickAddBar
@@ -481,7 +484,7 @@ function TransactionFormContent({
           <CurrencyInput 
             name="amount" 
             defaultValue={initialAmount} 
-            autoFocus={!selectedTx}
+            autoFocus={!isExistingTx}
             required 
             placeholder="0.00"
             className={FIELD_CLASS}
@@ -606,12 +609,12 @@ function TransactionFormContent({
           "shrink-0 border-t border-border bg-background px-4 sm:px-6 py-3 sm:py-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex justify-between gap-2.5 sm:gap-3",
           hasEditTools
             ? "flex-col sm:flex-row sm:items-center"
-            : selectedTx
+            : isExistingTx
               ? "flex-row items-center"
               : "flex-col min-[360px]:flex-row min-[360px]:items-center"
         )}
       >
-        {selectedTx ? (
+        {isExistingTx ? (
           <div className="flex items-center justify-between sm:justify-start gap-2">
             <Button
               type="button"
@@ -717,7 +720,7 @@ function TransactionFormContent({
                 Saving...
               </span>
             ) : (
-              selectedTx ? 'Save' : 'Add Transaction'
+              isExistingTx ? 'Save' : 'Add Transaction'
             )}
           </Button>
         </div>

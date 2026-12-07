@@ -35,6 +35,20 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     'all';
   const [manualAccountFilter, setManualAccountFilter] = useState<string | null>(null);
   const selectedAccountFilter = manualAccountFilter ?? userAccountFilter;
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+
+  const selectedAccountId = selectedAccountFilter.startsWith("account:")
+    ? selectedAccountFilter.slice("account:".length)
+    : null;
+
+  const toggleCategoryFilter = (categoryId: string) => {
+    setSelectedCategoryId((prev) => (prev === categoryId ? null : categoryId));
+  };
+
+  const toggleAccountFilter = (accountId: string) => {
+    const scope = `account:${accountId}`;
+    setManualAccountFilter(selectedAccountFilter === scope ? "all" : scope);
+  };
 
   const filteredAccounts = useMemo(() => {
     if (!accounts || accounts.length === 0) return [];
@@ -152,16 +166,40 @@ export function useDashboardData({ accounts, transactions, profile, aggregates }
     return accountScopedTransactions;
   }, [accountScopedTransactions, selectedPeriod]);
 
+  const categoryScopedTransactions = useMemo(() => {
+    if (!selectedCategoryId) return accountScopedTransactions;
+    return accountScopedTransactions.filter(
+      (t: any) => (t.categoryId || t.category_id || t.category?.id) === selectedCategoryId
+    );
+  }, [accountScopedTransactions, selectedCategoryId]);
+
+  const categoryFilteredTransactions = useMemo(() => {
+    if (!selectedCategoryId) return filteredTransactions;
+    return filteredTransactions.filter(
+      (t: any) => (t.categoryId || t.category_id || t.category?.id) === selectedCategoryId
+    );
+  }, [filteredTransactions, selectedCategoryId]);
+
+  const categoryScopedAggregates = selectedCategoryId ? null : scopedAggregates;
+
   return {
     effectiveBudgetCycle,
     isCustomCycle,
     selectedAccountFilter,
     setSelectedAccountFilter: setManualAccountFilter,
+    selectedAccountId,
+    toggleAccountFilter,
+    selectedCategoryId,
+    setSelectedCategoryId,
+    toggleCategoryFilter,
     filteredAccounts,
     accountScopedTransactions,
     scopedAggregates,
     selectedPeriod,
     setSelectedPeriod,
     filteredTransactions,
+    categoryScopedTransactions,
+    categoryFilteredTransactions,
+    categoryScopedAggregates,
   };
 }

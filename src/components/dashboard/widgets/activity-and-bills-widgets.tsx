@@ -39,11 +39,13 @@ export function RecentTransactionsWidget({
   transactions = [],
   categories = [],
   settings,
+  onSelectTransaction,
 }: {
   widget?: unknown;
   transactions: any[];
   categories: any[];
   settings?: Record<string, unknown>;
+  onSelectTransaction?: (tx: any) => void;
 }) {
   const { tier } = useWidgetSize();
   const { preferences } = usePreferences();
@@ -128,8 +130,8 @@ export function RecentTransactionsWidget({
     const latest = sorted[0];
     const amountInfo = formatTransactionAmount(latest, formatOpts);
     const colors = getTransactionColors(latest);
-    return (
-      <div className="h-full flex items-center justify-between gap-2 min-w-0">
+    const content = (
+      <>
         <div className="min-w-0">
           <TruncatedLabel
             text={latest.merchant || "Transaction"}
@@ -149,6 +151,20 @@ export function RecentTransactionsWidget({
             absolute
           />
         </span>
+      </>
+    );
+    return onSelectTransaction ? (
+      <button
+        type="button"
+        data-swatch="true"
+        onClick={() => onSelectTransaction(latest)}
+        className="h-full w-full text-left flex items-center justify-between gap-2 min-w-0 cursor-pointer hover:opacity-85 transition-opacity"
+      >
+        {content}
+      </button>
+    ) : (
+      <div className="h-full flex items-center justify-between gap-2 min-w-0">
+        {content}
       </div>
     );
   }
@@ -224,12 +240,8 @@ export function RecentTransactionsWidget({
             const Icon = getTransactionIcon(tx, categories);
             const dateStr = formatShortDate(tx.date);
 
-            return (
-              <Link
-                key={tx.id}
-                href="/dashboard/transactions"
-                className="flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
-              >
+            const rowContent = (
+              <>
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className={cn(
@@ -261,6 +273,26 @@ export function RecentTransactionsWidget({
                     absolute
                   />
                 </span>
+              </>
+            );
+
+            return onSelectTransaction ? (
+              <button
+                key={tx.id}
+                type="button"
+                data-swatch="true"
+                onClick={() => onSelectTransaction(tx)}
+                className="w-full text-left flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0 cursor-pointer"
+              >
+                {rowContent}
+              </button>
+            ) : (
+              <Link
+                key={tx.id}
+                href="/dashboard/transactions"
+                className="flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
+              >
+                {rowContent}
               </Link>
             );
           })
@@ -279,10 +311,12 @@ export function RecentTransactionsWidget({
 export function UpcomingBillsWidget({
   recurring = [],
   categories = [],
+  onLogBill,
 }: {
   widget?: unknown;
   recurring: RecurringTransaction[];
   categories?: any[];
+  onLogBill?: (bill: RecurringTransaction) => void;
 }) {
   const { tier } = useWidgetSize();
 
@@ -433,12 +467,14 @@ export function UpcomingBillsWidget({
 
       <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
         {visible.map((bill) => (
-          <Link
+          <div
             key={bill.id}
-            href="/dashboard/transactions"
-            className="flex items-center justify-between gap-2.5 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
+            className="flex items-center justify-between gap-2 py-1.5 px-2 -mx-2 rounded-lg hover:bg-accent/45 transition-colors group shrink-0"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/dashboard/transactions"
+              className="flex items-center gap-2.5 min-w-0 flex-1"
+            >
               <div
                 className={cn(
                   "size-widget-icon rounded-full flex items-center justify-center shrink-0",
@@ -458,26 +494,39 @@ export function UpcomingBillsWidget({
                   {bill.dueFormatted} · {bill.frequency}
                 </p>
               </div>
-            </div>
+            </Link>
 
-            <div className="text-right shrink-0">
-              <span className="text-widget-body font-numbers font-semibold block">
-                <Money cents={bill.amountCents} />
-              </span>
-              <span
-                className={cn(
-                  "text-[10px] font-medium",
-                  bill.isOverdue
-                    ? "text-destructive font-semibold"
-                    : bill.daysUntil <= 3
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-muted-foreground"
-                )}
-              >
-                {dueBadgeText(bill.daysUntil)}
-              </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="text-right">
+                <span className="text-widget-body font-numbers font-semibold block">
+                  <Money cents={bill.amountCents} />
+                </span>
+                <span
+                  className={cn(
+                    "text-[10px] font-medium",
+                    bill.isOverdue
+                      ? "text-destructive font-semibold"
+                      : bill.daysUntil <= 3
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-muted-foreground"
+                  )}
+                >
+                  {dueBadgeText(bill.daysUntil)}
+                </span>
+              </div>
+              {onLogBill && (
+                <button
+                  type="button"
+                  data-swatch="true"
+                  onClick={() => onLogBill(bill)}
+                  aria-label={`Log ${bill.merchant || bill.categoryName} bill`}
+                  className="px-2 py-1 rounded-md text-[11px] font-medium border border-border/70 bg-background/80 text-foreground hover:border-primary hover:text-primary transition-colors cursor-pointer shrink-0"
+                >
+                  Log
+                </button>
+              )}
             </div>
-          </Link>
+          </div>
         ))}
       </div>
 
