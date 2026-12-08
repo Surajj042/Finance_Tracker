@@ -35,6 +35,7 @@ import {
   toLocalDateString,
 } from "@/lib/budget-cycle";
 import { formatCompactAxisTick } from "@/lib/currency";
+import { calculateSavingsRate } from "@/lib/financial";
 import { isIouTransactionType } from "@/lib/ious";
 import type { DashboardAggregates } from "@/types/finance";
 import { resolveCycleFromPeriod } from "../CycleProgressCard";
@@ -108,7 +109,7 @@ export function CashFlowWidget({
       exp = latest.expenseCents;
     }
     const net = inc - exp;
-    const savingsRate = inc > 0 ? Math.max(-100, Math.min(100, ((inc - exp) / inc) * 100)) : 0;
+    const savingsRate = calculateSavingsRate(inc, exp);
     return { inc, exp, net, savingsRate };
   }, [periodTransactions, transactions, series]);
 

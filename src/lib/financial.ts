@@ -142,7 +142,7 @@ export function calculateTransferAmount(amount: number, leg: 'source' | 'destina
  * Calculates savings rate percentage from income and expense in minor units.
  * Handles division by zero, negative cash flow, and NaN protection.
  */
-export function calculateSavingsRate(incomeCents: number, expenseCents: number, clamp = true): number {
+export function calculateSavingsRate(incomeCents: number, expenseCents: number, clamp = false): number {
   if (incomeCents <= 0) return 0;
   const rawRate = ((incomeCents - expenseCents) / incomeCents) * 100;
   if (!Number.isFinite(rawRate)) return 0;

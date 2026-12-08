@@ -144,4 +144,9 @@ describe("AUD Parity Vectors & Money Primitives (TS)", () => {
     expect(dst).toBe(123456);
     expect(src + dst).toBe(0);
   });
+
+  it("AUD-033 / 2.A: calculateSavingsRate defaults to unclamped negative rates", () => {
+    expect(calculateSavingsRate(200000, 300000)).toBe(-50.0);
+    expect(calculateSavingsRate(100000, 250000)).toBe(-150.0);
+  });
 });

@@ -21,7 +21,7 @@ from app.utils.dates import (
     utc_to_local_date,
 )
 from app.utils.jscompat import js_round
-from app.utils.money import get_currency_minor_scale, signed_account_balance
+from app.utils.money import calculate_savings_rate, get_currency_minor_scale, signed_account_balance
 from app.utils.naive import utcnow
 
 
@@ -189,19 +189,8 @@ async def get_report(user_id: UUID) -> dict:
         bucket["netWorth"] = running_minor / scale
         cash_flow = bucket["incomeMinor"] - bucket["expenseMinor"]
         running_minor -= cash_flow
-        bucket["savingsRate"] = (
-            max(
-                0,
-                min(
-                    100,
-                    js_round(
-                        ((bucket["incomeMinor"] - bucket["expenseMinor"])
-                         / bucket["incomeMinor"]) * 1000
-                    ) / 10,
-                ),
-            )
-            if bucket["incomeMinor"] > 0
-            else 0
+        bucket["savingsRate"] = calculate_savings_rate(
+            bucket["incomeMinor"], bucket["expenseMinor"]
         )
 
     # Category rankings over the trailing 12 cycles (future-dated excluded)
@@ -262,7 +251,7 @@ async def get_report(user_id: UUID) -> dict:
         if last["expenseMinor"] != 0
         else 0
     )
-    savings_rate_trend = current["savingsRate"] - last["savingsRate"]
+    savings_rate_trend = js_round((current["savingsRate"] - last["savingsRate"]) * 10) / 10
 
     avg_minor = js_round(sum(m["expenseMinor"] for m in cycles) / 12)
     avg_spending = avg_minor / scale

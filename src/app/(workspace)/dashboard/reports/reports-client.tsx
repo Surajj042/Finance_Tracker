@@ -25,6 +25,7 @@ import {
 } from "recharts";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { usePrivacy } from "@/hooks/use-privacy";
+import { calculateSavingsRate } from "@/lib/financial";
 
 export default function ReportsClient({
   yearlyData,
@@ -85,7 +86,10 @@ export default function ReportsClient({
           ? `Q${Math.floor(i / 3) + 1} ${year} (${first.month}-${last.month})`
           : `Q${Math.floor(i / 3) + 1} (${first.month}-${last.month})`;
         const lastNw = last.netWorth;
-        const savingsRate = totalIncome > 0 ? Math.max(0, ((totalIncome - totalExpense) / totalIncome) * 100) : 0;
+        const savingsRate = calculateSavingsRate(
+          Math.round(totalIncome * 100),
+          Math.round(totalExpense * 100)
+        );
         quarters.push({
           month: quarterLabel,
           period: quarterLabel,
@@ -94,7 +98,7 @@ export default function ReportsClient({
           expense: Math.round(totalExpense * 100) / 100,
           netSavings: Math.round((totalIncome - totalExpense) * 100) / 100,
           netWorth: lastNw,
-          savingsRate: Math.round(savingsRate * 10) / 10,
+          savingsRate,
         });
       }
       return quarters;
@@ -143,7 +147,10 @@ export default function ReportsClient({
     const totalIncome = displayData.reduce((sum, r) => sum + Number(r.income || 0), 0);
     const totalExpense = displayData.reduce((sum, r) => sum + Number(r.expense || 0), 0);
     const totalNetSavings = totalIncome - totalExpense;
-    const avgSavingsRate = totalIncome > 0 ? Math.max(0, (totalNetSavings / totalIncome) * 100) : 0;
+    const avgSavingsRate = calculateSavingsRate(
+      Math.round(totalIncome * 100),
+      Math.round(totalExpense * 100)
+    );
     const latestNetWorth = displayData[displayData.length - 1]?.netWorth ?? 0;
 
     const summaryRow = [
@@ -168,6 +175,7 @@ export default function ReportsClient({
   
   const formatMoney = (val: number) => formatCurrency(Math.round(val * 100));
   const formatTrend = (val: number) => `${val > 0 ? '+' : ''}${val.toFixed(1)}%`;
+  const formatPointsTrend = (val: number) => `${val > 0 ? '+' : ''}${val.toFixed(1)} pts`;
 
   return (
     <>
@@ -231,7 +239,7 @@ export default function ReportsClient({
         <motion.div initial={prefersReduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={prefersReduced ? { duration: 0 } : { duration: 0.6 }} className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-6 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6 mb-10">
           <MetricBlock title="Net Income" value={<Money major={keyMetrics.netIncome} variant="display" />} trend={formatTrend(keyMetrics.netIncomeTrend)} isPositive={keyMetrics.netIncomeTrend >= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
           <MetricBlock title="Total Spending" value={<Money major={keyMetrics.totalSpending} variant="display" />} trend={formatTrend(keyMetrics.expenseTrend)} isPositive={keyMetrics.expenseTrend <= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
-          <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
+          <MetricBlock title="Savings Rate" value={`${keyMetrics.savingsRate.toFixed(1)}%`} trend={formatPointsTrend(keyMetrics.savingsRateTrend)} isPositive={keyMetrics.savingsRateTrend >= 0} unit={periodUnit} className="md:col-span-2 lg:col-span-1" />
           <MetricBlock title="Avg. Spending" value={<Money major={keyMetrics.avgSpending} variant="display" />} trend={formatTrend(keyMetrics.avgSpendingTrend)} isPositive={keyMetrics.avgSpendingTrend <= 0} unit={periodUnit} className="md:col-span-3 lg:col-span-1" />
           <MetricBlock title="Net Worth Change" value={<Money major={keyMetrics.nwChange} variant="display" />} trend={formatTrend(keyMetrics.nwTrend)} isPositive={keyMetrics.nwTrend >= 0} unit={periodUnit} className="min-[380px]:col-span-2 md:col-span-3 lg:col-span-1" />
         </motion.div>
@@ -308,7 +316,7 @@ export default function ReportsClient({
                   <LineChart data={displayData} margin={{ top: 80, right: 10, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} dy={10} />
-                    <YAxis hide domain={[0, 100]} />
+                    <YAxis hide domain={[(dataMin: number) => Math.min(0, Math.floor(dataMin)), (dataMax: number) => Math.max(100, Math.ceil(dataMax))]} />
                     <RechartsTooltip 
                       contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '8px', color: 'var(--foreground)' }}
                       itemStyle={{ color: 'var(--foreground)' }}

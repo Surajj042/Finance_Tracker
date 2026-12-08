@@ -1293,3 +1293,56 @@ async def test_export_archive_includes_presets_and_recurring_and_filtered_csv_un
         filtered_lines = [ln for ln in csv_filtered.strip().splitlines()[1:] if ln]
         assert len(filtered_lines) == 1
         assert "Cafe 104" in filtered_lines[0]
+
+
+@pytest.mark.asyncio
+async def test_report_service_negative_savings_rate_decision_02(pg_audit, monkeypatch):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Main", type="checking", balance=0)
+            session.add(acc)
+            await session.flush()
+            session.add_all([
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    type="income",
+                    amount=100000,
+                    date=datetime(2026, 10, 10, 12),
+                    merchant="Pay",
+                    status="completed",
+                ),
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    type="expense",
+                    amount=-80000,
+                    date=datetime(2026, 10, 11, 12),
+                    merchant="Rent",
+                    status="completed",
+                ),
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    type="income",
+                    amount=100000,
+                    date=datetime(2026, 11, 10, 12),
+                    merchant="Pay",
+                    status="completed",
+                ),
+                Transaction(
+                    user_id=uid,
+                    account_id=acc.id,
+                    type="expense",
+                    amount=-150000,
+                    date=datetime(2026, 11, 11, 12),
+                    merchant="Emergency",
+                    status="completed",
+                ),
+            ])
+    monkeypatch.setattr(report_service, "utcnow", lambda: datetime(2026, 11, 20, 12, 0, 0))
+    rep = await report_service.get_report(uid)
+    assert rep["keyMetrics"]["savingsRate"] == -50.0
+    assert rep["keyMetrics"]["savingsRateTrend"] == -70.0

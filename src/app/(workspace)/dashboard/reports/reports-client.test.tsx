@@ -139,7 +139,7 @@ describe("ReportsClient Export Report", () => {
     expect(exportedBlobContent).toContain('"Period","Income (USD)","Expense (USD)","Net Savings (USD)","Savings Rate (%)","Net Worth (USD)"');
     expect(exportedBlobContent).toContain('"Nov 2026","2100.00","8273.45","-6173.45","0.0%","5528.16"');
     expect(exportedBlobContent).toContain('"Oct 2026","0.00","0.00","0.00","0.0%","11701.61"');
-    expect(exportedBlobContent).toContain('"Total / Summary","2100.00","8273.45","-6173.45","0.0%","5528.16"');
+    expect(exportedBlobContent).toContain('"Total / Summary","2100.00","8273.45","-6173.45","-294.0%","5528.16"');
 
     // Restore
     globalThis.Blob = originalBlob;
@@ -205,5 +205,56 @@ describe("ReportsClient Export Report", () => {
 
     const multiGrid = screen.getByText("Insight 1").closest(".grid");
     expect(multiGrid).toHaveClass("lg:grid-cols-3");
+  });
+
+  it("AUD-033 / 2.A: renders negative savings rate trend in pts and keeps negative quarterly CSV savingsRate", () => {
+    const yearlyData = [
+      { month: "Sep", year: 2026, period: "Sep 2026", income: 1000, expense: 800, netSavings: 200, netWorth: 1200, savingsRate: 20.0 },
+      { month: "Oct", year: 2026, period: "Oct 2026", income: 1000, expense: 1500, netSavings: -500, netWorth: 700, savingsRate: -50.0 },
+      { month: "Nov", year: 2026, period: "Nov 2026", income: 1000, expense: 2000, netSavings: -1000, netWorth: -300, savingsRate: -100.0 },
+    ];
+    let exportedCsv = "";
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalBlob = globalThis.Blob;
+    URL.createObjectURL = vi.fn(() => "blob:mock-neg");
+    globalThis.Blob = class extends originalBlob {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options);
+        if (parts) exportedCsv = (parts as any[]).join("");
+      }
+    } as unknown as typeof Blob;
+
+    try {
+      render(
+        <PreferencesProvider initialPreferences={{ currency: "USD" }}>
+          <ReportsClient
+            yearlyData={yearlyData}
+            categoryRankings={[]}
+            insights={[]}
+            keyMetrics={{
+              netIncome: -1000,
+              netIncomeTrend: -100,
+              totalSpending: 2000,
+              expenseTrend: 33.3,
+              savingsRate: -100.0,
+              savingsRateTrend: -50.0,
+              avgSpending: 1433.33,
+              avgSpendingTrend: 39.5,
+              nwChange: -1000,
+              nwTrend: -142.9,
+            }}
+          />
+        </PreferencesProvider>
+      );
+
+      expect(screen.getByText("-50.0 pts vs last month")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Quarterly" }));
+      fireEvent.click(screen.getByRole("button", { name: /export report/i }));
+      // Total income 3000, expense 4300 -> net -1300 -> savingsRate = -43.3%
+      expect(exportedCsv).toContain('"-43.3%"');
+    } finally {
+      globalThis.Blob = originalBlob;
+      URL.createObjectURL = originalCreateObjectURL;
+    }
   });
 });

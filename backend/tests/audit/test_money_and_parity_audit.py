@@ -150,3 +150,8 @@ def test_transfer_legs_net_zero():
     assert src == -123456
     assert dst == 123456
     assert src + dst == 0
+
+
+def test_savings_rate_defaults_unclamped_decision_02():
+    assert calculate_savings_rate(200000, 300000) == -50.0
+    assert calculate_savings_rate(100000, 250000) == -150.0

@@ -6,7 +6,7 @@ import golden from "../../../tests/golden/golden-ledger.json";
 import { useDashboardData } from "@/app/(workspace)/dashboard/use-dashboard-data";
 import { useKpiCalculations } from "@/components/dashboard/widgets/kpi-calculations";
 import { BudgetProgressWidget } from "@/components/dashboard/widgets/safe-to-spend-and-budget-widgets";
-import { CategorySpendingWidget } from "@/components/dashboard/widgets/cash-flow-and-spending-widgets";
+import { CategorySpendingWidget, CashFlowWidget } from "@/components/dashboard/widgets/cash-flow-and-spending-widgets";
 import { MonthlyRecapWidget } from "@/components/dashboard/widgets/goals-wealth-insights-widgets";
 import { ForecastSection } from "@/components/reports/forecast-section";
 import { GoalCardItem } from "@/components/goals/goal-card-item";
@@ -499,5 +499,27 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
     );
     expect(result.current.currentIncome).toBe(0);
     expect(result.current.currentExpense).toBe(0);
+  });
+
+  it("AUD-033 / 2.A: CashFlowWidget preserves unclamped negative savings rates below -100%", () => {
+    const negTx = [
+      { id: "cf-1", type: "income", amount: 100_000, date: "2026-11-10T12:00:00Z" },
+      { id: "cf-2", type: "expense", amount: -250_000, date: "2026-11-11T12:00:00Z" },
+    ];
+    render(
+      React.createElement(
+        PreferencesProvider,
+        null,
+        React.createElement(
+          WidgetSizeProvider,
+          { widgetType: "cash-flow", w: 6, h: 4, breakpoint: "desktop", containerEl: null, overrideTier: "L" },
+          React.createElement(CashFlowWidget as React.ComponentType<Record<string, unknown>>, {
+            transactions: negTx,
+            periodTransactions: negTx,
+          })
+        )
+      )
+    );
+    expect(document.body.textContent).toContain("-150.0%");
   });
 });

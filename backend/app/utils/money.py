@@ -128,7 +128,7 @@ def calculate_transfer_amount(amount: float, leg: str) -> int:
     return -abs(minor) if leg == "source" else abs(minor)
 
 
-def calculate_savings_rate(income_minor: int, expense_minor: int, clamp: bool = True) -> float:
+def calculate_savings_rate(income_minor: int, expense_minor: int, clamp: bool = False) -> float:
     """Savings rate percentage from minor units; zero-income safe (JS parity)."""
     if income_minor <= 0:
         return 0
