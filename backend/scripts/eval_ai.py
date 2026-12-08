@@ -562,7 +562,7 @@ async def _eval_provider(
                         {"role": "user", "content": wrap_untrusted("question", item["question"])},
                     ],
                     model=qa_model,
-                    max_tokens=350,
+                    max_tokens=1500,
                 ),
                 CHAT_TOOLS_SPEC,
                 _golden_tool_executor,
