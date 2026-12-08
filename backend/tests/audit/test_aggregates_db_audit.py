@@ -1346,3 +1346,46 @@ async def test_report_service_negative_savings_rate_decision_02(pg_audit, monkey
     rep = await report_service.get_report(uid)
     assert rep["keyMetrics"]["savingsRate"] == -50.0
     assert rep["keyMetrics"]["savingsRateTrend"] == -70.0
+
+
+@pytest.mark.asyncio
+async def test_same_day_transactions_deterministic_tiebreak(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    same_day = datetime(2026, 11, 15, 12, 0, 0)
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc = Account(user_id=uid, name="Main", type="checking", balance=0)
+            session.add(acc)
+            await session.flush()
+            # Insert earlier-created tx first, then later-created tx; heap scan without tiebreak returns Early first
+            tx_early = Transaction(
+                user_id=uid,
+                account_id=acc.id,
+                type="expense",
+                amount=-1000,
+                date=same_day,
+                created_at=datetime(2026, 11, 15, 8, 0, 0),
+                merchant="Early",
+                status="completed",
+            )
+            tx_late = Transaction(
+                user_id=uid,
+                account_id=acc.id,
+                type="expense",
+                amount=-2000,
+                date=same_day,
+                created_at=datetime(2026, 11, 15, 18, 0, 0),
+                merchant="Late",
+                status="completed",
+            )
+            session.add(tx_early)
+            await session.flush()
+            session.add(tx_late)
+
+    async with SessionLocal() as session:
+        listed = await ledger_service.list_transactions(session, uid, limit=10)
+        assert [t.merchant for t in listed] == ["Late", "Early"]
+        csv_text = await export_service.export_transactions_csv(session, uid)
+        rows = [ln for ln in csv_text.strip().splitlines()[1:] if ln]
+        assert rows[0].find("Late") != -1 and rows[1].find("Early") != -1

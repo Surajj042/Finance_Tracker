@@ -87,7 +87,7 @@ async def load_expense_rows(session: AsyncSession, user_id: UUID) -> list[dict]:
                 Transaction.transfer_group_id.is_(None),
                 Transaction.date >= since,
             )
-            .order_by(Transaction.date.asc())
+            .order_by(Transaction.date.asc(), Transaction.created_at.asc(), Transaction.id.asc())
         )
     ).all()
     return _load_expense_rows(rows)

@@ -45,6 +45,12 @@ export function extractProfileUiPrefs(
   if (prefs.budgetCycle && typeof prefs.budgetCycle === "object") {
     out.budgetCycle = prefs.budgetCycle;
   }
+  if (typeof profile.timezone === "string" && profile.timezone.trim()) {
+    out.timezone = profile.timezone.trim();
+  }
+  if (prefs.notifications && typeof prefs.notifications === "object") {
+    out.notifications = prefs.notifications;
+  }
   return out;
 }
 
@@ -77,6 +83,12 @@ export function extractProfileUserPreferences(
   }
   if (prefs.budgetCycle && typeof prefs.budgetCycle === "object") {
     out.budgetCycle = prefs.budgetCycle;
+  }
+  if (typeof profile.timezone === "string" && profile.timezone.trim()) {
+    out.timezone = profile.timezone.trim();
+  }
+  if (prefs.notifications && typeof prefs.notifications === "object") {
+    out.notifications = prefs.notifications;
   }
   return out;
 }

@@ -264,7 +264,11 @@ async def run_copilot_action(
                 await session.execute(
                     select(Transaction)
                     .where(Transaction.user_id == user_id)
-                    .order_by(Transaction.date.desc())
+                    .order_by(
+                        Transaction.date.desc(),
+                        Transaction.created_at.desc(),
+                        Transaction.id.desc(),
+                    )
                     .limit(200)
                 )
             ).scalars()
@@ -289,7 +293,11 @@ async def run_copilot_action(
                 await session.execute(
                     select(Transaction)
                     .where(Transaction.user_id == user_id)
-                    .order_by(Transaction.date.desc())
+                    .order_by(
+                        Transaction.date.desc(),
+                        Transaction.created_at.desc(),
+                        Transaction.id.desc(),
+                    )
                     .limit(150)
                 )
             ).scalars()

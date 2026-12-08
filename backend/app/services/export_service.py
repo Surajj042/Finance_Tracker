@@ -82,7 +82,15 @@ async def export_transactions_csv(
         stmt = stmt.where(or_(*search_clauses))
 
     rows = (
-        (await session.execute(stmt.order_by(Transaction.date.desc())))
+        (
+            await session.execute(
+                stmt.order_by(
+                    Transaction.date.desc(),
+                    Transaction.created_at.desc(),
+                    Transaction.id.desc(),
+                )
+            )
+        )
         .scalars()
         .all()
     )

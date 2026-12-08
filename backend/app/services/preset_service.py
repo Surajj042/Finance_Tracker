@@ -505,7 +505,7 @@ async def get_preset_suggestions(
                     Transaction.type.in_(["income", "expense"]),
                     Transaction.transfer_group_id.is_(None),
                 )
-                .order_by(Transaction.date.desc())
+                .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id.desc())
                 .limit(500)
             )
         )

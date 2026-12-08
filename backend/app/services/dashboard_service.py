@@ -477,7 +477,7 @@ async def _list_transactions(session: AsyncSession, user_id: UUID, limit: int) -
             await session.execute(
                 select(Transaction)
                 .where(Transaction.user_id == user_id)
-                .order_by(Transaction.date.desc())
+                .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id.desc())
                 .limit(limit)
             )
         )

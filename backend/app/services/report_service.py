@@ -55,7 +55,7 @@ async def get_report(user_id: UUID) -> dict:
                         Transaction.transfer_group_id,
                     )
                     .where(Transaction.user_id == user_id, Transaction.date >= report_start)
-                    .order_by(Transaction.date.desc())
+                    .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id.desc())
                 )
             ).all()
             split_offsets = await get_split_offsets_by_tx(session, user_id)

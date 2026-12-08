@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
+import { parseISO } from "date-fns";
 import { render, screen } from "@testing-library/react";
 import { calculateNextRecurringDate, expandRecurringDueDates } from "../financial";
+import { RecurringTransactionsGrid } from "@/components/transactions/recurring-transactions-grid";
 import { UpcomingBillsWidget } from "@/components/dashboard/widgets/activity-and-bills-widgets";
 import { SafeToSpendWidget } from "@/components/dashboard/widgets/safe-to-spend-and-budget-widgets";
 import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
@@ -116,5 +118,33 @@ describe("AUD Recurring & Upcoming Bills", () => {
     );
     // 100000 budget - 5 * 10000 upcoming weekly bills = 50000 (Rs. 500.00 safe to spend)
     expect(container.textContent || "").toContain("Rs. 500.00");
+  });
+
+  it("AUD-034: RecurringTransactionsGrid interprets naive-UTC nextDate in user timezone", () => {
+    const recurring = [
+      {
+        id: "r-tz",
+        merchant: "Tokyo Hosting",
+        categoryId: "c1",
+        frequency: "monthly",
+        status: "active",
+        type: "expense",
+        amount: -10000,
+        nextDate: "2026-11-30T20:00:00",
+      },
+    ];
+    const { container } = render(
+      React.createElement(
+        PreferencesProvider,
+        { initialPreferences: { timezone: "Asia/Kathmandu" } },
+        React.createElement(RecurringTransactionsGrid, {
+          recurringTransactions: recurring,
+          categories: [{ id: "c1", name: "Bills" }],
+          onSelectRecurring: vi.fn(),
+        })
+      )
+    );
+    const dec1Text = parseISO("2026-12-01").toLocaleDateString();
+    expect(container.textContent || "").toContain(dec1Text);
   });
 });

@@ -37,6 +37,7 @@ export interface UserPreferences {
   defaultLandingPage: string;
   defaultDateRange: string;
   defaultAccountFilter: string;
+  timezone?: string;
   privacyMask?: boolean;
   privacy?: Partial<PrivacySettingsState>;
   budgetCycle?: Partial<BudgetCycleConfig>;
@@ -99,6 +100,7 @@ interface PreferencesContextType {
   preferences: UserPreferences;
   currency: string;
   currencySymbol: string;
+  timezone?: string;
   budgetCycle: BudgetCycleConfig;
   isPrivacyMode: boolean;
   privacySettings: PrivacySettingsState;
@@ -451,10 +453,14 @@ export function PreferencesProvider({
     });
   }, []);
 
+  const rawTz = preferences.timezone || preferences.notifications?.timeZone;
+  const timezone = rawTz && rawTz !== "local" ? rawTz : undefined;
+
   const contextValue = useMemo(() => ({
     preferences,
     currency: preferences.currency,
     currencySymbol,
+    timezone,
     budgetCycle,
     isPrivacyMode,
     privacySettings,
@@ -466,6 +472,7 @@ export function PreferencesProvider({
   }), [
     preferences,
     currencySymbol,
+    timezone,
     budgetCycle,
     isPrivacyMode,
     privacySettings,

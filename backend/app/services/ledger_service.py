@@ -427,7 +427,7 @@ async def list_transactions(
     stmt = (
         select(Transaction)
         .where(Transaction.user_id == user_id)
-        .order_by(Transaction.date.desc())
+        .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id.desc())
         .limit(limit)
     )
     if account_id:

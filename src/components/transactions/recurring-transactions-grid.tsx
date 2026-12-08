@@ -1,9 +1,12 @@
 "use client";
 
 import React from "react";
+import { parseISO } from "date-fns";
 import { RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Money } from "@/components/ui/money";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { toLocalDateString } from "@/lib/budget-cycle";
 
 interface RecurringTransactionsGridProps {
   recurringTransactions: any[];
@@ -11,11 +14,21 @@ interface RecurringTransactionsGridProps {
   onSelectRecurring: (rt: any) => void;
 }
 
+function formatNextDueDate(raw: Date | string | null | undefined, timezone?: string): string {
+  if (!raw) return "";
+  try {
+    return parseISO(toLocalDateString(raw, timezone)).toLocaleDateString();
+  } catch {
+    return "";
+  }
+}
+
 export function RecurringTransactionsGrid({
   recurringTransactions,
   categories,
   onSelectRecurring,
 }: RecurringTransactionsGridProps) {
+  const { timezone } = usePreferences();
 
   return (
     <div className="bg-card/20 border border-border rounded-xl flex-1 overflow-hidden p-6">
@@ -42,7 +55,7 @@ export function RecurringTransactionsGrid({
               <div className="flex items-end justify-between mt-auto">
                 <div>
                   <p className="text-xs text-muted-foreground">Next payment</p>
-                  <p className="text-sm">{new Date(rt.nextDate).toLocaleDateString()}</p>
+                  <p className="text-sm">{formatNextDueDate(rt.nextDate, timezone)}</p>
                 </div>
                 <p className={`font-medium font-numbers text-lg ${isIncome ? 'text-emerald-500' : ''}`}>
                   <Money cents={rt.amount} absolute sign={isIncome ? "+" : "-"} />

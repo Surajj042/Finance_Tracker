@@ -725,10 +725,19 @@ async def execute_chat_tool(
             )
         if query_text:
             conds.append(Transaction.merchant.ilike(f"%{query_text}%"))
-        order_col = (
-            func.abs(Transaction.amount).desc()
+        order_cols = (
+            (
+                func.abs(Transaction.amount).desc(),
+                Transaction.date.desc(),
+                Transaction.created_at.desc(),
+                Transaction.id.desc(),
+            )
             if sort_by == "highest_amount"
-            else Transaction.date.desc()
+            else (
+                Transaction.date.desc(),
+                Transaction.created_at.desc(),
+                Transaction.id.desc(),
+            )
         )
         rows = (
             await session.execute(
@@ -742,7 +751,7 @@ async def execute_chat_tool(
                 )
                 .join(Category, Category.id == Transaction.category_id, isouter=True)
                 .where(*conds)
-                .order_by(order_col)
+                .order_by(*order_cols)
                 .limit(limit)
             )
         ).all()
