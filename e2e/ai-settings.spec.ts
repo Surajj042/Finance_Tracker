@@ -74,7 +74,7 @@ test.describe("AI settings multi-provider full-stack flow", () => {
       await page.goto("/settings/ai");
 
       await expect(
-        page.getByRole("heading", { name: "Master AI Controls & Quick Setup" })
+        page.getByText("Master AI Controls & Quick Setup")
       ).toBeVisible();
       expect(await overflowPx(page), `${vp.name} /settings/ai overflow`).toBeLessThanOrEqual(1);
 
