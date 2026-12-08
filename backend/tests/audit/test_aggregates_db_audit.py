@@ -897,7 +897,6 @@ async def test_forecasting_includes_uncategorized_expenses_in_spent_so_far(pg_au
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="AUD-032: get_investment_portfolio mixes profile currency with hardcoded NPR")
 async def test_ai_tools_investment_portfolio_currency_consistency(pg_audit):
     uid = pg_audit["uid"]
     SessionLocal = pg_audit["SessionLocal"]
@@ -913,10 +912,23 @@ async def test_ai_tools_investment_portfolio_currency_consistency(pg_audit):
                     symbol="NABIL",
                     company_name="Nabil Bank",
                     quantity=10,
-                    avg_buy_price=50000,
-                    total_invested=500000,
+                    avg_buy_price=135000,
+                    total_invested=1350000,
                 )
             )
+            # Add 15 smaller holdings so totalInvested includes rows beyond top-15 display slice
+            for idx in range(15):
+                session.add(
+                    PortfolioHolding(
+                        user_id=uid,
+                        portfolio_id=p.id,
+                        symbol=f"STK{idx}",
+                        company_name=f"Stock {idx}",
+                        quantity=1,
+                        avg_buy_price=13500,
+                        total_invested=13500,
+                    )
+                )
         res = await ai_tools.execute_chat_tool(
             session,
             uid,
@@ -926,7 +938,11 @@ async def test_ai_tools_investment_portfolio_currency_consistency(pg_audit):
             budget_cycle=None,
             privacy_ctx=ai_privacy.UserAiPrivacyContext(currency="USD"),
         )
-        assert res["holdings"][0]["avgBuyPrice"].startswith("USD ")
+        # 135000 NPR paisa (NPR 1,350.00) / 135 = USD 10.00; 1350000 + 15*13500 = 1552500 NPR paisa -> USD 115.00
+        assert res["holdings"][0]["avgBuyPrice"] == "USD 10.00"
+        assert res["holdings"][0]["totalInvested"] == "USD 100.00"
+        assert len(res["holdings"]) == 15
+        assert res["totalInvested"] == "USD 115.00"
 
 
 @pytest.mark.asyncio

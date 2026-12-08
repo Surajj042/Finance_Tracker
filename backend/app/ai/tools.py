@@ -30,7 +30,7 @@ from app.models import (
     Transaction,
 )
 from app.utils.dates import BudgetCycleConfig, get_current_cycle, shift_cycle
-from app.utils.money import calculate_savings_rate, signed_account_balance
+from app.utils.money import calculate_savings_rate, get_currency_minor_scale, signed_account_balance
 from app.utils.naive import utcnow
 from app.services.fx_service import load_fx_table
 from app.services.iou_service import get_split_offsets_by_tx, split_offsets_subquery
@@ -238,7 +238,9 @@ CHAT_TOOLS_SPEC: list[dict[str, Any]] = [
 
 def _money(minor: int, currency: str) -> str:
     sign = "-" if minor < 0 else ""
-    return f"{sign}{currency} {abs(minor) / 100:,.2f}"
+    scale = get_currency_minor_scale(currency)
+    decimals = 3 if scale == 1000 else 2
+    return f"{sign}{currency} {abs(minor) / scale:,.{decimals}f}"
 
 
 def resolve_bounds(
@@ -914,7 +916,7 @@ async def execute_chat_tool(
                 select(Portfolio.id, Portfolio.name).where(Portfolio.user_id == user_id)
             )
         ).all()
-        holdings_rows = (
+        all_holdings_rows = (
             await session.execute(
                 select(
                     PortfolioHolding.symbol,
@@ -929,17 +931,39 @@ async def execute_chat_tool(
                     PortfolioHolding.quantity > 0,
                 )
                 .order_by(PortfolioHolding.total_invested.desc())
-                .limit(15)
             )
         ).all()
-        total_invested = sum(int(r[5] or 0) for r in holdings_rows)
-        return {
-            "portfolioCount": len(portfolios),
-            "portfolios": [
-                wrap_untrusted("portfolio", p[1], redact=redact, max_len=80) for p in portfolios
-            ],
-            "totalInvested": _money(total_invested, currency),
-            "holdings": [
+        base_cur = (currency or "NPR").strip().upper()
+        # NEPSE holdings are stored in NPR paisa; convert at spot FX when profile != NPR.
+        fx_table = (
+            await load_fx_table(session) if base_cur != "NPR" and all_holdings_rows else None
+        )
+        raw_total_npr = sum(int(r[5] or 0) for r in all_holdings_rows)
+        if fx_table is not None:
+            conv_total = fx_table.convert_minor(raw_total_npr, "NPR", base_cur, on_date=None)
+            display_total_cur = base_cur if conv_total is not None else "NPR"
+            display_total = conv_total if conv_total is not None else raw_total_npr
+        else:
+            display_total_cur = base_cur
+            display_total = raw_total_npr
+
+        holdings_out = []
+        for r in all_holdings_rows[:15]:
+            raw_avg = int(r[4] or 0)
+            raw_inv = int(r[5] or 0)
+            if fx_table is not None:
+                c_avg = fx_table.convert_minor(raw_avg, "NPR", base_cur, on_date=None)
+                c_inv = fx_table.convert_minor(raw_inv, "NPR", base_cur, on_date=None)
+                if c_avg is not None and c_inv is not None:
+                    avg_str = _money(c_avg, base_cur)
+                    inv_str = _money(c_inv, base_cur)
+                else:
+                    avg_str = _money(raw_avg, "NPR")
+                    inv_str = _money(raw_inv, "NPR")
+            else:
+                avg_str = _money(raw_avg, base_cur)
+                inv_str = _money(raw_inv, base_cur)
+            holdings_out.append(
                 {
                     "symbol": r[0],
                     "companyName": wrap_untrusted(
@@ -947,11 +971,17 @@ async def execute_chat_tool(
                     ),
                     "sector": r[2],
                     "quantity": int(r[3] or 0),
-                    "avgBuyPrice": _money(int(r[4] or 0), "NPR"),
-                    "totalInvested": _money(int(r[5] or 0), "NPR"),
+                    "avgBuyPrice": avg_str,
+                    "totalInvested": inv_str,
                 }
-                for r in holdings_rows
+            )
+        return {
+            "portfolioCount": len(portfolios),
+            "portfolios": [
+                wrap_untrusted("portfolio", p[1], redact=redact, max_len=80) for p in portfolios
             ],
+            "totalInvested": _money(display_total, display_total_cur),
+            "holdings": holdings_out,
         }
 
     return {"error": f"Unknown tool: {name}"}
