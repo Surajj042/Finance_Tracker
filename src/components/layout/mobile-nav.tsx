@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, MoreHorizontal, Plus,
-  TrendingUp, FileText, Target, Wallet, Settings, ScanLine, HelpCircle, Users, Sparkles
+  TrendingUp, FileText, Target, Wallet, Settings, ScanLine, HelpCircle, Users, Sparkles,
+  Eye, EyeOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useQuickActions } from "@/components/layout/nav-shell";
+import { usePrivacy } from "@/hooks/use-privacy";
 
 // Destinations that don't fit the primary tab bar live in the "More" sheet
 // so every page stays reachable on phones (bottom nav keeps ≤5 slots).
@@ -26,6 +28,7 @@ const MORE_LINKS = [
 
 export function MobileNav() {
   const { openAddTransaction, openAddGoal } = useQuickActions();
+  const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
   const pathname = usePathname();
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -100,7 +103,19 @@ export function MobileNav() {
             >
               <Target size={16} className="text-primary" /> Add Goal
             </button>
-            {pathname !== "/dashboard/assistant" && (
+              <button
+                type="button"
+                onClick={togglePrivacyMode}
+                aria-pressed={isPrivacyMode}
+                className="col-span-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-accent/40 px-3 py-2.5 text-sm font-medium text-foreground hover:bg-accent transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  {isPrivacyMode ? <EyeOff size={16} className="text-primary" /> : <Eye size={16} className="text-primary" />}
+                  Privacy mode
+                </span>
+                <span className="text-xs text-muted-foreground">{isPrivacyMode ? "On" : "Off"}</span>
+              </button>
+              {pathname !== "/dashboard/assistant" && (
               <button
                 type="button"
                 onClick={() => {

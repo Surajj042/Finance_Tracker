@@ -304,7 +304,7 @@ export function TransactionTable({
           </table>
           {transactions.length === 0 && (
             <div className="p-12 flex flex-col items-center justify-center text-center text-muted-foreground">
-              <Image src={searchQuery ? "/illustrations/empty-search.svg" : "/illustrations/empty-transactions.svg"} alt="No transactions" width={160} height={160} className="mb-4 opacity-80" />
+              <Image src={searchQuery ? "/illustrations/no-search-results.svg" : "/illustrations/empty-transactions.svg"} alt="No transactions" width={160} height={160} className="mb-4 opacity-80" />
               <p>{searchQuery ? "No results found for your search." : "No transactions found."}</p>
             </div>
           )}
@@ -417,7 +417,7 @@ export function TransactionTable({
         </AnimatePresence>
         {transactions.length === 0 && (
           <div className="p-8 flex flex-col items-center justify-center text-center text-muted-foreground">
-            <Image src={searchQuery ? "/illustrations/empty-search.svg" : "/illustrations/empty-transactions.svg"} alt="No transactions" width={140} height={140} className="mb-4 opacity-80" />
+            <Image src={searchQuery ? "/illustrations/no-search-results.svg" : "/illustrations/empty-transactions.svg"} alt="No transactions" width={140} height={140} className="mb-4 opacity-80" />
             <p className="text-sm">{searchQuery ? "No results found for your search." : "No transactions found."}</p>
           </div>
         )}
