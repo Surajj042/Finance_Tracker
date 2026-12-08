@@ -52,7 +52,6 @@ def test_anomaly_zero_mean_does_not_raise_zero_division():
     assert "significantly exceeds" in flags[0]["explanation"]
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-030: _heuristic_intent('top 0 expenses') raises ValidationError for top_n=0")
 def test_chat_heuristic_intent_top_zero_safe():
     intent = chat._heuristic_intent("show top 0 expenses", ["Food"])
     assert intent.top_n >= 1

@@ -275,7 +275,7 @@ def _heuristic_intent(question: str, category_names: list[str] | None = None) ->
     top_n = None
     for word in q.split():
         if word.isdigit() and "top" in q:
-            top_n = min(int(word), 20)
+            top_n = max(1, min(int(word), 20))
             break
 
     matched_cat = None
@@ -315,7 +315,9 @@ async def run_sql_path(
     ).scalar_one_or_none()
     cycle_cfg = parse_budget_cycle_config(profile_prefs)
     start, end = resolve_date_range(intent, budget_cycle=cycle_cfg)
-    conditions = [Transaction.user_id == user_id, Transaction.transfer_group_id.is_(None)]
+    conditions = [Transaction.user_id == user_id]
+    if intent.target != "transfer":
+        conditions.append(Transaction.transfer_group_id.is_(None))
     if intent.target == "any":
         conditions.append(Transaction.type.in_(["income", "expense"]))
     else:
