@@ -13,6 +13,8 @@ import { GoalCardItem } from "@/components/goals/goal-card-item";
 import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 
+const AnyWidgetSizeProvider = WidgetSizeProvider as React.ComponentType<any>;
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -237,7 +239,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "budget-progress", w: 2, h: 2, breakpoint: "desktop", containerEl: null, overrideTier: "S" },
           React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
             budgets: [{ id: "b1", categoryId: "dining", amount: 20000, spent: 25000, period: "monthly" }],
@@ -298,7 +300,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "budget-progress", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
             // b.spent = 25000 is from current cycle, but selectedPeriod is a historical month with 0 txns
@@ -327,7 +329,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "category-spending", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(CategorySpendingWidget as React.ComponentType<Record<string, unknown>>, {
             transactions: [],
@@ -368,7 +370,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "monthly-recap", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(MonthlyRecapWidget as React.ComponentType<Record<string, unknown>>, {
             transactions: [],
@@ -455,7 +457,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
           PreferencesProvider,
           null,
           React.createElement(
-            WidgetSizeProvider,
+            AnyWidgetSizeProvider,
             { widgetType: "budget-progress", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
             React.createElement(BudgetProgressWidget as React.ComponentType<Record<string, unknown>>, {
               budgets: [{ id: "b-w", categoryId: "coffee", amount: 5000, period: "weekly", spent: 4000 }],
@@ -511,7 +513,7 @@ describe("AUD KPI Calculations & Widgets against Golden Ledger", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "cash-flow", w: 6, h: 4, breakpoint: "desktop", containerEl: null, overrideTier: "L" },
           React.createElement(CashFlowWidget as React.ComponentType<Record<string, unknown>>, {
             transactions: negTx,

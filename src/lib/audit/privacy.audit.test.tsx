@@ -6,6 +6,8 @@ import { Money } from "@/components/ui/money";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { QuickAddBar } from "@/components/transactions/quick-add-bar";
 
+const AnyPreferencesProvider = PreferencesProvider as React.ComponentType<any>;
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -35,7 +37,7 @@ describe("AUD Privacy Mode Masking & Leak Checks", () => {
   it("masks Money component output and hides raw amount from DOM in privacy mode", () => {
     render(
       React.createElement(
-        PreferencesProvider,
+        AnyPreferencesProvider,
         { initialPreferences: { privacyMask: true } },
         React.createElement(Money, { cents: 987654, currency: "NPR" })
       )
@@ -47,7 +49,7 @@ describe("AUD Privacy Mode Masking & Leak Checks", () => {
   it("AUD-027: QuickAddBar candidate popover does not leak unmasked amounts when privacy mode is active", () => {
     render(
       React.createElement(
-        PreferencesProvider,
+        AnyPreferencesProvider,
         { initialPreferences: { privacyMask: true } },
         React.createElement(QuickAddBar, {
           accounts: [{ id: "a1", name: "Cash", type: "cash" }],
@@ -69,7 +71,7 @@ describe("AUD Privacy Mode Masking & Leak Checks", () => {
   it("AUD-027: QuickAddBar preview chip still lets user verify parsed amount before saving when privacy mode is active", () => {
     render(
       React.createElement(
-        PreferencesProvider,
+        AnyPreferencesProvider,
         { initialPreferences: { privacyMask: true } },
         React.createElement(QuickAddBar, {
           accounts: [{ id: "a1", name: "Cash", type: "cash" }],

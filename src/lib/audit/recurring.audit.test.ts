@@ -9,6 +9,9 @@ import { SafeToSpendWidget } from "@/components/dashboard/widgets/safe-to-spend-
 import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 
+const AnyPreferencesProvider = PreferencesProvider as React.ComponentType<any>;
+const AnyWidgetSizeProvider = WidgetSizeProvider as React.ComponentType<any>;
+
 // Mock next/navigation for widget tests
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -80,7 +83,7 @@ describe("AUD Recurring & Upcoming Bills", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "upcoming-bills", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(UpcomingBillsWidget as React.ComponentType<Record<string, unknown>>, {
             recurring,
@@ -104,7 +107,7 @@ describe("AUD Recurring & Upcoming Bills", () => {
         PreferencesProvider,
         null,
         React.createElement(
-          WidgetSizeProvider,
+          AnyWidgetSizeProvider,
           { widgetType: "safe-to-spend", w: 4, h: 3, breakpoint: "desktop", containerEl: null, overrideTier: "M" },
           React.createElement(SafeToSpendWidget as React.ComponentType<Record<string, unknown>>, {
             accounts: [{ id: "a1", name: "Cash", type: "checking", balance: 100000, isArchived: false }],
@@ -135,7 +138,7 @@ describe("AUD Recurring & Upcoming Bills", () => {
     ];
     const { container } = render(
       React.createElement(
-        PreferencesProvider,
+        AnyPreferencesProvider,
         { initialPreferences: { timezone: "Asia/Kathmandu" } },
         React.createElement(RecurringTransactionsGrid, {
           recurringTransactions: recurring,

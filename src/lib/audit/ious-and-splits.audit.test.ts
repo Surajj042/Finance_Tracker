@@ -58,7 +58,7 @@ describe("AUD IOUs & Splits", () => {
       {
         id: "iou-1",
         personId: "p1",
-        personName: "Sita",
+        person: { id: "p1", name: "Sita", avatarColor: "#5B8CFF" },
         direction: "lent",
         principalMinor: 30000,
         paidMinor: 10000,
@@ -66,11 +66,12 @@ describe("AUD IOUs & Splits", () => {
         currency: "NPR",
         status: "partial",
         date: "2026-11-16",
+        payments: [],
       },
       {
         id: "iou-2",
         personId: "p2",
-        personName: "Ram",
+        person: { id: "p2", name: "Ram", avatarColor: "#38BDF8" },
         direction: "borrowed",
         principalMinor: 15000,
         paidMinor: 0,
@@ -78,6 +79,7 @@ describe("AUD IOUs & Splits", () => {
         currency: "NPR",
         status: "open",
         date: "2026-11-18",
+        payments: [],
       },
     ];
     const portfolio = summarizePortfolio(ious);
@@ -96,11 +98,12 @@ describe("AUD IOUs & Splits", () => {
   });
 
   it("groups multi-currency IOUs separately in summarizePortfolio and summarizeByPerson", () => {
-    const people: PersonRecord[] = [{ id: "p1", name: "Alice" }];
+    const people: PersonRecord[] = [{ id: "p1", name: "Alice", avatarColor: "#5B8CFF" }];
     const ious: IouRecord[] = [
       {
         id: "i1",
         personId: "p1",
+        person: { id: "p1", name: "Alice", avatarColor: "#5B8CFF" },
         direction: "lent",
         principalMinor: 10000,
         paidMinor: 0,
@@ -108,10 +111,12 @@ describe("AUD IOUs & Splits", () => {
         currency: "USD",
         status: "open",
         date: "2026-11-01",
+        payments: [],
       },
       {
         id: "i2",
         personId: "p1",
+        person: { id: "p1", name: "Alice", avatarColor: "#5B8CFF" },
         direction: "lent",
         principalMinor: 50000,
         paidMinor: 0,
@@ -119,6 +124,7 @@ describe("AUD IOUs & Splits", () => {
         currency: "NPR",
         status: "open",
         date: "2026-11-02",
+        payments: [],
       },
     ];
     const byPerson = summarizeByPerson(people, ious, "NPR");
@@ -145,7 +151,7 @@ describe("AUD IOUs & Splits", () => {
           open: true,
           onOpenChange: () => {},
           transaction: { id: "tx-1", merchant: "Dinner", amount: 10000, date: "2026-11-10" },
-          people: [{ id: "p1", name: "Alice" }],
+          people: [{ id: "p1", name: "Alice", avatarColor: "#5B8CFF" }],
         })
       )
     );
@@ -176,11 +182,13 @@ describe("AUD IOUs & Splits", () => {
   });
 
   it("AUD-013: IousClient ranks multi-currency persons by converted base value rather than raw minor units", () => {
+    const AnyPreferencesProvider = PreferencesProvider as React.ComponentType<any>;
+    const AnyIousClient = IousClient as unknown as React.ComponentType<Record<string, unknown>>;
     render(
       React.createElement(
-        PreferencesProvider,
+        AnyPreferencesProvider,
         { initialPreferences: { currency: "NPR" } },
-        React.createElement(IousClient as React.ComponentType<Record<string, unknown>>, {
+        React.createElement(AnyIousClient, {
           initialPeople: [
             { id: "alice", name: "Alice" },
             { id: "bob", name: "Bob" },
