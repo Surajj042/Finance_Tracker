@@ -35,7 +35,9 @@ from app.utils.dates import (
     parse_budget_cycle_config,
     shift_cycle,
 )
-from app.utils.money import calculate_savings_rate
+from pathlib import Path
+
+from app.utils.money import calculate_savings_rate, get_currency_minor_scale
 
 TOP_N = 5
 
@@ -244,7 +246,10 @@ async def _period_metrics(
 
 
 def _money(minor: int, currency: str) -> str:
-    return f"{currency} {minor / 100:,.2f}"
+    sign = "-" if minor < 0 else ""
+    scale = get_currency_minor_scale(currency)
+    decimals = 3 if scale == 1000 else 2
+    return f"{sign}{currency} {abs(minor) / scale:,.{decimals}f}"
 
 
 def fmt_pct(value: float | None) -> str:
@@ -527,6 +532,23 @@ async def get_report(session: AsyncSession, user_id: UUID, report_id: UUID) -> A
     return report
 
 
+def _find_unicode_fonts() -> tuple[Path, Path | None] | None:
+    candidates = (
+        (
+            Path("/usr/share/fonts/TTF/DejaVuSans.ttf"),
+            Path("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
+        ),
+        (
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ),
+    )
+    for regular, bold in candidates:
+        if regular.is_file():
+            return regular, bold if bold.is_file() else None
+    return None
+
+
 def report_to_pdf(title: str, markdown: str) -> bytes:
     from fpdf import FPDF
 
@@ -535,12 +557,23 @@ def report_to_pdf(title: str, markdown: str) -> bytes:
 
     pdf = FPDF()
     pdf.add_page()
-    pdf.set_font("Helvetica", "B", 16)
-    cell(_strip_markdown(_latin1(title)), 10)
+    fonts = _find_unicode_fonts()
+    if fonts is not None:
+        regular, bold = fonts
+        pdf.add_font("DejaVu", "", str(regular))
+        pdf.add_font("DejaVu", "B", str(bold or regular))
+        font_family = "DejaVu"
+        sanitize = _strip_markdown
+    else:
+        font_family = "Helvetica"
+        sanitize = lambda s: _strip_markdown(_latin1(s))
+
+    pdf.set_font(font_family, "B", 16)
+    cell(sanitize(title), 10)
     pdf.ln(2)
-    pdf.set_font("Helvetica", "", 10)
+    pdf.set_font(font_family, "", 10)
     for line in markdown.splitlines():
-        line = _strip_markdown(_latin1(line))
+        line = sanitize(line)
         cell(line if line else "", 6)
     return bytes(pdf.output())
 
@@ -557,6 +590,9 @@ _NON_LATIN1 = {
     "\u2248": "~",
     "\u2022": "*",
     "\u2026": "...",
+    "\u20b9": "Rs.",
+    "\u20a8": "Rs.",
+    "\u20ac": "EUR ",
 }
 
 

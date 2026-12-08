@@ -57,12 +57,11 @@ def test_chat_heuristic_intent_top_zero_safe():
     assert intent.top_n >= 1
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-031: reports._money puts minus after currency ('NPR -500.00')")
 def test_ai_reports_negative_money_sign_placement():
     assert reports._money(-50000, "NPR") == "-NPR 500.00"
+    assert reports._money(-1500, "BHD") == "-BHD 1.500"
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-031: report_to_pdf corrupts non-latin1 currency symbols like '₹' and '€' into '?'")
 def test_ai_reports_pdf_preserves_unicode_currency():
     pdf_bytes = reports.report_to_pdf("Summary", "Total spent: ₹500.00 and €20.00")
     reader = pypdf.PdfReader(BytesIO(pdf_bytes))
