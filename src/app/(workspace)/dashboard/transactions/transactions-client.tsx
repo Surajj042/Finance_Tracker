@@ -248,25 +248,53 @@ export default function TransactionsClient({
     });
   }, [initialTransactions, searchQuery, accountFilter, categoryFilter, typeFilter]);
 
-  const handleExport = (rowsToExport: any[] = filteredTransactions) => {
+  const handleExport = async (rowsToExport?: any[]) => {
+    if (!rowsToExport) {
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (accountFilter !== "all") params.set("account_id", accountFilter);
+      if (categoryFilter !== "all") params.set("category_id", categoryFilter);
+      if (typeFilter !== "all") params.set("type", typeFilter);
+      const qs = params.toString();
+      try {
+        const res = await fetch(`/api/export/transactions${qs ? `?${qs}` : ""}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Export failed");
+        const csvBlob = await res.blob();
+        const url = URL.createObjectURL(csvBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.setAttribute("download", `transactions_export_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        return;
+      } catch {
+        toast.error("Failed to export transactions");
+        return;
+      }
+    }
+
     const escapeCsv = (value: unknown) => {
       let str = value === null || value === undefined ? '' : String(value);
       // Neutralize CSV formula injection triggers (=, +, -, @, \t, \r)
       if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
       return `"${str.replace(/"/g, '""')}"`;
     };
-    const csvHeader = "ID,Date,Time,Amount,Type,Category,Account,Merchant,Notes\n";
+    const csvHeader = "Date,Account,Category,Type,Amount,Status,Merchant,Notes\n";
     const csvRows = rowsToExport.map(tx => {
+      const isoDate = tx.dateStr ? getLocalDateString(tx.dateStr) : tx.date;
+      const amtNum = Number(tx.amount ?? 0);
       return [
-        escapeCsv(tx.id),
-        escapeCsv(tx.date),
-        escapeCsv(tx.time),
-        escapeCsv(tx.amount),
-        escapeCsv(tx.isTransfer ? "transfer" : tx.isIncome ? "income" : "expense"),
-        escapeCsv(tx.category),
+        escapeCsv(isoDate),
         escapeCsv(tx.account),
-        escapeCsv(tx.merchant),
-        escapeCsv(tx.notes)
+        escapeCsv(tx.category),
+        escapeCsv(tx.isTransfer ? "transfer" : tx.type || (tx.isIncome ? "income" : "expense")),
+        escapeCsv(Number.isFinite(amtNum) ? amtNum.toFixed(2) : "0.00"),
+        escapeCsv(tx.status || "completed"),
+        escapeCsv(tx.merchant || ""),
+        escapeCsv(tx.notes || "")
       ].join(",");
     });
     const csvContent = csvHeader + csvRows.join("\n");

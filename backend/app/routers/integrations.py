@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import Field
@@ -33,10 +34,21 @@ cron_router = APIRouter(prefix="/cron", dependencies=[Depends(require_cron_secre
 @router.get("/export/transactions", response_class=Response)
 async def export_transactions(
     response: Response,
+    q: str | None = None,
+    account_id: UUID | None = None,
+    category_id: UUID | None = None,
+    type: str | None = None,
     session: AsyncSession = Depends(get_db),
     user: AuthUser = Depends(get_current_user),
 ):
-    csv_content = await export_service.export_transactions_csv(session, user.id)
+    csv_content = await export_service.export_transactions_csv(
+        session,
+        user.id,
+        q=q,
+        account_id=account_id,
+        category_id=category_id,
+        tx_type=type,
+    )
     date_stamp = datetime.now(UTC).strftime("%Y-%m-%d")
     return Response(
         content=csv_content,

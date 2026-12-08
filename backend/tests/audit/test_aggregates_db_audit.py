@@ -32,7 +32,7 @@ from app.core import database as core_db
 from app.core.cache import app_cache, market_cache
 from app.models.investments import Portfolio, PortfolioHolding
 from app.models.ious import Iou
-from app.models.ledger import Account, Category, FxRate, Transaction
+from app.models.ledger import Account, Category, FxRate, Preset, Transaction
 from app.models.planning import Budget, RecurringTransaction, SavingsGoal
 from app.models.profile import Profile
 from app.schemas.ious import IouCreate, IouForgiveRequest, IouPaymentCreate, IouSplitConvertRequest, IouSplitShareItem
@@ -42,6 +42,7 @@ from app.services import (
     budget_service,
     cron_service,
     dashboard_service,
+    export_service,
     goal_service,
     iou_service,
     ledger_service,
@@ -1219,3 +1220,60 @@ async def test_save_goal_syncs_status_on_target_change(pg_audit):
             await session.execute(select(SavingsGoal).where(SavingsGoal.id == goal_id))
         ).scalar_one()
         assert reopened.status == "active"
+
+
+@pytest.mark.asyncio
+async def test_export_archive_includes_presets_and_recurring_and_filtered_csv_unbounded(pg_audit):
+    uid = pg_audit["uid"]
+    SessionLocal = pg_audit["SessionLocal"]
+    async with SessionLocal() as session:
+        async with session.begin():
+            acc_bhd = Account(user_id=uid, name="Bahrain Card", type="checking", currency="BHD", balance=10000)
+            cat = Category(user_id=uid, name="Dining", type="expense")
+            session.add_all([acc_bhd, cat])
+            await session.flush()
+            session.add(Preset(user_id=uid, label="Coffee Preset", type="expense", amount_minor=25000, currency="BHD", account_id=acc_bhd.id, category_id=cat.id))
+            session.add(
+                RecurringTransaction(
+                    user_id=uid,
+                    account_id=acc_bhd.id,
+                    category_id=cat.id,
+                    type="expense",
+                    amount=-1000,
+                    frequency="monthly",
+                    start_date=datetime(2026, 11, 1, 12),
+                    next_date=datetime(2026, 12, 1, 12),
+                    status="active",
+                    merchant="Club Sub",
+                )
+            )
+            # Insert 105 transactions (>100 cap) including a 3-decimal BHD amount
+            for i in range(105):
+                session.add(
+                    Transaction(
+                        user_id=uid,
+                        account_id=acc_bhd.id,
+                        category_id=cat.id,
+                        type="expense",
+                        amount=-1234,  # BHD 1.234
+                        date=datetime(2026, 11, (i % 28) + 1, 12),
+                        merchant=f"Cafe {i}",
+                        status="completed",
+                    )
+                )
+
+        archive = await export_service.export_archive(session, uid, "audit@example.com")
+        assert len(archive["data"]["presets"]) == 1
+        assert len(archive["data"]["recurringTransactions"]) == 1
+
+        csv_all = await export_service.export_transactions_csv(session, uid)
+        data_lines = [ln for ln in csv_all.strip().splitlines()[1:] if ln]
+        assert len(data_lines) == 105
+        assert "-1.234" in csv_all
+
+        csv_filtered = await export_service.export_transactions_csv(
+            session, uid, q="Cafe 104", tx_type="expense", account_id=acc_bhd.id
+        )
+        filtered_lines = [ln for ln in csv_filtered.strip().splitlines()[1:] if ln]
+        assert len(filtered_lines) == 1
+        assert "Cafe 104" in filtered_lines[0]

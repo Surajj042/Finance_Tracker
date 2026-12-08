@@ -2,13 +2,13 @@
  * (Rebuilt post-migration: the browser can't send the Bearer token itself,
  * so this proxy attaches the Supabase session and forwards the download.) */
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { apiUrl } from "@/lib/api/client";
 import { getApiToken } from "@/lib/api/server";
 
 export const dynamic = "force-dynamic";
 
-async function proxy() {
+async function proxy(req: NextRequest) {
   const token = await getApiToken();
   if (!token) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,7 +17,9 @@ async function proxy() {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (process.env.API_INTERNAL_KEY) headers["X-Internal-Key"] = process.env.API_INTERNAL_KEY;
 
-  const res = await fetch(`${apiUrl}/api/v1/export/transactions`, {
+  const qs = req.nextUrl.searchParams.toString();
+  const target = `${apiUrl}/api/v1/export/transactions${qs ? `?${qs}` : ""}`;
+  const res = await fetch(target, {
     headers,
     cache: "no-store",
   });
@@ -37,10 +39,10 @@ async function proxy() {
   });
 }
 
-export async function GET() {
-  return proxy();
+export async function GET(req: NextRequest) {
+  return proxy(req);
 }
 
-export async function POST() {
-  return proxy();
+export async function POST(req: NextRequest) {
+  return proxy(req);
 }

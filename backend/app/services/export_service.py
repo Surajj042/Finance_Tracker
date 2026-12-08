@@ -5,7 +5,7 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -14,12 +14,15 @@ from app.models import (
     Category,
     Portfolio,
     PortfolioHolding,
+    Preset,
     Profile,
+    RecurringTransaction,
     SavingsGoal,
     Transaction,
     Watchlist,
 )
 from app.utils.csv_sanitize import escape_csv_field
+from app.utils.money import get_currency_minor_scale
 
 CSV_HEADERS = ["Date", "Account", "Category", "Type", "Amount", "Status", "Merchant", "Notes"]
 
@@ -28,31 +31,68 @@ def _iso_date(value) -> str:
     return value.strftime("%Y-%m-%d")
 
 
-async def export_transactions_csv(session: AsyncSession, user_id: UUID) -> str:
-    """RFC-4180 CSV with formula-injection neutralization (parity with the
-    Next.js export route, including the header-only output for empty ledgers)."""
-    rows = (
-        (
-            await session.execute(
-                select(Transaction)
-                .where(Transaction.user_id == user_id)
-                .order_by(Transaction.date.desc())
-            )
+async def export_transactions_csv(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    q: str | None = None,
+    account_id: UUID | None = None,
+    category_id: UUID | None = None,
+    tx_type: str | None = None,
+) -> str:
+    """RFC-4180 CSV with formula-injection neutralization and optional filters."""
+    account_rows = (
+        await session.execute(
+            select(Account.id, Account.name, Account.currency).where(Account.user_id == user_id)
         )
-        .scalars()
-        .all()
-    )
-
-    account_names: dict[UUID, str] = dict(
-        (await session.execute(select(Account.id, Account.name).where(Account.user_id == user_id))).all()
-    )
+    ).all()
+    account_names: dict[UUID, str] = {r[0]: r[1] for r in account_rows}
+    account_currencies: dict[UUID, str] = {r[0]: (r[2] or "NPR") for r in account_rows}
     category_names: dict[UUID, str] = dict(
         (await session.execute(select(Category.id, Category.name).where(Category.user_id == user_id))).all()
     )
 
+    stmt = select(Transaction).where(Transaction.user_id == user_id)
+    if account_id is not None:
+        stmt = stmt.where(Transaction.account_id == account_id)
+    if category_id is not None:
+        stmt = stmt.where(Transaction.category_id == category_id)
+    if tx_type and tx_type != "all":
+        if tx_type == "transfer":
+            stmt = stmt.where(
+                or_(Transaction.type == "transfer", Transaction.transfer_group_id.isnot(None))
+            )
+        elif tx_type == "iou":
+            stmt = stmt.where(
+                Transaction.type.in_(["iou_lend", "iou_borrow", "iou_repayment"])
+            )
+        else:
+            stmt = stmt.where(Transaction.type == tx_type)
+    if q and q.strip():
+        needle = q.strip().lower()
+        matching_cat_ids = [
+            cid for cid, cname in category_names.items() if needle in (cname or "").lower()
+        ]
+        search_clauses = [
+            Transaction.merchant.ilike(f"%{q.strip()}%"),
+            Transaction.notes.ilike(f"%{q.strip()}%"),
+        ]
+        if matching_cat_ids:
+            search_clauses.append(Transaction.category_id.in_(matching_cat_ids))
+        stmt = stmt.where(or_(*search_clauses))
+
+    rows = (
+        (await session.execute(stmt.order_by(Transaction.date.desc())))
+        .scalars()
+        .all()
+    )
+
     lines = [",".join(CSV_HEADERS)]
     for txn in rows:
-        amount_major = f"{txn.amount / 100:.2f}"
+        acc_cur = account_currencies.get(txn.account_id, "NPR")
+        scale = get_currency_minor_scale(acc_cur)
+        dec = 3 if scale == 1000 else 2
+        amount_major = f"{txn.amount / scale:.{dec}f}"
         lines.append(
             ",".join(
                 [
@@ -100,6 +140,10 @@ async def export_archive(session: AsyncSession, user_id: UUID, email: str) -> di
             "transactions": await fetch_all(Transaction, Transaction.date.desc()),
             "savingsGoals": await fetch_all(SavingsGoal),
             "budgets": await fetch_all(Budget),
+            "presets": await fetch_all(Preset),
+            "recurringTransactions": await fetch_all(
+                RecurringTransaction, RecurringTransaction.next_date.desc()
+            ),
             "portfolios": await fetch_all(Portfolio),
             "holdings": await fetch_all(PortfolioHolding),
             "watchlists": await fetch_all(Watchlist),
