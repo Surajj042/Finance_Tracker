@@ -133,4 +133,39 @@ describe("ScanReceiptDialog", () => {
       expect(toast.error).toHaveBeenCalledWith("Could not detect a readable receipt");
     });
   });
+
+  it("AUD-035: renders reconciliation warning alert when line items mismatch receipt total", async () => {
+    const warningMsg =
+      "Line items sum (NPR 350.00) does not match extracted total (NPR 500.00) — verify amounts before saving.";
+    vi.mocked(aiActions.scanReceipt).mockResolvedValueOnce({
+      merchantName: "Cafe Test",
+      date: "2026-11-21",
+      totalAmount: 50000,
+      taxAmount: 0,
+      currency: "NPR",
+      suggestedCategoryId: "cat-1",
+      suggestedCategoryName: "Groceries",
+      lineItems: [{ name: "Coffee", qty: 1, price: 35000 }],
+      confidence: 0.9,
+      reconciliationWarning: warningMsg,
+    } as any);
+
+    render(
+      <ScanReceiptDialog
+        open={true}
+        onClose={vi.fn()}
+        accounts={accounts}
+        categories={categories}
+      />
+    );
+
+    const file = new File(["dummy"], "receipt.pdf", { type: "application/pdf" });
+    fireEvent.change(document.querySelector("input[type='file']")!, { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByText("receipt.pdf")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Extract Details/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(warningMsg);
+    });
+  });
 });

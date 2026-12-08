@@ -30,7 +30,8 @@ from app.core.cache import app_cache
 from app.core.config import get_settings
 from app.core.errors import PermissionDeniedError, ServiceUnavailableError, ValidationError
 from app.schemas.ai import ReceiptExtraction
-from app.utils.money import MAX_AMOUNT, to_minor_units
+from app.utils.jscompat import js_round
+from app.utils.money import MAX_AMOUNT, get_currency_minor_scale, to_minor_units
 
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
@@ -135,8 +136,32 @@ def _iso_date_or_today(raw: str | None) -> str:
     return datetime.now(UTC).date().isoformat()
 
 
-def _to_minor_or_none(major: float | None) -> int | None:
-    return to_minor_units(major) if major is not None else None
+def _to_minor_or_none(major: float | None, currency: str | None = None) -> int | None:
+    return to_minor_units(major, currency) if major is not None else None
+
+
+def _reconcile_line_items(
+    line_items: list[dict],
+    total_minor: int,
+    tax_minor: int | None,
+    currency: str,
+) -> str | None:
+    if not line_items:
+        return None
+    sum_line = sum(li["price"] for li in line_items)
+    sum_qty = sum(js_round(li["price"] * (li.get("qty") or 1)) for li in line_items)
+    tax = tax_minor or 0
+    tolerance = max(2, len(line_items))
+    candidates = (sum_line, sum_line + tax, sum_qty, sum_qty + tax)
+    if any(abs(c - total_minor) <= tolerance for c in candidates):
+        return None
+    scale = get_currency_minor_scale(currency)
+    decimals = 3 if scale == 1000 else 2
+    return (
+        f"Line items sum ({currency} {sum_line / scale:,.{decimals}f}) does not match "
+        f"extracted total ({currency} {total_minor / scale:,.{decimals}f}) — "
+        f"verify amounts before saving."
+    )
 
 
 async def scan_receipt(
@@ -161,10 +186,11 @@ async def scan_receipt(
             "try a clearer, well-lit photo"
         )
 
-    total_minor = to_minor_units(extraction.total_amount)
+    currency = (extraction.currency or privacy_ctx.currency or "NPR").strip().upper()[:10]
+    total_minor = to_minor_units(extraction.total_amount, currency)
     if not 0 < total_minor <= MAX_AMOUNT:
         raise ValidationError("Extracted total is out of the allowed amount range")
-    tax_minor = _to_minor_or_none(extraction.tax_amount)
+    tax_minor = _to_minor_or_none(extraction.tax_amount, currency)
     if tax_minor is not None and not 0 <= tax_minor <= MAX_AMOUNT:
         tax_minor = None
 
@@ -178,24 +204,29 @@ async def scan_receipt(
         None,
     )
 
+    line_items = [
+        {
+            "name": item.name.strip()[:200],
+            "qty": item.qty if item.qty else 1,
+            "price": to_minor_units(item.price, currency),
+        }
+        for item in extraction.line_items
+        if item.name.strip() and 0 <= to_minor_units(item.price, currency) <= MAX_AMOUNT
+    ]
+
     draft = {
         "merchantName": (extraction.merchant_name or "Unknown merchant").strip()[:255],
         "date": _iso_date_or_today(extraction.date),
         "totalAmount": total_minor,
         "taxAmount": tax_minor,
-        "currency": (extraction.currency or privacy_ctx.currency or "NPR").strip().upper()[:10],
+        "currency": currency,
         "suggestedCategoryId": suggested["id"] if suggested else None,
         "suggestedCategoryName": suggested["name"] if suggested else None,
-        "lineItems": [
-            {
-                "name": item.name.strip()[:200],
-                "qty": item.qty if item.qty else 1,
-                "price": to_minor_units(item.price),
-            }
-            for item in extraction.line_items
-            if item.name.strip() and 0 <= to_minor_units(item.price) <= MAX_AMOUNT
-        ],
+        "lineItems": line_items,
         "confidence": extraction.confidence_score,
+        "reconciliationWarning": _reconcile_line_items(
+            line_items, total_minor, tax_minor, currency
+        ),
     }
     app_cache.set(cache_key, draft, ttl_seconds=900.0)
     return draft

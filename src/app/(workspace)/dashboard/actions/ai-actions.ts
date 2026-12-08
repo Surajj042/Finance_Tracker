@@ -50,6 +50,7 @@ export interface ScanReceiptDraft {
   suggestedCategoryName: string | null
   lineItems: { name: string; qty: number; price: number }[] // minor-unit prices
   confidence: number
+  reconciliationWarning?: string | null
 }
 
 /** Uploads the receipt file to FastAPI and returns a reviewable draft —

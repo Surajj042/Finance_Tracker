@@ -306,6 +306,15 @@ export function ScanReceiptDialog({ open, onClose, accounts, categories }: ScanR
               <span>{draft.currency}</span>
             </div>
 
+            {draft.reconciliationWarning && (
+              <div
+                role="alert"
+                className="text-xs text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-md p-2.5"
+              >
+                {draft.reconciliationWarning}
+              </div>
+            )}
+
             <div className="space-y-2">
               <label className="text-sm font-medium">Merchant / Payee</label>
               <Input name="merchant" defaultValue={draft.merchantName} placeholder="Merchant / Payee (optional)" />

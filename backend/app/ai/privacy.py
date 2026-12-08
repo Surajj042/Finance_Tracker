@@ -13,6 +13,7 @@ Enforces three server-side invariants across every AI feature:
 
 import re
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from uuid import UUID
 
 from sqlalchemy import select
@@ -209,3 +210,46 @@ async def get_user_ai_context(
     )
     app_cache.set(cache_key, ctx, ttl_seconds=30)
     return ctx
+
+
+_CLAIM_MONEY_RE = re.compile(
+    r"(?:(?:Rs\.?|CA\$|A\$|NPR|USD|EUR|GBP|INR|CAD|AUD|JPY|BHD|KWD|[$€£¥₹])\s*([+-]?\d[\d,]*(?:\.\d+)?)"
+    r"|([+-]?\d[\d,]*(?:\.\d+)?)\s*(?:NPR|USD|EUR|GBP|INR|CAD|AUD|JPY|BHD|KWD)\b)",
+    re.IGNORECASE,
+)
+_CLAIM_PCT_RE = re.compile(r"([+-]?\d[\d,]*(?:\.\d+)?)\s*%")
+_SOURCE_NUM_RE = re.compile(r"([+-]?\d[\d,]*(?:\.\d+)?)")
+
+
+def _to_dec(raw: str) -> Decimal | None:
+    try:
+        return Decimal(raw.replace(",", "").lstrip("+"))
+    except InvalidOperation:
+        return None
+
+
+def has_ungrounded_financial_numbers(output_text: str, source_facts: str) -> bool:
+    """Return True if output_text contains monetary/percentage figures absent from source_facts."""
+    claims: list[Decimal] = []
+    for m in _CLAIM_MONEY_RE.finditer(output_text):
+        d = _to_dec(m.group(1) or m.group(2))
+        if d is not None:
+            claims.append(d)
+    for m in _CLAIM_PCT_RE.finditer(output_text):
+        d = _to_dec(m.group(1))
+        if d is not None:
+            claims.append(d)
+    if not claims:
+        return False
+
+    allowed: set[Decimal] = set()
+    for m in _SOURCE_NUM_RE.finditer(source_facts):
+        d = _to_dec(m.group(1))
+        if d is None:
+            continue
+        for candidate in (d, abs(d)):
+            allowed.add(candidate)
+            allowed.add(candidate.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+            allowed.add(candidate.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+    return any(abs(c) not in allowed and c not in allowed for c in claims)

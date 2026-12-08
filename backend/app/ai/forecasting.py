@@ -23,6 +23,7 @@ from app.ai.privacy import (
     SYSTEM_INJECTION_GUARD,
     UserAiPrivacyContext,
     get_user_ai_context,
+    has_ungrounded_financial_numbers,
     wrap_untrusted,
 )
 from app.ai.router import ai_execution_scope
@@ -330,7 +331,7 @@ async def _narrative(
         )
         ck = content_cache_key("forecast_narrative_v2", {"cur": cur, "facts": facts})
         try:
-            return await client.chat_text(
+            generated = await client.chat_text(
                 [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": facts},
@@ -341,6 +342,8 @@ async def _narrative(
                 cache_key=ck,
                 cache_ttl=900.0,
             )
+            if not has_ungrounded_financial_numbers(generated, facts):
+                return generated
         except (AIUnavailableError, AIResponseError):
             pass
 

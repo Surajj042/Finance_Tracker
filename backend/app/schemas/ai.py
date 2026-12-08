@@ -159,6 +159,7 @@ class ScanReceiptResponse(ApiModel):
     suggested_category_name: str | None = None
     line_items: list[LineItemOut] = Field(default_factory=list)
     confidence: float
+    reconciliation_warning: str | None = None
 
 
 # ---------- Feature 3: anomalies API ----------

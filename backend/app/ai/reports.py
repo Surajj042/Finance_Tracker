@@ -21,6 +21,7 @@ from app.ai.privacy import (
     SYSTEM_INJECTION_GUARD,
     UserAiPrivacyContext,
     get_user_ai_context,
+    has_ungrounded_financial_numbers,
     wrap_untrusted,
 )
 from app.ai.router import ai_execution_scope, get_last_routed_model
@@ -350,7 +351,7 @@ async def _ai_sections(
         "3 concrete personalized recommendations tied to the top categories/merchants."
     )
     try:
-        return await client.chat_structured(
+        sections = await client.chat_structured(
             [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -361,6 +362,21 @@ async def _ai_sections(
         )
     except (AIUnavailableError, AIResponseError):
         return None
+    if sections is None:
+        return None
+    combined = "\n".join(
+        [
+            sections.title,
+            sections.executive_summary,
+            *sections.key_wins,
+            *sections.spending_drivers,
+            sections.budget_adherence,
+            *sections.recommendations,
+        ]
+    )
+    if has_ungrounded_financial_numbers(combined, str(formatted)):
+        return None
+    return sections
 
 
 def _fallback_sections(metrics: dict, currency: str) -> FinancialReport:
