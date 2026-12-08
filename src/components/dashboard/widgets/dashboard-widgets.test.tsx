@@ -15,6 +15,10 @@ import {
 import { WidgetSizeProvider } from "@/components/dashboard/widget-size-context";
 import { AddWidgetDrawer } from "@/app/(workspace)/dashboard/components/add-widget-drawer";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
 vi.mock("@/components/providers/preferences-provider", () => ({
   usePreferences: () => ({
     formatCurrency: (cents: number) => `$${(cents / 100).toFixed(2)}`,

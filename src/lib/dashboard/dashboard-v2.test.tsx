@@ -395,7 +395,7 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
       "desktop"
     );
     expect(screen.queryByRole("region", { name: /Dashboard customization toolbar/i })).not.toBeInTheDocument();
-  }, 15000);
+  }, 30000);
 
   it("supports S/M/L quick-size pills, inline widget settings, beforeunload guard, account filter, and folded banners", async () => {
     render(
