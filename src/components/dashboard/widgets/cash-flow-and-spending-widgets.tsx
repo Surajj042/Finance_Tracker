@@ -485,6 +485,24 @@ export function CategorySpendingWidget({
     maxRows: 7,
   });
 
+  const donutSlices = useMemo(() => {
+    if (data.items.length <= 6) return data.items;
+    const head = data.items.slice(0, 6);
+    const tail = data.items.slice(6);
+    const otherCents = tail.reduce((sum, it) => sum + it.valueCents, 0);
+    return [
+      ...head,
+      {
+        id: "__other__",
+        name: `Other (${tail.length})`,
+        color: "var(--muted-foreground)",
+        valueCents: otherCents,
+        value: otherCents / 100,
+        pct: data.totalCents > 0 ? Math.round((otherCents / data.totalCents) * 100) : 0,
+      },
+    ];
+  }, [data.items, data.totalCents]);
+
   if (data.items.length === 0) {
     return (
       <WidgetEmptyState
@@ -546,24 +564,6 @@ export function CategorySpendingWidget({
   const collapsedVisible = data.items.slice(0, fittingRows);
   const visible = showAll ? data.items : collapsedVisible;
   const remainingCount = data.items.length - collapsedVisible.length;
-
-  const donutSlices = useMemo(() => {
-    if (data.items.length <= 6) return data.items;
-    const head = data.items.slice(0, 6);
-    const tail = data.items.slice(6);
-    const otherCents = tail.reduce((sum, it) => sum + it.valueCents, 0);
-    return [
-      ...head,
-      {
-        id: "__other__",
-        name: `Other (${tail.length})`,
-        color: "var(--muted-foreground)",
-        valueCents: otherCents,
-        value: otherCents / 100,
-        pct: data.totalCents > 0 ? Math.round((otherCents / data.totalCents) * 100) : 0,
-      },
-    ];
-  }, [data.items, data.totalCents]);
 
   if (chartType === "bar") {
     return (

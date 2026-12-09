@@ -116,7 +116,6 @@ export function SavingsGoalsWidget({
   settings?: Record<string, unknown>;
 }) {
   const { tier } = useWidgetSize();
-  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const router = useRouter();
   const quickActions = useQuickActions();
   const prefs = usePreferences();
@@ -424,7 +423,6 @@ export function IouSummaryWidget({
   accounts?: Array<{ id: string; name: string; type?: string; isArchived?: boolean }>;
 }) {
   const { tier } = useWidgetSize();
-  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const router = useRouter();
   const { currency } = usePreferences();
   const [localIous, setLocalIous] = useState<IouRecord[]>(ious);
@@ -700,7 +698,6 @@ export function InsightsWidget({
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
   const { tier } = useWidgetSize();
-  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const { formatCurrency, budgetCycle: ctxBudgetCycle } = usePreferences();
   const { isPrivacyMode } = usePrivacy();
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
@@ -998,7 +995,6 @@ export function MonthlyRecapWidget({
   onSelectCategory?: (categoryId: string) => void;
 }) {
   const { tier } = useWidgetSize();
-  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const prefs = usePreferences();
   const budgetCycle = useMemo(
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),

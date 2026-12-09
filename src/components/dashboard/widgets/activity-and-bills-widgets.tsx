@@ -354,13 +354,6 @@ export function UpcomingBillsWidget({
         const dueDate = parseISO(dueStr);
         const daysUntil = differenceInCalendarDays(dueDate, todayDate);
         const amountCents = Math.abs(r.amount || 0);
-        if (daysUntil >= 0) {
-          const occs = expandRecurringDueDates(r, todayStr, monthEndStr, timezone);
-          for (const d of occs) {
-            dueMonthCents += amountCents;
-            if (d <= weekEndStr) dueWeekCents += amountCents;
-          }
-        }
         const cat = (categories || []).find((c) => c.id === r.categoryId);
         return {
           ...r,
@@ -373,6 +366,16 @@ export function UpcomingBillsWidget({
         };
       })
       .sort((a, b) => a.daysUntil - b.daysUntil);
+
+    for (const item of items) {
+      if (item.daysUntil >= 0) {
+        const occs = expandRecurringDueDates(item, todayStr, monthEndStr, timezone);
+        for (const d of occs) {
+          dueMonthCents += item.amountCents;
+          if (d <= weekEndStr) dueWeekCents += item.amountCents;
+        }
+      }
+    }
 
     const overdueCount = items.filter((i) => i.isOverdue).length;
     const overdueCents = items.filter((i) => i.isOverdue).reduce((s, i) => s + i.amountCents, 0);
