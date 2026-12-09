@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowUpRight, ChevronRight, Plus } from "lucide-react";
+import { AlertCircle, ArrowUpRight, ChevronDown, ChevronRight, ChevronUp, Plus } from "lucide-react";
 import { Money, type MoneyProps } from "@/components/ui/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -235,18 +235,45 @@ export class WidgetErrorBoundary extends React.Component<
 }
 
 /**
- * Clean "+N more" footer link when additional list rows exist beyond what fits.
+ * Clean "+N more" footer link or inline expand/collapse toggle when additional
+ * list rows exist beyond what fits.
  */
 export function MoreItemsFooter({
   remainingCount,
   href,
   label = "more",
+  expanded = false,
+  onToggle,
 }: {
   remainingCount: number;
   href: string;
   label?: string;
+  expanded?: boolean;
+  onToggle?: () => void;
 }) {
-  if (remainingCount <= 0) return null;
+  if (remainingCount <= 0 && !expanded) return null;
+
+  if (onToggle) {
+    return (
+      <div className="pt-1.5 mt-auto border-t border-border/50 flex items-center justify-between shrink-0">
+        <button
+          type="button"
+          data-swatch="true"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="w-full inline-flex items-center justify-between text-widget-meta font-medium text-muted-foreground hover:text-primary transition-colors py-0.5 cursor-pointer"
+        >
+          <span>{expanded ? "Show fewer" : `+${remainingCount} ${label}`}</span>
+          {expanded ? (
+            <ChevronUp size={12} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={12} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="pt-1.5 mt-auto border-t border-border/50 flex items-center justify-between shrink-0">
       <Link

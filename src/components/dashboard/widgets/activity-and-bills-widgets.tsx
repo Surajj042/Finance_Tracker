@@ -52,6 +52,7 @@ export function RecentTransactionsWidget({
   const { preferences } = usePreferences();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [showAll, setShowAll] = useState(false);
   const txFilter =
     settings?.txFilter === "expense" || settings?.txFilter === "income"
       ? settings.txFilter
@@ -170,7 +171,9 @@ export function RecentTransactionsWidget({
     );
   }
 
-  const visible = filtered.slice(0, fittingCount);
+  const collapsedVisible = filtered.slice(0, fittingCount);
+  const visible = showAll ? filtered : collapsedVisible;
+  const remainingCount = filtered.length - collapsedVisible.length;
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
@@ -228,7 +231,12 @@ export function RecentTransactionsWidget({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-1",
+          showAll ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.length === 0 ? (
           <div className="flex-1 flex items-center justify-center text-widget-meta text-muted-foreground">
             No matching transactions
@@ -301,9 +309,11 @@ export function RecentTransactionsWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={filtered.length - visible.length}
+        remainingCount={remainingCount}
         href="/dashboard/transactions"
         label="more transactions"
+        expanded={showAll && remainingCount > 0}
+        onToggle={remainingCount > 0 ? () => setShowAll((v) => !v) : undefined}
       />
     </div>
   );
@@ -321,6 +331,7 @@ export function UpcomingBillsWidget({
 }) {
   const { tier } = useWidgetSize();
   const { timezone } = usePreferences();
+  const [showAll, setShowAll] = useState(false);
 
   const bills = useMemo(() => {
     const todayStr = toLocalDateString(new Date(), timezone);
@@ -447,7 +458,9 @@ export function UpcomingBillsWidget({
     );
   }
 
-  const visible = bills.items.slice(0, fittingRows);
+  const collapsedVisible = bills.items.slice(0, fittingRows);
+  const visible = showAll ? bills.items : collapsedVisible;
+  const remainingCount = bills.items.length - collapsedVisible.length;
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
@@ -474,7 +487,12 @@ export function UpcomingBillsWidget({
         )}
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-1",
+          showAll ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.map((bill) => (
           <div
             key={bill.id}
@@ -540,9 +558,11 @@ export function UpcomingBillsWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={bills.items.length - visible.length}
+        remainingCount={remainingCount}
         href="/dashboard/transactions"
         label="more bills"
+        expanded={showAll && remainingCount > 0}
+        onToggle={remainingCount > 0 ? () => setShowAll((v) => !v) : undefined}
       />
     </div>
   );

@@ -79,6 +79,7 @@ export function NetWorthWidget({
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [showAllAccounts, setShowAllAccounts] = useState(false);
 
   const activeAccounts = useMemo(
     () => (accounts || []).filter((a) => !a.isArchived),
@@ -398,11 +399,16 @@ export function NetWorthWidget({
 
         {showSideBreakdown && (
           <div className="w-[240px] shrink-0 border-l border-border/50 pl-4 flex flex-col justify-between min-h-0">
-            <div className="space-y-1.5 min-h-0 overflow-hidden">
+            <div
+              className={cn(
+                "space-y-1.5 min-h-0",
+                showAllAccounts ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+              )}
+            >
               <p className="text-widget-meta font-semibold uppercase tracking-wider text-muted-foreground">
                 Top Accounts
               </p>
-              {topAccounts.slice(0, fittingAccounts).map((acc) => {
+              {(showAllAccounts ? topAccounts : topAccounts.slice(0, fittingAccounts)).map((acc) => {
                 const liab = isLiabilityAccount(acc.type);
                 const bal = liab ? -Math.abs(acc.balance || 0) : Number(acc.balance || 0);
                 const isSelected = Boolean(selectedAccountId && selectedAccountId === acc.id);
@@ -445,9 +451,11 @@ export function NetWorthWidget({
               })}
             </div>
             <MoreItemsFooter
-              remainingCount={topAccounts.length - fittingAccounts}
+              remainingCount={Math.max(0, topAccounts.length - fittingAccounts)}
               href="/dashboard/accounts"
               label="more accounts"
+              expanded={showAllAccounts && topAccounts.length > fittingAccounts}
+              onToggle={topAccounts.length > fittingAccounts ? () => setShowAllAccounts((v) => !v) : undefined}
             />
           </div>
         )}
@@ -470,6 +478,7 @@ export function AccountsOverviewWidget({
 }) {
   const { tier } = useWidgetSize();
   const { currency: baseCurrency } = usePreferences();
+  const [showAll, setShowAll] = useState(false);
   const fxRates = aggregates?.fxRates ?? null;
 
   const active = useMemo(
@@ -577,7 +586,9 @@ export function AccountsOverviewWidget({
     );
   }
 
-  const visible = active.slice(0, maxVisible);
+  const collapsedVisible = active.slice(0, maxVisible);
+  const visible = showAll ? active : collapsedVisible;
+  const remainingCount = active.length - collapsedVisible.length;
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
@@ -626,7 +637,12 @@ export function AccountsOverviewWidget({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-1",
+          showAll ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.map((acc) => {
           const Icon = getAccountIcon(acc.type);
           const liab = isLiabilityAccount(acc.type);
@@ -689,9 +705,11 @@ export function AccountsOverviewWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={active.length - visible.length}
+        remainingCount={remainingCount}
         href="/dashboard/accounts"
         label="more accounts"
+        expanded={showAll && remainingCount > 0}
+        onToggle={remainingCount > 0 ? () => setShowAll((v) => !v) : undefined}
       />
     </div>
   );

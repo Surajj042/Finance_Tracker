@@ -684,4 +684,47 @@ describe("DashboardClient Critical Interactions & Extreme Edge Cases", () => {
     fireEvent.click(within(recapCard).getByRole("button", { name: /View October 2026 on dashboard/i }));
     expect(screen.getByRole("button", { name: /Select budget cycle: October 2026/i })).toBeInTheDocument();
   }, 15000);
+
+  it("expands '+N more' categories inline inside the card and toggles back with Show fewer", () => {
+    const categories = Array.from({ length: 8 }, (_, idx) => ({
+      id: `cat-${idx + 1}`,
+      name: `Category ${idx + 1}`,
+      type: "expense",
+      color: "#5B8CFF",
+    }));
+    const transactions = categories.map((cat, idx) => ({
+      id: `tx-${idx + 1}`,
+      accountId: "acc-1",
+      categoryId: cat.id,
+      amount: -(90000 - idx * 10000),
+      type: "expense",
+      merchant: `Merchant ${idx + 1}`,
+      date: "2026-12-03T10:00:00Z",
+    }));
+
+    const { container } = render(
+      <PreferencesProvider initialPreferences={{ currency: "NPR", numberFormatting: "indian" }}>
+        <DashboardClient
+          user={{ id: "user-1", email: "test@example.com" }}
+          initialBreakpoint="desktop"
+          accounts={[{ id: "acc-1", name: "Main Checking", type: "checking", balance: 500000, isArchived: false }]}
+          categories={categories}
+          transactions={transactions}
+        />
+      </PreferencesProvider>
+    );
+
+    const categoryCard = container.querySelector('[data-widget-type="category-spending"]') as HTMLElement;
+    expect(within(categoryCard).queryByText("Category 8")).not.toBeInTheDocument();
+
+    const expandBtn = within(categoryCard).getByRole("button", { name: /\+\d+ more categories/i });
+    fireEvent.click(expandBtn);
+
+    expect(within(categoryCard).getByText("Category 8")).toBeInTheDocument();
+    const collapseBtn = within(categoryCard).getByRole("button", { name: /Show fewer/i });
+    fireEvent.click(collapseBtn);
+
+    expect(within(categoryCard).queryByText("Category 8")).not.toBeInTheDocument();
+    expect(within(categoryCard).getByRole("button", { name: /\+\d+ more categories/i })).toBeInTheDocument();
+  }, 15000);
 });

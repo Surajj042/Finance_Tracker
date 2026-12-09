@@ -116,6 +116,7 @@ export function SavingsGoalsWidget({
   settings?: Record<string, unknown>;
 }) {
   const { tier } = useWidgetSize();
+  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const router = useRouter();
   const quickActions = useQuickActions();
   const prefs = usePreferences();
@@ -123,6 +124,7 @@ export function SavingsGoalsWidget({
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null);
   const [contribAmount, setContribAmount] = useState("");
   const [isContributing, setIsContributing] = useState(false);
+  const [showAllGoals, setShowAllGoals] = useState(false);
 
   const handleContribute = async (e: React.FormEvent, goalId: string, goalName: string) => {
     e.preventDefault();
@@ -270,7 +272,9 @@ export function SavingsGoalsWidget({
     );
   }
 
-  const visible = displayGoals.slice(0, fittingCount);
+  const collapsedGoals = displayGoals.slice(0, fittingCount);
+  const visible = showAllGoals ? displayGoals : collapsedGoals;
+  const remainingGoals = displayGoals.length - collapsedGoals.length;
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
@@ -398,9 +402,11 @@ export function SavingsGoalsWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={displayGoals.length - visible.length}
+        remainingCount={remainingGoals}
         href="/dashboard/goals"
         label="more goals"
+        expanded={showAllGoals && remainingGoals > 0}
+        onToggle={remainingGoals > 0 ? () => setShowAllGoals((v) => !v) : undefined}
       />
     </div>
   );
@@ -418,6 +424,7 @@ export function IouSummaryWidget({
   accounts?: Array<{ id: string; name: string; type?: string; isArchived?: boolean }>;
 }) {
   const { tier } = useWidgetSize();
+  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const router = useRouter();
   const { currency } = usePreferences();
   const [localIous, setLocalIous] = useState<IouRecord[]>(ious);
@@ -427,6 +434,7 @@ export function IouSummaryWidget({
     setLocalIous(ious);
   }
   const [repayTarget, setRepayTarget] = useState<IouRecord | null>(null);
+  const [showAllIous, setShowAllIous] = useState(false);
 
   const summary = useMemo(() => {
     const active = (localIous || []).filter(
@@ -523,7 +531,9 @@ export function IouSummaryWidget({
     );
   }
 
-  const visible = summary.active.slice(0, fittingRows);
+  const collapsedIous = summary.active.slice(0, fittingRows);
+  const visible = showAllIous ? summary.active : collapsedIous;
+  const remainingIous = summary.active.length - collapsedIous.length;
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
@@ -557,7 +567,12 @@ export function IouSummaryWidget({
         )}
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-1",
+          showAllIous ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.map((iou) => {
           const badge = getDueBadge(iou);
           const outstanding = Math.max(0, iou.outstandingMinor ?? iou.principalMinor - iou.paidMinor);
@@ -632,9 +647,11 @@ export function IouSummaryWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={summary.active.length - visible.length}
+        remainingCount={remainingIous}
         href="/dashboard/ious"
         label="more IOUs"
+        expanded={showAllIous && remainingIous > 0}
+        onToggle={remainingIous > 0 ? () => setShowAllIous((v) => !v) : undefined}
       />
 
       {accounts.length > 0 && (
@@ -683,10 +700,12 @@ export function InsightsWidget({
   budgetCycle?: Partial<import("@/lib/budget-cycle").BudgetCycleConfig> | null;
 }) {
   const { tier } = useWidgetSize();
+  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const { formatCurrency, budgetCycle: ctxBudgetCycle } = usePreferences();
   const { isPrivacyMode } = usePrivacy();
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const [isPending, startTransition] = useTransition();
+  const [showAllInsights, setShowAllInsights] = useState(false);
 
   const handleDismissAnomaly = (anomalyId: string) => {
     setDismissedIds((prev) => new Set(prev).add(anomalyId));
@@ -886,11 +905,18 @@ export function InsightsWidget({
     );
   }
 
-  const visible = insights.slice(0, tier === "S" ? 2 : fittingRows);
+  const collapsedInsights = insights.slice(0, tier === "S" ? 2 : fittingRows);
+  const visible = showAllInsights ? insights : collapsedInsights;
+  const remainingInsights = insights.length - collapsedInsights.length;
 
   return (
     <div className="h-full flex flex-col justify-between gap-2 min-w-0 min-h-0">
-      <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-1.5",
+          showAllInsights ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.map((item) => (
           <div
             key={item.id}
@@ -943,9 +969,11 @@ export function InsightsWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={insights.length - visible.length}
+        remainingCount={remainingInsights}
         href="/dashboard/reports"
         label="more insights"
+        expanded={showAllInsights && remainingInsights > 0}
+        onToggle={remainingInsights > 0 ? () => setShowAllInsights((v) => !v) : undefined}
       />
     </div>
   );
@@ -970,6 +998,7 @@ export function MonthlyRecapWidget({
   onSelectCategory?: (categoryId: string) => void;
 }) {
   const { tier } = useWidgetSize();
+  const [showAllHoldings, setShowAllHoldings] = useState(false);
   const prefs = usePreferences();
   const budgetCycle = useMemo(
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
@@ -1330,6 +1359,7 @@ export function PortfolioHoldingsWidget({
   marketData?: NepseHomePageData | null;
 }) {
   const { tier } = useWidgetSize();
+  const [showAllHoldings, setShowAllHoldings] = useState(false);
 
   const portfolio = useMemo(() => {
     const prices = Array.isArray(marketData?.allStocks) ? marketData!.allStocks : [];
@@ -1439,7 +1469,9 @@ export function PortfolioHoldingsWidget({
     );
   }
 
-  const visible = portfolio.rows.slice(0, fittingRows);
+  const collapsedHoldings = portfolio.rows.slice(0, fittingRows);
+  const visible = showAllHoldings ? portfolio.rows : collapsedHoldings;
+  const remainingHoldings = portfolio.rows.length - collapsedHoldings.length;
   const mkt = marketData?.marketStatus;
 
   return (
@@ -1478,7 +1510,12 @@ export function PortfolioHoldingsWidget({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-1",
+          showAllHoldings ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.map((h) => {
           const isPos = h.pctChange >= 0;
           return (
@@ -1519,9 +1556,11 @@ export function PortfolioHoldingsWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={portfolio.rows.length - visible.length}
+        remainingCount={remainingHoldings}
         href="/dashboard/investments/portfolios"
         label="more holdings"
+        expanded={showAllHoldings && remainingHoldings > 0}
+        onToggle={remainingHoldings > 0 ? () => setShowAllHoldings((v) => !v) : undefined}
       />
     </div>
   );

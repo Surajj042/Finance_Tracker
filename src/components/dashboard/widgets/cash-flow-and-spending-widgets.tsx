@@ -378,6 +378,7 @@ export function CategorySpendingWidget({
   const prefs = usePreferences();
   const { formatCurrency } = prefs;
   const { isPrivacyMode, settings: privacySettings } = usePrivacy();
+  const [showAll, setShowAll] = useState(false);
   const chartType = settings?.chartType === "bar" ? "bar" : "donut";
   const resolvedBudgetCycle = useMemo(
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
@@ -542,7 +543,27 @@ export function CategorySpendingWidget({
     );
   }
 
-  const visible = data.items.slice(0, fittingRows);
+  const collapsedVisible = data.items.slice(0, fittingRows);
+  const visible = showAll ? data.items : collapsedVisible;
+  const remainingCount = data.items.length - collapsedVisible.length;
+
+  const donutSlices = useMemo(() => {
+    if (data.items.length <= 6) return data.items;
+    const head = data.items.slice(0, 6);
+    const tail = data.items.slice(6);
+    const otherCents = tail.reduce((sum, it) => sum + it.valueCents, 0);
+    return [
+      ...head,
+      {
+        id: "__other__",
+        name: `Other (${tail.length})`,
+        color: "var(--muted-foreground)",
+        valueCents: otherCents,
+        value: otherCents / 100,
+        pct: data.totalCents > 0 ? Math.round((otherCents / data.totalCents) * 100) : 0,
+      },
+    ];
+  }, [data.items, data.totalCents]);
 
   if (chartType === "bar") {
     return (
@@ -554,7 +575,12 @@ export function CategorySpendingWidget({
           </span>
         </div>
 
-        <div className="flex-1 min-h-0 space-y-2 overflow-hidden">
+        <div
+          className={cn(
+            "flex-1 min-h-0 space-y-2",
+            showAll ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+          )}
+        >
           {visible.map((cat) => {
             const isSelected = Boolean(selectedCategoryId && selectedCategoryId === cat.id);
             const isDimmed = Boolean(selectedCategoryId && !isSelected);
@@ -613,9 +639,11 @@ export function CategorySpendingWidget({
         </div>
 
         <MoreItemsFooter
-          remainingCount={data.items.length - visible.length}
+          remainingCount={remainingCount}
           href="/dashboard/budgets"
           label="more categories"
+          expanded={showAll && remainingCount > 0}
+          onToggle={remainingCount > 0 ? () => setShowAll((v) => !v) : undefined}
         />
       </div>
     );
@@ -658,7 +686,7 @@ export function CategorySpendingWidget({
                 />
               )}
               <Pie
-                data={data.items.slice(0, 6)}
+                data={donutSlices}
                 cx="50%"
                 cy="50%"
                 innerRadius="66%"
@@ -669,11 +697,11 @@ export function CategorySpendingWidget({
                 isAnimationActive={false}
                 onClick={(entry: any) => {
                   const id = entry?.id ?? entry?.payload?.id;
-                  if (id && onSelectCategory) onSelectCategory(String(id));
+                  if (id && id !== "__other__" && onSelectCategory) onSelectCategory(String(id));
                 }}
                 className={onSelectCategory ? "cursor-pointer" : undefined}
               >
-                {data.items.slice(0, 6).map((entry) => (
+                {donutSlices.map((entry) => (
                   <Cell
                     key={entry.id}
                     fill={entry.color}
@@ -702,7 +730,12 @@ export function CategorySpendingWidget({
             <Money cents={data.totalCents} variant="display" />
           </span>
         </div>
-        <div className="space-y-1 overflow-hidden flex-1 min-h-0">
+        <div
+          className={cn(
+            "space-y-1 flex-1 min-h-0",
+            showAll ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+          )}
+        >
           {visible.map((cat) => {
             const isSelected = Boolean(selectedCategoryId && selectedCategoryId === cat.id);
             const isDimmed = Boolean(selectedCategoryId && !isSelected);
@@ -758,9 +791,11 @@ export function CategorySpendingWidget({
         </div>
 
         <MoreItemsFooter
-          remainingCount={data.items.length - visible.length}
+          remainingCount={remainingCount}
           href="/dashboard/budgets"
           label="more categories"
+          expanded={showAll && remainingCount > 0}
+          onToggle={remainingCount > 0 ? () => setShowAll((v) => !v) : undefined}
         />
       </div>
     </div>

@@ -451,6 +451,7 @@ export function BudgetProgressWidget({
 }) {
   const { tier } = useWidgetSize();
   const prefs = usePreferences();
+  const [showAll, setShowAll] = useState(false);
   const budgetCycle = useMemo(
     () => normalizeBudgetCycleConfig(propBudgetCycle ?? prefs?.budgetCycle ?? DEFAULT_BUDGET_CYCLE),
     [propBudgetCycle, prefs?.budgetCycle]
@@ -670,7 +671,9 @@ export function BudgetProgressWidget({
     );
   }
 
-  const visible = rows.slice(0, fittingRows);
+  const collapsedVisible = rows.slice(0, fittingRows);
+  const visible = showAll ? rows : collapsedVisible;
+  const remainingCount = rows.length - collapsedVisible.length;
   const overspentCount = rows.filter((r) => r.overBudget).length;
 
   return (
@@ -696,7 +699,12 @@ export function BudgetProgressWidget({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div
+        className={cn(
+          "flex-1 min-h-0 flex flex-col gap-2",
+          showAll ? "overflow-y-auto overflow-x-hidden pr-1 hide-scrollbar" : "overflow-hidden"
+        )}
+      >
         {visible.map((row) => {
           const isSelected = Boolean(selectedCategoryId && row.categoryId === selectedCategoryId);
           const isDimmed = Boolean(selectedCategoryId && !isSelected);
@@ -784,9 +792,11 @@ export function BudgetProgressWidget({
       </div>
 
       <MoreItemsFooter
-        remainingCount={rows.length - visible.length}
+        remainingCount={remainingCount}
         href="/dashboard/budgets"
         label="more budgets"
+        expanded={showAll && remainingCount > 0}
+        onToggle={remainingCount > 0 ? () => setShowAll((v) => !v) : undefined}
       />
     </div>
   );
